@@ -150,13 +150,37 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     body.touchui .stick { left: max(calc(var(--p) * 10), calc(env(safe-area-inset-left, 0px) + var(--p) * 4)); bottom: calc(var(--p) * 6); }
     body.touchui .btns { right: max(calc(var(--p) * 6), calc(env(safe-area-inset-right, 0px) + var(--p) * 2)); bottom: calc(var(--p) * 4); }
     /* the small buttons: one row along the bottom, between the stick and the face buttons */
-    body.touchui .sys { bottom: calc(var(--p) * 2); gap: calc(var(--p) * 2); }
-    body.touchui .pad-l .sys { right: calc(50% + var(--p) * 2); }
-    body.touchui .pad-r .sys { left: calc(50% + var(--p) * 2); }
+    /* HH-PILLS: just Pause + Map, centred, raised by their own height (10) + 3 so they clear the phone's home bar */
+    body.touchui .sys { bottom: calc(var(--p) * 15); gap: calc(var(--p) * 2); }
+    body.touchui .pad-l .sys { left: 50%; right: auto; transform: translateX(-50%); }
     body.touchui .pad .sys button { width: calc(var(--p) * 20); --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M3 0h14v1h-14zM1 1h2v1h-2zM17 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM0 3h1v1h-1zM19 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM1 7h1v1h-1zM18 7h1v1h-1zM1 8h2v1h-2zM17 8h2v1h-2zM3 9h14v1h-14z'/%3E%3Cpath fill='%237884b0' d='M3 1h14v1h-14zM2 2h1v1h-1zM1 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM2 7h1v1h-1z'/%3E%3Cpath fill='%23383c60' d='M17 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM17 7h1v1h-1zM3 8h14v1h-14z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M3 0h14v1h-14zM1 1h2v1h-2zM17 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM0 3h1v1h-1zM19 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM1 7h1v1h-1zM18 7h1v1h-1zM1 8h2v1h-2zM17 8h2v1h-2zM3 9h14v1h-14z'/%3E%3Cpath fill='%23fff4b0' d='M3 1h14v1h-14zM2 2h1v1h-1zM1 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM2 7h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M17 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM17 7h1v1h-1zM3 8h14v1h-14z'/%3E%3C/svg%3E");
       --clip: polygon(85% 0, 85% 10%, 95% 10%, 95% 30%, 100% 30%, 100% 70%, 95% 70%, 95% 90%, 85% 90%, 85% 100%, 15% 100%, 15% 90%, 5% 90%, 5% 70%, 0 70%, 0 30%, 5% 30%, 5% 10%, 15% 10%, 15% 0); }
   }
   @media (prefers-reduced-motion: reduce) { .pad button { transition: none; } }
+  /* HH-CARPAD: in a car (body.incar) the stick gives way to LEFT / RIGHT steering buttons, and GAS + BRAKE join the right
+     cluster to the right of FIRE (the other buttons shift left to make room). On foot it's the stick and the usual buttons. */
+  .steer { display: none; }
+  .btns .car { display: none; }
+  .steer button { position: absolute; bottom: 0; width: calc(var(--p) * 24); height: calc(var(--p) * 24); font-size: 9px; --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h10v1h-10zM2 1h2v1h-2zM14 1h2v1h-2zM1 2h1v1h-1zM16 2h1v1h-1zM1 3h1v1h-1zM16 3h1v1h-1zM0 4h1v1h-1zM17 4h1v1h-1zM0 5h1v1h-1zM17 5h1v1h-1zM0 6h1v1h-1zM17 6h1v1h-1zM0 7h1v1h-1zM17 7h1v1h-1zM0 8h1v1h-1zM17 8h1v1h-1zM0 9h1v1h-1zM17 9h1v1h-1zM0 10h1v1h-1zM17 10h1v1h-1zM0 11h1v1h-1zM17 11h1v1h-1zM0 12h1v1h-1zM17 12h1v1h-1zM0 13h1v1h-1zM17 13h1v1h-1zM1 14h1v1h-1zM16 14h1v1h-1zM1 15h1v1h-1zM16 15h1v1h-1zM2 16h2v1h-2zM14 16h2v1h-2zM4 17h10v1h-10z'/%3E%3Cpath fill='%237884b0' d='M4 1h10v1h-10zM2 2h2v1h-2zM14 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM2 14h1v1h-1z'/%3E%3Cpath fill='%23383c60' d='M15 2h1v1h-1zM15 3h1v1h-1zM16 4h1v1h-1zM16 5h1v1h-1zM16 6h1v1h-1zM16 7h1v1h-1zM16 8h1v1h-1zM16 9h1v1h-1zM16 10h1v1h-1zM16 11h1v1h-1zM16 12h1v1h-1zM16 13h1v1h-1zM15 14h1v1h-1zM2 15h2v1h-2zM14 15h2v1h-2zM4 16h10v1h-10z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h10v1h-10zM2 1h2v1h-2zM14 1h2v1h-2zM1 2h1v1h-1zM16 2h1v1h-1zM1 3h1v1h-1zM16 3h1v1h-1zM0 4h1v1h-1zM17 4h1v1h-1zM0 5h1v1h-1zM17 5h1v1h-1zM0 6h1v1h-1zM17 6h1v1h-1zM0 7h1v1h-1zM17 7h1v1h-1zM0 8h1v1h-1zM17 8h1v1h-1zM0 9h1v1h-1zM17 9h1v1h-1zM0 10h1v1h-1zM17 10h1v1h-1zM0 11h1v1h-1zM17 11h1v1h-1zM0 12h1v1h-1zM17 12h1v1h-1zM0 13h1v1h-1zM17 13h1v1h-1zM1 14h1v1h-1zM16 14h1v1h-1zM1 15h1v1h-1zM16 15h1v1h-1zM2 16h2v1h-2zM14 16h2v1h-2zM4 17h10v1h-10z'/%3E%3Cpath fill='%23fff4b0' d='M4 1h10v1h-10zM2 2h2v1h-2zM14 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM2 14h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M15 2h1v1h-1zM15 3h1v1h-1zM16 4h1v1h-1zM16 5h1v1h-1zM16 6h1v1h-1zM16 7h1v1h-1zM16 8h1v1h-1zM16 9h1v1h-1zM16 10h1v1h-1zM16 11h1v1h-1zM16 12h1v1h-1zM16 13h1v1h-1zM15 14h1v1h-1zM2 15h2v1h-2zM14 15h2v1h-2zM4 16h10v1h-10z'/%3E%3C/svg%3E"); --clip: polygon(77.778% 0, 77.778% 5.556%, 88.889% 5.556%, 88.889% 11.111%, 94.444% 11.111%, 94.444% 22.222%, 100% 22.222%, 100% 77.778%, 94.444% 77.778%, 94.444% 88.889%, 88.889% 88.889%, 88.889% 94.444%, 77.778% 94.444%, 77.778% 100%, 22.222% 100%, 22.222% 94.444%, 11.111% 94.444%, 11.111% 88.889%, 5.556% 88.889%, 5.556% 77.778%, 0 77.778%, 0 22.222%, 5.556% 22.222%, 5.556% 11.111%, 11.111% 11.111%, 11.111% 5.556%, 22.222% 5.556%, 22.222% 0); }
+  .btns #btn-brake { --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%23f07888' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%235c1a28' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%23fff4b0' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); }
+  .steer #btn-left { left: 0; } .steer #btn-right { right: 0; }
+  .btns .car { width: calc(var(--p) * 20); height: calc(var(--p) * 20); bottom: calc(var(--p) * 1); font-size: 8px; --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h12v1h-12zM2 1h2v1h-2zM16 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM1 3h1v1h-1zM18 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM0 7h1v1h-1zM19 7h1v1h-1zM0 8h1v1h-1zM19 8h1v1h-1zM0 9h1v1h-1zM19 9h1v1h-1zM0 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM19 12h1v1h-1zM0 13h1v1h-1zM19 13h1v1h-1zM0 14h1v1h-1zM19 14h1v1h-1zM0 15h1v1h-1zM19 15h1v1h-1zM1 16h1v1h-1zM18 16h1v1h-1zM1 17h1v1h-1zM18 17h1v1h-1zM2 18h2v1h-2zM16 18h2v1h-2zM4 19h12v1h-12z'/%3E%3Cpath fill='%236cc89a' d='M4 1h12v1h-12zM2 2h2v1h-2zM16 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM2 16h1v1h-1z'/%3E%3Cpath fill='%231c4632' d='M17 2h1v1h-1zM17 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM18 7h1v1h-1zM18 8h1v1h-1zM18 9h1v1h-1zM18 10h1v1h-1zM18 11h1v1h-1zM18 12h1v1h-1zM18 13h1v1h-1zM18 14h1v1h-1zM18 15h1v1h-1zM17 16h1v1h-1zM2 17h2v1h-2zM16 17h2v1h-2zM4 18h12v1h-12z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h12v1h-12zM2 1h2v1h-2zM16 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM1 3h1v1h-1zM18 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM0 7h1v1h-1zM19 7h1v1h-1zM0 8h1v1h-1zM19 8h1v1h-1zM0 9h1v1h-1zM19 9h1v1h-1zM0 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM19 12h1v1h-1zM0 13h1v1h-1zM19 13h1v1h-1zM0 14h1v1h-1zM19 14h1v1h-1zM0 15h1v1h-1zM19 15h1v1h-1zM1 16h1v1h-1zM18 16h1v1h-1zM1 17h1v1h-1zM18 17h1v1h-1zM2 18h2v1h-2zM16 18h2v1h-2zM4 19h12v1h-12z'/%3E%3Cpath fill='%23fff4b0' d='M4 1h12v1h-12zM2 2h2v1h-2zM16 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM2 16h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M17 2h1v1h-1zM17 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM18 7h1v1h-1zM18 8h1v1h-1zM18 9h1v1h-1zM18 10h1v1h-1zM18 11h1v1h-1zM18 12h1v1h-1zM18 13h1v1h-1zM18 14h1v1h-1zM18 15h1v1h-1zM17 16h1v1h-1zM2 17h2v1h-2zM16 17h2v1h-2zM4 18h12v1h-12z'/%3E%3C/svg%3E"); --clip: polygon(80% 0, 80% 5%, 90% 5%, 90% 10%, 95% 10%, 95% 20%, 100% 20%, 100% 80%, 95% 80%, 95% 90%, 90% 90%, 90% 95%, 80% 95%, 80% 100%, 20% 100%, 20% 95%, 10% 95%, 10% 90%, 5% 90%, 5% 80%, 0 80%, 0 20%, 5% 20%, 5% 10%, 10% 10%, 10% 5%, 20% 5%, 20% 0); }
+  .btns #btn-gas { right: 0; --bgc: var(--fill-use); } .btns #btn-brake { right: calc(var(--p) * 23); --bgc: var(--fill-fire); }
+  body.touchui.incar .pad .stick { visibility: hidden; pointer-events: none; }
+  body.touchui.incar .steer { display: block; position: relative; width: calc(var(--p) * 52); height: calc(var(--p) * 24); }
+  body.touchui.incar .btns .car { display: block; }
+  body.touchui.incar .btns { width: calc(var(--p) * 116); }
+  body.touchui.incar .btns #btn-fire { right: calc(var(--p) * 46); }
+  body.touchui.incar .btns #btn-act { right: calc(var(--p) * 73); }
+  body.touchui.incar .btns #btn-swap { right: calc(var(--p) * 48); }
+  body.touchui.incar .btns #btn-horn { right: calc(var(--p) * 72); }
+  body.touchui.incar .btns #btn-lock { right: calc(var(--p) * 96); }
+  body.menuup .steer { visibility: hidden; }
+  body:not(.incar) .btns #btn-horn { display: none; }               /* HH-CARPAD: the horn only shows in a car */
+  @media (orientation: landscape) {
+    body.touchui.incar .pad .steer { position: absolute; pointer-events: auto; left: max(calc(var(--p) * 10), calc(env(safe-area-inset-left, 0px) + var(--p) * 4)); bottom: calc(var(--p) * 8); }
+  }
+
 </style>
 
 <div id="rotate" role="alert">
@@ -177,22 +201,22 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div class="sys">
         <button type="button" data-btn="pause" id="btn-pause">Pause</button>
         <button type="button" data-btn="map" id="btn-map">Map</button>
-        <button type="button" id="btn-sound" aria-pressed="true">Snd</button>
       </div>
       <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+      <div class="steer" id="steer">
+        <button type="button" data-btn="left" id="btn-left">Left</button>
+        <button type="button" data-btn="right" id="btn-right">Right</button>
+      </div>
     </div>
     <div class="pad-r">
-      <div class="sys">
-        <button type="button" data-btn="phone" id="btn-phone">Phone</button>
-        <button type="button" data-btn="inv" id="btn-inv">Bag</button>
-        <button type="button" id="btn-full" hidden>Full</button>
-      </div>
       <div class="btns">
-        <button type="button" data-btn="swap" id="btn-swap">Gun</button>
+        <button type="button" data-btn="swap" id="btn-swap">Item</button>
         <button type="button" data-btn="horn" id="btn-horn">Horn</button>
         <button type="button" data-btn="act" id="btn-act">Use</button>
         <button type="button" data-btn="fire" id="btn-fire" class="fire">Fire</button>
         <button type="button" data-btn="lock" id="btn-lock" aria-label="Lock on: tap to lock or switch target, hold to let go">Lock</button>
+        <button type="button" data-btn="down" id="btn-brake" class="car">Brake</button>
+        <button type="button" data-btn="up" id="btn-gas" class="car">Gas</button>
       </div>
     </div>
   </div>
@@ -5794,11 +5818,12 @@ window.RetroSFX = (() => {
   let actionSerial = 0;
   function addActionSource(fn) { ACTION_SOURCES.push(fn); }
   const MENU_ROWS = 4, MENU_TOP = 36, ROW_H = 14;
+  let MENU_BOT = 0;                                                // HH-PROMPTS: the bottom of the action menu this frame (0: none)
   const menu = { list: [], sel: null, seen: new Map(), top: 0, rects: [] };
   // HH-PADSKIN: on the wide touch view the face buttons sit bottom right, under the rows: show only the rows that end above
   // them (PAD_TOP, set by padRoom), the rest a tap on the "1-3 OF 6" row away. Elsewhere it's MENU_ROWS as before.
-  let PAD_TOP = VH;
-  const menuY0 = () => (SC !== CITY && state.inside && state.inside.nameT > 0 ? 46 : MENU_TOP);
+  let PAD_TOP = VH, PILL_ROOM = 18;
+  const menuY0 = () => MENU_TOP;
   /** How many rows show from row `top` of list L. */
   function menuFit(L, top) {
     const left = L.length - top;
@@ -5938,8 +5963,9 @@ window.RetroSFX = (() => {
     const L = menu.list, nVis = menuFit(L, menu.top);              // HH-PADSKIN: fewer over the touch buttons
     let menuLeft = VW, rowsH = 0;
     for (let i = menu.top; i < menu.top + nVis; i++) { const R = rowLayout(L[i]); menuLeft = Math.min(menuLeft, VW - 3 - R.w); rowsH += R.h + 1; }
-    const top = SC !== CITY && state.inside && state.inside.nameT > 0 ? 46 : MENU_TOP;      // below the building's name card
+    const top = MENU_TOP;                                       // (HH-PROMPTS: the name card moved to the prompts section)
     const menuBot = top + rowsH + (L.length > nVis ? 12 : 0);
+    MENU_BOT = nVis ? menuBot : 0;
     // speech bubbles
     if (world) for (const b of speech) {
       const k = Math.min(1, b.t / 0.12), bx = Math.round(b.who.x - CX);
@@ -6518,6 +6544,8 @@ window.RetroSFX = (() => {
   function saveStats() { try { localStorage.setItem('hh_stats', JSON.stringify(STATS)); } catch (e) { /* private mode */ } }
   /** Level from total XP: level n needs 100 x n more XP than the one before (100, 300, 600, ...). */
   function levelOf(xp) { let lv = 1, need = 100; while (xp >= need) { xp -= need; lv++; need = 100 * lv; } return { lv, into: xp, need }; }
+  /** HH-XPJOBS: XP with a little '+N XP' over your head (a moment later, so it doesn't sit on the other float text). */
+  function xpReward(n, delay = 0.6) { if (!(n > 0)) return; gainXp(n); later(delay, () => floatText('+' + n + ' XP', player.x - 14, player.y - 30, 'aqua')); }
   function gainXp(n) { const before = levelOf(STATS.xp).lv; STATS.xp += n; saveStats(); if (levelOf(STATS.xp).lv > before) floatText('LEVEL UP!', player.x - 18, player.y - 20, 'gold'); }
   /** How the player feels, from their needs and the heat they're under (an emoji + a word). */
   function mood() {
@@ -6545,7 +6573,7 @@ window.RetroSFX = (() => {
     let [X, Y, W, H] = statusBox();                               // HH-DATE: the panel's size lives in statusBox()
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
     drawPanel(X, Y, W, H);
-    drawText('white', 'X', X + W - 11, Y + 4);                  // no STATUS title: the tabs start at the left (HH-BIZ)
+    drawText('white', 'X', X + 5, Y + 4);                       // HH-CLOSEL: the X at the top left, then the tabs
     ctx.fillStyle = '#7884b0'; ctx.fillRect(X + 4, Y + 15, W - 8, 1);
     drawStatusTabs(X, Y, W);                                      // STATS | TASKS | GUIDE | BUSINESS (see "TASKS + TUTORIAL")
     if (STATUS.tab === 'tasks') { drawTasksTab(X, Y, W, H); drawSkipMsg(X, Y, W, H); return; }
@@ -6665,8 +6693,7 @@ window.RetroSFX = (() => {
       const s = slotAt(gx, gy);
       if (s && getSlot(s) != null) { INV.drag = { from: s, id: getSlot(s), n: slotCountAt(s), sx: gx, sy: gy, x: gx, y: gy, moved: false }; return; }
       const L = invLayout();
-      if (!s && !inRect(L.box, gx, gy) && !(gx > VW - 22 && gy < 22)) closeInventory();    // a tap outside closes it
-      else if (gx > L.box[0] + L.box[2] - 14 && gy < L.box[1] + 12 && gy > L.box[1]) closeInventory();   // the X
+      if (!s && gx >= L.box[0] - 2 && gx < L.box[0] + 16 && gy >= L.box[1] - 2 && gy < L.box[1] + 15) closeInventory();   // HH-CLOSEL: only the X (top left)
       return;
     }
     const D = INV.drag;
@@ -6881,7 +6908,7 @@ window.RetroSFX = (() => {
     const C = INV.carry;
     const hide = (s) => (D && D.moved && D.from.kind === s.kind && D.from.i === s.i) || (S && S.to.kind === s.kind && S.to.i === s.i) || (C && C.from.kind === s.kind && C.from.i === s.i);
     drawPanel(...L.box);
-    drawText('gold', 'INVENTORY', L.box[0] + 6, L.box[1] + 5);
+    drawText('gold', 'INVENTORY', L.box[0] + 17, L.box[1] + 5);
     if (L.sgrid) {                                             // the fridge's shelves, under your own slots
       const B = L.sbox;
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
@@ -6889,14 +6916,13 @@ window.RetroSFX = (() => {
       drawText('aqua', INV.store === 'drawer' ? 'DRAWER' : 'FRIDGE', B[0] + 6, B[1] + 3);
       L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); } });
     }
-    const x = L.box[0] + L.box[2] - 11, y = L.box[1] + 4;
+    const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
     drawText('white', 'X', x, y);
     if (INPUT !== 'touch') {                                 // keys / controller: what Use and Back do here
       const h = INV.menu ? ctl('E CHOOSE  ESC BACK', '', 'A CHOOSE  B BACK') : INV.carry ? ctl('E PUT HERE  ESC CANCEL', '', 'A PUT HERE  B CANCEL') : ctl('E SELECT  I CLOSE', '', 'A SELECT  B CLOSE');
       drawText('pager', h, Math.round((VW - textW('pager', h)) / 2), VH - 10);
     } else if (!L.sgrid) drawText('white', 'PAUSED', Math.round((VW - textW('white', 'PAUSED')) / 2), VH - 12);
-    drawSlot(PANEL_EQ, I.equip ? null : 'FIST');
-    if (!I.equip) { const ic = IMG.icon_fist; ctx.globalAlpha = 0.5; ctx.drawImage(ic, PANEL_EQ[0] + Math.round((30 - ic.width) / 2), PANEL_EQ[1] + 4); ctx.globalAlpha = 1; }
+    drawSlot(PANEL_EQ, I.equip ? null : 'HAND');                 // (an empty hand: just the label)
     ctx.fillStyle = '#f0c040'; ctx.fillRect(PANEL_EQ[0], PANEL_EQ[1] + PANEL_EQ[3], PANEL_EQ[2], 1);                 // the equipped slot
     drawSlot(PANEL_PACK, I.pack ? null : 'BAG');
     if (I.equip && !hide({ kind: 'equip' })) drawItem(I.equip, PANEL_EQ);
@@ -7557,7 +7583,8 @@ window.RetroSFX = (() => {
   function phonePointer(type, gx, gy) {
     if (type === 'down') {
       const b = phoneRect();
-      if (!inRect(b, gx, gy)) { closePhone(); return; }                    // tap outside the phone: put it away
+      if (PHONE.xr && inRect(PHONE.xr, gx, gy)) { closePhone(); return; }   // HH-CLOSEL: the X outside the phone (top left)
+      if (!inRect(b, gx, gy)) return;                                      // (a tap outside it does nothing)
       const S = screenRect();
       if (!inRect(S, gx, gy)) {                                            // the bezel: home / back
         if (gy > S[1] + S[3]) phoneBack();
@@ -7818,17 +7845,18 @@ window.RetroSFX = (() => {
   }
   function tapShop(gx, gy) {
     const r = SHOP.rects.find((q) => inRect(q.r, gx, gy));
-    if (!r) { if (!inRect([2, 4, VW - 4, VH - 8], gx, gy) || (gx > VW - 18 && gy < 20)) closeShop(); return; }
+    if (!r) return;                                                             // HH-CLOSEL: only BACK closes
     if (r.kind === 'close') { closeShop(); return; }
     SHOP.bk = false;                                                            // HH-BACK
-    if (SHOP.sel === r.i && r.kind === 'buy') buyPhone(r.i); else { SHOP.sel = r.i; SFX.play('menu_move'); }
+    if (r.kind === 'do') { buyPhone(SHOP.sel); return; }                        // the BUY button
+    if (SHOP.sel !== r.i) { SHOP.sel = r.i; SFX.play('menu_move'); }
   }
   function drawShop() {
     if (SHOP.pc) { drawPcShop(); return; }
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);                                   // nearly full width so the names and blurbs fit
-    drawText('aqua', 'BYTEZONE PHONES', 8, 9);
-    SHOP.rects = [{ r: drawBackBtn(VW - 6, 6, SHOP.bk), kind: 'close' }];     // HH-BACK
+    drawText('aqua', 'BYTEZONE PHONES', TITLE_X(), 9);
+    SHOP.rects = [{ r: drawBackBtn(BACK_RX(), 6, SHOP.bk), kind: 'close' }];     // HH-BACK
     const cw = 76;
     PHONES.forEach((P, i) => {
       const x = 4 + i * (cw + 2), y = 22, sel = i === SHOP.sel && !SHOP.bk;
@@ -7851,10 +7879,10 @@ window.RetroSFX = (() => {
     });
     const P = PHONES[SHOP.sel];
     const msg = SHOP.msg || P.blurb;
-    const mf = SHOP.msg && textW('gold', msg) <= VW - 12 ? 'gold' : 'pager';   // centred in the font it's drawn in
-    drawText(mf, msg, Math.round((VW - textW(mf, msg)) / 2), 132);
-    const hint = 'CASH $' + player.money + '   ' + ctl('E BUY', 'TAP TO BUY', 'A BUY');
-    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), 142);
+    const mf = SHOP.msg ? 'gold' : 'pager', ml = fitWrap(mf, msg, VW - 12).slice(0, 2);   // HH-SHOPWRAP: wrapped, never off the sides
+    ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), 129 + k * 8));
+    drawText('green', 'CASH $' + player.money, 8, 146);
+    SHOP.rects.push({ r: drawActBtn(VW - 8, 142, ctl('E BUY', 'BUY', 'A BUY')), kind: 'do' });   // HH-CLOSEL
   }
 
 
@@ -8321,13 +8349,13 @@ window.RetroSFX = (() => {
     if (giftTap(gx, gy)) return;
     if (SCR.open) { tapScratch(gx, gy); return; }
     const q = STORE.rects.find((o) => inRect(o.r, gx, gy));
-    if (!q) { if (!inRect([2, 4, VW - 4, VH - 8], gx, gy)) closeStore(); return; }
+    if (!q) return;                                                             // HH-CLOSEL: only BACK closes
     if (q.kind === 'close') { closeStore(); return; }
     STORE.bk = false;                                                           // HH-BACK: a tap anywhere else takes the highlight off BACK
     if (q.kind === 'buy') { buyRow(STORE.rows[STORE.sel]); return; }
     if (q.kind === 'up') { storeSel(Math.max(0, STORE.top - 1)); STORE.top = Math.max(0, STORE.top - 1); return; }
     if (q.kind === 'down') { storeSel(Math.min(STORE.rows.length - 1, STORE.top + STORE_ROWS)); return; }
-    if (q.i === STORE.sel) buyRow(STORE.rows[q.i]); else { storeSel(q.i); SFX.play('menu_move'); }
+    if (q.i !== STORE.sel) { storeSel(q.i); SFX.play('menu_move'); }            // HH-CLOSEL: a row only picks; BUY buys
   }
   /** The player's look with the selected row tried on (cached by outfit). */
   function previewSprite(r) {
@@ -8353,12 +8381,24 @@ window.RetroSFX = (() => {
     return out;
   }
   const CAT_LABEL = { top: 'TOP', bottom: 'BOTTOMS', shoes: 'SHOES', hair: 'HAT' };
+  /** HH-SHOPWRAP: word-wrap to maxW, splitting a word that is wider than the line on its own; never wider than maxW. */
+  function fitWrap(font, s, maxW) {
+    const out = [];
+    for (const l of twrap(font, String(s), maxW)) {
+      if (textW(font, l) <= maxW) { out.push(l); continue; }
+      let cur = '';
+      for (const ch of l) { if (cur && textW(font, cur + ch) > maxW) { out.push(cur); cur = ch.trim(); } else cur += ch; }
+      if (cur) out.push(cur);
+    }
+    return out;
+  }
+  const fitLines = (font, list, maxW) => list.flatMap((l) => fitWrap(font, l, maxW));
   function drawStore() {
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);
-    drawText('aqua', STORE.title, 8, 9);
-    if (STORE.steal) { const tag = STORE.holdup ? 'HOLDUP' : 'CLOSED'; drawText('red', tag, VW - 12 - backW() - textW('red', tag), 9); }
-    STORE.rects = [{ r: drawBackBtn(VW - 6, 6, STORE.bk), kind: 'close' }];   // HH-BACK
+    drawText('aqua', STORE.title, TITLE_X(), 9);
+    if (STORE.steal) { const tag = STORE.holdup ? 'HOLDUP' : 'CLOSED'; drawText('red', tag, VW - 8 - textW('red', tag), 9); }
+    STORE.rects = [{ r: drawBackBtn(BACK_RX(), 6, STORE.bk), kind: 'close' }];   // HH-BACK
     const LX = 6, LY = 22, LW = 150;
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(LX, LY - 1, LW, STORE_ROWS * ROW + 2);
     for (let k = 0; k < STORE_ROWS; k++) {
@@ -8383,32 +8423,33 @@ window.RetroSFX = (() => {
       const cx = PX + PW / 2;
       if (r.kind === 'lotto') drawLottoPreview(r, cx, LY);
       else if (r.kind === 'furn') furnPreview(r, cx, LY, PW);   // HH-FURN
-      else if (r.kind === 'item') {
-        const im = IMG[ITEMS[r.id].icon], s = Math.max(1, Math.min(3, Math.floor(44 / Math.max(im.width, im.height))));
-        ctx.drawImage(im, Math.round(cx - im.width * s / 2), LY + 26 - Math.round(im.height * s / 2), im.width * s, im.height * s);
-        itemLines(ITEMS[r.id]).slice(0, 2).forEach((s_, k) => drawText('pager', s_, Math.round(cx - textW('pager', s_) / 2), LY + 54 + k * 9));
+      else if (r.kind === 'item') {                              // HH-SHOPWRAP: the description wraps; the picture shrinks to make room
+        const nN = Math.min(3, fitWrap('gold', r.name, PW - 4).length), nameY = LY + 96 - nN * 9;
+        let desc = fitLines('pager', itemLines(ITEMS[r.id]), PW - 4);
+        const top = Math.max(LY + 26, Math.min(LY + 51, nameY - 1 - desc.length * 9));
+        desc = desc.slice(0, Math.max(0, Math.floor((nameY - 1 - top) / 9)));
+        const im = IMG[ITEMS[r.id].icon], room = Math.min(44, top - LY - 5), s = Math.max(1, Math.min(3, Math.floor(room / Math.max(im.width, im.height))));
+        ctx.drawImage(im, Math.round(cx - im.width * s / 2), Math.round(LY + (top - LY - 2) / 2 - im.height * s / 2), im.width * s, im.height * s);
+        desc.forEach((s_, k) => drawText('pager', s_, Math.round(cx - textW('pager', s_) / 2), top + k * 9));
       } else {
         const spr = previewSprite(r), S = 4;
         ctx.save(); ctx.translate(Math.round(cx), LY + 32); ctx.rotate(Math.PI);
         const wf = POSE.walk0 + (Math.floor(performance.now() / 110) % WD.walkFrames);      // walking, so legs and shoes show
         ctx.drawImage(spr, wf * WS, 0, WS, WS, -WS * S / 2, -WS * S / 2, WS * S, WS * S); ctx.restore();
         const lab = r.kind === 'hair' ? 'HAIRCUT' : r.kind === 'nohat' ? 'HAIR' : CAT_LABEL[r.cat];
-        drawText('pager', lab, Math.round(cx - textW('pager', lab) / 2), LY + 66);
+        if (fitWrap('gold', r.name, PW - 4).length < 3) drawText('pager', lab, Math.round(cx - textW('pager', lab) / 2), LY + 66);   // (a 3-line name takes its place)
       }
       // the name under the picture, wrapped on spaces
-      const words = r.name.split(' '), lines = [];
-      for (const w_ of words) { const L = lines.length ? lines[lines.length - 1] + ' ' + w_ : w_; if (lines.length && textW('pager', L) <= PW - 4) lines[lines.length - 1] = L; else lines.push(w_); }
-      lines.slice(0, 2).forEach((s_, k) => drawText('gold', s_, Math.round(cx - textW('gold', s_) / 2), LY + 78 + k * 9));
+      const lines = fitWrap('gold', r.name, PW - 4).slice(0, 3), ny = r.kind === 'item' ? LY + 96 - lines.length * 9 : Math.min(LY + 78, LY + 96 - lines.length * 9);   // HH-SHOPWRAP
+      lines.forEach((s_, k) => drawText('gold', s_, Math.round(cx - textW('gold', s_) / 2), ny + k * 9));
     }
     // footer: message / cash / keys
     const fy = LY + STORE_ROWS * ROW + 12;
-    if (STORE.msg) { const mf = textW('gold', STORE.msg) <= VW - 12 ? 'gold' : 'pager'; drawText(mf, STORE.msg, Math.round((VW - textW(mf, STORE.msg)) / 2), fy); }
+    if (STORE.msg) { const mf = textW('gold', STORE.msg) <= VW - 12 ? 'gold' : 'pager', ml = fitWrap(mf, STORE.msg, VW - 12).slice(0, 2); ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), fy - (ml.length - 1) * 9 + k * 9)); }   // HH-SHOPWRAP
     const cash = STORE.closet ? '' : STORE.steal ? 'LOOT $' + ((state.inside && state.inside.loot) || 0) : 'CASH $' + player.money;
-    const keys = STORE.closet ? ctl('E WEAR  ESC LEAVE', 'TAP TO WEAR', 'A WEAR  B LEAVE') : STORE.holdup ? ctl('E TAKE  ESC LEAVE', 'TAP TO TAKE', 'A TAKE  B LEAVE') : STORE.steal ? ctl('E STEAL  ESC LEAVE', 'TAP TO STEAL', 'A STEAL  B LEAVE')
-      : ctl('E BUY  ESC LEAVE', 'TAP TO BUY', 'A BUY  B LEAVE');
+    const verb = STORE.closet ? 'WEAR' : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
     if (cash) drawText(STORE.steal ? 'red' : 'green', cash, 8, fy + 11);
-    drawText('pager', keys, VW - 8 - textW('pager', keys), fy + 11);
-    STORE.rects.push({ r: [VW - 8 - textW('pager', keys), fy + 9, 40, 12], kind: 'buy' });
+    STORE.rects.push({ r: drawActBtn(VW - 8, fy + 8, ctl('E ' + verb, verb, 'A ' + verb)), kind: 'buy' });
     drawGift();
     if (SCR.open) drawScratch();
   }
@@ -8832,6 +8873,7 @@ window.RetroSFX = (() => {
         const onTime = T <= JOB.deadline;
         if (onTime) { bankAdd(10, 'TIP'); D.earned += 10; later(0.8, () => floatText('ON TIME +$10', px - 24, py - 28, 'gold')); }
         later(1.6, () => floatText('BLOCK COMPLETE', px - 30, py - 36, 'gold'));
+        xpReward(10 + 5 * JOB.drops.length + (onTime ? 5 : 0), 2.4);   // HH-XPJOBS
         JOB = null;
       }
       savePhone();
@@ -8950,8 +8992,8 @@ window.RetroSFX = (() => {
   function drawPcShop() {
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);
-    drawText('aqua', 'BYTEZONE COMPUTERS', 8, 9);
-    SHOP.rects = [{ r: drawBackBtn(VW - 6, 6, SHOP.bk), kind: 'close' }];     // HH-BACK
+    drawText('aqua', 'BYTEZONE COMPUTERS', TITLE_X(), 9);
+    SHOP.rects = [{ r: drawBackBtn(BACK_RX(), 6, SHOP.bk), kind: 'close' }];     // HH-BACK
     const cw = 76;
     PCS.forEach((P, i) => {
       const x = 4 + i * (cw + 2), y = 22, sel = i === SHOP.sel && !SHOP.bk;
@@ -8977,10 +9019,10 @@ window.RetroSFX = (() => {
     });
     const P = PCS[SHOP.sel];
     const msg = SHOP.msg || P.blurb;
-    const mf = SHOP.msg && textW('gold', msg) <= VW - 12 ? 'gold' : 'pager';
-    drawText(mf, msg, Math.round((VW - textW(mf, msg)) / 2), 132);
-    const hint = 'CASH $' + player.money + '   ' + ctl('E BUY', 'TAP TO BUY', 'A BUY');
-    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), 142);
+    const mf = SHOP.msg ? 'gold' : 'pager', ml = fitWrap(mf, msg, VW - 12).slice(0, 2);   // HH-SHOPWRAP: wrapped, never off the sides
+    ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), 129 + k * 8));
+    drawText('green', 'CASH $' + player.money, 8, 146);
+    SHOP.rects.push({ r: drawActBtn(VW - 8, 142, ctl('E BUY', 'BUY', 'A BUY')), kind: 'do' });   // HH-CLOSEL
   }
   addActionSource((px, py) => {                                // BYTEZONE's counter: computers too
     if (SC === CITY || !SC.phone_shop || player.car) return [];
@@ -9568,8 +9610,7 @@ window.RetroSFX = (() => {
   function tapCasino(gx, gy) {
     const r = CAS.btns.find((q) => inRect(q.r, gx, gy));
     if (r) { r.fn(); SFX.play('atm_key'); return; }
-    if (gx > CAS_BOX[0] + CAS_BOX[2] - 16 && gy < CAS_BOX[1] + 14) { closeCasino(); return; }
-    if (!inRect(CAS_BOX, gx, gy)) { closeCasino(); return; }
+    if (gx < CAS_BOX[0] + 16 && gx >= CAS_BOX[0] - 2 && gy < CAS_BOX[1] + 14) { closeCasino(); return; }   // HH-CLOSEL: the X, top left
     if (CAS.game.kind === 'keno' && !CAS.rules) { const c = KENO.cells(CAS_BOX[0] + 4, CAS_BOX[1] + 18).find((q) => inRect(q, gx, gy)); if (c) { CAS.kb = false; kenoToggle(CAS.st, c[4]); } }
   }
   function drawCasino() {
@@ -9577,11 +9618,11 @@ window.RetroSFX = (() => {
     ctx.fillStyle = 'rgba(8,6,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(X, Y, W, H);
     ctx.fillStyle = CAS.high ? '#1c2458' : '#16341e'; ctx.fillRect(X + 2, Y + 14, W - 4, H - 34);
-    drawText('gold', G.title, X + 6, Y + 4);
-    const cash = 'CASH $' + player.money, room = X + W - 26 - textW('green', cash) - (X + 10 + textW('gold', G.title));
-    if (CAS.high) { const hl = textW('violet', 'HIGH LIMIT') <= room ? 'HIGH LIMIT' : 'HIGH'; if (textW('violet', hl) <= room) drawText('violet', hl, X + 10 + textW('gold', G.title), Y + 4); }
-    drawText('green', cash, X + W - 20 - textW('green', cash), Y + 4);
-    drawText('white', 'X', X + W - 11, Y + 4);
+    drawText('white', 'X', X + 5, Y + 4);                       // HH-CLOSEL: the X at the top left
+    drawText('gold', G.title, X + 17, Y + 4);
+    const cash = 'CASH $' + player.money, room = X + W - 10 - textW('green', cash) - (X + 21 + textW('gold', G.title));
+    if (CAS.high) { const hl = textW('violet', 'HIGH LIMIT') <= room ? 'HIGH LIMIT' : 'HIGH'; if (textW('violet', hl) <= room) drawText('violet', hl, X + 21 + textW('gold', G.title), Y + 4); }
+    drawText('green', cash, X + W - 6 - textW('green', cash), Y + 4);
     const ax = X + 4, ay = Y + 18, aw = W - 8, ah = H - 40;
     if (CAS.rules && G.drawRules) G.drawRules(CAS.st, ax, ay, aw, ah);
     else if (CAS.rules) {
@@ -10645,7 +10686,7 @@ window.RetroSFX = (() => {
   function tapAtm(gx, gy) {
     const k = ATM.rects.findIndex((r) => inRect(r, gx, gy));
     if (k >= 0) atmRun(k);
-    else if (!inRect(ATM.box || [0, 0, 0, 0], gx, gy)) closeAtm();
+    // HH-CLOSEL: EXIT closes it, a tap outside doesn't
   }
   function drawAtm() {
     ctx.fillStyle = 'rgba(8,6,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
@@ -14647,10 +14688,12 @@ window.RetroSFX = (() => {
   /** Touch: a tap on a landmark icon marks it (again clears it); a tap elsewhere on the map moves the crosshair there. */
   function tapMap(gx, gy) {
     const M = state.map, P = mapProj(M);
-    if (gy < MAP_TOP) { if (gx > VW - 16) closeMap(); return; }       // the X in the title bar
+    if (gy < MAP_TOP) { if (gx < 16) closeMap(); return; }            // the X in the title bar (HH-CLOSEL: top left)
     if (gy > VH - MAP_BOT) return;
-    const L = landmarkAt(M, gx, gy, 8);
-    if (L) { setMark(L); return; }
+    const touch = INPUT === 'touch';                               // HH-MAPTOUCH: touch has no crosshair; a tap never moves the map
+    const L = landmarkAt(M, gx, gy, touch ? 10 : 8);
+    if (L) { setMark(L); M.hl = L; return; }                      // (the tapped place keeps its name shown)
+    if (touch) { M.hl = null; return; }                           // an empty spot: just the start (or end) of a drag
     M.x = clamp(M.x + (gx - P.cx) * P.z, 0, CITY.w); M.y = clamp(M.y + (gy - P.cy) * P.z, 0, CITY.h);
   }
   function updateMap(dt) {
@@ -14697,7 +14740,8 @@ window.RetroSFX = (() => {
       if (!inView(X, Y, -4)) continue;
       if (L.own) drawHomeIcon(X, Y); else ctx.drawImage(IMG[L.icon], X - 3, Y - 3);
       const d = Math.max(Math.abs(X - cx), Math.abs(Y - cy));
-      if (d < hd) { hd = d; hover = L; }
+      if (INPUT === 'touch') { if (M.hl && L.id === M.hl.id) hover = L; }   // HH-MAPTOUCH: touch: the place you tapped
+      else if (d < hd) { hd = d; hover = L; }
     }
     if (state.wanted > 0) for (const c of cars) {
       if (c.driver !== 'cop') continue;
@@ -14729,7 +14773,7 @@ window.RetroSFX = (() => {
       ctx.restore();
     }
     // crosshair (hidden while it sits on your own arrow)
-    if (Math.abs(PX - cx) > 6 || Math.abs(PY - cy) > 6) {
+    if (INPUT !== 'touch' && (Math.abs(PX - cx) > 6 || Math.abs(PY - cy) > 6)) {   // (HH-MAPTOUCH: none on touch)
     ctx.fillStyle = 'rgba(24,20,40,0.85)';
     for (const [x, y, w, h] of [[cx - 6, cy - 1, 4, 3], [cx + 3, cy - 1, 4, 3], [cx - 1, cy - 6, 3, 4], [cx - 1, cy + 3, 3, 4]]) ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#f8f0d0';
@@ -14743,13 +14787,12 @@ window.RetroSFX = (() => {
     ctx.restore();
     // title bar: where the crosshair is; hint bar: the controls
     drawPanel(0, 0, VW, MAP_TOP);
-    drawText('gold', 'MAP', 5, 4);
+    drawText('gold', 'X', 5, 4); drawText('gold', 'MAP', 17, 4);   // HH-CLOSEL: the X at the top left
     const dn = districtAt(M.x, M.y);
     if (dn) drawText('white', dn, VW - 18 - textW('white', dn), 4);
-    drawText('gold', 'X', VW - 11, 4);
     drawPanel(0, VH - MAP_BOT, VW, MAP_BOT);
     const mk = hover ? (MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : MARK ? 'CLEAR' : '';
-    const hint = ctl('SPACE ZOOM', 'FIRE ZOOM  DRAG', 'X ZOOM') + (mk ? ctl('  E ', '  TAP ICON ', '  A ') + mk : '') + ctl('  M CLOSE', '  X CLOSE', '  B CLOSE');
+    const hint = ctl('SPACE ZOOM', 'FIRE ZOOM  DRAG', 'X ZOOM') + (mk ? (INPUT === 'touch' ? '  TAP ICON TO ' + (hover && MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : ctl('  E ', '', '  A ') + mk) : INPUT === 'touch' ? '  TAP ICON TO MARK' : '') + ctl('  M CLOSE', '  X CLOSE', '  B CLOSE');
     drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - MAP_BOT + 3);
   }
 
@@ -15715,7 +15758,7 @@ window.RetroSFX = (() => {
       drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, 16);
     } else {
       const gun = GUNS[player.weapon], held = ITEMS[inv().equip], ic = gun ? IMG['icon_' + player.weapon] : held ? IMG[held.icon] : IMG.icon_fist;
-      ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held ? Math.round(4 + (24 - ic.height) / 2) : 8);
+      if (!INV.open) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
       if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, 17); }
     }
     drawFuelGauge();
@@ -15751,17 +15794,8 @@ window.RetroSFX = (() => {
     drawLoveHud();
     // the building's name (indoors)
     const padUp = WIDE && INPUT === 'touch';                     // HH-PADMAP: the on-screen stick and buttons are showing (they hide for keys / a controller)
-    const px0 = padUp ? 66 : 4, pxR = padUp ? 84 : 4, pyB = padUp ? 18 : 0;   // wide touch view: clear of the stick, buttons and pills
-    if (SC !== CITY) {
-      // the building's name drops in for three seconds when you walk in, then leaves
-      const ins = state.inside;
-      if (ins.nameT > 0) {
-        const name = ins.door.name || ins.it.name, w = textW('white', name) + 10, el = 3 - ins.nameT;
-        const k = clamp(Math.min(el / 0.25, ins.nameT / 0.3), 0, 1), e = k * k * (3 - 2 * k);
-        const Y = Math.round(28 - 20 * (1 - e));
-        drawPanel(Math.round((VW - w) / 2), Y, w, 14); drawText('white', name, Math.round((VW - w) / 2) + 5, Y + 4);
-      }
-    }
+    const px0 = padUp ? 66 : 4, pxR = padUp ? (CARPAD.on ? 130 : 84) : 4, pyB = padUp ? PILL_ROOM : 0;   // (HH-PILLS: the pager sits above the raised pills)   // wide touch view: clear of the stick, buttons and pills
+    // (HH-PROMPTS: the building's name is in the prompts section now)
     // pager
     PAGER_TOP = VH;
     let pagerTop = padUp ? VH - pyB - 1 : VH;                     // (HH-PADMAP wide touch view: the notices sit low, between the stick and the face buttons)
@@ -15781,19 +15815,7 @@ window.RetroSFX = (() => {
     // HH-PADMAP: the notices stack up from the bottom right, one tab each: YOU ARE TRESPASSING (stays while it's true),
     // then the police / identified notice, YOU HAVE KILLED, the area name.
     let noteTop = padUp && PAD_TOP < VH ? Math.min(pagerTop, PAD_TOP - 1) : pagerTop;   // HH-NOTES: above the face buttons
-    if (SC !== CITY) noteTop = drawTrespass(noteTop, 0);       // HH-DOORS: YOU ARE TRESPASSING
-    // area name: slides into the bottom-right corner, above the pager when one is showing
-    // HH-NOTES: the notices (police, identified, YOU HAVE KILLED, the area name) sit at the right edge, stacked up from
-    // the bottom; with the touch pad showing they start just above the face buttons (PAD_TOP) instead of left of them.
-    // Text wider than NOTE_MAX wraps onto more lines, so nothing runs off either side of the screen.
-    for (const n of [UPD.t > 0 && { text: UPD_TEXT, t: UPD.t, len: UPD_SHOW, tab: 'update' },                 // HH-UPDNOTE
-      state.notice && { text: state.notice.text, t: state.notice.t, len: 3.4, tab: 'police' },
-      state.kill && { text: state.kill.text, t: state.kill.t, len: 4, tab: 'kill' },
-      state.area && SC === CITY && { text: state.area.name, t: state.area.t, len: 3.2, tab: null }]) {
-      if (!n) continue;
-      const k = clamp(Math.min((n.len - n.t) / 0.25, n.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
-      noteTop = drawNote(n.text, n.tab, e, noteTop);
-    }
+    noteTop = pqDraw(noteTop);                                    // HH-PROMPTS: every prompt, stacked and queued at the right edge
     // banner
     if (state.banner && state.bannerT > 0) {
       const b = IMG['banner_' + state.banner.name];
@@ -15815,7 +15837,7 @@ window.RetroSFX = (() => {
     if (SHOP.open) narrow(drawShop, DIM);                           // BYTEZONE phones (game paused)
     if (STORE.open) narrow(drawStore, DIM);                         // a shop's menu (game paused)
     if (CAS.open) narrow(drawCasino, DIM);                          // a casino game (game paused)
-    if (PHONE.open && phone()) drawPhone();
+    if (PHONE.open && phone()) { drawPhone(); const b = phoneRect(); PHONE.xr = drawXBtn(Math.max(2, b[0] - 22), b[1] + 2); }   // HH-CLOSEL: the X just left of the phone's top
     drawLovePop();                         // the phone (game paused)
     if (TVSHOP.open) narrow(drawTvShop, DIM);                      // BYTEZONE TVs + consoles (game paused)
     if (TVX.open) drawConsole();                                    // the console view at home (game paused)
@@ -16021,17 +16043,17 @@ window.RetroSFX = (() => {
   }
   function tapTvShop(gx, gy) {
     const q = TVSHOP.rects.find((o) => inRect(o.r, gx, gy));
-    if (!q) { if (!inRect([2, 4, VW - 4, VH - 8], gx, gy)) closeTvShop(); return; }
+    if (!q) return;                                                             // HH-CLOSEL
     if (q.kind === 'close') { closeTvShop(); return; }
     TVSHOP.bk = false;                                                          // HH-BACK
     if (q.kind === 'buy') { buyProd(SHOP_ROWS[TVSHOP.sel]); return; }
-    if (q.i === TVSHOP.sel) buyProd(SHOP_ROWS[q.i]); else { TVSHOP.sel = q.i; TVSHOP.msg = null; SFX.play('menu_move'); }
+    if (q.i !== TVSHOP.sel) { TVSHOP.sel = q.i; TVSHOP.msg = null; SFX.play('menu_move'); }   // HH-CLOSEL: BUY buys
   }
   function drawTvShop() {
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);
-    drawText('aqua', 'BYTEZONE TVS + GAMES', 8, 9);
-    TVSHOP.rects = [{ r: drawBackBtn(VW - 6, 6, TVSHOP.bk), kind: 'close' }]; // HH-BACK
+    drawText('aqua', 'BYTEZONE TVS + GAMES', TITLE_X(), 9);
+    TVSHOP.rects = [{ r: drawBackBtn(BACK_RX(), 6, TVSHOP.bk), kind: 'close' }]; // HH-BACK
     const LX = 6, LY = 22, LW = 120, RH = 14;
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(LX, LY - 1, LW, SHOP_ROWS.length * RH + 2);
     SHOP_ROWS.forEach((r, i) => {
@@ -16065,12 +16087,11 @@ window.RetroSFX = (() => {
     }
     const nm = r.it.name;
     drawText('gold', nm, cx - (textW('gold', nm) >> 1), LY + 51);
-    const fy = LY + PH + 6, msg = TVSHOP.msg || r.it.blurb, ls = wrap(msg, VW - 16).slice(0, 2);
+    const fy = LY + PH + 6, msg = TVSHOP.msg || r.it.blurb, ls = fitWrap(TVSHOP.msg ? 'gold' : 'pager', msg, VW - 16).slice(0, 2);   // HH-SHOPWRAP
     ls.forEach((l, i) => drawText(TVSHOP.msg ? 'gold' : 'pager', l, Math.round((VW - textW(TVSHOP.msg ? 'gold' : 'pager', l)) / 2), fy + i * 9));
-    const keys_ = ownsProd(r) && !usingProd(r) ? ctl('E SET UP  ESC LEAVE', 'TAP TO SET UP', 'A SET UP  B LEAVE') : ctl('E BUY  ESC LEAVE', 'TAP TO BUY', 'A BUY  B LEAVE');
+    const keys_ = ownsProd(r) && !usingProd(r) ? ctl('E SET UP', 'SET UP', 'A SET UP') : ctl('E BUY', 'BUY', 'A BUY');
     drawText('green', 'CASH $' + player.money, 8, VH - 18);
-    drawText('pager', keys_, VW - 8 - textW('pager', keys_), VH - 18);
-    TVSHOP.rects.push({ r: [VW - 8 - textW('pager', keys_), VH - 20, textW('pager', keys_), 12], kind: 'buy' });
+    TVSHOP.rects.push({ r: drawActBtn(VW - 8, VH - 21, keys_), kind: 'buy' });   // HH-CLOSEL
   }
   /** A console drawn as a little box (s = pixel scale): BLIP BOX chunky and grey, ORBIT ONE flat and black. */
   function drawConsoleBox(C, x, y, s) {
@@ -16174,7 +16195,7 @@ window.RetroSFX = (() => {
     if (TVX.scr === 'boot') { if (TVX.t > 0.8) { TVX.scr = 'home'; TVX.t = 0; } return; }
     if (TVX.scr === 'launch') return;
     const q = TVX.rects.find((o) => inRect(o.r, gx, gy));
-    if (!inRect([L.x - 6, L.y - 6, L.w + 12, L.h + 16], gx, gy)) { if (TVX.scr === 'store') { TVX.scr = 'home'; TVX.row = 0; TVX.msg = null; } else closeConsole(); return; }
+    if (!inRect([L.x - 6, L.y - 6, L.w + 12, L.h + 16], gx, gy)) return;   // HH-CLOSEL: POWER OFF / BACK close it, not a tap outside
     if (!q) return;
     if (q.kind === 'off') { closeConsole(); return; }
     if (q.kind === 'back') { TVX.scr = 'home'; TVX.row = 0; TVX.msg = null; SFX.play('phone_tap'); return; }
@@ -16255,7 +16276,7 @@ window.RetroSFX = (() => {
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(L.x, L.y, Math.round(L.w * 0.35), 1);        // a little glare
     // what the keys do, under the TV (not while playing: the game shows its own)
     if (TVX.scr === 'home' || TVX.scr === 'store') {
-      const h = TVX.scr === 'home' ? ctl('E SELECT  ESC POWER OFF', 'TAP TO PICK, OUTSIDE TO TURN OFF', 'A SELECT  B POWER OFF') : ctl('E BUY  ESC BACK', 'TAP TO BUY, OUTSIDE TO GO BACK', 'A BUY  B BACK');
+      const h = TVX.scr === 'home' ? ctl('E SELECT  ESC POWER OFF', 'TAP TO PICK', 'A SELECT  B POWER OFF') : ctl('E BUY  ESC BACK', 'TAP A GAME, THEN BUY', 'A BUY  B BACK');
       const hy = Math.min(VH - 10, L.y + L.h + 9);
       if (L.y + L.h + 9 <= VH - 10) { ctx.fillStyle = 'rgba(6,4,14,0.7)'; ctx.fillRect(Math.round(VW / 2 - textW('pager', h) / 2) - 3, hy - 1, textW('pager', h) + 6, 10); }
       drawText('pager', h, Math.round(VW / 2 - textW('pager', h) / 2), hy);
@@ -17882,19 +17903,19 @@ window.RetroSFX = (() => {
     if (DL.backR && inRect(DL.backR, gx, gy)) { dlBack(); return; }           // HH-BACK
     const h = DL.hits.find((q) => inRect(q.r, gx, gy));
     if (h) { DL.bk = false; DL.sel = h.i; const R = dlRows()[h.i]; if (R && R[h.what]) R[h.what](); return; }
-    if (!inRect(DL.box || [0, 0, 0, 0], gx, gy)) { if (DL.open === 'sell') { const r = dlRows(); r[r.length - 1].run(); } else dlClose(); }
+    // HH-CLOSEL: BACK (or a row) closes it, a tap outside doesn't
   }
   function drawDl() {
     ctx.fillStyle = 'rgba(8,6,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
     const rows = dlRows(), rh = 11, w = 228, h = 34 + rows.length * rh + 20, x = Math.round((VW - w) / 2), y = Math.max(2, Math.round((VH - h) / 2));
     DL.box = [x, y, w, h]; DL.hits = [];
     drawPanel(x, y, w, h);
-    DL.backR = drawBackBtn(x + w - 4, y + 2, DL.bk);                          // HH-BACK
-    const cash = '$' + player.money, cx_ = x + w - 10 - backW() - textW('green', cash);
+    DL.backR = drawBackBtn(x + 4 + backW(), y + 2, DL.bk);                    // HH-BACK (HH-CLOSEL: top left)
+    const cash = '$' + player.money, cx_ = x + w - 6 - textW('green', cash);
     drawText('green', cash, cx_, y + 5);
     let title = DL.open === 'buy' ? DL.dealer.name : DL.buyer.n.name;
-    while (title.length > 3 && x + 6 + textW('gold', title) > cx_ - 6) title = title.slice(0, -1);
-    drawText('gold', title, x + 6, y + 5);
+    while (title.length > 3 && x + 12 + backW() + textW('gold', title) > cx_ - 6) title = title.slice(0, -1);
+    drawText('gold', title, x + 12 + backW(), y + 5);
     let info, f = 'white';
     if (DL.open === 'buy') info = 'CASH ONLY. USE - AND + TO PICK.';
     else if (DL.open === 'sell') { info = DL.eyes > 0 ? 'PEOPLE WATCHING: ' + DL.eyes : 'NOBODY IS WATCHING.'; f = DL.eyes > 0 ? 'red' : 'green'; }
@@ -19827,7 +19848,7 @@ window.RetroSFX = (() => {
   const TASK_LIST = [
     // the basics: at home
     ['status', 'OPEN YOUR STATUS SCREEN', 'YOU DID IT! YOUR MOOD, LEVEL, THE DATE AND THESE TASKS LIVE HERE.'],
-    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP BAG (OR THE BOX AT THE TOP LEFT)', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
+    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP THE BOX AT THE TOP LEFT', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
     ['fridge', 'OPEN THE FRIDGE AT HOME', 'WALK UP TO THE FRIDGE IN YOUR KITCHEN AND USE OPEN FRIDGE. FOOD KEEPS THERE.'],
     ['drawer', 'USE YOUR BEDROOM DRAWER', 'PUT SOMETHING IN THE DRAWER IN YOUR BEDROOM. ITEMS THERE ARE SAVED AND SAFE.', false, () => drawerItems().length > 0],
     ['eat', 'EAT OR DRINK SOMETHING', 'OPEN YOUR BAG, PICK SOME FOOD AND CHOOSE EAT. IT FILLS HUNGER.'],
@@ -19879,10 +19900,10 @@ window.RetroSFX = (() => {
     ['phone', 'OPEN YOUR PHONE', () => ctl('PRESS C TO TAKE OUT THE PHONE YOU START WITH.', 'TAP PHONE TO TAKE OUT THE PHONE YOU START WITH.', 'PRESS LEFT ON THE D-PAD TO TAKE OUT THE PHONE YOU START WITH.')],
     ['app', 'INSTALL AN APP', 'OPEN THE APP STORE ON YOUR PHONE AND GET AN APP.', false, () => PH.apps.some((id) => APPS[id] && !APPS[id].builtin)],
     ['bankapp', 'CHECK THE BANK APP', 'GET BANK FROM THE APP STORE AND OPEN IT TO SEE YOUR BALANCE.'],
-    ['shots', 'FIRE A GUN IN PUBLIC', () => ctl('PRESS Q', 'TAP GUN', 'PRESS Y') + ' FOR YOUR PISTOL, THEN ' + ctl('SPACE', 'FIRE', 'X') + '. PEOPLE PANIC.', true],
+    ['shots', 'FIRE A GUN IN PUBLIC', () => ctl('PRESS Q', 'TAP ITEM', 'PRESS Y') + ' FOR YOUR PISTOL, THEN ' + ctl('SPACE', 'FIRE', 'X') + '. PEOPLE PANIC.', true],
     ['gunstore', 'VISIT THE GUN STORE', 'HARBOR ARMS IS ON MAIN STREET, WEST OF THE DONUT HUT. WALK IN.', false, () => !!(state.inside && state.inside.it.id === 'guns')],
     ['buygun', 'BUY A GUN AT HARBOR ARMS', 'BROWSE THE GUN COUNTER AT HARBOR ARMS AND BUY ANY GUN. ADD AMMO TOO.'],
-    ['arsenal', 'CARRY 3 KINDS OF GUNS', () => 'BUY MORE GUNS AT HARBOR ARMS. ' + ctl('PRESS Q', 'TAP GUN', 'PRESS Y') + ' SWAPS BETWEEN THEM.', false, () => gunKinds() >= 3, () => [Math.min(3, gunKinds()), 3]],
+    ['arsenal', 'CARRY 3 KINDS OF GUNS', () => 'BUY MORE GUNS AT HARBOR ARMS. ' + ctl('PRESS Q', 'TAP ITEM', 'PRESS Y') + ' SWAPS BETWEEN THEM.', false, () => gunKinds() >= 3, () => [Math.min(3, gunKinds()), 3]],
     ['shotgun', 'FIRE A SHOTGUN', 'BUY A SHOTGUN AND SHELLS AT HARBOR ARMS. EVERY SHOT SPRAYS PELLETS.', true],
     ['silent', 'FIRE A SILENCED PISTOL', 'ITS QUIET SHOTS CARRY LESS FAR, SO FEWER PEOPLE NOTICE. STILL A CRIME.', true],
     ['furnstore', 'VISIT A FURNITURE STORE', 'OAK + PINE IS BY THE GYM ON MAIN STREET. NEST HOME IS IN THE UPTOWN MALL.', false, () => !!(window.HH_FURN && HH_FURN.inStore())],
@@ -20210,7 +20231,7 @@ window.RetroSFX = (() => {
   const taskHint = (q) => (typeof q.h === 'function' ? q.h() : q.h);
 
   // ---- the status screen's tabs: STATS (the old screen), TASKS, GUIDE (read the tutorial again)
-  const STATUS_TABS = ['stats', 'tasks', 'jobs', 'guide', 'business'], STATUS_TAB_NAME = { stats: 'STATS', tasks: 'TASKS', jobs: 'JOBS', guide: 'GUIDE', business: 'BUSINESS' };   // HH-JOBS: + JOBS
+  const STATUS_TABS = ['stats', 'tasks', 'jobs', 'business'],   /* HH-GUIDEPAUSE: GUIDE moved to the pause menu */ STATUS_TAB_NAME = { stats: 'STATS', tasks: 'TASKS', jobs: 'JOBS', guide: 'GUIDE', business: 'BUSINESS' };   // HH-JOBS: + JOBS
   const TL = { rh: 11, vis: 7 };                                       // the task list: row height, rows on view
   STATUS.tab = 'stats'; STATUS.sel = 0; STATUS.top = 0; STATUS.rects = [];
   function statusTab(d) {
@@ -20285,13 +20306,12 @@ window.RetroSFX = (() => {
       if (q.kind === 'skip') { taskToggle(q.i); return; }
       if (q.kind === 'row') { if (STATUS.sel !== q.i) { STATUS.sel = q.i; SFX.play('menu_move'); } return; }
     }
-    if (!inRect(statusBox(), gx, gy)) { closeStatus(); return; }   // outside the panel
-    if (STATUS.tab === 'stats') closeStatus();                                  // the stats page: any tap closes, as before
+    // HH-CLOSEL: only the X closes it (no tap outside, no tap on the stats page)
   }
   /** The tab row in the status screen's title bar. Returns nothing; fills STATUS.rects. */
   function drawStatusTabs(X, Y, W) {
-    STATUS.rects = [{ kind: 'close', r: [X + W - 16, Y, 16, 15] }];
-    let x = X + 5;
+    STATUS.rects = [{ kind: 'close', r: [X, Y, 16, 15] }];
+    let x = X + 17;
     // HH-JOBS: five tabs now; only if they don't all fit before the X do the tabs' padding and gaps shrink
     const tabsW = (p, g) => STATUS_TABS.reduce((a, id) => a + textW('white', STATUS_TAB_NAME[id]) + p, 0) + g * (STATUS_TABS.length - 1);
     const tabPad = tabsW(8, 3) <= W - 22 ? 8 : tabsW(6, 2) <= W - 22 ? 6 : 4, tabGap = tabPad === 8 ? 3 : tabPad === 6 ? 2 : 1;
@@ -20400,10 +20420,10 @@ window.RetroSFX = (() => {
     { t: 'HEALTH', hi: () => [STATUS.bar[0] + 1, 2, 26, 13], b: () => ['FIGHTS, CARS AND BULLETS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
-    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP BAG, OR THE BOX AT THE TOP LEFT, TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
-      'THE BOX AT THE TOP LEFT IS WHAT YOU HOLD. DRAG ITEMS BETWEEN SLOTS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
-      'UP TO 10 OF THE SAME THING SHARE ONE SLOT. A BACKPACK UNDER IT ADDS ROOM. A DRAWER AT HOME HOLDS 10 MORE.',
-      ctl('Q SWITCHES FISTS AND GUNS.', 'GUN SWITCHES FISTS AND GUNS.', 'Y SWITCHES FISTS AND GUNS.')] },
+    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX AT THE TOP LEFT TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
+      ctl('THE BOX AT THE TOP LEFT', 'THAT BOX', 'THE BOX AT THE TOP LEFT') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
+      'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM, AND A DRAWER AT HOME HOLDS 10 MORE.',
+      ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
     { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return [237 - w - 2, 2, w + 4, 12]; }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
       'GETTING BUSTED OR WASTED COSTS CASH, SO PUT IT IN THE BANK AT AN ATM. PHONE APPS PAY FROM THE BANK.',
       'EARN MONEY WITH DROPRUN DELIVERIES OR STOCKS, OR TRY YOUR LUCK AT THE CASINO.'] },
@@ -20412,15 +20432,15 @@ window.RetroSFX = (() => {
       'GET APPS FROM ITS APP STORE: BANK, JOBS, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.'] },
     { t: 'MAP AND STATUS', b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
       'AN ARROW THEN LEADS YOU TO THE MARK.',
-      ctl('V OPENS STATUS (OR CLICK YOUR NEEDS):', 'TAP YOUR NEEDS AT THE TOP FOR STATUS:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE, TASKS, AND THIS GUIDE AGAIN.'] },
+      ctl('V OPENS STATUS (OR CLICK YOUR NEEDS):', 'TAP YOUR NEEDS AT THE TOP FOR STATUS:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
-      'THE GYM BUILDS STRENGTH AND EARNS XP FOR YOUR NEXT LEVEL.'] },
+      'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
     { t: 'TROUBLE', hi: () => [VW - 3 - 48 - 1, 13, 50, 10], b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
       ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'FIRE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. LOCK AIMS.', 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
       'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME RAISES YOUR CRIMINAL REP (ON STATUS).',
       'CAR OR FACE ICON: THE COPS KNOW IT.'] },
-    { t: 'SAVING', b: () => ['THE GAME SAVES BY ITSELF EVERY 5 MINUTES, WHEN YOU WALK IN YOUR HOME AND WHEN YOU CLOSE IT. SAVING... SHOWS AT THE BOTTOM.',
+    { t: 'SAVING', b: () => ['IT SAVES BY ITSELF EVERY 5 MINUTES, AFTER A TASK OR JOB, IN YOUR HOMES AND WHEN YOU CLOSE IT.',
       ctl('ESC OR P PAUSES.', 'PAUSE (ABOVE THE STICK) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
       'MANAGE SAVE BACKS UP YOUR GAME TO A FILE YOU CAN LOAD LATER, OR STARTS OVER.'] },
     { t: 'YOUR TASKS', b: () => ['NOT SURE WHAT TO DO? OPEN STATUS AND PICK TASKS.',
@@ -22460,8 +22480,8 @@ window.RetroSFX = (() => {
     const im = furnArt(r.id, u);
     if (im) ctx.drawImage(im, Math.round(cx - im.width / 2), LY + 26 - Math.round(im.height / 2));
     const L1 = F.w + 'X' + F.h + ' ' + (F.w * F.h > 1 ? 'SQUARES' : 'SQUARE'), L2 = furnCount(r.id) ? 'YOU OWN ' + furnCount(r.id) : FURN_TYPE[F.type];
-    drawText('pager', L1, Math.round(cx - textW('pager', L1) / 2), LY + 54);
-    drawText(furnCount(r.id) ? 'green' : 'pager', L2, Math.round(cx - textW('pager', L2) / 2), LY + 63);
+    const ls = [...fitWrap('pager', L1, PW - 4).map((t) => ['pager', t]), ...fitWrap('pager', L2, PW - 4).map((t) => [furnCount(r.id) ? 'green' : 'pager', t])].slice(0, 3);   // HH-SHOPWRAP
+    ls.forEach(([f, t], k) => drawText(f, t, Math.round(cx - textW(f, t) / 2), LY + 54 + k * 9));
   }
   // Noor sells from the NEST HOME counter (the mall itself has no single store)
   rootOpts = ((f) => function (t) {
@@ -23437,7 +23457,7 @@ window.RetroSFX = (() => {
   }
   function decoPickTap(R, gx, gy) {
     const p = DECO.pick, b = p.rects.find((q) => inRect(q, gx, gy));
-    if (!b) { if (!p.box || !inRect(p.box, gx, gy)) DECO.pick = null; return; }
+    if (!b) return;                                                 // HH-CLOSEL: only its X closes it
     if (b.tab) { p.tab = b.tab; p.top = 0; p.sel = 0; SFX.play('menu_move'); return; }
     if (b.close) { DECO.pick = null; return; }
     if (b.page) { p.top = Math.max(0, p.top + b.page); SFX.play('menu_move'); return; }
@@ -23719,7 +23739,7 @@ window.RetroSFX = (() => {
     const x = Math.round((VW - W) / 2), y = sy > VH / 2 ? 18 : VH - H - (WIDE ? 30 : 22);
     p.box = [x, y, W, H]; p.rects = [];
     decoPanel(x, y, W, H);
-    let tx = x + 4;
+    let tx = x + 18;                                                // HH-CLOSEL: after the X at the top left
     for (const t of DECO_TABS) {                                  // tabs
       const on = t === p.tab, tw = textW(on ? 'gold' : 'white', t) + 8;
       ctx.fillStyle = on ? 'rgba(248,208,56,0.35)' : 'rgba(255,255,255,0.08)'; ctx.fillRect(tx, y + 3, tw, 12);
@@ -23727,7 +23747,7 @@ window.RetroSFX = (() => {
       p.rects.push(Object.assign([tx, y + 3, tw, 12], { tab: t }));
       tx += tw + 5;
     }
-    const cx = x + W - 14;
+    const cx = x + 2;
     drawText('white', 'X', cx + 3, y + 5);
     p.rects.push(Object.assign([cx - 2, y + 1, 16, 16], { close: true }));
     const fits = (e) => (sq.slot ? decoTop(e.I) && decoSlotOk(e.I, sq.slot) : !(e.I.place === 'counter' || e.I.place === 'table'));
@@ -24572,7 +24592,8 @@ window.RetroSFX = (() => {
       return SV.conf && SV.conf.kind === 'reset' ? [['NO, KEEP MY GAME', back], ['YES, RESET IT', () => svReset()]]
         : [['NO, KEEP MY GAME', back], ['YES, LOAD IT', () => { const p = SV.conf.payload; svRestart(p.keys, 'load'); }]];
     }
-    return [['RESUME', () => svResume()], ['QUICK SAVE', () => quickSave()], ['MANAGE SAVE', () => { SV.menu = 'manage'; SV.sel = 0; }]];
+    return [['RESUME', () => svResume()], ['QUICK SAVE', () => quickSave()], ['MANAGE SAVE', () => { SV.menu = 'manage'; SV.sel = 0; }],
+      ['GUIDE', () => { state.paused = false; SV.menu = null; SV.guide = true; openTut(0); }]];   // HH-GUIDEPAUSE: back to this menu when it closes
   }
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
   function svResume() { state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
@@ -24628,8 +24649,8 @@ window.RetroSFX = (() => {
       const f = m.f === 'red' ? 'red' : m.f === 'green' ? 'green' : m.f === 'gold' ? 'gold' : 'white';
       svWrapText(m.t, W - 10, f).forEach((s, i) => drawText(f, s, X + (W - textW(f, s)) / 2, my + i * 10));
     } else {
-      const hint = ctl('ARROWS + ENTER. ESC: BACK', 'TAP A ROW', 'D-PAD + A. B: BACK');
-      drawText('pager', hint, X + (W - textW('pager', hint)) / 2, Y + H - 11);
+      const hint = ctl('ARROWS + ENTER. ESC: BACK', '', 'D-PAD + A. B: BACK');   // (touch: no hint, the rows are buttons)
+      if (hint) drawText('pager', hint, X + (W - textW('pager', hint)) / 2, Y + H - 11);
     }
   }
   const svFit = (s, w) => { while (s.length > 3 && textW('pager', s) > w) s = s.slice(0, -1); return s; };
@@ -24647,7 +24668,7 @@ window.RetroSFX = (() => {
       const [x, y, w, h] = B.rect(i);
       if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); B.rows[i][1](); return; }
     }
-    if (SV.menu === 'main' && (gx < B.X || gx > B.X + B.W || gy < B.Y || gy > B.Y + B.H)) svResume();
+    // HH-CLOSEL: RESUME closes the pause menu, a tap outside it doesn't
   }
 
   // ---- on screen: SAVING... / SAVED, the world-update notice on the title screen, and the restart screen
@@ -24944,6 +24965,25 @@ window.RetroSFX = (() => {
   const BK_H = 13;
   function backW() { return textW('white', 'BACK') + 15; }
   /** The button with its right edge at rx and its top at y (game px). hot = the highlight is on it. Returns its tap rect. */
+  // HH-CLOSEL: close / back buttons sit at the LEFT corner of every menu (an iPhone's clock can cover the right one
+  // even in full screen), shops buy with a BUY button (a tap on a row only picks it), and only these buttons close a
+  // menu: a tap outside it or on an empty part does nothing.
+  const BACK_RX = () => 6 + backW();                                   // drawBackBtn(BACK_RX(), 6, hot): top left
+  const TITLE_X = () => 14 + backW();                                  // a shop title, right of the BACK button
+  /** A green BUY-style button, right edge at rx; returns its tap rect. */
+  function drawActBtn(rx, y, label) {
+    const w = textW('green', label) + 12, x = Math.round(rx - w);
+    ctx.fillStyle = '#08080c'; ctx.fillRect(x - 1, y - 1, w + 2, BK_H + 2);
+    ctx.fillStyle = '#16381e'; ctx.fillRect(x, y, w, BK_H);
+    ctx.fillStyle = '#48c060'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + BK_H - 1, w, 1); ctx.fillRect(x, y, 1, BK_H); ctx.fillRect(x + w - 1, y, 1, BK_H);
+    drawText('green', label, x + 6, y + 3);
+    return [x - 4, y - 3, w + 8, BK_H + 5];
+  }
+  /** A small X button with its own panel (the phone's, outside the phone); returns its tap rect. */
+  function drawXBtn(x, y) {
+    drawPanel(x, y, 16, 15); drawText('white', 'X', x + 5, y + 4);
+    return [x - 3, y - 3, 22, 21];
+  }
   function drawBackBtn(rx, y, hot) {
     const w = backW(), x = Math.round(rx - w);
     ctx.fillStyle = hot ? '#f8d038' : '#08080c'; ctx.fillRect(x - 1, y - 1, w + 2, BK_H + 2);
@@ -24993,6 +25033,9 @@ window.RetroSFX = (() => {
   }
   /** HH-PADSKIN: where the touch face buttons start (game px from the top), so the action rows stop above them. VH = no buttons. */
   function padRoom() {
+    const sy = WIDE ? document.querySelector('.pad-l .sys') : null;           // HH-PILLS: game px from the bottom to the pills' top
+    { const r = sy && sy.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      PILL_ROOM = r && r.height && c.height ? Math.max(18, Math.ceil((c.bottom - r.top) * VH / c.height) + 1) : 18; }
     const b = WIDE ? document.querySelector('.pad .btns') : null;
     if (!b) { PAD_TOP = VH; return; }
     const r = b.getBoundingClientRect(), c = canvas.getBoundingClientRect();
@@ -25835,7 +25878,8 @@ window.RetroSFX = (() => {
     const cash = Math.max(0, j.pay | 0);
     if (cash > 0) njCash(cash);
     changeRel(n, j.rel || 3 + ((Math.random() * 5) | 0), t.who);
-    if (cash > 0) { gainXp(10 + Math.min(30, (cash / 4) | 0)); karma('jobgood'); NJ.total++; }
+    xpReward(cash > 0 ? 10 + Math.min(30, (cash / 4) | 0) : 10);   // HH-XPJOBS: a favour (no pay) earns XP too
+    if (cash > 0) { karma('jobgood'); NJ.total++; }
     njSave();
     if (!cash) { say2(t, j.note || 'NO PAY.'); return njBack(t); }
     // a little extra now and then: their number, a tip, a little something from their shop
@@ -26923,7 +26967,7 @@ window.RetroSFX = (() => {
   function kpPay(t, j, op, line) {
     const cash = Math.max(0, j.pay | 0);
     if (cash) njCash(cash);
-    opRepAdd(2 + Math.min(6, (cash / 300) | 0), 'kpjob'); gainXp(20 + Math.min(60, (cash / 25) | 0));
+    opRepAdd(2 + Math.min(6, (cash / 300) | 0), 'kpjob'); xpReward(20 + Math.min(60, (cash / 25) | 0));
     NJ.total++; njSave();
     say2(t, (j.note ? j.note + ' ' : '') + (line || njR(KP_THANKS)) + ' ($' + cash + ')');
   }
@@ -27475,6 +27519,20 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.3', date: 'DEC 12 2026', items: [
+      'ALL ON-SCREEN PROMPTS (SAVED, TASK DONE, THE PLACE YOU WALKED INTO, POLICE NOTICES AND MORE) NOW STACK AT THE RIGHT EDGE, UP TO 4 AT A TIME, AND THE REST WAIT THEIR TURN.',
+      'THE GAME NOW ALSO SAVES WHEN YOU FINISH A TASK OR A JOB (AND STILL WHEN YOU WALK IN ONE OF YOUR HOMES).',
+      'MAP ON TOUCH: NO CROSSHAIR, AND TAPPING THE MAP NO LONGER MAKES IT JUMP. DRAG TO MOVE IT, TAP AN ICON TO MARK IT.',
+      'WHEN YOU GET ARRESTED, YOU\'RE NOW LET OUT RIGHT IN FRONT OF THE POLICE STATION.',
+      'TASKS NOW EARN XP: 10 FOR SMALL ONES UP TO 100 FOR THE BIGGEST. EVERY JOB EARNS XP TOO (DROPRUN BLOCKS AND UNPAID FAVOURS INCLUDED), MORE FOR BIGGER JOBS.',
+      'THE GUIDE MOVED FROM THE STATUS SCREEN TO THE PAUSE MENU.',
+      'TOUCH CONTROLS IN A CAR: LEFT AND RIGHT BUTTONS STEER, AND GAS AND BRAKE BUTTONS SIT RIGHT OF FIRE. ON FOOT THE STICK COMES BACK, AND THE HORN BUTTON ONLY SHOWS IN A CAR.',
+      'THE GAME NOW PAUSES AND SAVES WHEN YOU LEAVE IT (GO TO THE HOME SCREEN, SWITCH APPS OR CLICK AWAY).',
+      'MENUS: THE CLOSE (X) AND BACK BUTTONS ARE NOW AT THE TOP LEFT, AND ONLY THEY CLOSE A MENU. TAPPING OUTSIDE NO LONGER DOES. THE PHONE HAS ITS OWN X.',
+      'SHOPS: TAP AN ITEM TO PICK IT, THEN TAP THE NEW BUY BUTTON TO BUY IT. ITEM DESCRIPTIONS NOW WRAP ONTO NEW LINES AND NEVER RUN OFF THE SCREEN.',
+      'THE GUN BUTTON IS NOW THE ITEM BUTTON, AND THE BAG\'S HAND SLOT SAYS HAND.',
+      'TOUCH CONTROLS: THE BOTTOM BUTTONS ARE NOW JUST PAUSE AND MAP, CENTRED AND RAISED CLEAR OF THE PHONE\'S HOME BAR. (OPEN THE PHONE AND YOUR BAG FROM THEIR ICONS AT THE TOP LEFT.)',
+    ] },
     { v: '1.2', date: 'DEC 12 2026', items: [
       'NEW: WHEN AN UPDATE DOWNLOADS WHILE YOU PLAY, A NOTICE SAYS SO. SAVE AND RESTART THE APP TO GET IT.',
       'THE APP ALSO CHECKS FOR UPDATES WHILE IT STAYS OPEN, NOT ONLY WHEN IT STARTS.',
@@ -27547,6 +27605,231 @@ window.RetroSFX = (() => {
   })(update);
   window.HH_UPDNOTE = { UPD, show: () => { window.HH_UPDATE_READY = true; } };
   // ==== end HH-UPDNOTE ====
+  // ==== HH-AUTOSAVE2: the game also saves (SAVING... / SAVED, like the 5-minute autosave) right after you
+  //  - finish a task (taskDone, not the quiet ones ticked off in bulk),
+  //  - finish a job: a DROPRUN block delivered, or a person's / kingpin's job turned in (njRemove of a done job or one
+  //    with a choice ending; dropped and failed jobs don't count),
+  //  - walk into one of your homes (that one was already HH-AUTOSAVE5's SV.homeIn).
+  // When saving isn't allowed just then (svWhyNot: wanted, trespassing, a door transition...) the save waits until it
+  // is (up to AS2_WAIT seconds of play). Several reasons at once make one save. ====
+  const AS2 = { want: null, wait: 0, n: 0, last: null };
+  const AS2_WAIT = 600;
+  function as2Want(why) { if (state.mode === 'title' || !SV.boot) return; AS2.want = AS2.want || why; AS2.wait = 0; }
+  taskDone = ((f) => function (id, quiet) {
+    const had = TK.done[id];
+    const r = f.apply(this, arguments);
+    if (!had && TK.done[id] && !quiet && id !== 'qsave') as2Want('task');   // (QUICK SAVE's own task: it just saved)
+    return r;
+  })(taskDone);
+  njRemove = ((f) => function (j) {
+    let done = false;
+    try { done = !!(j && (j.end || njIsDone(j))); } catch (e) { done = false; }
+    const r = f.apply(this, arguments);
+    if (done) as2Want('job');
+    return r;
+  })(njRemove);
+  let as2Job = null;                                                // DROPRUN: the block being delivered
+  update = ((u) => function (dt) {
+    u(dt);
+    if (JOB && JOB.stage === 'deliver') as2Job = JOB;
+    else if (!JOB && as2Job) { if (as2Job.drops && as2Job.i >= as2Job.drops.length) as2Want('job'); as2Job = null; }
+    if (!AS2.want || state.mode !== 'play' || state.paused || SV.halt) return;
+    if ((AS2.wait += dt) > AS2_WAIT) { AS2.want = null; return; }    // never got a chance: the 5-minute save covers it
+    if (state.trans || svWhyNot()) return;
+    if (svWrite('auto')) { SV.autoT = 0; AS2.n++; AS2.last = AS2.want; }
+    AS2.want = null;
+  })(update);
+  window.HH_AUTOSAVE2 = { AS2, want: as2Want };
+  // ==== end HH-AUTOSAVE2 ====
+  // ===================================================================
+  // ---- HH-PROMPTS: one prompts section for every in-game prompt. The police / identified notice, YOU HAVE KILLED,
+  // the area name, the building you walked into, SAVING... / SAVED, TASK DONE!, A PACKAGE WAS DELIVERED, the update
+  // notice and YOU ARE TRESPASSING all join one queue at the right edge (above the face buttons on touch). Up to
+  // PQ_MAX show at once, oldest at the bottom; the rest wait their turn and slide in as the oldest ones clear.
+  // A prompt's clock only runs while it is on screen, so a queued one still gets its full time.
+  // ===================================================================
+  const PQ = [], PQ_MAX = 4, PQ_IN = 0.25, PQ_OUT = 0.35;
+  const PQS = { notice: null, kill: null, area: null, ins: null, nameT: 0, save: null, upd: false, last: 0 };
+  /** Add a prompt: rows() gives [[font, text], ...] already wrapped; icon(X, Y, h) draws its tab. Same key = refresh. */
+  function pqPush(o) {
+    const old = o.key && PQ.find((p) => p.key === o.key);
+    if (old) { Object.assign(old, o, { t: old.t > PQ_IN ? PQ_IN : old.t, yb: old.yb, len: o.len }); return old; }
+    const p = Object.assign({ t: 0, len: 3.4, tw: 6, yb: null }, o);
+    if (o.front) PQ.unshift(p); else PQ.push(p);
+    return p;
+  }
+  window.HH_PROMPT = (text, len = 3.4, tab = null) => pqPush({ key: 'x:' + text, text, len, tab });   // (for other patches / testing)
+  const pqMaxT = () => Math.min(Math.max(NOTE_MAX, Math.round(VW / 2)), VW - 12);
+  function pqRows(p) {
+    if (p.rows) return p.rows(p);
+    return twrap('white', p.text, pqMaxT() - p.tw - 6).map((s) => ['white', s]);
+  }
+  const PQ_TAB = {
+    police: (X, Y, h) => { ctx.fillStyle = ((T * 6) | 0) % 2 ? '#f03830' : '#4070f8'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 3, 3, 5); },
+    update: (X, Y, h) => { ctx.fillStyle = ((T * 2) | 0) % 2 ? '#40d060' : '#208838'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
+    kill: (X, Y, h) => { ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
+    trespass: (X, Y, h) => { ctx.fillStyle = ((T * 3) | 0) % 2 ? '#f03830' : '#901818'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
+    package: (X, Y, h) => { const y = Y + Math.round(h / 2) - 3; ctx.fillStyle = '#c08a50'; ctx.fillRect(X + 4, y, 5, 6); ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X + 6, y, 1, 6); },
+    save: (X, Y, h, p) => {
+      const y = Y + Math.round(h / 2) - 4;
+      ctx.fillStyle = '#4c8cf0'; ctx.fillRect(X + 4, y, 8, 8);
+      ctx.fillStyle = '#e8e8f0'; ctx.fillRect(X + 6, y, 4, 3);
+      ctx.fillStyle = '#18181e'; ctx.fillRect(X + 6, y + 5, 4, 3);
+      if (p.ok && p.t <= 0.7 && ((T * 8) | 0) % 2) { ctx.fillStyle = '#f8d038'; ctx.fillRect(X + 4, y, 1, 1); }
+    },
+    task: (X, Y, h, p) => drawTaskBox(X + 4, Y + 4, 'done', p.bad),
+  };
+  const PQ_TW = { police: 10, update: 10, kill: 10, trespass: 10, package: 12, save: 16, task: 14 };
+  /** Pick up whatever the game has just announced and queue it. */
+  function pqCollect() {
+    const n = state.notice;
+    if (n && n !== PQS.notice) pqPush({ key: 'n:' + n.text, text: n.text, len: 3.4, tab: 'police' });
+    PQS.notice = n;
+    const k = state.kill;
+    if (k && k !== PQS.kill) pqPush({ key: 'k:' + k.text, text: k.text, len: 4, tab: 'kill' });
+    PQS.kill = k;
+    const a = state.area;
+    if (a && a !== PQS.area && SC === CITY) pqPush({ key: 'area', text: a.name, len: 3.2 });
+    PQS.area = a;
+    const ins = SC !== CITY ? state.inside : null;                 // walked in (or the name was shown again): the building's name
+    if (ins && (ins !== PQS.ins || ins.nameT > PQS.nameT + 0.5) && ins.nameT > 0) {
+      const name = ins.door && ins.door.name || ins.it && ins.it.name;
+      if (name) pqPush({ key: 'bld', text: name, len: 3 });
+    }
+    PQS.ins = ins; PQS.nameT = ins ? ins.nameT : 0;
+    const I = SV.ind;
+    if (I && I !== PQS.save) pqPush({ key: 'save', tab: 'save', ok: I.ok, len: I.ok ? 2.2 : 3.2,
+      rows: (p) => [!p.ok ? ['red', 'SAVE FAILED'] : p.t > 0.7 ? ['green', 'SAVED'] : ['white', 'SAVING...']] });
+    PQS.save = I;
+    while (TOASTS.length) {                                         // TASK DONE!
+      const o_ = TOASTS.shift(), q = o_.q, xp = o_.xp;
+      pqPush({ key: 'task:' + q.t, tab: 'task', bad: q.bad, len: 3,
+        rows: (p) => [['white', 'TASK DONE!' + (xp ? '  +' + xp + ' XP' : '')], ...twrap(p.bad ? 'red' : 'green', q.t, pqMaxT() - p.tw - 6).map((s) => [p.bad ? 'red' : 'green', s])] });
+    }
+    if (typeof ORDU !== 'undefined' && ORDU.toast) { pqPush({ key: 'pkg', text: ORDU.toast.text, len: 4.5, tab: 'package' }); ORDU.toast = null; }
+    const up = typeof UPD !== 'undefined' && UPD.t > 0;
+    if (up && !PQS.upd) pqPush({ key: 'upd', text: UPD_TEXT, len: UPD_SHOW, tab: 'update' });
+    PQS.upd = up;
+    if (SC !== CITY && DR.trespass && !PQ.some((p) => p.key === 'tres' && p.len === Infinity))
+      pqPush({ key: 'tres', text: 'YOU ARE TRESPASSING', len: Infinity, tab: 'trespass', front: true, hold: () => SC !== CITY && DR.trespass });
+  }
+  /** Draw the prompts section from `bottom` up; returns the new top. Called from drawHUD. */
+  function pqDraw(bottom) {
+    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (PQS.last || now)) / 1000));
+    PQS.last = now;
+    try { pqCollect(); } catch (e) { /* never break the HUD */ }
+    const run = state.mode === 'play' && !TUT.open;
+    const hb = typeof DECO !== 'undefined' && DECO && DECO.btn && !DECO.open ? DECO.btn : null;   // the house button sits at the right edge too:
+    if (hb && !(WIDE && INPUT === 'touch')) bottom = Math.min(bottom, hb[1] - 1);   // above it, or (touch, short of room) beside it
+    const topY = Math.max(NOTE_TOP, MENU_BOT ? MENU_BOT + 2 : 0);   // under the clock and the action menu
+    MENU_BOT = 0;                                                  // (set again by the next frame's menu)
+    let shown = 0, yb = bottom, full = false;
+    for (let i = 0; i < PQ.length; i++) {
+      const p = PQ[i];
+      if (p.len === Infinity && p.hold && !p.hold()) p.len = Math.max(p.t, PQ_IN) + PQ_OUT;   // a held prompt lets go
+      if (p.t >= p.len) { PQ.splice(i--, 1); continue; }
+      if (full || shown >= PQ_MAX) continue;                        // waits its turn (strictly in order)
+      p.tw = p.tab ? PQ_TW[p.tab] || 10 : 6;
+      const rows = pqRows(p), h = 6 + rows.length * 9;
+      const target = yb;
+      if (target - h - 4 < (shown ? topY : NOTE_TOP)) { full = true; continue; }   // (the first one always shows, menu or not)                      // no room left under the clock: it waits too
+      p.yb = p.yb == null || p.t === 0 ? target : p.yb + (target - p.yb) * Math.min(1, dt * 12);
+      if (Math.abs(p.yb - target) < 0.5) p.yb = target;
+      if (run) p.t += dt;
+      const k = clamp(Math.min(p.t / PQ_IN, (p.len - p.t) / PQ_OUT), 0, 1), e = k * k * (3 - 2 * k);
+      const w = Math.max(...rows.map(([f, s]) => textW(f, s))) + p.tw + 6;
+      const Y = Math.round(p.yb) - h - 4, r = hb && Y < hb[1] + hb[3] && Y + h > hb[1] ? VW - hb[0] + 1 : 0;
+      const X = Math.round(VW + 2 - (w + 6) * e) - Math.round(r * e);
+      drawPanel(X, Y, w, h);
+      if (p.tab && PQ_TAB[p.tab]) PQ_TAB[p.tab](X, Y, h, p);
+      rows.forEach(([f, s], j) => drawText(f, s, X + p.tw, Y + 4 + j * 9));
+      yb = Math.min(target, p.yb) - h - 2; shown++;                 // (the next one sits above where this one is now)
+    }
+    return yb;
+  }
+  svDrawInd = function () { };                                      // SAVING... / SAVED: in the prompts section now
+  drawTaskToast = function () { };                                  // TASK DONE!: likewise (pqCollect takes the TOASTS)
+  window.HH_PROMPTS = { PQ, PQS, push: pqPush, MAX: PQ_MAX };
+  window.HH_MENUS = { openStore, openTvShop, openAtm, openShop, openInventory, openStatus, openPhone, openCasino, openMap, dlOpenBuy, DEALERS };   // HH-CLOSEL (tests)
+  // ===================================================================
+  // ---- HH-BGPAUSE: the game is put in the background or loses focus (home swipe, app switch, another window):
+  // it pauses (the pause menu, when nothing else is open that would be covered) and saves. The save shows as SAVED
+  // in the prompts when you come back. (svHidden still writes its silent save on hide; this one comes first.)
+  // ===================================================================
+  const BGP = { last: 0, n: 0 };
+  function bgPause(why) {
+    if (state.mode !== 'play' || SV.halt) return;
+    if (!state.paused && !state.talk && !overlayUp()) { state.paused = true; try { svMenuOpen(); } catch (e) { /* paused anyway */ } }
+    const now = Date.now();
+    if (now - BGP.last < 1500) return;                              // blur + hide come together: one save
+    BGP.last = now; BGP.n++; BGP.why = why;
+    try { if (svWrite('auto')) SV.autoT = 0; } catch (e) { /* the silent save on hide still runs */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') bgPause('hidden'); }, true);
+  window.addEventListener('blur', () => bgPause('blur'));
+  window.addEventListener('pagehide', () => bgPause('pagehide'), true);
+  window.HH_BGPAUSE = { BGP, bgPause };
+  // ===================================================================
+  // ---- HH-CARPAD: the touch controls switch with the car (see the CSS): in a car, LEFT / RIGHT steer (keys 'left' /
+  // 'right') and GAS / BRAKE (keys 'up' / 'down', brake = reverse when stopped), just like the arrow keys; on foot the stick
+  // and the usual buttons come back. Switching lets go of any held steering / pedal so nothing sticks.
+  // ===================================================================
+  const CARPAD = { on: false };
+  function carPadSync() {
+    const on = !!(player && player.car) && state.mode === 'play';
+    if (on === CARPAD.on) return;
+    CARPAD.on = on;
+    document.body.classList.toggle('incar', on);
+    for (const k of ['up', 'down', 'left', 'right']) keys.delete(k);
+    document.querySelectorAll('#btn-left, #btn-right, #btn-gas, #btn-brake').forEach((b) => b.classList.remove('down'));
+    if (on && joy.src === 'touch') { joy.active = false; joy.src = null; joy.id = null; joy.x = joy.y = 0; const k = document.getElementById('knob'); if (k) k.style.transform = ''; }
+    try { padRoom(); } catch (e) { /* the next fitView measures it */ }
+  }
+  update = ((f) => function () { const r = f.apply(this, arguments); try { carPadSync(); } catch (e) { /* never break the loop */ } return r; })(update);
+  window.HH_CARPAD = { CARPAD, sync: carPadSync };
+  // ---- HH-GUIDEPAUSE: the guide opens from the pause menu (GUIDE row); closing it goes back to the pause menu
+  closeTut = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (SV.guide) { SV.guide = false; if (state.mode === 'play' && !TUT.open) { state.paused = true; svMenuOpen(); SV.sel = 3; } }
+    return r;
+  })(closeTut);
+  // ---- HH-XPJOBS: each task you finish is worth TASK_XP (shown on its TASK DONE! prompt); jobs give XP in their own code
+  // sizes: small 10 (anything not listed), medium 25, big 50, huge 100
+  const XP_TIER = { m: 25, b: 50, h: 100 };
+  const XP_SIZE = {};
+  ('drive walk weekend stack steal hotwire runcar caralarm raided gas park lotpark buygun shotgun silent buyfurn buyappl number call pcbuy '
+   + 'clothes haircut deliver gym swim beach mugscare pickdoor decor decoplace stock sell bizowner casino tv console deadshift hands gift '
+   + 'dealbuy dealsell dealstash opfind carditch runover breakup wasted busted maskcrime recog droprun order shop atm sleep backup rain storm')
+    .split(' ').forEach((k) => (XP_SIZE[k] = 'm'));
+  ('newmonth hoods inside arsenal lockout clonekey lose hidein stars3 repknown close askout date breakin blastdoor opin opbreak opstash opking '
+   + 'dealer jack blowup ontime level lottowin casinowin phoneup pcdesk save bodyarmor friend shoplift faceclear')
+    .split(' ').forEach((k) => (XP_SIZE[k] = 'b'));
+  'vault bizbuy movein optake repfeared round5 furnish'.split(' ').forEach((k) => (XP_SIZE[k] = 'h'));
+  const TASK_XP = (id) => XP_TIER[XP_SIZE[id]] || 10;
+  taskDone = ((f) => function (id, quiet) {
+    const was = !!TK.done[id], r = f.apply(this, arguments);
+    if (!was && TK.done[id] && !quiet) {
+      const n = TASK_XP(id); gainXp(n);
+      const o = TOASTS.find((t) => t.q && t.q.id === id); if (o) o.xp = n;
+    }
+    return r;
+  })(taskDone);
+  window.HH_XPJOBS = { TASK_XP, XP_SIZE, xpReward };
+  // ---- HH-BUSTOUT: after an arrest you're let out in front of the police station's doors, facing the street
+  const BUST_DOOR = DOORS.find((d) => d.interior === 'police');
+  let bustOut = false;
+  bust = ((f) => function () { bustOut = true; return f.apply(this, arguments); })(bust);
+  die = ((f) => function () { bustOut = false; return f.apply(this, arguments); })(die);
+  respawn = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (bustOut && BUST_DOOR) {
+      player.x = BUST_DOOR.out[0]; player.y = BUST_DOOR.out[1]; player.a = BUST_DOOR.out[2]; player.moving = false;
+      state.justLeft = BUST_DOOR; snapCamera();
+    }
+    bustOut = false;
+    return r;
+  })(respawn);
+  window.HH_BUSTOUT = { BUST_DOOR, bust: () => bust(), die: () => die() };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
