@@ -13,9 +13,19 @@
     #rotate .sub { color: #9a94b8; font-size: 12px; }
   }
 </style></head><body>
-<script>/* HH-OFFLINE: the service worker keeps every file of the game on the device, so it runs with no connection. */
+<script>/* HH-OFFLINE: the service worker keeps every file of the game on the device, so it runs with no connection.
+   An update is fetched in the background each time the game is opened online; if it arrives while the title screen
+   is still up the page reloads into it at once, otherwise the next launch is the new version. */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  var hhHadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hhHadSW) { hhHadSW = true; return; }
+    try { if (window.HH_DEBUG && HH_DEBUG.state().mode !== 'title') { window.HH_UPDATE_READY = true; return; } } catch (e) {}
+    location.reload();
+  });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (r) { try { r.update(); } catch (e) {} }).catch(function () {});
+  });
 }</script>
 <script>/* HH-LANDSCAPE: mobile = phone/tablet browser, or a touch-only screen with no mouse. */(function(){var u=navigator.userAgent||'',m=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(matchMedia('(any-pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches);if(m)document.documentElement.classList.add('hh-mobile');window.HH_MOBILE=!!m;})();</script>
 <title>Retro Hustle</title>
@@ -13388,6 +13398,20 @@ window.RetroSFX = (() => {
     for (const [k, l] of hs) { drawText('gold', k, x, Y + 3); x += textW('gold', k) + 3; drawText('pager', l, x, Y + 3); x += textW('pager', l) + 7; }
     return Y - 2;
   }
+  /** HH-NOTES: one notice tab at the right edge, sliding in by e (0-1), wrapped to NOTE_MAX; returns the new bottom. */
+  const NOTE_MAX = 150, NOTE_TOP = 34;                              // (wide views allow up to half the width; never above the clock)
+  function drawNote(text, tab, e, bottom) {
+    const tx = tab ? 10 : 6, maxT = Math.min(Math.max(NOTE_MAX, Math.round(VW / 2)), VW - 12) - tx - 6;
+    const lines = twrap('white', text, maxT);
+    const w = Math.max(...lines.map((l) => textW('white', l))) + tx + 6, h = 6 + lines.length * 9;
+    const X = Math.round(VW + 2 - (w + 6) * e), Y = bottom - h - 4;
+    if (Y < NOTE_TOP) return bottom;                              // no room left: skip it rather than cover the clock
+    drawPanel(X, Y, w, h);
+    if (tab === 'police') { ctx.fillStyle = ((T * 6) | 0) % 2 ? '#f03830' : '#4070f8'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 3, 3, 5); }
+    else if (tab === 'kill') { ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); }
+    lines.forEach((l, i) => drawText('white', l, X + tx, Y + 4 + i * 9));
+    return Y + 2;
+  }
   function drawTrespass(bottom, r = 0) {                         // (HH-PADMAP: bottom right with the other notices; returns the new bottom)
     if (!DR.trespass) return bottom;
     const s = 'YOU ARE TRESPASSING', w = textW('white', s) + 16, X = VW - 4 - r - w, Y = bottom - 19;
@@ -15751,32 +15775,18 @@ window.RetroSFX = (() => {
     pagerTop = drawPadCarHints(pagerTop);                         // HH-PADMAP: a controller in a car: RT GAS  LT BRAKE  X ...
     // HH-PADMAP: the notices stack up from the bottom right, one tab each: YOU ARE TRESPASSING (stays while it's true),
     // then the police / identified notice, YOU HAVE KILLED, the area name.
-    if (SC !== CITY) pagerTop = drawTrespass(pagerTop, noteR);   // HH-DOORS: YOU ARE TRESPASSING
+    let noteTop = padUp && PAD_TOP < VH ? Math.min(pagerTop, PAD_TOP - 1) : pagerTop;   // HH-NOTES: above the face buttons
+    if (SC !== CITY) noteTop = drawTrespass(noteTop, 0);       // HH-DOORS: YOU ARE TRESPASSING
     // area name: slides into the bottom-right corner, above the pager when one is showing
-    if (state.notice) {                                           // police notices: same slide-in slot, red tab
-      const n = state.notice, w = textW('white', n.text) + 16, el = 3.4 - n.t;
-      const k = clamp(Math.min(el / 0.25, n.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
-      const X = Math.round(VW + 2 - (w + 6 + noteR) * e), Y = pagerTop - 19;
-      drawPanel(X, Y, w, 15);
-      ctx.fillStyle = ((T * 6) | 0) % 2 ? '#f03830' : '#4070f8'; ctx.fillRect(X + 4, Y + 5, 3, 5);
-      drawText('white', n.text, X + 10, Y + 4);
-      pagerTop -= 17;
-    }
-    if (state.kill) {                                             // YOU HAVE KILLED (name): same slide-in slot, a red tab
-      const n = state.kill, w = textW('white', n.text) + 16, el = 4 - n.t;
-      const k = clamp(Math.min(el / 0.25, n.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
-      const X = Math.round(VW + 2 - (w + 6 + noteR) * e), Y = pagerTop - 19;
-      drawPanel(X, Y, w, 15);
-      ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + 4, 3, 7);
-      drawText('white', n.text, X + 10, Y + 4);
-      pagerTop -= 17;
-    }
-    if (state.area && SC === CITY) {
-      const a = state.area, w = textW('white', a.name) + 12, el = 3.2 - a.t;
-      const k = clamp(Math.min(el / 0.25, a.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
-      const X = Math.round(VW + 2 - (w + 6 + noteR) * e), Y = pagerTop - 19;
-      drawPanel(X, Y, w, 15);
-      drawText('white', a.name, X + 6, Y + 4);
+    // HH-NOTES: the notices (police, identified, YOU HAVE KILLED, the area name) sit at the right edge, stacked up from
+    // the bottom; with the touch pad showing they start just above the face buttons (PAD_TOP) instead of left of them.
+    // Text wider than NOTE_MAX wraps onto more lines, so nothing runs off either side of the screen.
+    for (const n of [state.notice && { text: state.notice.text, t: state.notice.t, len: 3.4, tab: 'police' },
+      state.kill && { text: state.kill.text, t: state.kill.t, len: 4, tab: 'kill' },
+      state.area && SC === CITY && { text: state.area.name, t: state.area.t, len: 3.2, tab: null }]) {
+      if (!n) continue;
+      const k = clamp(Math.min((n.len - n.t) / 0.25, n.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
+      noteTop = drawNote(n.text, n.tab, e, noteTop);
     }
     // banner
     if (state.banner && state.bannerT > 0) {
@@ -27410,7 +27420,7 @@ window.RetroSFX = (() => {
   drawTut = ((orig) => function () {
     orig.apply(this, arguments);
     PWA.rect = null;
-    if (TUT.page !== PWA_PAGE || !PWA.prompt || pwaApp()) return;
+    if (TUT.page !== PWA_PAGE || !PWA.prompt || pwaApp() || window.HH_CL_ACTIVE) return;
     const o = Math.round((VW - BASE_W) / 2), B = TUT_BOX, x = o + B.x + 6 + textW('white', ctl('ESC SKIP', 'SKIP', 'B SKIP')) + 12 + 4, by = B.y + B.h - 17, lab = 'INSTALL';
     const w = textW('gold', lab) + 12;
     drawPanel(x, by, w, 14);
@@ -27453,6 +27463,66 @@ window.RetroSFX = (() => {
     window.HH_AUTOFULL = { on: true, go, isFull };
   })();
   // ==== end HH-AUTOFULL ====
+  // ==== HH-CHANGELOG: "WHAT'S NEW" after an update. CHANGELOG lists every release, newest first (v = version,
+  // date, items = short lines in the game font's charset). A returning player whose last seen version
+  // (localStorage hh_seen_ver) is older gets the entries they missed, once, as pages on the guide's screen (TUT),
+  // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
+  // Every release pushed to GitHub adds an entry here first. ====
+  const CHANGELOG = [
+    { v: '1.1', date: 'DEC 12 2026', items: [
+      'NEW: THIS WHAT\'S NEW SCREEN. AFTER EVERY UPDATE IT SHOWS WHAT CHANGED, ONCE.',
+      'THE HOME SCREEN APP NOW PICKS UP AN UPDATE THE FIRST TIME YOU OPEN IT ONLINE.',
+      'FIXED: POLICE AND OTHER NOTICES NOW SIT AT THE RIGHT EDGE, ABOVE THE TOUCH BUTTONS, AND LONG ONES WRAP ONTO A NEW LINE INSTEAD OF GETTING CUT OFF.',
+    ] },
+    { v: '1.0', date: 'DEC 12 2026', items: ['FIRST RELEASE.'] },
+  ];
+  const CL_BASE = '1.0';                                                 // players from before the changelog existed saw this one
+  const CL = { active: false, saved: null };
+  function clSeen() { try { return localStorage.getItem('hh_seen_ver'); } catch (e) { return null; } }
+  function clMark() { try { localStorage.setItem('hh_seen_ver', CHANGELOG[0].v); } catch (e) { /* private mode */ } }
+  /** The entries newer than the version this player last saw. */
+  function clMissed() {
+    const seen = clSeen() || CL_BASE, out = [];
+    for (const e of CHANGELOG) { if (e.v === seen) break; out.push(e); }
+    return out.length === CHANGELOG.length && clSeen() ? out.slice(0, 1) : out;   // an unknown old version: just the latest
+  }
+  /** Pages for the guide's screen: each entry's lines packed into as many pages as they need. */
+  function clPages(entries) {
+    const pages = [], W = TUT_BOX.w - 14, ROOM = TUT_BOX.h - 20 - 22;
+    for (const e of entries) {
+      const head = 'VERSION ' + e.v + ' - ' + e.date;
+      let cur = [head], used = 11;
+      for (const it of e.items) {
+        const s = '+ ' + it, h = twrap('white', s, W).length * 9 + 2;
+        if (used + h > ROOM && cur.length > 1) { pages.push(cur); cur = [head + ' (MORE)']; used = 11; }
+        cur.push(s); used += h;
+      }
+      pages.push(cur);
+    }
+    return pages.map((body) => ({ t: 'WHAT\'S NEW', b: () => body }));
+  }
+  function clOpen(entries) {
+    CL.saved = TUT_PAGES.splice(0, TUT_PAGES.length, ...clPages(entries));
+    CL.active = true; window.HH_CL_ACTIVE = true;
+    openTut(0); pressed.clear();
+    clMark();
+  }
+  closeTut = ((orig) => function () {
+    const r = orig.apply(this, arguments);
+    if (CL.active) { TUT_PAGES.splice(0, TUT_PAGES.length, ...CL.saved); CL.saved = null; CL.active = false; window.HH_CL_ACTIVE = false; }
+    return r;
+  })(closeTut);
+  /** Right after the title: the guide for new players, else what's new since their last visit. */
+  tutAuto = ((orig) => function () {
+    const fresh = !TK.tut;
+    orig.apply(this, arguments);
+    if (fresh) { clMark(); return; }
+    if (TUT.open) return;
+    const missed = clMissed();
+    if (missed.length) clOpen(missed); else clMark();
+  })(tutAuto);
+  window.HH_CHANGELOG = { CHANGELOG, version: () => CHANGELOG[0].v, missed: clMissed, open: () => clOpen(CHANGELOG.slice(0, 1)), CL };
+  // ==== end HH-CHANGELOG ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
