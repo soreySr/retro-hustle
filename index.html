@@ -15,7 +15,8 @@
 </style></head><body>
 <script>/* HH-OFFLINE: the service worker keeps every file of the game on the device, so it runs with no connection.
    An update is fetched in the background each time the game is opened online; if it arrives while the title screen
-   is still up the page reloads into it at once, otherwise the next launch is the new version. */
+   is still up the page reloads into it at once; mid-game HH_UPDATE_READY is set (HH-UPDNOTE shows a notice) and the
+   next launch is the new version. A long session checks for an update every 30 minutes. */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   var hhHadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -24,7 +25,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     location.reload();
   });
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').then(function (r) { try { r.update(); } catch (e) {} }).catch(function () {});
+    navigator.serviceWorker.register('sw.js').then(function (r) {
+      try { r.update(); } catch (e) {}
+      setInterval(function () { try { r.update(); } catch (e) {} }, 30 * 60 * 1000);   // a long session checks again
+    }).catch(function () {});
   });
 }</script>
 <script>/* HH-LANDSCAPE: mobile = phone/tablet browser, or a touch-only screen with no mouse. */(function(){var u=navigator.userAgent||'',m=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(matchMedia('(any-pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches);if(m)document.documentElement.classList.add('hh-mobile');window.HH_MOBILE=!!m;})();</script>
@@ -13408,6 +13412,7 @@ window.RetroSFX = (() => {
     if (Y < NOTE_TOP) return bottom;                              // no room left: skip it rather than cover the clock
     drawPanel(X, Y, w, h);
     if (tab === 'police') { ctx.fillStyle = ((T * 6) | 0) % 2 ? '#f03830' : '#4070f8'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 3, 3, 5); }
+    else if (tab === 'update') { ctx.fillStyle = ((T * 2) | 0) % 2 ? '#40d060' : '#208838'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); }
     else if (tab === 'kill') { ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); }
     lines.forEach((l, i) => drawText('white', l, X + tx, Y + 4 + i * 9));
     return Y + 2;
@@ -15781,7 +15786,8 @@ window.RetroSFX = (() => {
     // HH-NOTES: the notices (police, identified, YOU HAVE KILLED, the area name) sit at the right edge, stacked up from
     // the bottom; with the touch pad showing they start just above the face buttons (PAD_TOP) instead of left of them.
     // Text wider than NOTE_MAX wraps onto more lines, so nothing runs off either side of the screen.
-    for (const n of [state.notice && { text: state.notice.text, t: state.notice.t, len: 3.4, tab: 'police' },
+    for (const n of [UPD.t > 0 && { text: UPD_TEXT, t: UPD.t, len: UPD_SHOW, tab: 'update' },                 // HH-UPDNOTE
+      state.notice && { text: state.notice.text, t: state.notice.t, len: 3.4, tab: 'police' },
       state.kill && { text: state.kill.text, t: state.kill.t, len: 4, tab: 'kill' },
       state.area && SC === CITY && { text: state.area.name, t: state.area.t, len: 3.2, tab: null }]) {
       if (!n) continue;
@@ -27469,6 +27475,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.2', date: 'DEC 12 2026', items: [
+      'NEW: WHEN AN UPDATE DOWNLOADS WHILE YOU PLAY, A NOTICE SAYS SO. SAVE AND RESTART THE APP TO GET IT.',
+      'THE APP ALSO CHECKS FOR UPDATES WHILE IT STAYS OPEN, NOT ONLY WHEN IT STARTS.',
+    ] },
     { v: '1.1', date: 'DEC 12 2026', items: [
       'NEW: THIS WHAT\'S NEW SCREEN. AFTER EVERY UPDATE IT SHOWS WHAT CHANGED, ONCE.',
       'THE HOME SCREEN APP NOW PICKS UP AN UPDATE THE FIRST TIME YOU OPEN IT ONLINE.',
@@ -27523,6 +27533,20 @@ window.RetroSFX = (() => {
   })(tutAuto);
   window.HH_CHANGELOG = { CHANGELOG, version: () => CHANGELOG[0].v, missed: clMissed, open: () => clOpen(CHANGELOG.slice(0, 1)), CL };
   // ==== end HH-CHANGELOG ====
+  // ==== HH-UPDNOTE: a new version finished downloading while you play (HH-OFFLINE sets window.HH_UPDATE_READY;
+  // on the title screen it reloads instead). The notices slot shows UPD_TEXT with a green tab for UPD_SHOW seconds,
+  // again every UPD_EVERY seconds, until the app is restarted. ====
+  const UPD_TEXT = 'UPDATE AVAILABLE! SAVE AND RESET APP TO APPLY!', UPD_SHOW = 10, UPD_EVERY = 300;
+  const UPD = { t: 0, next: 0, seen: false };
+  update = ((u) => function (dt) {
+    u(dt);
+    if (!window.HH_UPDATE_READY || state.mode !== 'play') return;
+    if (!UPD.seen) { UPD.seen = true; UPD.next = 0; try { SFX.play('pager'); } catch (e) { /* no sound */ } }
+    if (UPD.t > 0) UPD.t = Math.max(0, UPD.t - dt);
+    else if ((UPD.next -= dt) <= 0) { UPD.t = UPD_SHOW; UPD.next = UPD_EVERY; }
+  })(update);
+  window.HH_UPDNOTE = { UPD, show: () => { window.HH_UPDATE_READY = true; } };
+  // ==== end HH-UPDNOTE ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
