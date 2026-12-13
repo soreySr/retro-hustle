@@ -20173,7 +20173,7 @@ window.RetroSFX = (() => {
     q.cat = TASK_BAD_EXTRA.has(q.id) || (q.bad && !TASK_NEUTRAL_BAD.has(q.id)) ? 'bad' : TASK_GOOD.has(q.id) ? 'good' : 'neutral';
     q.bad = q.cat === 'bad';
   }
-  const TASK_FONT = { good: 'green', bad: 'red', neutral: 'grey' }, TASK_COL = { good: '#60d070', bad: '#e86060', neutral: '#9a9eb0' };
+  const TASK_FONT = { good: 'green', bad: 'red', neutral: 'white' }, TASK_COL = { good: '#60d070', bad: '#e86060', neutral: '#e8e8f0' };   // 1.5B: neutral in the plain white text
   const taskFont = (q) => TASK_FONT[(q && q.cat) || 'neutral'];
   D.fonts.grey = D.fonts.grey || D.fonts.white;                            // a grey copy of the white font (tinted once the pictures load)
   const TASK_BY = Object.fromEntries(TASK_LIST.map((q) => [q.id, q]));
@@ -28165,6 +28165,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.5B', date: 'DEC 13 2026', items: [
+      'HOTFIX: EVERYDAY TASKS ARE EASIER TO READ.',
+    ] },
     { v: '1.5A', date: 'DEC 13 2026', items: [
       'HOTFIX: YOU NO LONGER START WITH A PISTOL.',
     ] },
