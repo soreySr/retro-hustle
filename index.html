@@ -342,7 +342,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     accent_chair: ['ACCENT CHAIR', 1, 1, 'furniture', 180, 'nest', 'chair', '#d89838', '#a87020'],
     coffee_glass: ['GLASS COFFEE TABLE', 2, 1, 'furniture', 160, 'nest', 'glass_table', '#a8d8e8', '#c8ccd8'],
     platform_queen: ['PLATFORM BED (QUEEN)', 2, 3, 'furniture', 780, 'nest', 'bed', '#e8e4dc', '#585058'],
-    tv_console: ['TV CONSOLE', 2, 1, 'furniture', 240, 'nest', 'tv_console', '#3c3440', '#202028'],
+    tv_console: ['TV STAND', 2, 1, 'furniture', 240, 'nest', 'tv_console', '#3c3440', '#202028'],
     rug_round: ['ROUND RUG', 2, 2, 'decor', 90, 'nest', 'rug_round', '#c86858', '#f0d8b0'],
     rug_shag: ['SHAG RUG', 3, 2, 'decor', 140, 'nest', 'rug', '#e8e0d0', '#c8bca8'],
     arc_lamp: ['ARC FLOOR LAMP', 1, 1, 'decor', 85, 'nest', 'arc_lamp', '#f0e8c8', '#9098a8'],
@@ -479,7 +479,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   if (MI) {
     MI.npcs.push({ kind: 'shopkeeper', x: 315, y: 247, a: 0 });
     MI.browse.push([242, 200, 46, 32, 'BROWSE SOFAS + TABLES', 'mall_home'], [344, 202, 36, 34, 'BROWSE BEDS', 'mall_home'],
-      [242, 236, 46, 14, 'BROWSE DECOR', 'mall_home'], [322, 200, 26, 14, 'BROWSE PLANTS', 'mall_home'], [344, 238, 24, 14, 'BROWSE TV CONSOLES', 'mall_home']);
+      [242, 236, 46, 14, 'BROWSE DECOR', 'mall_home'], [322, 200, 26, 14, 'BROWSE PLANTS', 'mall_home'], [344, 238, 24, 14, 'BROWSE TV STANDS', 'mall_home']);
     MI.nestShow = [['rug_round', 246, 213], ['sofa_modern', 244, 202], ['coffee_glass', 246, 218], ['accent_chair', 270, 216], ['arc_lamp', 276, 202],
       ['monstera', 324, 202], ['snake_plant', 336, 202], ['platform_queen', 346, 204], ['nightstand', 368, 204], ['tv_console', 346, 240],
       ['pillows', 244, 239], ['candles', 254, 239], ['vase_tall', 264, 239], ['succulents', 274, 239]];
@@ -4077,7 +4077,8 @@ window.RetroSFX = (() => {
   function hurtPlayer(n, iframes = 0.8, wound = false) {
     if (player.hurtT > 0 || state.mode !== 'play') return;
     n = gearSoak(n);                                               // HH-GEAR: body armor and helmets take a share of the hit
-    if (wound && n > player.armor) player.injured = true;          // shot, hit by a car, caught in a blast: sleep won't heal it
+    // shot, hit by a car, caught in a blast: sometimes a real wound (HH-AILMENT: a chance, more likely the harder the hit)
+    if (wound && n > player.armor && !player.injured && Math.random() < Math.min(0.6, 0.1 + (n - player.armor) / 150)) player.injured = true;
     if (player.act) endHomeAct();
     const a = Math.min(player.armor, n); player.armor -= a; n -= a;
     player.health = Math.max(0, player.health - n);
@@ -4569,9 +4570,9 @@ window.RetroSFX = (() => {
   // ===================================================================
   const MARK_R = 44;                                               // "you have arrived" distance
   let MARK = null;                                                 // { id, name, x, y }
-  /** Houses the player owns (the map shows them as MY HOME and they can be marked). Only the starting house for
-   * now; houses bought later go in here. */
-  const ownedHomes = () => (HOME_DOOR ? [HOME_DOOR] : []);
+  /** Houses the player owns (the map shows them as MY HOME and they can be marked): the starting house, then the
+   * homes bought in REALTY / HOMEFINDER.COM (HH-HOMEBUY, hbuyOwnedDoors). */
+  const ownedHomes = () => (HOME_DOOR ? [HOME_DOOR] : []).concat(hbuyOwnedDoors());   // HH-HOMEBUY: + bought homes
   /** Everything the map screen shows and lets you mark: the landmarks, then the player's homes (drawn on top). */
   function mapPlaces() {
     return META.landmarks.concat(ownedHomes().map((d) => ({ id: 'home:' + d.id, door: d.id, name: 'MY HOME', x: d.out[0], y: d.out[1] - 8, own: true })));
@@ -4858,6 +4859,14 @@ window.RetroSFX = (() => {
       pressed.clear(); return;
     } else if (ATM.open) {                                       // at the cash machine: the world waits
       updateAtm();
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if (HBUY.open) {                                      // HH-HOMEBUY: the home listings, the world waits
+      hbuyUpdate(dt);
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if (CARBUY.open) {                                    // HH-DEALER: the car menu, the world waits
+      carbuyUpdate(dt);
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
     } else if (PHONE.open) {                                     // the phone is up: the world waits
@@ -5210,6 +5219,19 @@ window.RetroSFX = (() => {
   // render
   // ===================================================================
   let CX = 0, CY = 0;
+  // ---- HH-HIRES: the world and HUD are drawn at RS x the game's resolution (pause menu > SETTINGS > PIXEL SCALE, 1-4,
+  // default 4). Everything still draws in game pixels (one ctx scale a frame), so art looks the same, but anything
+  // turned (people, cars, the boat, the heli) is drawn at any angle with whole game pixels as turned squares instead of
+  // being forced back onto the grid, and moves in fractions of a game pixel. 1x is the old look (and the cheapest).
+  const RS_OPTS = [1, 2, 3, 4];
+  let RS = 4;
+  try { const v = (JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).scale; if (RS_OPTS.includes(v)) RS = v; } catch (e) { /* defaults */ }
+  function setRenderScale(v) {
+    if (!RS_OPTS.includes(v)) return;
+    RS = v;
+    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.scale = v; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
+    fitView();
+  }
   // ---- smooth camera. The camera moves in fractions of a pixel, but the art has to land on whole game pixels to stay crisp.
   // So the world is drawn at the whole-pixel camera (CX, CY, everything snapped to it the same way), copied to the #world
   // layer under the game canvas, and that layer is slid by the leftover fraction (camFX, camFY), rounded to whole screen
@@ -5238,23 +5260,24 @@ window.RetroSFX = (() => {
   function presentWorld() {
     if (!wx) return;
     if (!layoutWorld()) return;                                    // not laid out yet: leave the world on the game canvas
-    const W = VW + 1, H = VH + 1;
+    const W = (VW + 1) * RS, H = (VH + 1) * RS, cw = VW * RS, ch = VH * RS;   // (HH-HIRES: canvas pixels)
     if (WORLD.width !== W || WORLD.height !== H) { WORLD.width = W; WORLD.height = H; }
     wx.imageSmoothingEnabled = false;
     wx.drawImage(canvas, 0, 0);
-    wx.drawImage(canvas, VW - 1, 0, 1, VH, VW, 0, 1, VH);           // the sliver the slide brings in at the edge: its edge pixels
-    wx.drawImage(WORLD, 0, VH - 1, W, 1, 0, VH, W, 1);
+    wx.drawImage(canvas, cw - RS, 0, RS, ch, cw, 0, RS, ch);        // the sliver the slide brings in at the edge: its edge pixels
+    wx.drawImage(WORLD, 0, ch - RS, W, RS, 0, ch, W, RS);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, VW, VH); ctx.restore();
+    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
     const dpr = window.devicePixelRatio || 1;                      // whole screen pixels, so the slide never blurs
     const s = 'translate(' + (-Math.round(camFX * worldSX * dpr) / dpr) + 'px,' + (-Math.round(camFY * worldSY * dpr) / dpr) + 'px)';
     if (s !== worldShift) { worldShift = s; WORLD.style.transform = s; }
   }
   let PAGER_TOP = VH;                                             // top of the pager box (last frame): the target pointer stays above it
   function drawRot(img, sx, sy, sw, sh, x, y, a, sh_ = null, snap = 32) {
-    const X = Math.round(x - CX), Y = Math.round(y - CY);
+    const free = RS > 1 && snap >= 16;                             // HH-HIRES: any angle, positions to a canvas pixel
+    const X = free ? Math.round((x - CX) * RS) / RS : Math.round(x - CX), Y = free ? Math.round((y - CY) * RS) / RS : Math.round(y - CY);
     if (X < -50 || X > VW + 50 || Y < -50 || Y > VH + 50) return;
-    const ra = Math.round(a / (TAU / snap)) * (TAU / snap);
+    const ra = free ? a : Math.round(a / (TAU / snap)) * (TAU / snap);
     if (sh_) {
       ctx.save(); ctx.globalAlpha = 0.4; ctx.translate(X + sh_[0], Y + sh_[1]); ctx.rotate(ra);
       ctx.drawImage(silhouette(img), sx, sy, sw, sh, -Math.floor(sw / 2), -Math.floor(sh / 2), sw, sh); ctx.restore();
@@ -6580,6 +6603,8 @@ window.RetroSFX = (() => {
     if (STATUS.tab === 'guide') { drawGuideTab(X, Y, W, H); return; }
     if (STATUS.tab === 'business') { drawBusinessTab(X, Y, W, H); return; }
     if (STATUS.tab === 'jobs') { drawStatusJobsTab(X, Y, W, H); return; }   // HH-JOBS   // HH-BIZ
+    if (STATUS.tab === 'vehicles') { drawVehiclesTab(X, Y, W, H); return; }   // HH-VEHICLES
+    if (STATUS.tab === 'homes') { drawHomesTab(X, Y, W, H); return; }   // HH-HOMEBUY
     Y += drawStatusDate(X, Y, W);                                 // HH-DATE: day, date and time across the top of STATS
     // left: mood + level
     const [emo, word] = mood(), cx = X + 34;
@@ -6587,6 +6612,9 @@ window.RetroSFX = (() => {
     ctx.save(); ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillText(emo, cx, Y + 41); ctx.restore();
     drawText('white', word, cx - textW('white', word) / 2, Y + 60);
+    STATUS.rects.push({ kind: 'mood', r: [cx - 26, Y + 20, 52, 50] });   // HH-AILMENT: tap the mood for details
+    ctx.fillStyle = '#3a3468'; ctx.fillRect(cx + 11, Y + 24, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(cx + 11, Y + 24, 9, 1);
+    drawText('gold', '?', cx + 13, Y + 25);
     const L = levelOf(STATS.xp);
     drawText('gold', 'LEVEL ' + L.lv, cx - textW('gold', 'LEVEL ' + L.lv) / 2, Y + 76);
     const xpT = 'XP ' + L.into + '/' + L.need;
@@ -10083,10 +10111,10 @@ window.RetroSFX = (() => {
     const H = SC.home, out = [];
     if (player.act) return player.act.kind === 'sit' ? [{ id: 'standup', label: 'STAND UP', x: px, y: py, r: 99, pri: 9, run: endHomeAct }] : [];
     const FR = decoNearest(H.fridges && H.fridges.length ? H.fridges : H.fridge ? [H.fridge] : [], px, py, (f) => [f[0], f[1] - 6]);   // HH-DECO: the nearest fridge, if any
-    if (FR) out.push({ id: 'fridge', label: 'OPEN FRIDGE', x: FR[0], y: FR[1] - 6, r: 16, pri: 5, mark: 7, run: () => openInventory('fridge') });
+    if (FR) out.push({ id: 'fridge', label: 'OPEN FRIDGE', x: FR[0], y: FR[1] - 6, mx: FR[2] ?? FR[0], my: FR[3] ?? FR[1] - 16, r: 16, pri: 5, mark: 8, run: () => openInventory('fridge') });
     out.push(...drawerActions());                                // HH-DRAWER
     for (const [k, sp] of [['sink', H.sink], ['ksink', H.counter_sink]]) {
-      out.push({ id: k, label: 'WASH UP', x: sp[0], y: sp[1] - 6, r: 14, pri: 4, mark: 7,
+      out.push({ id: k, label: 'WASH UP', x: sp[0], y: sp[1] - 6, mx: sp[0] + Math.sin(sp[2] || 0) * 10, my: sp[1] - Math.cos(sp[2] || 0) * 10, r: 14, pri: 4, mark: 7,   // (the highlight on the basin: 10 px the way you face)
         can: () => player.hygiene >= 100 ? "I'M ALREADY CLEAN." : true, run: () => beginWash(sp) });
     }
     H.couch.forEach((seat, i) => out.push({ id: 'seat' + i, label: 'SIT DOWN', x: seat[0], y: seat[1], r: 15, pri: 3, mark: 7, run: () => beginSit(seat) }));
@@ -13121,7 +13149,7 @@ window.RetroSFX = (() => {
     const out = [], T0 = DOOR_TOOLS[lv];
     const busy = () => (DR.dyn ? 'ONE THING AT A TIME.' : true);
     const row = (t, have) => ({ id: 'force' + t.tool + key, x, y, r, pri: -1, mark: 6, red: !have,
-      label: t.verb + (have ? ' (' + t.name + ')' : ' (NO ' + t.name + ')'),
+      label: t.verb + (have ? ' (' + t.name + ')' : ''),
       can: () => (!hasItem(t.tool) ? 'I NEED ' + (t.tool === 'dynamite' ? 'DYNAMITE' : 'A ' + t.name) + '.' : busy()),
       run: () => run(t.tool) });
     out.push(row(T0, hasItem(T0.tool)));
@@ -14657,7 +14685,8 @@ window.RetroSFX = (() => {
   // Arrows / stick scroll, Space / Fire zooms (1 map px = 8 or 16 world px), M, E or Esc closes.
   // ===================================================================
   const MAP_Z = [8, 16];
-  const MAP_TOP = 14, MAP_BOT = 13;
+  const MAP_TOP = 14, MAP_BOT_H = 13;
+  const mapBot = () => (INPUT === 'touch' ? 0 : MAP_BOT_H);   // HH-MAPNOHINT: no button-hint bar on touch, the map fills it
   function mapFocus() {
     if (SC !== CITY && state.inside) return { x: state.inside.door.out[0], y: state.inside.door.out[1] };   // indoors: the door you came in by
     const c = player.car;
@@ -14671,7 +14700,7 @@ window.RetroSFX = (() => {
   function closeMap() { state.map = null; SFX.play('map_close'); }
   /** Where map px (0, 0) sits on screen, and the world -> screen mapping, for the map's current scroll and zoom. */
   function mapProj(M) {
-    const z = MAP_Z[M.z], vh = VH - MAP_TOP - MAP_BOT, cx = VW / 2, cy = MAP_TOP + vh / 2;
+    const z = M.zz || MAP_Z[M.z], vh = VH - MAP_TOP - mapBot(), cx = VW / 2, cy = MAP_TOP + vh / 2;
     const ox = Math.round(cx - M.x / z), oy = Math.round(cy - M.y / z);
     return { z, vh, cx, cy, ox, oy, at: (wx, wy) => [Math.round(ox + wx / z), Math.round(oy + wy / z)] };
   }
@@ -14689,10 +14718,10 @@ window.RetroSFX = (() => {
   function tapMap(gx, gy) {
     const M = state.map, P = mapProj(M);
     if (gy < MAP_TOP) { if (gx < 16) closeMap(); return; }            // the X in the title bar (HH-CLOSEL: top left)
-    if (gy > VH - MAP_BOT) return;
+    if (gy > VH - mapBot()) return;
     const touch = INPUT === 'touch';                               // HH-MAPTOUCH: touch has no crosshair; a tap never moves the map
     const L = landmarkAt(M, gx, gy, touch ? 10 : 8);
-    if (L) { setMark(L); M.hl = L; return; }                      // (the tapped place keeps its name shown)
+    if (L) { setMark(L); M.hl = MARK && MARK.id === L.id ? L : null; return; }   // marked: its name shows; unmarked: it hides (HH-MAPUNHL)
     if (touch) { M.hl = null; return; }                           // an empty spot: just the start (or end) of a drag
     M.x = clamp(M.x + (gx - P.cx) * P.z, 0, CITY.w); M.y = clamp(M.y + (gy - P.cy) * P.z, 0, CITY.h);
   }
@@ -14704,10 +14733,10 @@ window.RetroSFX = (() => {
       if (L) setMark(L); else if (MARK) setMark(null); else SFX.play('deny');
     }
     if (pressed.has('map') || pressed.has('pause')) { closeMap(); return; }
-    if (pressed.has('fire')) { M.z = 1 - M.z; SFX.play('map_close'); }
+    if (pressed.has('fire')) { M.z = M.zz ? (M.zz > 11 ? 0 : 1) : 1 - M.z; M.zz = null; SFX.play('map_close'); }   // (HH-MAPPINCH: from a pinched zoom, the other step)
     let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
     if (joy.active) { dx += joy.x; dy += joy.y; }
-    const sp = 110 * MAP_Z[M.z];                                  // ~110 map px a second at either zoom
+    const sp = 110 * (M.zz || MAP_Z[M.z]);                                  // ~110 map px a second at either zoom
     M.x = clamp(M.x + dx * sp * dt, 0, CITY.w); M.y = clamp(M.y + dy * sp * dt, 0, CITY.h);   // world size, even indoors
   }
   function districtAt(x, y) {
@@ -14715,13 +14744,15 @@ window.RetroSFX = (() => {
     return d ? d.name : '';
   }
   function drawMap() {
-    const M = state.map, img = M.z ? IMG.map_far : IMG.minimap;
+    const M = state.map;
     const { z, vh, cx, cy, ox, oy, at } = mapProj(M);              // ox, oy: screen position of map px (0, 0)
-    const inView = (X, Y, m) => X >= m && X < VW - m && Y >= MAP_TOP + m && Y < VH - MAP_BOT - m;
+    const far = M.zz ? M.zz > 11 : !!M.z, img = far ? IMG.map_far : IMG.minimap, ik = (far ? MAP_Z[1] : MAP_Z[0]) / z;   // HH-MAPPINCH: any zoom, the nearer map picture scaled
+    const iw = Math.round(img.width * ik), ih = Math.round(img.height * ik);
+    const inView = (X, Y, m) => X >= m && X < VW - m && Y >= MAP_TOP + m && Y < VH - mapBot() - m;
     ctx.fillStyle = '#16204e'; ctx.fillRect(0, 0, VW, VH);             // open sea past the edge of the world
     ctx.save(); ctx.beginPath(); ctx.rect(0, MAP_TOP, VW, vh); ctx.clip();
-    ctx.drawImage(img, ox, oy);
-    ctx.strokeStyle = '#0c1230'; ctx.lineWidth = 1; ctx.strokeRect(ox - 0.5, oy - 0.5, img.width + 1, img.height + 1);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(img, ox, oy, iw, ih);
+    ctx.strokeStyle = '#0c1230'; ctx.lineWidth = 1; ctx.strokeRect(ox - 0.5, oy - 0.5, iw + 1, ih + 1);
     if (state.heat && state.wanted > 0) {                         // the heat zone: where the police are looking
       const h = state.heat, [hx_, hy_] = at(h.x, h.y);
       ctx.fillStyle = 'rgba(232,40,40,0.30)'; ctx.beginPath(); ctx.arc(hx_, hy_, h.r / z, 0, TAU); ctx.fill();
@@ -14753,14 +14784,14 @@ window.RetroSFX = (() => {
     if (MARK) {                                                   // the marked place: a blinking gold frame round it, pinned to the edge when off screen
       const L = mapPlaces().find((l) => l.id === MARK.id) || MARK;
       let [X, Y] = at(L.x, L.y);
-      X = clamp(X, 6, VW - 7); Y = clamp(Y, MAP_TOP + 6, VH - MAP_BOT - 7);
+      X = clamp(X, 6, VW - 7); Y = clamp(Y, MAP_TOP + 6, VH - mapBot() - 7);
       ctx.strokeStyle = '#181428'; ctx.lineWidth = 1; ctx.strokeRect(X - 5.5, Y - 5.5, 11, 11);
       ctx.strokeStyle = ((T * 4) | 0) % 2 ? '#f8d038' : '#e8a020'; ctx.strokeRect(X - 4.5, Y - 4.5, 9, 9);
     }
     const tgt = state.mode === 'play' ? missionTarget() : null;
     if (tgt && ((T * 4) | 0) % 2) {                               // the mission target, pinned to the edge when off screen
       let [X, Y] = at(tgt.x, tgt.y);
-      X = clamp(X, 3, VW - 5); Y = clamp(Y, MAP_TOP + 3, VH - MAP_BOT - 5);
+      X = clamp(X, 3, VW - 5); Y = clamp(Y, MAP_TOP + 3, VH - mapBot() - 5);
       ctx.fillStyle = '#181428'; ctx.fillRect(X - 2, Y - 2, 6, 6);
       ctx.fillStyle = '#f8d038'; ctx.fillRect(X - 1, Y - 1, 4, 4);
     }
@@ -14790,10 +14821,11 @@ window.RetroSFX = (() => {
     drawText('gold', 'X', 5, 4); drawText('gold', 'MAP', 17, 4);   // HH-CLOSEL: the X at the top left
     const dn = districtAt(M.x, M.y);
     if (dn) drawText('white', dn, VW - 18 - textW('white', dn), 4);
-    drawPanel(0, VH - MAP_BOT, VW, MAP_BOT);
+    if (INPUT === 'touch') return;                                 // HH-MAPNOHINT
+    drawPanel(0, VH - mapBot(), VW, mapBot());
     const mk = hover ? (MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : MARK ? 'CLEAR' : '';
     const hint = ctl('SPACE ZOOM', 'FIRE ZOOM  DRAG', 'X ZOOM') + (mk ? (INPUT === 'touch' ? '  TAP ICON TO ' + (hover && MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : ctl('  E ', '', '  A ') + mk) : INPUT === 'touch' ? '  TAP ICON TO MARK' : '') + ctl('  M CLOSE', '  X CLOSE', '  B CLOSE');
-    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - MAP_BOT + 3);
+    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - mapBot() + 3);
   }
 
   // ===================================================================
@@ -15904,10 +15936,10 @@ window.RetroSFX = (() => {
   const TV_AT = { x: 36, y: 137 };                              // the middle of the TV's front edge (by the south wall, left of the door; it faces north, to the couch)
   const TVSPK = { x: TV_AT.x, y: TV_AT.y + 2 };                 // where the TV's speech bubbles come from
   const TVW = { on: false, bubbleT: 0, cutT: 0, col: '#9cc8ff', lit: 0 };
-  const inTvRoom = () => !!(TVROOM && SC === TVROOM && state.inside);
+  const inTvRoom = () => !!(state.inside && myTv() && typeof tvPlace === 'function' && tvPlace());   // HH-TVDECO: wherever the TV piece is placed
   /** The stand under the TV is solid (the player walks round it). Kept in the interior's collision mask. */
   let tvStandRect = null;
-  function standRect() { const t = myTv(); return t ? [TV_AT.x - (t.w >> 1) - 2, TV_AT.y, t.w + 4, 7] : null; }
+  function standRect() { return null; }                         // (HH-TVDECO: the TV stands on a table or TV stand you place)
   function applyTvStand() {
     if (!TVROOM) return;
     const M = TVROOM.mask, W = TVROOM.w;
@@ -15924,7 +15956,8 @@ window.RetroSFX = (() => {
   applyTvStand();
   function tvOn() {
     if (!myTv()) return;
-    if (myConsole()) { openConsole(); return; }
+    if (typeof tvPlace === 'function' && !tvPlace()) return;
+    if (myConsole() && conPlace()) { openConsole(); return; }
     TVW.on = true; TVW.bubbleT = rnd(1, 2); TVW.cutT = 0; TVW.lit = 0;
     SFX.play('tv_on');
   }
@@ -15945,40 +15978,10 @@ window.RetroSFX = (() => {
   }
   /** The TV, its stand and console in the room ('room' layer, under the people), and the glow in front of it. */
   function drawTvWorld() {
-    if (!inTvRoom()) return;
-    const t = myTv(), C = myConsole();
-    if (!t) {                                                   // holding nothing: no stand. A faint outline while shopping isn't needed.
-      return;
-    }
-    const x = TV_AT.x - CX, y = TV_AT.y - CY, w = t.w, l = Math.round(x - w / 2);
-    if (TVW.on) {                                              // the glow: a cone of flickering light toward the couch
-      const k = TVW.lit * (0.8 + Math.sin(T * 13) * 0.06 + Math.sin(T * 31) * 0.04), len = 30 + w;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createLinearGradient(0, y, 0, y - len);
-      g.addColorStop(0, hexA(TVW.col, 0.34 * k)); g.addColorStop(0.5, hexA(TVW.col, 0.12 * k)); g.addColorStop(1, hexA(TVW.col, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(l + w, y); ctx.lineTo(l + w + 16, y - len); ctx.lineTo(l - 16, y - len); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    const sr = standRect(), sx = sr[0] - CX, sy = sr[1] - CY;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx + 1, sy + 1, sr[2], sr[3]);          // shadow
-    ctx.fillStyle = '#2a1a12'; ctx.fillRect(sx, sy, sr[2], sr[3]);                           // the stand: a low wooden cabinet
-    ctx.fillStyle = '#6a4228'; ctx.fillRect(sx + 1, sy + 1, sr[2] - 2, sr[3] - 2);
-    ctx.fillStyle = '#87593a'; ctx.fillRect(sx + 1, sy + 1, sr[2] - 2, 1);
-    ctx.fillStyle = '#4a2e1c'; ctx.fillRect(sx + Math.round(sr[2] / 2), sy + 2, 1, sr[3] - 3);
-    ctx.fillStyle = '#111118'; ctx.fillRect(l - 1, y - 1, w + 2, 5);                         // the TV seen from above: a thin slab
-    ctx.fillStyle = '#2a2a36'; ctx.fillRect(l, y, w, 3);
-    ctx.fillStyle = '#3e3e50'; ctx.fillRect(l, y + 2, w, 1);
-    ctx.fillStyle = TVW.on ? TVW.col : '#1a1a24'; ctx.fillRect(l, y - 1, w, 1);              // the screen's edge, lit when on
-    ctx.fillStyle = '#111118'; ctx.fillRect(Math.round(x) - 2, y + 3, 4, 2);                  // its foot
-    if (C) {                                                    // the console on the stand, in front of the TV, its light on
-      const cx = l + 1, cy = y + 4;
-      ctx.fillStyle = '#08080c'; ctx.fillRect(cx - 1, cy - 1, 8, 4);
-      ctx.fillStyle = C.body; ctx.fillRect(cx, cy, 6, 2);
-      ctx.fillStyle = C.dark; ctx.fillRect(cx, cy + 1, 6, 1);
-      ctx.fillStyle = C.accent; ctx.fillRect(cx + 5, cy, 1, 1);
-    }
+    if (!inTvRoom() || !TVW.on) return;
+    const P = tvPlace(), t = myTv();
+    if (!P || !t) return;
+    tvGlow(P, t);
   }
   function hexA(hex, a) {
     const n = parseInt(hex.slice(1), 16);
@@ -15990,7 +15993,7 @@ window.RetroSFX = (() => {
     const out = [], H = SC.home;
     const onRow = (id, r, pri) => (TVW.on
       ? { id, label: 'TURN OFF TV', x: TV_AT.x, y: TV_AT.y - 6, r, pri, mark: 9, run: tvOff }
-      : { id, label: myConsole() ? 'TURN ON TV + ' + myConsole().name : 'TURN ON TV', x: TV_AT.x, y: TV_AT.y - 6, r, pri, mark: 9, run: tvOn });
+      : { id, label: myConsole() && conPlace() ? 'TURN ON TV + ' + myConsole().name : 'TURN ON TV', x: TV_AT.x, y: TV_AT.y - 6, r, pri, mark: 9, run: tvOn });
     if (player.act) {
       if (player.act.kind === 'sit' && H && H.couch.some((s) => dist(player.x, player.y, s[0], s[1] - 1) < 3)) out.push(onRow('tv_couch', 99, 10));
       return out;
@@ -16028,8 +16031,8 @@ window.RetroSFX = (() => {
     (tv ? HTV.tvs : HTV.consoles).push(r.it.id);
     HTV[tv ? 'tv' : 'console'] = r.it.id;
     saveTv(); if (tv) applyTvStand();
-    if (tv) tvShopMsg(r.it.name + ' DELIVERED HOME, BY THE COUCH.');
-    else tvShopMsg(myTv() ? r.it.name + ' HOOKED UP TO YOUR TV AT HOME.' : r.it.name + ' DELIVERED HOME. YOU NEED A TV.');
+    if (typeof tvDecoSync === 'function') tvDecoSync();
+    tvShopMsg(r.it.name + (typeof tvDecoNote === 'function' ? tvDecoNote(tv ? 'tv' : 'gameconsole') : ' DELIVERED HOME.'));
     SFX.play('cash');
   }
   function updateTvShop(dt) {
@@ -17144,7 +17147,7 @@ window.RetroSFX = (() => {
         if (!L.pat) L.pat = ctx.createPattern(L.cv, 'repeat');
         const sp = 150 + i * 45, ox = ((T * sp * 0.3 - CX + i * 37) % WX_TILE + WX_TILE) % WX_TILE, oy = ((T * sp - CY + i * 53) % WX_TILE + WX_TILE) % WX_TILE;
         ctx.globalAlpha = k * (0.55 + 0.15 * i) * dim;
-        ctx.setTransform(1, 0, 0, 1, Math.round(ox) - WX_TILE, Math.round(oy) - WX_TILE);
+        ctx.setTransform(RS, 0, 0, RS, (Math.round(ox) - WX_TILE) * RS, (Math.round(oy) - WX_TILE) * RS);
         ctx.fillStyle = L.pat; ctx.fillRect(0, 0, VW + WX_TILE, VH + WX_TILE);
       });
       ctx.restore();
@@ -20231,7 +20234,7 @@ window.RetroSFX = (() => {
   const taskHint = (q) => (typeof q.h === 'function' ? q.h() : q.h);
 
   // ---- the status screen's tabs: STATS (the old screen), TASKS, GUIDE (read the tutorial again)
-  const STATUS_TABS = ['stats', 'tasks', 'jobs', 'business'],   /* HH-GUIDEPAUSE: GUIDE moved to the pause menu */ STATUS_TAB_NAME = { stats: 'STATS', tasks: 'TASKS', jobs: 'JOBS', guide: 'GUIDE', business: 'BUSINESS' };   // HH-JOBS: + JOBS
+  const STATUS_TABS = ['stats', 'tasks', 'jobs', 'business', 'vehicles', 'homes'],   /* HH-GUIDEPAUSE: GUIDE moved to the pause menu */ STATUS_TAB_NAME = { stats: 'STATS', tasks: 'TASKS', jobs: 'JOBS', guide: 'GUIDE', business: 'BUSINESS', vehicles: 'VEHICLES', homes: 'HOMES' };   // HH-JOBS: + JOBS   // HH-VEHICLES: + VEHICLES   // HH-HOMEBUY: + HOMES
   const TL = { rh: 11, vis: 7 };                                       // the task list: row height, rows on view
   STATUS.tab = 'stats'; STATUS.sel = 0; STATUS.top = 0; STATUS.rects = [];
   function statusTab(d) {
@@ -20301,27 +20304,59 @@ window.RetroSFX = (() => {
     const q = STATUS.rects.find((o) => inRect(o.r, gx, gy));
     if (q) {
       if (q.kind === 'close') { closeStatus(); return; }
+      if (q.kind === 'tabarrow') { STATUS.tabOff = (STATUS.tabOff || 0) + q.d * 40; SFX.play('menu_move'); return; }   // HH-HOMEBUY: scroll the tab row
       if (q.kind === 'tab') { if (STATUS.tab !== q.tab) { STATUS.tab = q.tab; if (q.tab === 'tasks') taskFocus(); SFX.play('menu_move'); } return; }
       if (q.kind === 'guide') { statusOpenGuide(); return; }
       if (q.kind === 'skip') { taskToggle(q.i); return; }
       if (q.kind === 'row') { if (STATUS.sel !== q.i) { STATUS.sel = q.i; SFX.play('menu_move'); } return; }
+      if (q.kind === 'mood') { ailInfoOpen(); return; }            // HH-AILMENT
     }
     // HH-CLOSEL: only the X closes it (no tap outside, no tap on the stats page)
   }
   /** The tab row in the status screen's title bar. Returns nothing; fills STATUS.rects. */
   function drawStatusTabs(X, Y, W) {
     STATUS.rects = [{ kind: 'close', r: [X, Y, 16, 15] }];
-    let x = X + 17;
-    // HH-JOBS: five tabs now; only if they don't all fit before the X do the tabs' padding and gaps shrink
-    const tabsW = (p, g) => STATUS_TABS.reduce((a, id) => a + textW('white', STATUS_TAB_NAME[id]) + p, 0) + g * (STATUS_TABS.length - 1);
-    const tabPad = tabsW(8, 3) <= W - 22 ? 8 : tabsW(6, 2) <= W - 22 ? 6 : 4, tabGap = tabPad === 8 ? 3 : tabPad === 6 ? 2 : 1;
-    for (const id of STATUS_TABS) {
-      const s = STATUS_TAB_NAME[id], w = textW('white', s) + tabPad, on = STATUS.tab === id;
-      ctx.fillStyle = on ? '#3a3468' : '#24203e'; ctx.fillRect(x, Y + 2, w, 12);
-      ctx.fillStyle = on ? '#f8d038' : '#5a6090'; ctx.fillRect(x, Y + 2, w, 1); ctx.fillRect(x, Y + 13, w, 1); ctx.fillRect(x, Y + 2, 1, 12); ctx.fillRect(x + w - 1, Y + 2, 1, 12);
-      drawText(on ? 'gold' : 'white', s, x + tabPad / 2, Y + 4);
-      STATUS.rects.push({ kind: 'tab', tab: id, r: [x, Y, w, 15] });
+    // HH-HOMEBUY: the tabs keep their size. When they don't all fit before the right edge, the row scrolls
+    // (STATUS.tabOff px, keeping the open tab in view when it changes) and a small gold arrow at either end shows
+    // there are more tabs that way; tapping it scrolls the row. Left / Right still go through every tab.
+    const tabPad = 8, tabGap = 3, AW = 8, L0x = X + 17, R0x = X + W - 5;
+    const ws = STATUS_TABS.map((id) => textW('white', STATUS_TAB_NAME[id]) + tabPad);
+    const full = ws.reduce((a, w) => a + w, 0) + tabGap * (ws.length - 1), over = full > R0x - L0x;
+    const vx0 = over ? L0x + AW : L0x, vx1 = over ? R0x - AW : R0x, vw = vx1 - vx0, maxOff = Math.max(0, full - vw);
+    let off = over ? clamp(STATUS.tabOff || 0, 0, maxOff) : 0;
+    if (over && STATUS.tabSeen !== STATUS.tab) {
+      let s0 = 0;
+      for (let i = 0; i < STATUS_TABS.length; i++) {
+        if (STATUS_TABS[i] === STATUS.tab) { if (s0 < off) off = s0; if (s0 + ws[i] > off + vw) off = s0 + ws[i] - vw; break; }
+        s0 += ws[i] + tabGap;
+      }
+    }
+    STATUS.tabSeen = STATUS.tab; STATUS.tabOff = off = clamp(off, 0, maxOff);
+    ctx.save(); ctx.beginPath(); ctx.rect(vx0, Y, vw, 15); ctx.clip();
+    let x = vx0 - off;
+    STATUS_TABS.forEach((id, i) => {
+      const s = STATUS_TAB_NAME[id], w = ws[i], on = STATUS.tab === id;
+      if (x + w > vx0 && x < vx1) {
+        ctx.fillStyle = on ? '#3a3468' : '#24203e'; ctx.fillRect(x, Y + 2, w, 12);
+        ctx.fillStyle = on ? '#f8d038' : '#5a6090'; ctx.fillRect(x, Y + 2, w, 1); ctx.fillRect(x, Y + 13, w, 1); ctx.fillRect(x, Y + 2, 1, 12); ctx.fillRect(x + w - 1, Y + 2, 1, 12);
+        drawText(on ? 'gold' : 'white', s, x + tabPad / 2, Y + 4);
+        const a = Math.max(x, vx0), b = Math.min(x + w, vx1);
+        if (b - a >= 4) STATUS.rects.push({ kind: 'tab', tab: id, r: [a, Y, b - a, 15] });
+      }
       x += w + tabGap;
+    });
+    ctx.restore();
+    if (over) {
+      const bob = Math.floor(T * 3) % 2, cy = Y + 8;
+      ctx.fillStyle = '#f8d038';
+      if (off > 0) {                                                 // more tabs to the left
+        for (let i = 0; i < 3; i++) ctx.fillRect(L0x + 2 - bob + i, cy - i, 1, 1 + i * 2);
+        STATUS.rects.push({ kind: 'tabarrow', d: -1, r: [L0x, Y, AW, 15] });
+      }
+      if (off < maxOff) {                                            // more tabs to the right
+        for (let i = 0; i < 3; i++) ctx.fillRect(R0x - 3 + bob - i, cy - i, 1, 1 + i * 2);
+        STATUS.rects.push({ kind: 'tabarrow', d: 1, r: [vx1, Y, AW + 5, 15] });
+      }
     }
   }
   function drawTasksTab(X, Y, W, H) {
@@ -22643,7 +22678,7 @@ window.RetroSFX = (() => {
   // HH-DECO: decor mode. A home you own is split into rooms (DECO_PLANS: bedroom, living room, kitchen, plus a
   // garage or spare rooms where a home has them), each a grid of 16 px squares. The house button in the bottom right
   // corner (key B, or DECORATE on a controller) opens decor mode: every free square shows; tap one for the object
-  // menu (tabs FURNITURE / APPLIANCES / DECOR) and tap an object to place it there, fitted round walls and other
+  // menu (tabs FURNITURE / APPLIANCES / DECOR / RUGS) and tap an object to place it there, fitted round walls and other
   // furniture (or NO ROOM FOR THIS). A new or moving object is tinted green where it fits and red where it doesn't:
   // drag it, then tap away to put it down. Hold on an object for MOVE / TURN / REMOVE (in move mode: REMOVE / TURN /
   // DONE); outside decor mode a long press on your furniture opens the same menu. Counters, sinks, the shower and the
@@ -22660,7 +22695,7 @@ window.RetroSFX = (() => {
   // ===================================================================
   var DECO;                                                      // (var: the input hooks above check it before this runs)
   const DECO_CELL = 16, DECO_HOLD = 0.45;
-  D.assets.int_myhome = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAACUCAMAAADVs1c8AAAApVBMVEXw8Ojg4Ojg2MjY2NDIyNDQyLjIyLjAyLiwuMCoqKigoJiwiGCIiJCAgIiAgICAeHh4eHhgmNBwgKhweLCwcEBwcICwYFiQYDhwUDBoSDBgYGhYYHBgWGBYWGBYUFhIWJBISFg4WIhAUJg4SHiQODh4KDBYQDA4QIA4OEhIMChYICgwOGAwMDgoKDggKEgoKDAgIDAoGCAgGCgYGDAYGCgYECgYECC3bQS6AAAFPElEQVR42u2dC3ubNhSG09I6zppRt/WlakbTbE5rZpsa4vn//7QJLG5CCAkdCVD05SFGPE6sl0/nSEKQ3Ly3TDcOyAENAJQYkInPKYH2sLo0tL8C+b5ffPrTU7GLD/uBf5XCqzagy+bDVT+LnUsOlHz8A+sj1nyefs9KCanYKdV4gB6vwkAfriCbnxuyE5dAb2dY91jzefo9LX0nQKc3qU7gQBH+6lPOgaILRkj1Nd7kOwQoCDKg+zelMqAgEwEK+qoCFJX1AVA7EHEoA/r2rQTyPO8Obze4fO97me486deqQ5FlQEM4VG1y8A7hSDAINKvxlEAezhIBFJBJhyiVQB7OVt4YgTZfU23iTb5TAs2+NzRL+gGYA9rERMXOpTlSqMgfOdBj69CnrQe5A1ENKNr/Q9VKpdzsfQuHAnUn+mU5Rb6MKBoQKKo2uc9UZQXKtZ75Ws5GRcM5BBlDDDkgB+SAIIDg+pyOfiiyzqHIMiD7HHrULQfkgBzQpPqhvfp8oaOcfdhLi7Q4pJeHOPT0iakX3U2ux3yoqzwskK4YYjc4DOQ3K/ilVWPLcvSWAfmNCv7dqpFluQO9TRqI9EN31c1KIEbv1A4kNB8yA3Q+n+1yaPVufj7gU+lXNy1AhhxazY/nUTm05miSQFuOhICOP86BbxEQTgq47zERQ4aAriMFixxiAnkvLwF4PyQ4H6oRPFNAAvMhNpCX3gjSOOO/WgU4H+LwbIXmQ+nYje6H8OYxgIzMh/LKrymYNdXkWudDxdDncDhUXBrsmgJIDNkJVN8mC5T1Q6wYmqxD89XZkENiF+uVgVZHJtBg60PPuf59rguXhYDSsZwZh8ysD5mLIcPrQ0ZiKLINaO+Ael6XMxJDymrUX+pRAbqCyo8KqCtZ1pRI/vRtTckInk6xDwgpAS1GCISUgBawQOpJAeVA5EXueaLFgrIo1VuV54cQUYxYEj1aAVp2vTchzpSqEuEi6wbvLukEqiPFjZ/kA2EkNaAYRGllw7LaXGkGys5v83RKGlZP3Uu2NUJNDgSoqE+l1SxZ6n8UUXkwaYIAA7FrJaRxAeUhEKLeCgWOhqwmp82h7tOtbpiUQ/JqiaGRAIkrNygZNZC4isaZNGOIn5ll1PUbNAPRMbTUnu26gCTUBoQckFzwIKkYkgGakSTHiSEE3R/VwisWiCEAh1TTG5J6r6km54BGCsSYzmgInmovZSqGtAwVWLum07YDGhkQiaFQanYjfJS1azqGwGbdfUfbEvrvgcgaoD+Pu93Dbnc0CoR0Au0ejukXFUPysxuVo5qBWh3Sd5Rc04YBOmKc48BA6XVIKCBOUsg/fg2iDkykz6EihvJ+YiuldUu5vZeKEShQdwxtQdTVAq0DugWRUFKYFlAzKTT6IRgg3hAPEEhk6APvECvbwQAJDU4d0MiADMRQyFhhNuEQAneIM1RwQK8XqIyhGDyGWuZHk89yrGwHBrRK1QVEP0/To2wIaDa/ig8EwDMgUEc/tN72K/Ou16VTcKMOgccQawXPCBByQP2BFiZiKNQ0HwqZ1+V0OoQ0xRDiXQq2Dghm9SHjmVkExB7LhZrmQ2Gfe32mM5YjhjmgVw7UGMs9g4izUjTwGiv8wooDeuVAArfLySyoht3vHdAhPauSDog3OCX/bkEF6C9KQwLdMp7w4sUQMyAOlKRDChIov8mbd+W063Q3gGRbIChQ9WFEBzQNoDKGQrHehAaSvpPOmEOCQwUaSDp9O6BXDiSt35T6/yvGC0MD/D2FpG5Q8n40ckAE6GQd0GmkQP8Da/oVOSmmTCMAAAAASUVORK5CYII=';                        // the house with nothing in it but its fixtures (and an L of counter)
+  D.assets.int_myhome = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANAAAACUCAMAAADVs1c8AAAAmVBMVEXw8Ojg4Ojg2MjY2NDIyNDQyLjIyLjAyLiwuMCoqKigoJiwiGCIiJCAgIiAgICAeHh4eHhgmNBwgKhweLCwcEBwcICQYDhgYGhgWGBwUDBYYHBYWGBYUFhIWJA4WIhAUJhoSDBYQDBISFg4SHg4QIA4OEgwOGBIMCgwMDgoKDggKEgoKDAgIDAoGCAgGCgYGDAYGCgYECgYECATeKanAAAFBUlEQVR42u2dC1ubMBSGVWal02G3tThFXdzWUlihXf//j1ugKZcQLiEnAdJ8PlgCaPPy5eRa9OpWM10ZIAM0AFCsQCreJwfawOpY0eYE5DhO9u7v79kuPux4zkkCr9KAju79SR/ZzvEMFD9+xnrEsu3ke5qKScZ2icYD9HYSBro/gbgfLtmJcqCbGdYDlm0n35PUKwHaXSfagQOF+KtP+gwUHjFCoufIPe8QIM9LgR6uc6VAXioC5PVVASjM8wOgeiDiUAr09JQDWZY1x9sVTj84Vqq5xf1adCjUDGgIh4pFDt4hHAkKgWYlnhzIwrWEBwWk0iFKOZCFaytrjEDucyI3cs87OdDstaJZ3A9AHZAbEWU7x2pPoSBn5EBvtV2fuhZkDqISULj5TeVKJF1tfTOHPHEn+tVygnwpUTggUFgsct+ozHZIl1rmUzrtFQ3nEGQMMWSADJABggCCa3Na2qFQO4dCzYD0c+hNtgyQATJAk2qHNuLjhZZ0+mb7GklxSC4Pcej9K1N72UWux3ioLT0skKwYYhc4DORUM/i9VmOr5egtBXIqGfxZq5HVclt6mzQQaYfmxU1LIEbrVA/UaTykBuhwOOjl0OqTfdjiW+kUNylAihxa2cFBL4e0Awp+HTxHIyBcKeC2R0UMKe0p6NYO0UDWfu+Bt0Oc4yHmqQ7jITaQlXwQpHLH/9QKfjzUg6fQl6PbIbxZDCBV46G2oU/zeCjr+my324JLk58k0RCovE0WKG2HWDE0WYfs1UGRQ4om61cBE2i660NJX06NQ2rWh9TFkOL1ISUxFOoGtDFAPefllMSQsCr553pUgM6g8KMC4oqXJcWcP31XUjyCp1P0A0JCQIsRAiEhoAUskHilgM5A5IXveaLFgrIo0Y3I80OIKEIsdT1aAFq2XRsTZ3IViXCS9QHvNskEKiNFlZ9sBsJIYkARiJLM+nm2GyUZKL2/1dvJaVi56l6yrelU5ECAsvwUSs2Spf5HEVUPxlUQYCB2rjppXEDnEPBRb/kdjvqsIifNofbbLW4Yl0P8qomhkQB119mgeNRA3ZUVzrgaQ801M4/afoNkIDqGltJruzYgDtUBIQPEFzyIK4Z4gGakkmuIIQTdHpXCK+oQQwAOiVZviOtaVUXOAI0UiDGckRA8xVZKVQxJ6SqwdlVX2wZoZEAkhnyu0U3no6xd1TEENuru29vm0L8XIm2AvgTr9ct6HSgFQjKB1i9B8kXFEP/oRuSoZKBah+QdJXPaMEABxgkGBkrmIaGAGioFBNWHQx1OI3kOZTHkg0/I+TUhBQrUPYbAO92l09oB3YGIq1KYBlC1UoCbUmibkPOLq2NAQD26PtDWgDoka6LRAMkEgoghn++0KoeQEmvIUQN0uUB5DEXgwVMzPhp/LdfDMDCgVSJ9gGb2SToDtbVD4tN0ldPJEHwAhwDnr1greEqAkAHqD7RQEUM+7IRcTWzFjM+aQjskaxkcNU0FawcEs/qQ8sw0AmL35XxJ7ZDf57M+svpy8Oso5DIDdOFAtX05wHaofNnAa6zwCysG6MKBOszL8cSN337tgA7Jqf4MUFPnlPy7BRGgH5SGBLpjPOHVFEPMgNhS4g4pSKDzh7zbZk6bbncFiLcEggIVH0Y0QNMAymPI79aa0EDcAyZlDnXsKtBA3NW3AbpwIG79pdT/XzEeGRrg7ynEZYPi29HIABGgnXZAu5EC/QetKooIjBC4iQAAAABJRU5ErkJggg==';                        // the house with nothing in it but its fixtures (and an L of counter)
   const DECO_PLANS = {
     myhome: {
       entry: [62, 132],
@@ -22668,18 +22703,20 @@ window.RetroSFX = (() => {
         { id: 'bed', name: 'BEDROOM', x: 6, y: 10, cols: 6, rows: 3 },
         { id: 'liv', name: 'LIVING ROOM', x: 6, y: 74, cols: 7, rows: 4 },
         { id: 'kit', name: 'KITCHEN', x: 129, y: 87, cols: 4, rows: 3 },
+        { id: 'nook', name: 'KITCHEN', x: 164, y: 68, cols: 1, rows: 1 },   // HH-FRIDGENOOK: the gap in the north counter
       ],
       // the old furniture painted into the house (cleared from the mask); x0, y0, x1, y1 inclusive
       clear: [[38, 8, 44, 14], [46, 8, 69, 39], [71, 8, 77, 14], [8, 30, 17, 51], [90, 51, 96, 58], [107, 72, 114, 78], [8, 74, 15, 109],
         [28, 76, 65, 87], [96, 84, 101, 89], [32, 100, 61, 109], [159, 100, 164, 105], [150, 108, 173, 123], [142, 112, 147, 117],
         [176, 112, 181, 117], [159, 126, 164, 131], [7, 129, 14, 136], [128, 137, 147, 142]],
-      solid: [[152, 68, 203, 78]],                               // the new run of counter along the kitchen's north wall
+      solid: [[152, 68, 163, 78], [180, 68, 203, 78]],           // the new run of counter along the kitchen's north wall (HH-FRIDGENOOK: a gap for the fridge)
       keep: [[71, 46, 85, 62], [71, 73, 85, 89], [54, 124, 70, 143], [104, 94, 118, 120], [22, 126, 52, 143], [124, 94, 140, 118], [183, 112, 193, 118]],
       spots: [[62, 132], [78, 66], [121, 106], [140, 66], [122, 22], [114, 57], [188, 117], [93, 24], [36, 126]],
-      counters: [[159, 73], [171, 73], [183, 73], [198, 73], [199, 86], [199, 107], [199, 128]],
+      counters: [[158, 73], [187, 73], [198, 73], [199, 86], [199, 107], [199, 128]],
       fixed: [[152, 68, 203, 79, 'THE COUNTER'], [194, 80, 203, 134, 'THE COUNTER'], [112, 5, 132, 16, 'THE SINK'], [138, 5, 147, 14, 'THE TOILET'],
         [109, 33, 133, 62, 'THE SHOWER'], [83, 5, 102, 16, 'THE WARDROBE']],
-      start: [['small_bed', 'bed', 2, 0], ['drawer', 'bed', 0, 1, 1], ['couch', 'liv', 2, 0], ['sq_table', 'kit', 2, 1], ['fridge', 'kit', 3, 0]],
+      start: [['small_bed', 'bed', 2, 0], ['drawer', 'bed', 0, 1, 1], ['couch', 'liv', 2, 0], ['sq_table', 'kit', 2, 1], ['fridge', 'nook', 0, 0],
+        ['red_rug', 'liv', 1, 1], ['red_rug_small', 'bed', 2, 2]],   // HH-RUGS: the rugs that used to be painted on the floor
       wall: [[170, 69, 40, 69]],                                // old wall decor spots that are now on the counter: moved
     },
   };
@@ -22723,14 +22760,24 @@ window.RetroSFX = (() => {
       g.fillStyle = '#d8d8e0'; g.fillRect(2, H - 6, W - 5, 2);
       g.fillStyle = '#888890'; g.fillRect(2, H - 7, W - 5, 1); g.fillRect(4, H - 5, 5, 1);   // door seam + handle
     } },
+    // HH-RUGS: the house's own rugs (walk: walked on, furniture stands on them, always drawn under everything else)
+    red_rug: { name: 'RED RUG', w: 4, h: 2, type: 'furniture', walk: true, draw: (g, W, H) => decoRugDraw(g, W, H) },
+    red_rug_small: { name: 'SMALL RED RUG', w: 2, h: 1, type: 'furniture', walk: true, draw: (g, W, H) => decoRugDraw(g, W, H) },
   };
+  /** HH-RUGS: a flat rug, no shadow: the old painted rug's reds with a border and a dotted pattern. */
+  function decoRugDraw(g, W, H) {
+    const F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    F(0, 0, W, H, '#903838'); F(0, 0, W, 1, '#b06058'); F(0, H - 1, W, 1, '#782830');
+    F(2, 2, W - 4, 1, '#b06058'); F(2, H - 3, W - 4, 1, '#b06058'); F(2, 2, 1, H - 4, '#b06058'); F(W - 3, 2, 1, H - 4, '#b06058');
+    for (let y = 5; y < H - 4; y += 4) for (let x = 5 + (((y - 5) / 4) % 2) * 4; x < W - 4; x += 8) F(x, y, 1, 1, '#b06058');
+  }
   const DECO_EXTRA = {};                                          // HH_DECO.add(id, entry) from other blocks
   // HH-PCDESK: the home computer (HH-PC) is a decor piece that only sits on a table (place: 'table'); its message,
   // noRoom, shows when it's put anywhere else. One piece for whichever model you own (pcDeskSync, after HH_DECO).
   // Any piece can opt into the same rule with place: 'table' (or 'counter' / 'top') and noRoom.
   DECO_EXTRA.computer = {
     get name() { const P = typeof myPc === 'function' && myPc(); return P ? P.name : 'COMPUTER'; },
-    w: 1, h: 1, type: 'decor', place: 'table', noRoom: 'A COMPUTER NEEDS A TABLE.',
+    w: 1, h: 1, type: 'decor', place: 'table', noRoom: 'A COMPUTER NEEDS A TABLE, DESK OR TV STAND.',
     use: { label: 'USE COMPUTER', run: () => openComputer() },
     draw(g, W, H) {
       g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(3, H - 2, W - 5, 2);
@@ -22777,8 +22824,8 @@ window.RetroSFX = (() => {
     const F = window.HH_FURN && HH_FURN.FURN && HH_FURN.FURN[id];
     return F ? decoWrap(id, F) : null;
   }
-  const decoTab = (I) => (I.type === 'appliance' ? 'APPLIANCES' : I.type === 'decor' || I.type === 'plant' ? 'DECOR' : 'FURNITURE');
-  const DECO_TABS = ['FURNITURE', 'APPLIANCES', 'DECOR'];
+  const decoTab = (I) => (I.walk ? 'RUGS' : I.type === 'appliance' ? 'APPLIANCES' : I.type === 'decor' || I.type === 'plant' ? 'DECOR' : 'FURNITURE');   // HH-RUGS: rugs have a tab of their own
+  const DECO_TABS = ['FURNITURE', 'APPLIANCES', 'DECOR', 'RUGS'];
   const decoTop = (I) => I.place === 'counter' || I.place === 'table' || I.place === 'top';
 
   // ---- save
@@ -22796,6 +22843,7 @@ window.RetroSFX = (() => {
             .map((o) => ({ u: o.u | 0, id: o.id, room: o.room, c: o.c | 0, r: o.r | 0, rot: (o.rot | 0) & 3, L: o.L ? 1 : undefined })),
           tops: (Array.isArray(h.tops) ? h.tops : []).filter((o) => o && typeof o.id === 'string' && (o.u | 0) > 0)
             .map((o) => ({ u: o.u | 0, id: o.id, on: o.on === 'c' ? 'c' : o.on | 0, k: o.k | 0 })),
+          rugs: h.rugs ? 1 : undefined,                              // HH-RUGS: the house's own rugs are already pieces
         };
       }
       if (raw.st && typeof raw.st === 'object') DS.st = { opened: !!raw.st.opened, moved: !!raw.st.moved, placed: !!raw.st.placed, app: !!raw.st.app, tut: !!raw.st.tut };
@@ -22803,6 +22851,17 @@ window.RetroSFX = (() => {
   } catch (e) { DS = { v: 1, seq: 1, store: [], homes: {}, st: {} }; }
   for (const h of Object.values(DS.homes)) for (const o of [...h.objs, ...h.tops]) DS.seq = Math.max(DS.seq, o.u + 1);
   for (const q of DS.store) DS.seq = Math.max(DS.seq, q.u + 1);
+  try {                                                            // HH-FRIDGENOOK: once, for saves from before the gap
+    let had = false;
+    try { const r0 = JSON.parse(localStorage.getItem('hh_deco') || 'null'); had = !!(r0 && r0.nook); } catch (e) { /* none */ }
+    DS.nook = 1;
+    const h = !had && HOME_DOOR && DS.homes[HOME_DOOR.id];
+    if (h) {
+      h.tops = h.tops.filter((t) => { if (t.on !== 'c') return true; if (t.k === 1) { DS.store.push({ u: t.u, id: t.id }); return false; } if (t.k > 1) t.k--; return true; });
+      const f = h.objs.find((o) => o.id === 'fridge' && o.room === 'kit' && o.c === 3 && o.r === 0);
+      if (f) Object.assign(f, { room: 'nook', c: 0, r: 0, rot: 0 });
+    }
+  } catch (e) { console.warn('fridge nook', e); }
   const decoSave = () => { try { localStorage.setItem('hh_deco', JSON.stringify(DS)); } catch (e) { /* private mode */ } };
   const decoUid = () => DS.seq++;
   function decoStoreAdd(id, n = 1) { for (let i = 0; i < n; i++) DS.store.push({ u: decoUid(), id }); decoSave(); }
@@ -22865,7 +22924,11 @@ window.RetroSFX = (() => {
       });
     }
     DH[door.id] = R;
-    const h = decoHomeSave(R), ok = [];                          // a broken save: a piece with no room or on top of another goes to storage
+    const h = decoHomeSave(R), ok = [];
+    if (!h.rugs) {                                                 // HH-RUGS: a save from before the rugs were pieces: put them where they were painted
+      h.rugs = 1;
+      for (const [id, room, c, r] of plan.start) if (decoWalk({ id }) && !h.objs.some((o) => o.id === id) && !DS.store.some((q) => q.id === id)) h.objs.push({ u: decoUid(), id, room, c, r, rot: 0 });
+    }                          // a broken save: a piece with no room or on top of another goes to storage
     for (const o of h.objs) {
       if (decoItem(o.id) && !(decoRoom(R, o.room) && (h.objs = ok, decoFree(R, o, null)))) DS.store.push({ u: o.u, id: o.id, L: o.L });
       else ok.push(o);
@@ -22887,7 +22950,7 @@ window.RetroSFX = (() => {
   function decoHomeSave(R) {
     let h = DS.homes[R.door.id];
     if (h) return h;
-    h = DS.homes[R.door.id] = { objs: [], tops: [] };
+    h = DS.homes[R.door.id] = { objs: [], tops: [], rugs: 1 };
     for (const [id, room, c, r, L] of R.plan.start) h.objs.push({ u: decoUid(), id, room, c, r, rot: 0, L: L ? 1 : undefined });
     const old = typeof DECOR !== 'undefined' && DECOR[R.door.id];
     if (old && R.it.decor_spots) {
@@ -22981,7 +23044,7 @@ window.RetroSFX = (() => {
     for (const p of front) { const g = reach(p[0], p[1], 1); if (g) return g; }
     return null;
   }
-  const decoNeedsUse = (o) => { const I = decoItem(o.id); return !!I && I.type !== 'decor' && I.type !== 'plant'; };
+  const decoNeedsUse = (o) => { const I = decoItem(o.id); return !!I && !I.walk && I.type !== 'decor' && I.type !== 'plant'; };   // (HH-RUGS: nor a rug)
   /** Would this layout leave the house usable? Every door, sink, the shower, the wardrobe and each piece's front. */
   function decoUsable(R, objs) {
     const reach = decoFlood(R, decoMask(R, objs));
@@ -23016,7 +23079,7 @@ window.RetroSFX = (() => {
         const rt = o.rot & 3, k = Math.min(12, (rt & 1 ? w : h) / 2);           // the pillow end: top, right, bottom, left
         H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, cover: null, u: o.u, blanket: () => decoBlanket(R, o) });
       }
-      if (I.storage === 'fridge') H.fridges.push([use[0], use[1] + 6]);
+      if (I.storage === 'fridge') H.fridges.push([use[0], use[1] + 6, x + w / 2, y + h / 2]);   // (HH-FRIDGENOOK: + its middle, for the highlight)
       if (I.storage === 'drawer') H.drawers.push({ use, key: o.L ? R.door.id : R.door.id + ':' + o.u, u: o.u });
     }
     H.bed = sleeping || H.beds[0] || null;
@@ -23148,10 +23211,13 @@ window.RetroSFX = (() => {
       'DOTTED SQUARES ARE FREE FLOOR. BLUE SPOTS ON COUNTERS TAKE APPLIANCES. YELLOW SPOTS ON TABLES TAKE SMALL DECOR.',
       ctl('ESC OR B LEAVES DECOR MODE.', 'TAP DONE AT THE TOP RIGHT, OR THE HOUSE BUTTON, TO LEAVE.', 'B LEAVES DECOR MODE.')] },
     { t: 'ADDING THINGS', b: () => [ctl('THE ARROWS PICK A SQUARE. E ON A FREE ONE OPENS THE OBJECT MENU.', 'TAP A FREE SQUARE TO OPEN THE OBJECT MENU.', 'THE D-PAD PICKS A SQUARE. A ON A FREE ONE OPENS THE OBJECT MENU.'),
-      ctl('Q CHANGES THE TAB: FURNITURE, APPLIANCES OR DECOR. E PLACES A PIECE.', 'TAP A TAB (FURNITURE, APPLIANCES, DECOR), THEN A PIECE TO PLACE IT.', 'Y CHANGES THE TAB: FURNITURE, APPLIANCES OR DECOR. A PLACES A PIECE.'),
+      ctl('Q CHANGES THE TAB: FURNITURE, APPLIANCES, DECOR OR RUGS. E PLACES A PIECE.', 'TAP A TAB (FURNITURE, APPLIANCES, DECOR, RUGS), THEN A PIECE TO PLACE IT.', 'Y CHANGES THE TAB: FURNITURE, APPLIANCES, DECOR OR RUGS. A PLACES A PIECE.'),
       'THINGS YOU BUY IN FURNITURE STORES WAIT IN THIS MENU.'] },
     { t: 'MOVING THINGS', b: () => [ctl('E ON A PIECE PICKS IT UP. THE ARROWS MOVE IT AND E PUTS IT DOWN.', 'HOLD A PIECE AND PICK MOVE, THEN DRAG IT. TAP AWAY TO PUT IT DOWN.', 'A ON A PIECE PICKS IT UP. THE D-PAD MOVES IT AND A PUTS IT DOWN.'),
       'A MOVING PIECE IS GREEN WHERE IT FITS AND RED WHERE IT DOESN\'T. LET GO ON RED AND IT GOES BACK.'] },
+    { t: 'RUGS', b: () => ['RUGS LIE FLAT UNDER EVERYTHING. WALK ON THEM, AND PUT FURNITURE OR DECOR ON TOP.',   // HH-RUGS
+      ctl('E ON AN EMPTY PART OF A RUG ADDS SOMETHING ON TOP. Q ON THE RUG OPENS ITS MENU.', 'TAP AN EMPTY PART OF A RUG TO ADD SOMETHING ON TOP. HOLD THE RUG FOR ITS MENU.', 'A ON AN EMPTY PART OF A RUG ADDS SOMETHING ON TOP. Y ON THE RUG OPENS ITS MENU.'),
+      ctl('RUG COVERED UP? PRESS Q ON A PIECE ON IT AND PICK MOVE RUG.', 'RUG COVERED UP? HOLD A PIECE ON IT AND PICK MOVE RUG.', 'RUG COVERED UP? PRESS Y ON A PIECE ON IT AND PICK MOVE RUG.')] },
     { t: 'TURN OR PUT AWAY', b: () => [ctl('Q ON A PIECE OPENS ITS MENU: MOVE, TURN OR REMOVE.', 'HOLD A PIECE FOR ITS MENU: MOVE, TURN OR REMOVE.', 'Y ON A PIECE OPENS ITS MENU: MOVE, TURN OR REMOVE.'),
       'REMOVE PUTS IT AWAY. IT WAITS IN THE OBJECT MENU.',
       'COUNTERS, SINKS, THE SHOWER AND THE WARDROBE ARE PART OF THE HOUSE AND STAY PUT. YOUR LAYOUT SAVES BY ITSELF.'] },
@@ -23314,10 +23380,27 @@ window.RetroSFX = (() => {
     else { o.room = t.room; o.c = t.c; o.r = t.r; o.rot = t.rot; decoSave(); decoApply(R); }
     SFX.play('menu_move');
   }
+  /** HH-RUGS: the rug under a piece (the one under its middle first), or null. */
+  function decoRugUnder(R, o) {
+    const a = decoRect(R, o);
+    if (!a) return null;
+    const cx = a[0] + a[2] / 2, cy = a[1] + a[3] / 2;
+    let any = null;
+    for (const q of decoObjs(R)) {
+      if (q === o || !decoWalk(q)) continue;
+      const b = decoRect(R, q);
+      if (!b || a[0] >= b[0] + b[2] || a[0] + a[2] <= b[0] || a[1] >= b[1] + b[3] || a[1] + a[3] <= b[1]) continue;
+      if (cx >= b[0] && cx < b[0] + b[2] && cy >= b[1] && cy < b[1] + b[3]) return q;
+      any = any || q;
+    }
+    return any;
+  }
   function decoMenuFor(R, s) {
     const moving = DECO.sel && ((s.obj && DECO.sel.obj === s.obj) || (s.top && DECO.sel.top === s.top));
     const I = decoItem(s.obj ? s.obj.id : s.top.id), opts = [];
     if (!moving) opts.push(['MOVE', () => { if (DECO.sel) decoFinishMove(R); decoStartMove(R, s); }]);
+    const rug = !moving && s.obj && !decoWalk(s.obj) ? decoRugUnder(R, s.obj) : null;   // HH-RUGS: move the rug out from under it (it stays put)
+    if (rug) opts.push(['MOVE RUG', () => { if (DECO.sel) decoFinishMove(R); decoStartMove(R, { obj: rug }); }]);
     if (s.obj && decoCanTurn(I)) opts.push(['TURN', () => decoTurn(R, s)]);
     opts.push(['REMOVE', () => decoRemove(R, s)]);
     if (moving) opts.push(['DONE', () => decoFinishMove(R)]);
@@ -23553,7 +23636,8 @@ window.RetroSFX = (() => {
     if (!c && (P.has('act') || P.has('swap') || P.has('next'))) { decoStep(R, 0, 0); return; }
     if (!c) return;
     const at = decoCurXY(R), h = c.slot ? (decoTopAt(R, c.slot) ? { top: decoTopAt(R, c.slot) } : null) : decoHit(R, at[0], at[1]);
-    if (P.has('act') || P.has('fire')) { if (h) decoStartMove(R, h); else if (decoSqFree(R, c)) decoOpenPick(R, c); }
+    const onRug = !!h && !!h.obj && decoWalk(h.obj) && decoSqFree(R, c);   // HH-RUGS: a free part of a rug takes things on top, like a tap (Q: its menu)
+    if (P.has('act') || P.has('fire')) { if (h && !onRug) decoStartMove(R, h); else if (decoSqFree(R, c)) decoOpenPick(R, c); }
     else if ((P.has('swap') || P.has('next')) && h) decoMenuFor(R, h);
   }
   /** Each frame in normal play: a long press on your furniture opens its menu; store furniture keeps flowing in. */
@@ -23599,11 +23683,21 @@ window.RetroSFX = (() => {
     const R = decoHere();
     if (!R) return;
     const sel = DECO.open && DECO.sel;
-    for (const o of decoObjs(R).filter(decoWalk).concat(decoObjs(R).filter((q) => !decoWalk(q)))) {
-      if (sel && sel.obj === o) continue;
+    const one = (o) => {
+      if (sel && sel.obj === o) return;
       const q = decoRect(R, o), a = q && decoArt(o.id, o.rot);
       if (a) ctx.drawImage(a, q[0] - CX, q[1] - CY);
+    };
+    decoObjs(R).filter(decoWalk).forEach(one);                     // HH-RUGS: rugs under everything, even a rug being moved
+    const g = DECO.ghost;
+    if (sel && sel.obj && decoWalk(sel.obj) && g && !g.free) {
+      const a = decoArt(sel.obj.id, g.rot), q = decoRect(R, Object.assign({}, sel.obj, g));
+      if (a && q) {
+        const X = Math.round(q[0] - CX), Y = Math.round(q[1] - CY - 1);
+        ctx.drawImage(a, X, Y); ctx.globalAlpha = 0.75 + (Math.sin(T * 5) + 1) / 2 * 0.2; ctx.drawImage(decoTint(a, DECO.valid ? DECO_OK : DECO_BAD), X, Y); ctx.globalAlpha = 1;
+      }
     }
+    decoObjs(R).filter((q) => !decoWalk(q)).forEach(one);
     for (const t of decoTops(R)) {
       if (sel && sel.top === t) continue;
       const s = decoSlotOf(R, t);
@@ -23652,7 +23746,7 @@ window.RetroSFX = (() => {
       let X, Y;
       if (g.free) { X = g.free[0] - CX; Y = g.free[1] - CY; }
       else { const q = decoRect(R, Object.assign({}, s.obj, g)); X = q[0] - CX; Y = q[1] - CY; }
-      if (a) { ctx.drawImage(a, Math.round(X), Math.round(Y - 1)); ctx.globalAlpha = 0.75 + pulse * 0.2; ctx.drawImage(decoTint(a, col), Math.round(X), Math.round(Y - 1)); ctx.globalAlpha = 1; }
+      if (a && !(decoWalk(s.obj) && !g.free)) { ctx.drawImage(a, Math.round(X), Math.round(Y - 1)); ctx.globalAlpha = 0.75 + pulse * 0.2; ctx.drawImage(decoTint(a, col), Math.round(X), Math.round(Y - 1)); ctx.globalAlpha = 1; }   // (HH-RUGS: a rug's is under the furniture)
       ctx.strokeStyle = DECO.valid ? '#40e860' : '#f03030'; ctx.strokeRect(Math.round(X) + 0.5, Math.round(Y - 1) + 0.5, (a ? a.width : 16) - 1, (a ? a.height : 16) - 1);
     } else if (s && s.top && g) {
       decoDrawTop(s.top.id, g.x, g.y - 1, null);
@@ -23739,20 +23833,22 @@ window.RetroSFX = (() => {
     const x = Math.round((VW - W) / 2), y = sy > VH / 2 ? 18 : VH - H - (WIDE ? 30 : 22);
     p.box = [x, y, W, H]; p.rects = [];
     decoPanel(x, y, W, H);
-    let tx = x + 18;                                                // HH-CLOSEL: after the X at the top left
-    for (const t of DECO_TABS) {                                  // tabs
-      const on = t === p.tab, tw = textW(on ? 'gold' : 'white', t) + 8;
+    let tx = x + 18, pad = 8, gap = 5;                              // HH-CLOSEL: after the X at the top left
+    const tws = DECO_TABS.map((t) => textW(t === p.tab ? 'gold' : 'white', t));   // HH-RUGS: four tabs: less padding if they'd run past the edge
+    while (pad > 4 && tx + tws.reduce((s, w) => s + w + pad, 0) + gap * (DECO_TABS.length - 1) > x + W - 3) { pad--; gap = Math.max(2, gap - 1); }
+    for (let i = 0; i < DECO_TABS.length; i++) {                  // tabs
+      const t = DECO_TABS[i], on = t === p.tab, tw = tws[i] + pad;
       ctx.fillStyle = on ? 'rgba(248,208,56,0.35)' : 'rgba(255,255,255,0.08)'; ctx.fillRect(tx, y + 3, tw, 12);
-      drawText(on ? 'gold' : 'white', t, tx + 4, y + 5);
+      drawText(on ? 'gold' : 'white', t, tx + (pad >> 1), y + 5);
       p.rects.push(Object.assign([tx, y + 3, tw, 12], { tab: t }));
-      tx += tw + 5;
+      tx += tw + gap;
     }
     const cx = x + 2;
     drawText('white', 'X', cx + 3, y + 5);
     p.rects.push(Object.assign([cx - 2, y + 1, 16, 16], { close: true }));
     const fits = (e) => (sq.slot ? decoTop(e.I) && decoSlotOk(e.I, sq.slot) : !(e.I.place === 'counter' || e.I.place === 'table'));
     if (!list.length) {
-      const s1 = p.tab === 'APPLIANCES' ? 'NO APPLIANCES YET.' : p.tab === 'DECOR' ? 'NO DECOR YET.' : 'NO FURNITURE TO PLACE.';
+      const s1 = p.tab === 'APPLIANCES' ? 'NO APPLIANCES YET.' : p.tab === 'DECOR' ? 'NO DECOR YET.' : p.tab === 'RUGS' ? 'NO RUGS TO PLACE.' : 'NO FURNITURE TO PLACE.';
       const s2 = p.tab === 'APPLIANCES' ? 'BUY ONE, THEN PUT IT ON A COUNTER.' : 'BUY SOME, OR REMOVE A PIECE TO PLACE IT AGAIN.';
       drawText('white', s1, x + 8, y + 26); drawText('lcdi', s2, x + 8, y + 40);
     }
@@ -24583,6 +24679,7 @@ window.RetroSFX = (() => {
 
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, CODE, RESET)
   function svMenuRows() {
+    if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)], ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];   // HH-HIRES
     if (SV.menu === 'manage') return [['BACK UP TO A FILE', () => svBackupFile()], ['LOAD A BACKUP FILE', () => svPickFile()],
       ['COPY SAVE CODE', () => { try { svOpenOverlay('copy', svBackupText()); } catch (e) { svSay('THE CODE COULDN\'T BE MADE.', 'red'); } }],
       ['PASTE A SAVE CODE', () => svOpenOverlay('paste')], ['RESET SAVE', () => { SV.conf = { kind: 'reset' }; SV.menu = 'confirm'; SV.sel = 0; }],
@@ -24593,7 +24690,13 @@ window.RetroSFX = (() => {
         : [['NO, KEEP MY GAME', back], ['YES, LOAD IT', () => { const p = SV.conf.payload; svRestart(p.keys, 'load'); }]];
     }
     return [['RESUME', () => svResume()], ['QUICK SAVE', () => quickSave()], ['MANAGE SAVE', () => { SV.menu = 'manage'; SV.sel = 0; }],
-      ['GUIDE', () => { state.paused = false; SV.menu = null; SV.guide = true; openTut(0); }]];   // HH-GUIDEPAUSE: back to this menu when it closes
+      ['GUIDE', () => { state.paused = false; SV.menu = null; SV.guide = true; openTut(0); }],   // HH-GUIDEPAUSE: back to this menu when it closes
+      ['SETTINGS', () => { SV.menu = 'settings'; SV.sel = 0; }]];
+  }
+  /** HH-HIRES: PIXEL SCALE steps 1X > 2X > 3X > 4X (round again); on touch the left / right halves of its row step down / up. */
+  function svScaleStep(d) {
+    const i = RS_OPTS.indexOf(RS), n = RS_OPTS[(i + d + RS_OPTS.length) % RS_OPTS.length];
+    setRenderScale(n); SFX.play('menu_move');
   }
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
   function svResume() { state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
@@ -24606,7 +24709,9 @@ window.RetroSFX = (() => {
     SV.sel = Math.max(0, Math.min(rows.length - 1, SV.sel));
     if (pressed.has('up')) { SV.sel = (SV.sel + rows.length - 1) % rows.length; SFX.play('menu_move'); }
     if (pressed.has('down')) { SV.sel = (SV.sel + 1) % rows.length; SFX.play('menu_move'); }
+    if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
+    if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause')) {
       if (SV.menu === 'main') svResume();
       else if (SV.menu === 'confirm') svMenuRows()[0][1]();
@@ -24614,7 +24719,7 @@ window.RetroSFX = (() => {
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' ? 50 : SV.menu === 'manage' ? 28 : 20, rh = 15;
+    const rows = svMenuRows(), top = SV.menu === 'confirm' ? 50 : SV.menu === 'settings' ? 48 : SV.menu === 'manage' ? 28 : 20, rh = 15;
     const W = 176, X = Math.round((VW - W) / 2);
     const H = top + rows.length * rh + 3 + (SV.menu === 'main' ? 10 : 0) + 32;
     const Y = Math.max(2, Math.round((VH - H) / 2) - 4);
@@ -24625,12 +24730,14 @@ window.RetroSFX = (() => {
     const B = svMenuBox(), { X, Y, W, H } = B;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
     drawPanel(X, Y, W, H);
-    const title = SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : 'PAUSED';
+    const title = SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : 'PAUSED';
     drawText('gold', title, X + (W - textW('gold', title)) / 2, Y + 6);
     let iy = Y + 18;
     if (SV.menu === 'confirm') {
       const lines = SV.conf && SV.conf.kind === 'reset' ? ['THIS ERASES YOUR PROGRESS', 'AND STARTS A NEW GAME. A', 'BACKUP CAN BRING IT BACK.'] : (SV.conf ? SV.conf.lines : []);
       lines.forEach((s, i) => { s = svFit(s, W - 12); drawText('pager', s, X + (W - textW('pager', s)) / 2, iy + i * 9); });
+    } else if (SV.menu === 'settings') {                           // HH-HIRES: what the scale does
+      ['HOW SHARP THE GAME IS DRAWN.', 'HIGHER: SMOOTHER TURNING. LOWER', 'IT IF THE GAME RUNS SLOWLY.'].forEach((t, i) => drawText('pager', t, X + (W - textW('pager', t)) / 2, iy + i * 9));
     } else if (SV.menu === 'manage') {
       const s = SV.ok ? svAgo() : 'THIS BROWSER WON\'T KEEP SAVES!';
       drawText(SV.ok ? 'pager' : 'red', svFit(s, W - 12), X + (W - textW('pager', svFit(s, W - 12))) / 2, iy - 2);
@@ -24666,7 +24773,7 @@ window.RetroSFX = (() => {
     const B = svMenuBox();
     for (let i = 0; i < B.rows.length; i++) {
       const [x, y, w, h] = B.rect(i);
-      if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); B.rows[i][1](); return; }
+      if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); if (SV.menu === 'settings' && i === 0) { svScaleStep(gx < x + w / 2 ? -1 : 1); return; } B.rows[i][1](); return; }
     }
     // HH-CLOSEL: RESUME closes the pause menu, a tap outside it doesn't
   }
@@ -24956,6 +25063,241 @@ window.RetroSFX = (() => {
   };
 
   // ===================================================================
+  // HH-VEHICLES: the VEHICLES tab on the status screen, and the rules for the cars you keep.
+  // A car you park in one of your driveways (parkAtHome) goes on the list, saved in localStorage hh_vehicles
+  // (driveway door id -> { kind, st: 'owned' | 'stolen', ided, told }). It stays there while it's parked or you're
+  // using it; wrecked, repossessed, or left out until the city clears it away, it drops off.
+  //   OWNED   bought legitimately (a car marked c.vehBought, or HH_VEHICLES.markBought(c)); cars bought at a dealership or in AUTOS (HH-DEALER) are owned
+  //   STOLEN  any car you took (jacked, hotwired, taken running or parked): every car you didn't buy
+  // The tab shows each car's speed (from its top speed), acceleration and handling (ratings by body type; they
+  // don't change how it drives), its condition (health / max: MINT GOOD FAIR WORN ROUGH TRASHED) and OWNED / STOLEN.
+  // VEH.cur is the car the player is using now (the last one they got into; cleared once it's parked at home, lost
+  // or repossessed). Not shown anywhere: the game reads it (vehCurrent()).
+  // Stolen cars: once the cops have identified one (HH-ID), it stays identified: driving it again brings the
+  // car icon back by the stars. The first time you get back into a stolen car after it's on the list, a prompt
+  // says so (once per car). A cop who can see you driving a stolen car has a small chance (VEH_SPOT a second)
+  // of spotting it: 1 star, and the car gets identified. Arrested while your current car is stolen: the police
+  // take it (gone from the street and your driveway) and a prompt says so.
+  // window.HH_VEHICLES = { list, rows, current, isStolen, markBought, repossess, VEH } for tests.
+  // ===================================================================
+  const VEH_SPOT = 0.04;                                    // chance a second, while a cop can see your stolen car
+  const VEH_COND = [[0.95, 'MINT', 'green'], [0.8, 'GOOD', 'green'], [0.6, 'FAIR', 'gold'], [0.4, 'WORN', 'orange'], [0.2, 'ROUGH', 'orange'], [-1, 'TRASHED', 'red']];
+  const VEH_BODY = {                                        // [name, acceleration, handling] out of 10
+    sedan: ['SEDAN', 5, 5], taxi: ['TAXI', 5, 5], hatch: ['HATCHBACK', 5, 6], sports: ['SPORTS CAR', 8, 8], exotic: ['EXOTIC', 9, 9],
+    suv: ['SUV', 4, 4], pickup: ['PICKUP', 4, 4], van: ['VAN', 3, 3], work: ['WORK TRUCK', 3, 3], worktruck: ['WORK TRUCK', 3, 3],
+    delivery: ['PARCEL VAN', 3, 3], delivery_van: ['PARCEL VAN', 3, 3], limo: ['LIMO', 3, 2], police: ['POLICE CAR', 7, 6],
+    police_truck: ['POLICE TRUCK', 5, 4], swat: ['SWAT VAN', 4, 3], ambulance: ['AMBULANCE', 4, 3], firetruck: ['FIRE TRUCK', 2, 2],
+    tractor: ['TRACTOR', 1, 2], armored: ['ARMORED VAN', 2, 2], bus: ['BUS', 1, 1], schoolbus: ['SCHOOL BUS', 1, 1], boxtruck: ['BOX TRUCK', 2, 2],
+  };
+  const VEH_COLORS = ['red', 'teal', 'purple', 'white', 'orange', 'green', 'grey'];
+  const VEH = { list: {}, cur: null, prev: undefined, q: [], repo: null, kill: null, lostT: {}, spotT: 1, top: 0, rh: 23, vis: 4 };
+  try { const v = JSON.parse(localStorage.getItem('hh_vehicles') || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) VEH.list = v; } catch (e) { VEH.list = {}; }
+  for (const [d, r] of Object.entries(VEH.list)) if (!r || typeof r !== 'object' || typeof r.kind !== 'string') delete VEH.list[d];
+  const vehSave = () => { try { localStorage.setItem('hh_vehicles', JSON.stringify(VEH.list)); } catch (e) { /* private mode */ } };
+  function vehBody(kind) {
+    const K = CAR_KINDS[kind] || {};
+    let b = K.body || kind, col = '';
+    for (const c of VEH_COLORS) if (b.endsWith('_' + c) && VEH_BODY[b.slice(0, -c.length - 1)]) { col = c; b = b.slice(0, -c.length - 1); break; }
+    const B = VEH_BODY[b] || [b.replace(/_/g, ' ').toUpperCase(), 5, 5];
+    return { name: (col ? col.toUpperCase() + ' ' : '') + B[0], acc: B[1], hand: B[2] };
+  }
+  const vehSpeed = (kind) => clamp(Math.round((((CAR_KINDS[kind] || {}).max || 100) - 40) / 13), 1, 10);
+  function vehCond(hp, max) {
+    const k = max > 0 ? hp / max : 1;
+    for (const [lo, word, font] of VEH_COND) if (k >= lo) return { word, font };
+    return { word: 'TRASHED', font: 'red' };
+  }
+  /** The live car for a list entry (tagged when parked, or found by its driveway when placed on load). */
+  function vehCarOf(door) {
+    if (!Array.isArray(cars)) return null;
+    for (const c of cars) if (c.vehDoor === door || (!c.vehDoor && c.home === door)) { c.vehDoor = door; return c; }
+    return null;
+  }
+  const vehRec = (c) => (c && c.vehDoor && VEH.list[c.vehDoor]) || null;
+  const vehIsStolen = (c) => !!c && !c.vehBought && (c.idStolen || (vehRec(c) ? vehRec(c).st === 'stolen' : false));
+  const vehCurrent = () => VEH.cur;
+  /** parkAtHome just stored `c` in a driveway: put it on the list (or move its entry to the new driveway). */
+  function vehParked(c, pre) {
+    const door = c.home;
+    let r = pre.door && VEH.list[pre.door];
+    if (r && pre.door !== door) { delete VEH.list[pre.door]; }
+    if (!r) r = VEH.list[door] && c.vehDoor === door ? VEH.list[door] : null;
+    if (!r) r = { kind: c.kind, st: c.vehBought ? 'owned' : 'stolen', ided: false, told: false };
+    r.kind = c.kind;
+    if (c.vehIded || (ID.car && ID.car.c === c)) r.ided = true;
+    VEH.list[door] = r; c.vehDoor = door;
+    if (r.st === 'stolen') c.idStolen = true;
+    if (VEH.cur === c && player.car !== c) VEH.cur = null;   // parked at home: not in use any more
+    vehSave();
+  }
+  parkAtHome = ((f) => function (c) {
+    const pre = c ? { door: c.vehDoor || null } : null;
+    const r = f.apply(this, arguments);
+    try { if (pre && c.home && GARAGE[c.home] && GARAGE[c.home].kind === c.kind) vehParked(c, pre); } catch (e) { /* never break parking */ }
+    return r;
+  })(parkAtHome);
+  /** Take a car off the list (and out of its driveway). */
+  function vehDrop(door) {
+    if (!VEH.list[door]) return;
+    delete VEH.list[door]; delete VEH.lostT[door];
+    vehSave();
+  }
+  /** The police take `c`: off the street, out of the driveway, off the list. */
+  function vehRepossess(c) {
+    if (!c) return;
+    if (c.owner) { c.owner.carEnt = null; c.owner.carTaken = day; c.owner = null; }
+    if (c.home && GARAGE[c.home]) { delete GARAGE[c.home]; saveGarage(); }
+    c.home = null;
+    if (c.vehDoor) vehDrop(c.vehDoor);
+    c.vehDoor = null;
+    if (ID.car && ID.car.c === c) ID.car = null;
+    if (VEH.cur === c) VEH.cur = null;
+    const i = cars.indexOf(c);
+    if (i >= 0 && player.car !== c) cars.splice(i, 1); else VEH.kill = c;   // not in the city list right now: later
+  }
+  bust = ((f) => function () {
+    const c = VEH.cur && vehIsStolen(VEH.cur) ? VEH.cur : null;
+    if (c) VEH.repo = c;
+    return f.apply(this, arguments);
+  })(bust);
+  die = ((f) => function () { VEH.repo = null; return f.apply(this, arguments); })(die);
+  respawn = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (VEH.repo) {
+      const c = VEH.repo; VEH.repo = null;
+      try { vehRepossess(c); } catch (e) { /* the prompt still shows */ }
+      VEH.q.push('YOUR STOLEN VEHICLE WAS REPOSSESSED BY POLICE.');
+    }
+    return r;
+  })(respawn);
+  /** Every frame, after updatePolice (and HH-ID): the current car, the first-time prompt, identified cars, spotting. */
+  function vehTick(dt) {
+    if (VEH.q.length && state.mode === 'play' && (!state.notice || state.notice.t < 1.4)) notice(VEH.q.shift());
+    if (state.mode !== 'play') return;
+    const pc = player.car || null;
+    if (VEH.prev === undefined) VEH.prev = pc;               // first frame (a load): no prompt for the car you're in
+    if (pc && pc !== VEH.prev) {                             // just got in
+      VEH.cur = pc;
+      const r = vehRec(pc);
+      if (r && r.st === 'stolen') {
+        pc.idStolen = true;
+        if (!r.told) { r.told = true; vehSave(); VEH.q.push('THIS CAR WAS IDENTIFIED AS STOLEN BY THE POLICE'); }
+      }
+    }
+    if (pc && !VEH.cur) VEH.cur = pc;
+    VEH.prev = pc;
+    if (ID.car && ID.car.c) ID.car.c.vehIded = true;          // identified once: remembered on the car
+    if (SC !== CITY) return;
+    if (VEH.kill) { const i = cars.indexOf(VEH.kill); if (i >= 0 && player.car !== VEH.kill) { cars.splice(i, 1); VEH.kill = null; } }
+    // the list: cars stored before this update join it (every car so far was taken, so stolen), live cars get
+    // tagged, identified flags are kept, and what's gone drops off
+    let dirty = false;
+    for (const [door, g] of Object.entries(GARAGE)) if (!VEH.list[door] && g && CAR_KINDS[g.kind]) { VEH.list[door] = { kind: g.kind, st: 'stolen', ided: false, told: false }; dirty = true; }
+    for (const door of Object.keys(VEH.list)) {
+      const r = VEH.list[door], c = vehCarOf(door);
+      if (c && (c.dead || c.gone)) { if (VEH.cur === c) VEH.cur = null; c.vehDoor = null; vehDrop(door); continue; }
+      if (c) {
+        delete VEH.lostT[door];
+        if (r.st === 'stolen') c.idStolen = true;
+        if (r.ided) c.vehIded = true; else if (c.vehIded) { r.ided = true; dirty = true; }
+        if (c.kind !== r.kind) { r.kind = c.kind; dirty = true; }
+        continue;
+      }
+      if (GARAGE[door]) { delete VEH.lostT[door]; continue; }
+      VEH.lostT[door] = (VEH.lostT[door] || 0) + dt;
+      if (VEH.lostT[door] > 5) vehDrop(door);
+    }
+    if (dirty) vehSave();
+    const cur = VEH.cur;
+    if (cur && (cur.dead || cur.gone || cars.indexOf(cur) < 0)) VEH.cur = null;
+    else if (cur && !pc && cur.home && GARAGE[cur.home]) VEH.cur = null;   // parked at home: not in use
+    // an identified stolen car stays identified: back in it, the cops know it again
+    if (pc && pc.vehIded && vehIsStolen(pc) && idCarOk(pc) && !(ID.car && ID.car.c === pc)) ID.car = { c: pc, kind: pc.kind, mem: ID_CAR_MEM, flash: 0 };
+    // a cop who can see you driving a stolen car may spot it
+    VEH.spotT -= dt;
+    if (VEH.spotT > 0) return;
+    VEH.spotT = 1;
+    if (!pc || state.wanted > 0 || !vehIsStolen(pc) || idInHotCar()) return;
+    let cop = null;
+    for (const u of cars) if (isCopUnit(u) && dist(u.x, u.y, pc.x, pc.y) < 110 && lineOfSight(u.x, u.y, pc.x, pc.y)) { cop = u; break; }
+    if (!cop) for (const p of peds) if (p.cop && p.state !== 'down' && dist(p.x, p.y, pc.x, pc.y) < 80 && lineOfSight(p.x, p.y, pc.x, pc.y)) { cop = p; break; }
+    if (!cop || Math.random() >= VEH_SPOT) return;
+    copSaw(1, pc.x, pc.y, cop);                               // 1 star; HH-ID's copSaw hook reports the car
+    notice('A COP SPOTTED YOUR STOLEN CAR');
+  }
+  updatePolice = ((f) => function (dt) { const r = f.apply(this, arguments); try { vehTick(dt || 0); } catch (e) { /* never break the police */ } return r; })(updatePolice);
+  /** The rows the tab shows. */
+  function vehRows() {
+    const out = [];
+    for (const [door, r] of Object.entries(VEH.list)) {
+      if (!CAR_KINDS[r.kind]) continue;
+      const c = SC === CITY ? vehCarOf(door) : (Array.isArray(cars) ? cars.find((o) => o.vehDoor === door) : null), g = GARAGE[door];
+      const max = c ? c.maxHp : durabilityOf(r.kind, CAR_KINDS[r.kind]), hp = c ? c.health : g && g.hp != null ? g.hp : max;
+      const B = vehBody(r.kind);
+      out.push({ door, kind: r.kind, name: B.name, speed: vehSpeed(r.kind), acc: B.acc, hand: B.hand, cond: vehCond(hp, max), st: r.st, ided: !!r.ided });
+    }
+    return out;
+  }
+  function vehScroll(d) {
+    const n = vehRows().length;
+    const t = clamp(VEH.top + d, 0, Math.max(0, n - VEH.vis));
+    if (t !== VEH.top) { VEH.top = t; SFX.play('menu_move'); }
+  }
+  /** STATUS > VEHICLES. */
+  function drawVehiclesTab(X, Y, W, H) {
+    const rows = vehRows(), n = rows.length, rh = VEH.rh;
+    VEH.vis = Math.max(2, Math.floor((H - 34) / rh));
+    VEH.top = clamp(VEH.top, 0, Math.max(0, n - VEH.vis));
+    drawText('pager', 'VEHICLES ' + n, X + 6, Y + 18);
+    if (n > VEH.vis) { const help = ctl('ARROWS SCROLL', 'DRAG TO SCROLL', 'UP/DOWN SCROLL'); drawText('pager', help, X + W - 6 - textW('pager', help), Y + 18); }
+    const L0 = Y + 29, x0 = X + 5, xr = X + W - 8;
+    if (!n) {
+      let y = L0 + 6;
+      for (const ln of twrap('white', 'NO VEHICLES YET. BUY ONE AT A CAR DEALERSHIP OR IN THE AUTOS APP, OR PARK A CAR IN ONE OF YOUR DRIVEWAYS.', W - 16)) { drawText('white', ln, X + 8, y); y += 10; }
+      return;
+    }
+    ctx.fillStyle = '#16142a'; ctx.fillRect(x0 - 1, L0 - 1, xr - x0 + 2, VEH.vis * rh + 1);
+    for (let k = 0; k < VEH.vis; k++) {
+      const v = rows[VEH.top + k];
+      if (!v) break;
+      const y = L0 + k * rh;
+      ctx.fillStyle = k % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x0, y, xr - x0, rh - 1);
+      // line 1: name, then OWNED / STOLEN on the right
+      const stT = v.st === 'owned' ? 'OWNED' : 'STOLEN', stF = v.st === 'owned' ? 'green' : 'red';
+      drawText(stF, stT, xr - 3 - textW(stF, stT), y + 2);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 3, y, xr - x0 - textW(stF, stT) - 10, rh); ctx.clip();
+      drawText('white', v.name, x0 + 3, y + 2);
+      ctx.restore();
+      // line 2: SPD / ACC / HND bars, then the condition on the right
+      const cw = textW(v.cond.font, v.cond.word);
+      drawText(v.cond.font, v.cond.word, xr - 3 - cw, y + 12);
+      const room = xr - x0 - cw - 12, gw = Math.floor(room / 3);
+      [['SPD', v.speed, '#4c8cf0'], ['ACC', v.acc, '#e0b030'], ['HND', v.hand, '#40c060']].forEach(([lab, val, col], j) => {
+        const gx = x0 + 3 + j * gw, lw = textW('pager', lab) + 3, bw = Math.max(10, gw - lw - 5);
+        drawText('pager', lab, gx, y + 12);
+        ctx.fillStyle = '#181428'; ctx.fillRect(gx + lw, y + 13, bw, 5);
+        ctx.fillStyle = col; ctx.fillRect(gx + lw + 1, y + 14, Math.round((bw - 2) * val / 10), 3);
+      });
+    }
+    if (n > VEH.vis) {                                               // the scroll bar
+      const th = VEH.vis * rh, bh = Math.max(6, Math.round(th * VEH.vis / n)), by = L0 + Math.round((th - bh) * VEH.top / (n - VEH.vis));
+      ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh);
+    }
+  }
+  updateStatus = ((f) => function () {
+    if (STATUS.open && STATUS.tab === 'vehicles' && !STATUS.msg) { if (pressed.has('up')) vehScroll(-1); if (pressed.has('down')) vehScroll(1); }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  statusScroll = ((f) => function (d) { if (STATUS.tab === 'vehicles') { vehScroll(d); return; } return f.apply(this, arguments); })(statusScroll);
+  statusDrag = ((f) => function (D, gy) {
+    if (STATUS.tab === 'vehicles') { if (D.vtop === undefined) D.vtop = VEH.top; VEH.top = D.vtop; vehScroll(Math.round((D.y - gy) / VEH.rh)); return; }
+    return f.apply(this, arguments);
+  })(statusDrag);
+  window.HH_VEHICLES = { VEH, list: () => VEH.list, rows: vehRows, current: vehCurrent, isStolen: vehIsStolen,
+    markBought: (c) => { if (c) { c.vehBought = true; c.idStolen = false; const r = vehRec(c); if (r) { r.st = 'owned'; vehSave(); } } }, repossess: vehRepossess };
+  // ==== end HH-VEHICLES ====
+
+  // ===================================================================
   // HH-BACK: a BACK button on every shop menu: the stores (STORE: shops, food counters, the barber, the wardrobe,
   // HARBOR ARMS, the furniture stores, the pawn shop, Rico's trunk), BYTEZONE's phone and computer counters (SHOP),
   // its TVs + games (TVSHOP), and the dealer / buyer menus (DL). Tap or click it to leave. With a controller (or the
@@ -25020,8 +25362,8 @@ window.RetroSFX = (() => {
     const land = innerWidth > innerHeight;
     WIDE = document.body.classList.contains('touchui') && land;
     const w = WIDE ? clamp(2 * Math.round(80 * innerWidth / innerHeight), BASE_W, 400) : BASE_W;
-    if (w !== VW || canvas.width !== w) {
-      VW = w; canvas.width = w; ctx.imageSmoothingEnabled = false;
+    if (w !== VW || canvas.width !== w * RS || canvas.height !== VH * RS) {   // (HH-HIRES: the canvas holds RS x the game's pixels)
+      VW = w; canvas.width = w * RS; canvas.height = VH * RS; ctx.imageSmoothingEnabled = false; ctx.setTransform(RS, 0, 0, RS, 0, 0);
       NIGHT.width = w;
     }
     if (WIDE) {                                                   // fill the height; the width follows VW (no stretching)
@@ -25055,6 +25397,7 @@ window.RetroSFX = (() => {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     update(dt);
+    ctx.setTransform(RS, 0, 0, RS, 0, 0);                         // HH-HIRES: draw in game pixels
     render();
     if (state.map) drawMap();
     if (state.profile) narrow(drawProfile, 'rgba(12,10,28,0.55)');
@@ -27519,6 +27862,25 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.4', date: 'DEC 12 2026', items: [
+      'HOMES FOR SALE: EVERY EMPTY HOME IN TOWN CAN BE BOUGHT IN THE NEW REALTY PHONE APP OR ON HOMEFINDER.COM AT HOME, WITH CONDOS AND FARMHOUSES AS THE BIGGER HOMES. A HOME YOU BUY OPENS LIKE YOUR FIRST HOME, SHOWS ON THE MAP AND HAS A DRIVEWAY FOR YOUR CARS. NEW HOMES TAB ON THE STATUS SCREEN, AND THE STATUS TABS NOW SCROLL WITH A LITTLE ARROW WHEN THEY DO NOT ALL FIT.',
+      'CAR DEALERSHIPS: TALK TO THE SALESMAN AT HARBOR USED CARS OR PRESTIGE MOTORS TO BUY A CAR, OR BUY ONE IN THE NEW AUTOS PHONE APP OR ON AUTOS.COM AT HOME. IT IS DELIVERED TO YOUR DRIVEWAY (PICK THE HOUSE IF YOU OWN MORE THAN ONE) AND SHOWS AS OWNED ON THE VEHICLES TAB.',
+      'VEHICLES TAB ON THE STATUS SCREEN: THE CARS IN YOUR DRIVEWAYS, WITH SPEED, ACCELERATION, HANDLING, CONDITION AND OWNED OR STOLEN. COPS MAY SPOT YOU IN A STOLEN CAR, AND AN ARREST LOSES THE STOLEN CAR YOU WERE USING.',
+      'TOUCH: ON FOOT THE STICK NOW FLOATS. TOUCH ANYWHERE ON THE LEFT, BELOW THE PHONE BUTTON, AND IT APPEARS UNDER YOUR FINGER.',
+      'SHARPER GRAPHICS: PEOPLE AND CARS NOW TURN SMOOTHLY AT ANY ANGLE. PAUSE > SETTINGS > PIXEL SCALE (1X-4X) IF IT RUNS SLOWLY.',
+      'YOUR KITCHEN COUNTER NOW HAS A NOOK FOR THE FRIDGE, AND THE SINK + FRIDGE HIGHLIGHTS SIT ON THEM PROPERLY.',
+      'FAST TRAVEL: TAP ONE OF YOUR HOMES ON THE MAP AND PICK TRAVEL TO. YOU ARRIVE AT ITS FRONT DOOR.',
+      'TOUCH: PINCH THE MAP TO ZOOM IN AND OUT.',
+      'YOUR TV, GAME CONSOLE AND COMPUTER ARE NOW DECOR: PLACE THEM ON ANY TABLE, DESK OR TV STAND AT HOME. THE TV FACES YOUR COUCH.',
+      'MAP ON TOUCH: THE BUTTON HINTS AT THE BOTTOM ARE GONE, SO THE MAP FILLS THE SCREEN.',
+      'MAP ON TOUCH: TAPPING A MARKED PLACE AGAIN NOW HIDES ITS NAME TOO.',
+      'TAP YOUR MOOD ON THE STATUS SCREEN FOR DETAILS: HOW YOU GOT HURT OR SICK AND HOW TO GET BETTER.',
+      'YOU CAN NOW GET SICK (NOT OFTEN) IF YOUR HYGIENE OR SLEEP STAYS LOW TOO LONG. COLD MEDICINE (PHARMACY), 2 NIGHTS OF BED REST OR THE HOSPITAL FIXES IT.',
+      'THE HOSPITAL FRONT DESK NOW TREATS YOU FOR $150, AND 2 NIGHTS OF BED REST HEAL WOUNDS TOO.',
+      'SHOP COUNTERS NOW RUN TO THE WALL AT ONE END, SO YOU NO LONGER WANDER BEHIND THEM BY ACCIDENT. THE GAP AT THE OTHER END STILL LETS YOU IN. SUMMIT SPORTS\' COUNTER NOW STANDS ALONG THE LEFT WALL.',
+      'TOOL ACTIONS ON DOORS (PRY OPEN, PICK LOCK, BLAST DOOR) NO LONGER SHOW THE MISSING TOOL. TRY ONE WITHOUT IT AND YOU\'LL SAY WHAT YOU NEED.',
+      'RUGS: YOUR HOUSE\'S RUGS ARE NOW PIECES YOU CAN MOVE, TURN OR PUT AWAY IN DECOR MODE, AND RUGS HAVE THEIR OWN TAB. FURNITURE CAN STAND ON A RUG, RUGS ALWAYS LIE UNDER EVERYTHING, AND MOVE RUG IN A PIECE\'S MENU MOVES THE RUG UNDER IT.',
+    ] },
     { v: '1.3', date: 'DEC 12 2026', items: [
       'ALL ON-SCREEN PROMPTS (SAVED, TASK DONE, THE PLACE YOU WALKED INTO, POLICE NOTICES AND MORE) NOW STACK AT THE RIGHT EDGE, UP TO 4 AT A TIME, AND THE REST WAIT THEIR TURN.',
       'THE GAME NOW ALSO SAVES WHEN YOU FINISH A TASK OR A JOB (AND STILL WHEN YOU WALK IN ONE OF YOUR HOMES).',
@@ -27830,6 +28192,1330 @@ window.RetroSFX = (() => {
     return r;
   })(respawn);
   window.HH_BUSTOUT = { BUST_DOOR, bust: () => bust(), die: () => die() };
+  // ---- HH-COUNTERS: counters out of the way. Each shop counter now meets a side wall at one end, so the staff lane
+  // behind it opens only at the other end (you can still walk in on purpose), and the BEHIND THE COUNTER zone
+  // (HH-SUS) covers just that lane, not open floor beside it. Summit Sports' counter runs along the left wall instead
+  // of out across the floor. Walls (mask) are edited in INTERIORS and the pictures repainted once they've loaded.
+  const CTR = {
+    // id: [counter x0, y0, x1, y1 (inclusive), gap x0, gap x1 to fill, new BEHIND zone]
+    guns: [20, 58, 135, 67, 4, 19, [4, 44, 133, 57, 'BEHIND THE COUNTER']],
+    donuts: [30, 30, 149, 39, 4, 29, [4, 4, 147, 29, 'BEHIND THE COUNTER']],
+    cafe: [100, 20, 179, 29, 180, 187, [102, 4, 188, 19, 'BEHIND THE COUNTER']],
+    snack: [20, 44, 139, 53, 4, 19, [4, 4, 137, 43, 'BEHIND THE COUNTER']],
+    pizza: [20, 56, 89, 65, 4, 19, [4, 44, 87, 55, 'BEHIND THE COUNTER']],
+    diner: [20, 52, 219, 61, 4, 19, [4, 39, 217, 51, 'BEHIND THE COUNTER']],
+    cider: [150, 114, 239, 125, 240, 251, [152, 100, 252, 113, 'BEHIND THE BAR']],
+    furn: [16, 20, 69, 29, 4, 15, [4, 4, 67, 19, 'BEHIND THE COUNTER']],
+    appl: [14, 20, 61, 29, 4, 13, [4, 4, 59, 19, 'BEHIND THE COUNTER']],
+  };
+  const ctrZone = (id, z) => { const L = SUS_ZONES[id] || []; SUS_ZONES[id] = L.filter((q) => !/^BEHIND/.test(q[4])).concat([z]); };
+  const ctrSolid = (it, x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) it.mask[y * it.w + x] = v; };
+  for (const [id, c] of Object.entries(CTR)) {
+    const it = INTERIORS[id]; if (!it) continue;
+    ctrSolid(it, c[4], c[1], c[5], c[3], 2); ctrZone(id, c[6]);
+  }
+  ctrZone('post', [62, 82, 207, 89, 'BEHIND THE COUNTER']);
+  ctrZone('bar', [4, 42, 114, 51, 'BEHIND THE BAR']);                 // the bar keeps its way in by the wall; stepping past its open end no longer counts          // the post office lane: only behind the counter itself
+  // Summit Sports: the counter now stands along the left wall (x 22-31, y 74 to the floor's end), Tessa behind it
+  const SPC = [22, 74, 31, 123];
+  if (INTERIORS.sports) {
+    const it = INTERIORS.sports;
+    ctrSolid(it, 4, 98, 52, 107, 0); ctrSolid(it, SPC[0], SPC[1], SPC[2], SPC[3], 2);
+    Object.assign(it.npcs[0], { x: 13, y: 98, a: Math.PI / 2 });
+    ctrZone('sports', [4, 70, 21, 123, 'BEHIND THE COUNTER']);
+  }
+  // ---- the pictures
+  const ctrDone = new Set();
+  function ctrCanvas(key) {                                          // a canvas copy of the room's picture we can paint on
+    const im = IMG[key]; if (!im) return null;
+    if (im.getContext) return im;
+    if (!im.complete || !im.naturalWidth) return null;
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    c.getContext('2d').drawImage(im, 0, 0); IMG[key] = c; return c;
+  }
+  function ctrPaint() {
+    for (const [id, c] of Object.entries(CTR)) {
+      if (ctrDone.has(id) || !INTERIORS[id]) continue;
+      const cv = ctrCanvas(INTERIORS[id].img); if (!cv) continue;
+      const g = cv.getContext('2d'), y0 = c[1] - 1, h = c[3] - c[1] + 3;
+      // the counter's plainest column (the commonest one), repeated across the gap so the counter runs to the wall
+      const d = g.getImageData(c[0] + 3, y0, c[2] - c[0] - 5, h), cols = new Map();
+      for (let x = 0; x < d.width; x++) { let k = ''; for (let y = 0; y < h; y++) k += d.data[(y * d.width + x) * 4] + ',' + d.data[(y * d.width + x) * 4 + 1] + ';'; const e = cols.get(k) || { n: 0, x }; e.n++; cols.set(k, e); }
+      const best = [...cols.values()].sort((a, b) => b.n - a.n)[0].x + c[0] + 3;
+      const L = c[4] < c[0], fx0 = L ? c[4] : c[2] - 2, fx1 = L ? c[0] + 2 : c[5];   // over the old end cap too, so there's no seam
+      for (let x = fx0; x <= fx1; x++) g.drawImage(cv, best, y0, 1, h, x, y0, 1, h);
+      ctrDone.add(id);
+    }
+    if (!ctrDone.has('sports') && INTERIORS.sports) {
+      const cv = ctrCanvas(INTERIORS.sports.img);
+      if (cv) {
+        const g = cv.getContext('2d'), F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+        g.drawImage(cv, 60, 96, 50, 14, 4, 96, 50, 14);              // floorboards over the old counter (same rows, further right)
+        g.drawImage(cv, 4, 85, 4, 11, 4, 96, 4, 11);                 // the dark strip along the left wall
+        const [x0, y0, x1, y1] = SPC, w = x1 - x0 + 1, h = y1 - y0 + 1;
+        F(x1 + 1, y0 + 2, 2, h - 2, 'rgba(0,0,0,0.25)');             // its shadow on the floor
+        F(x0, y0, w, h, '#201828');                                  // outline
+        F(x0 + 1, y0 + 1, w - 2, h - 2, '#906038');                  // top
+        F(x0 + 1, y0 + 1, w - 2, 1, '#b08860'); F(x0 + 1, y0 + 1, 1, h - 2, '#b08860');   // lit edges
+        F(x1 - 2, y0 + 1, 2, h - 2, '#584030');                      // the side facing the shop
+        F(x0 + 2, y0 + 10, 6, 8, '#284060'); F(x0 + 2, y0 + 10, 6, 1, '#586878');          // the register
+        ctrDone.add('sports');
+      }
+    }
+    return ctrDone.size >= Object.keys(CTR).length + 1;
+  }
+  if (!ctrPaint()) { const iv = setInterval(() => { if (ctrPaint()) clearInterval(iv); }, 250); }
+  window.HH_COUNTERS = { CTR, SPC, ctrPaint, done: ctrDone, pic: (id) => IMG[INTERIORS[id].img] };
+  // ---- HH-AILMENT: HURT and SICK, with where / how, and how to get better.
+  // HURT (player.injured: shot, hit by a car or caught in a blast) now records how and where (a prompt says so).
+  // SICK is new: keep hygiene under 25 or sleep under 20 for many hours and you may catch something (rarely:
+  // a stomach bug from hygiene, a cold from sleep, the flu from both). While sick, health slowly sinks (not under
+  // 40) and sleep doesn't restore it. Ways back: the hospital front desk (GET TREATED, $150, cures both), bed rest
+  // (2 full nights in your bed), a FIRST AID KIT or a heart pickup (hurt), COLD MEDICINE from the pharmacy (sick).
+  // The status screen's mood (emoji + word) opens a card with the details and the cures.
+  const AIL = { hw: '', sw: '', sk: '', risk: 0, cd: 0, rh: 0, rs: 0, info: null };
+  const AIL_RISK = 18, AIL_P = 0.04, AIL_CD = 48, AIL_FLOOR = 40, AIL_NIGHTS = 2, AIL_FEE = 150;
+  const SICK_KIND = { hyg: ['A STOMACH BUG', 'FROM POOR HYGIENE'], sleep: ['A COLD', 'FROM TOO LITTLE SLEEP'], both: ['THE FLU', 'FROM POOR HYGIENE AND TOO LITTLE SLEEP'] };
+  function ailWhere() {
+    if (state.inside && state.inside.it) return 'AT ' + (state.inside.door && state.inside.door.name || state.inside.it.name || 'A BUILDING');
+    if (SC !== CITY) return '';
+    const d = districtAt(player.x, player.y);
+    return d ? 'IN ' + d : 'OUT OF TOWN';
+  }
+  function ailPrompt(key, head, font, body) {
+    pqPush({ key, len: 6, tab: key === 'hurt' ? 'police' : null,
+      rows: (p) => [[font, head], ...twrap('white', body, pqMaxT() - p.tw - 6).map((t) => ['white', t])] });
+  }
+  hurtPlayer = ((f) => function (n, iframes, wound) {
+    const was = !!player.injured, r = f.apply(this, arguments);
+    if (!was && player.injured) {
+      let how = 'CAUGHT IN A BLAST';
+      if (iframes != null && iframes < 0.5) how = 'SHOT';
+      else if (!player.car && cars.some((c) => !c.dead && Math.abs(c.speed || 0) > 20 && dist(c.x, c.y, player.x, player.y) < 26)) how = 'HIT BY A CAR';
+      const w = ailWhere();
+      AIL.hw = how + (w ? ' ' + w : ''); AIL.rh = 0;
+      if (state.mode === 'play') pqPush({ key: 'hurt', len: 3.4, tab: 'police', rows: () => [['red', 'YOU\'RE HURT!']] });   // (how and where: on the status card)
+    }
+    return r;
+  })(hurtPlayer);
+  function getSick() {
+    const lowH = player.hygiene < 25, lowS = player.sleep < 20;
+    AIL.sk = lowH && lowS ? 'both' : lowH ? 'hyg' : 'sleep';
+    player.sick = true; AIL.rs = 0; AIL.risk = 0;
+    AIL.sw = SICK_KIND[AIL.sk][0] + ', ' + SICK_KIND[AIL.sk][1];
+    say(player, AIL.sk === 'hyg' ? 'UGH, MY STOMACH...' : 'ACHOO! I THINK I\'M SICK.', 2.4);
+    ailPrompt('sick', 'YOU\'RE SICK!', 'orange', 'YOU CAUGHT ' + AIL.sw + '. THE STATUS SCREEN SAYS HOW TO GET BETTER.');
+  }
+  function getWell(why) {
+    const was = player.sick; player.sick = false; AIL.sw = ''; AIL.rs = 0; AIL.cd = AIL_CD; AIL.risk = 0;
+    if (was && why) floatText(why, player.x - 20, player.y - 24, 'green');
+  }
+  tickNeeds = ((f) => function (dh) {
+    const r = f.apply(this, arguments);
+    if (!player || !(dh > 0)) return r;
+    if (AIL.cd > 0) AIL.cd = Math.max(0, AIL.cd - dh);
+    if (!player.sick) {
+      const low = (player.hygiene < 25 ? 1 : 0) + (player.sleep < 20 ? 1 : 0);
+      AIL.risk = low ? AIL.risk + dh * low : Math.max(0, AIL.risk - dh);
+      if (low && AIL.risk >= AIL_RISK && AIL.cd <= 0 && state.mode === 'play' && Math.random() < AIL_P * dh) getSick();
+    } else if (player.health > AIL_FLOOR) player.health = Math.max(AIL_FLOOR, player.health - dh * 1.5);
+    return r;
+  })(tickNeeds);
+  // bed rest: each full night in bed while hurt or sick counts; two and you're better (then that sleep heals you)
+  wakeUp = ((f) => function () {
+    let note = null;
+    if (player.injured && ++AIL.rh >= AIL_NIGHTS) { player.injured = false; AIL.hw = ''; AIL.rh = 0; note = 'MY WOUNDS HAVE HEALED.'; }
+    if (player.sick && ++AIL.rs >= AIL_NIGHTS) { getWell(); note = note ? 'ALL BETTER NOW.' : 'I FEEL MUCH BETTER.'; }
+    const r = f.apply(this, arguments);
+    if (note) say(player, note, 2.4);
+    else if (player.injured || player.sick) say(player, 'A BIT BETTER. ONE MORE NIGHT OF REST.', 2.4);
+    return r;
+  })(wakeUp);
+  // COLD MEDICINE (MAIN ST PHARMACY): cures being sick at once
+  ITEMS.coldmed = { name: 'COLD MEDICINE', icon: 'it_coldmed', heal: 5, cureSick: 1 };
+  if (STORES.pharmacy && !STORES.pharmacy.items.some((q) => q[0] === 'coldmed')) STORES.pharmacy.items.splice(3, 0, ['coldmed', 15]);
+  (function coldmedIcon() {
+    const b = IMG.it_pills, c = document.createElement('canvas'); c.width = (b && b.width) || 16; c.height = (b && b.height) || 16;
+    const g = c.getContext('2d'), F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, ox = Math.round((c.width - 10) / 2), oy = Math.round((c.height - 14) / 2);
+    F(ox + 3, oy, 4, 3, '#201828'); F(ox + 4, oy + 1, 2, 2, '#f0ece0');                    // cap
+    F(ox, oy + 3, 10, 11, '#201828'); F(ox + 1, oy + 4, 8, 9, '#c85030'); F(ox + 1, oy + 4, 2, 9, '#e87850');   // amber bottle
+    F(ox + 2, oy + 7, 6, 5, '#f0ece0'); F(ox + 4, oy + 8, 2, 3, '#d83838'); F(ox + 3, oy + 9, 4, 1, '#d83838');  // label with a red cross
+    IMG.it_coldmed = c;
+  })();
+  useItem = ((f) => function (s) {
+    const id = getSlot(s), it = ITEMS[id];
+    if (it && it.cureSick) {
+      if (!player.sick) { if (player.health >= maxHealth()) { invSay("I'M NOT SICK.", s); return false; } return f.apply(this, arguments); }
+      player.health = Math.min(maxHealth(), player.health + (it.heal || 0));
+      getWell('FEELING BETTER');
+      slotTake(s, 1); syncEquip(); SFX.play('menu_move', { x: player.x, y: player.y });
+      return true;
+    }
+    const was = player.injured, r = f.apply(this, arguments);
+    if (was && !player.injured) { AIL.hw = ''; AIL.rh = 0; }
+    return r;
+  })(useItem);
+  itemLines = ((f) => function (it) { const o = f.apply(this, arguments); if (it && it.cureSick) o.push('CURES SICKNESS'); return o; })(itemLines);
+  // the hospital front desk: GET TREATED
+  function ailTreat() {
+    if (!player.injured && !player.sick && player.health >= maxHealth()) { say(player, "I'M FINE.", 1.6); return; }
+    if (player.money >= AIL_FEE) player.money -= AIL_FEE;
+    else if (!bankAdd(-AIL_FEE, 'HOSPITAL')) { say(player, 'TREATMENT COSTS $' + AIL_FEE + '. I CAN\'T PAY.', 2.4); SFX.play('deny'); return; }
+    player.injured = false; AIL.hw = ''; AIL.rh = 0; getWell();
+    player.health = maxHealth();
+    floatText('-$' + AIL_FEE, player.x - 12, player.y - 26, 'red'); later(0.5, () => floatText('ALL BETTER', player.x - 22, player.y - 30, 'green'));
+    say(player, 'THANKS, DOC.', 2); SFX.play('menu_move');
+  }
+  addActionSource((px, py) => {
+    if (SC === CITY || !state.inside || state.inside.it.id !== 'hospital' || player.car) return [];
+    if (!(player.injured || player.sick || player.health < maxHealth())) return [];
+    const x = 250, y = 142;
+    if (Math.abs(px - x) > 56 || Math.abs(py - y) > 16) return [];
+    return [{ id: 'hosp_treat', label: 'GET TREATED $' + AIL_FEE, x, y, r: 60, pri: 6, mark: 7, run: ailTreat }];
+  });
+  // first aid / heart pickups / respawn clear the hurt note
+  respawn = ((f) => function () { const r = f.apply(this, arguments); AIL.hw = ''; AIL.rh = 0; return r; })(respawn);
+  // mood: SICK (after SCARED and HURT)
+  mood = ((f) => function () { const r = f.apply(this, arguments); return player && player.sick && r[1] !== 'SCARED' && r[1] !== 'HURT' ? ['\u{1F912}', 'SICK'] : r; })(mood);
+  // ---- the details card (status screen)
+  const MOOD_TIP = {
+    SCARED: 'YOU HAVE 3 OR MORE WANTED STARS. GET FAR FROM THE COPS AND HIDE UNTIL THEY GIVE UP.',
+    NERVOUS: 'THE COPS ARE LOOKING FOR YOU. LOSE THEM OR HIDE INDOORS.',
+    EXHAUSTED: 'YOU NEED SLEEP. GO HOME AND SLEEP IN YOUR BED. COFFEE OR AN ENERGY DRINK HELPS FOR A WHILE.',
+    STARVING: 'EAT SOMETHING: FOOD FROM YOUR BAG, YOUR FRIDGE, A SHOP OR A RESTAURANT.',
+    GROSS: 'WASH UP AT A SINK, TAKE A SHOWER, OR USE WET WIPES.',
+  };
+  function ailCard() {
+    const out = [];                                                     // [font, text] paragraphs
+    const [, word] = mood();
+    if (player.injured) {
+      out.push(['red', 'HURT: ' + (AIL.hw || 'BADLY WOUNDED') + '.']);
+      out.push(['white', 'TO HEAL: THE HOSPITAL FRONT DESK ($' + AIL_FEE + '), A FIRST AID KIT (PHARMACY), A HEART PICKUP, OR ' + AIL_NIGHTS + ' NIGHTS OF REST IN YOUR BED (' + (AIL_NIGHTS - AIL.rh) + ' LEFT).']);
+    } else if (player.health < 30) {
+      out.push(['red', 'LOW HEALTH']);
+      out.push(['white', 'SLEEP IN YOUR BED, USE A BANDAGE OR PAINKILLERS, OR GET TREATED AT THE HOSPITAL.']);
+    }
+    if (player.sick) {
+      out.push(['orange', 'SICK: ' + (AIL.sw || 'SOMETHING GOING AROUND') + '.']);
+      out.push(['white', 'TO GET BETTER: COLD MEDICINE (PHARMACY), THE HOSPITAL ($' + AIL_FEE + '), OR ' + AIL_NIGHTS + ' NIGHTS OF REST IN YOUR BED (' + (AIL_NIGHTS - AIL.rs) + ' LEFT).']);
+    }
+    if (!out.length) {
+      out.push(['gold', word]);
+      out.push(['white', MOOD_TIP[word] || 'YOUR MOOD COMES FROM YOUR HEALTH, HUNGER, HYGIENE AND SLEEP. KEEP THEM UP TO FEEL GOOD.']);
+      if (!player.sick && AIL.risk >= AIL_RISK / 2) out.push(['orange', 'LOW HYGIENE OR SLEEP FOR TOO LONG CAN MAKE YOU SICK.']);
+    }
+    return out;
+  }
+  function ailInfoOpen() { AIL.info = { t0: STATUS.t, page: 0, pages: 1 }; SFX.play('menu_move'); }
+  /** Next page of the card, or close it after the last. */
+  function ailInfoNext() { if (AIL.info && AIL.info.page < AIL.info.pages - 1) { AIL.info.page++; SFX.play('menu_move'); } else AIL.info = null; }
+  drawStatus = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (!AIL.info || STATUS.tab !== 'stats') { AIL.info = null; return r; }
+    const [X, Y, W, H] = statusBox(), w = Math.min(W - 10, 300), lh = 9, maxH = H - 24, I = AIL.info;
+    // paragraphs into pages: a heading stays with the text under it
+    const paras = ailCard().map(([font, t]) => twrap(font, t, w - 14).map((l) => [font, l])), pages = [[]];
+    let used = 0;
+    for (let k = 0; k < paras.length; k++) {
+      const P = paras[k], keep = k + 1 < paras.length && P[0][0] !== 'white' ? P.length + paras[k + 1].length : P.length;
+      const need = (pages[pages.length - 1].length ? 4 : 0) + keep * lh;
+      if (used && 22 + used + need > maxH) { pages.push([]); used = 0; }
+      const pg = pages[pages.length - 1];
+      if (pg.length) { pg.push(null); used += 4; }
+      for (const l of P) { pg.push(l); used += lh; }
+    }
+    I.pages = pages.length; I.page = Math.min(I.page, pages.length - 1);
+    const lines = pages[I.page], more = I.page < pages.length - 1;
+    const ok = more ? ctl('E MORE', 'TAP FOR MORE', 'A MORE') : ctl('E OK', 'TAP TO CLOSE', 'A OK');
+    const h = Math.min(maxH, 22 + Math.max(...pages.map((pg) => pg.reduce((a, l) => a + (l ? lh : 4), 0))) + 4);
+    const x = Math.round(X + (W - w) / 2), y = Math.round(Y + 17 + (H - 17 - h) / 2);
+    ctx.fillStyle = 'rgba(8,6,20,0.6)'; ctx.fillRect(X + 2, Y + 17, W - 4, H - 19);
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    drawPanel(x, y, w, h);
+    let ty = y + 6;
+    for (const l of lines) { if (!l) { ty += 4; continue; } if (ty > y + h - 20) break; drawText(l[0], l[1], x + 7, ty); ty += lh; }
+    drawText('pager', ok, x + (w - textW('pager', ok)) / 2, y + h - 10);
+    return r;
+  })(drawStatus);
+  tapStatus = ((f) => function () { if (AIL.info) { ailInfoNext(); return; } return f.apply(this, arguments); })(tapStatus);
+  updateStatus = ((f) => function () {
+    if (AIL.info) {
+      if (pressed.has('status') || pressed.has('pause') || pressed.has('map') || pressed.has('inv')) { AIL.info = null; return f.apply(this, arguments); }
+      if (['act', 'fire', 'down', 'right', 'next'].some((k) => pressed.has(k))) ailInfoNext();
+      else if (['up', 'left', 'swap'].some((k) => pressed.has(k))) AIL.info = null;
+      return;
+    }
+    if (STATUS.tab === 'stats' && !STATUS.msg && (pressed.has('act') || pressed.has('fire'))) { ailInfoOpen(); return; }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  saveAdd('ailment', {
+    save: () => ({ hw: AIL.hw, sw: AIL.sw, sk: AIL.sk, risk: Math.round(AIL.risk * 10) / 10, cd: Math.round(AIL.cd), rh: AIL.rh, rs: AIL.rs }),
+    load: (d) => { if (d && typeof d === 'object') { AIL.hw = String(d.hw || ''); AIL.sw = String(d.sw || ''); AIL.sk = String(d.sk || ''); AIL.risk = +d.risk || 0; AIL.cd = +d.cd || 0; AIL.rh = d.rh | 0; AIL.rs = d.rs | 0; } },
+  });
+  window.HH_AILMENT = { AIL, getSick, getWell, ailCard, ailTreat, ailInfoOpen, hurt: (n, i, w) => hurtPlayer(n, i, w), give: (id) => stackAdd(inv().slots, id, 1), tick: (h) => tickNeeds(h), wake: () => wakeUp(), use: (i) => useItem({ kind: 'slot', i }) };
+  // ---- HH-JOYFLOAT: on foot with touch (landscape, the pad over the game), the stick floats: touch anywhere on the
+  // left side below the phone button (up to the PAUSE / MAP pills) and the stick jumps under your finger. Let go and it
+  // waits, faded, at its usual spot bottom left. In a car the steering buttons take over as before (HH-CARPAD).
+  const JF = { zone: null, on: false, rest: null };
+  (function joyFloatInit() {
+    const pad = document.querySelector('.pad'); if (!pad || !stick) return;
+    const st = document.createElement('style');
+    st.textContent = '#joyzone { position: absolute; display: none; pointer-events: auto; touch-action: none; z-index: 0; }' +
+      'body.joyfloat .pad .stick { pointer-events: none; transition: opacity .15s; }' +
+      'body.joyfloat .pad .stick.idle { opacity: 0.45; }' +
+      'body.joyfloat:not(.incar):not(.menuup):not(.padhide) #joyzone { display: block; }';
+    document.head.appendChild(st);
+    const z = document.createElement('div'); z.id = 'joyzone'; pad.insertBefore(z, pad.firstChild); JF.zone = z;
+    const place = (cx, cy) => {                                     // the stick's centre at (cx, cy) in page px, kept on screen
+      const w = stick.offsetWidth, h = stick.offsetHeight, P = pad.getBoundingClientRect();
+      cx = clamp(cx, P.left + w / 2, P.right - w / 2); cy = clamp(cy, P.top + h / 2, P.bottom - h / 2);
+      stick.style.left = (cx - P.left - w / 2) + 'px'; stick.style.bottom = (P.bottom - cy - h / 2) + 'px';
+      return [cx, cy];
+    };
+    const reset = () => { stick.style.left = ''; stick.style.bottom = ''; stick.classList.add('idle'); };
+    z.addEventListener('pointerdown', (e) => {
+      if (joy.active) return;
+      audio(); e.preventDefault();
+      const [cx, cy] = place(e.clientX, e.clientY);
+      joy.active = true; joy.src = 'touch'; joy.id = e.pointerId; z.setPointerCapture(e.pointerId);
+      joy.ox = cx; joy.oy = cy; stick.classList.remove('idle'); moveJoy(e);
+    });
+    z.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) moveJoy(e); });
+    const end = (e) => { if (e.pointerId !== joy.id) return; joy.active = false; joy.src = null; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; reset(); };
+    z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end); z.addEventListener('lostpointercapture', end);
+    JF.reset = reset;
+  })();
+  /** Each frame: is the floating stick in use (the landscape touch layout), and where is its zone. */
+  function joyFloatSync() {
+    const z = JF.zone; if (!z) return;
+    const pad = document.querySelector('.pad'), fixed = pad && getComputedStyle(pad).position === 'fixed';
+    const on = !!(fixed && document.body.classList.contains('touchui'));
+    if (on !== JF.on) { JF.on = on; document.body.classList.toggle('joyfloat', on); if (on) stick.classList.add('idle'); else { stick.classList.remove('idle'); stick.style.left = ''; stick.style.bottom = ''; } }
+    if (!on) return;
+    const P = pad.getBoundingClientRect(), c = canvas.getBoundingClientRect(), k = c.height / VH;
+    const top = c.top + (PHONE_BTN[1] + PHONE_BTN[3]) * k + 4;      // just under the phone button
+    const sy = document.querySelector('.pad-l .sys'), sr = sy && sy.getBoundingClientRect();
+    const right = Math.min(P.left + P.width * 0.45, sr && sr.width ? sr.left - 6 : 1e9);
+    z.style.left = '0px'; z.style.top = Math.round(top - P.top) + 'px';
+    z.style.width = Math.max(0, Math.round(right - P.left)) + 'px'; z.style.height = Math.max(0, Math.round(P.bottom - top)) + 'px';
+    if (!joy.active && stick.style.left) JF.reset();
+  }
+  update = ((f) => function () { const r = f.apply(this, arguments); try { joyFloatSync(); } catch (e) { /* layout not ready */ } return r; })(update);
+  window.HH_JOYFLOAT = JF;
+  // ---- HH-TVDECO: the TV and the game console are decor pieces (DECOR tab), placed like the computer: on a table,
+  // desk or TV stand (place: 'table'). One TV piece stands for whichever TV you have set up (SWAP TV changes the model
+  // in place), one console piece for the console. The TV faces the nearest seat (a couch or chair) and throws its glow
+  // that way; TURN ON TV is the TV piece's action, PLAY <console> the console's (it needs a TV placed in the same home).
+  // The couch row and SWAP TV / SWAP CONSOLE follow the TV (TV_AT moves with it). On a TV stand with nothing else on
+  // it the TV stands in the middle. Saves from before: the TV + console are set up on a free TV stand or table.
+  const TVD = { flag: 'hh_tvdeco', t: 0, last: '' };
+  const tvTop = (R, id) => (R ? decoTops(R).find((q) => q.id === id && !(DECO.open && DECO.sel && DECO.sel.top === q)) || null : null);
+  const tvFace = (R, x, y) => {
+    const H = R.it.home, seats = (H && H.couch) || [];
+    let b = null, bd = 1e9;
+    for (const s of seats) { const d = dist(x, y, s[0], s[1]); if (d < bd) { bd = d; b = s; } }
+    if (!b) return 'S';
+    const dx = b[0] - x, dy = b[1] - y;
+    return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'N' : 'S') : (dx < 0 ? 'W' : 'E');
+  };
+  /** Where the TV is in the home you're in: { R, t, x, y, face, host } (and TV_AT / TVSPK follow it), or null. */
+  function tvPlace() {
+    const R = decoHere(), t = tvTop(R, 'tv');
+    if (!t) return null;
+    const s = decoSlotOf(R, t);
+    if (!s) return null;
+    let x = s.x, y = s.y;
+    const host = decoObjs(R).find((o) => o.u === t.on) || null;
+    if (host && /tv_console/.test(host.id) && !decoTops(R).some((q) => q !== t && q.on === t.on && q.id !== 'gameconsole')) {
+      const q = decoRect(R, host);
+      if (q) { x = Math.round(q[0] + q[2] / 2); y = Math.round(q[1] + q[3] / 2 - 1); }
+    }
+    const face = tvFace(R, x, y);
+    TV_AT.x = x; TV_AT.y = y + 4; TVSPK.x = x; TVSPK.y = y - 8;
+    return { R, t, x, y, face, host };
+  }
+  /** The console, placed in the same home as the TV: { x, y, t, host } or null. */
+  function conPlace() {
+    if (!HTV.console) return null;
+    const R = decoHere(), t = tvTop(R, 'gameconsole');
+    if (!t || !tvTop(R, 'tv')) return null;
+    const s = decoSlotOf(R, t);
+    return s ? { x: s.x, y: s.y, t, host: t.on } : null;
+  }
+  const tvH = (w) => Math.max(7, Math.round(w * 0.5));
+  /** The TV (front, back or side on, by its facing) at its spot. */
+  function tvDrawTv(P, t) {
+    const w = t.w, h = tvH(w), x = P.x - CX, y = P.y - CY, on = TVW.on, scr = on ? TVW.col : '#1c2434';
+    const L = Math.round(x - w / 2), top = Math.round(y + 2 - h);
+    if (P.face === 'E' || P.face === 'W') {                     // side on: a thin dark slab, the screen's edge lit on its side
+      const sx = Math.round(x) - 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx - 3, top + h, 9, 2);
+      ctx.fillStyle = '#0c0c12'; ctx.fillRect(sx, top, 3, h);
+      ctx.fillStyle = '#2a2a36'; ctx.fillRect(sx + 1, top + 1, 1, h - 2);
+      ctx.fillStyle = on ? scr : '#30384a'; ctx.fillRect(P.face === 'E' ? sx + 2 : sx, top + 1, 1, h - 2);
+      ctx.fillStyle = '#111118'; ctx.fillRect(sx - 2, top + h, 7, 1);
+      return;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(L, top + h + 1, w + 2, 2);
+    ctx.fillStyle = '#0c0c12'; ctx.fillRect(L - 1, top - 1, w + 2, h + 1);
+    if (P.face === 'N') {                                       // its back to you: the casing, vents, the screen's glow round its top
+      ctx.fillStyle = '#2a2a36'; ctx.fillRect(L, top, w, h - 1);
+      ctx.fillStyle = '#3a3a48'; ctx.fillRect(L + 2, top + 2, w - 4, h - 5);
+      ctx.fillStyle = '#22222c'; for (let yy = top + 3; yy < top + h - 3; yy += 2) ctx.fillRect(L + 4, yy, w - 8, 1);
+      if (on) { ctx.fillStyle = scr; ctx.fillRect(L, top - 1, w, 1); }
+    } else {                                                    // facing you: the screen
+      ctx.fillStyle = scr; ctx.fillRect(L, top, w, h - 1);
+      if (on) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(L + 1, top + 1, Math.max(2, w >> 2), 1); ctx.fillRect(L + 1, top + 3, Math.max(2, w >> 3), 1); }
+      else { ctx.fillStyle = '#2c3850'; ctx.fillRect(L + 1, top + 1, w - 2, 1); ctx.fillRect(L + 1, top + 1, 1, h - 3); }
+      ctx.fillStyle = '#48e070'; if (!on) ctx.fillStyle = '#e04848'; ctx.fillRect(L + w - 1, top + h - 1, 1, 1);   // power light
+    }
+    ctx.fillStyle = '#111118'; ctx.fillRect(Math.round(x) - 1, top + h, 2, 1); ctx.fillRect(Math.round(x) - 4, top + h + 1, 8, 1);   // the foot
+  }
+  function tvDrawCon(c, C) {
+    const x = Math.round(c.x - CX) - 4, y = Math.round(c.y - CY) - 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 1, y + 4, 9, 2);
+    ctx.fillStyle = '#08080c'; ctx.fillRect(x - 1, y - 1, 10, 6);
+    ctx.fillStyle = C.body; ctx.fillRect(x, y, 8, 3);
+    ctx.fillStyle = C.dark; ctx.fillRect(x, y + 3, 8, 1);
+    ctx.fillStyle = C.accent; ctx.fillRect(x + 6, y + 1, 1, 1);
+    ctx.fillStyle = C.dark; ctx.fillRect(x + 1, y + 1, 3, 1);
+  }
+  /** Drawn in place of the plain (scaled) decor picture while the room is drawn. True when it drew. */
+  function tvDrawPiece(id) {
+    if (id === 'tv') { const P = tvPlace(), t = myTv(); if (!P || !t) return false; tvDrawTv(P, t); return true; }
+    if (id === 'gameconsole') {
+      const R = decoHere(), q = tvTop(R, 'gameconsole'), C = conById(HTV.console), s = q && decoSlotOf(R, q);
+      if (!s || !C) return false;
+      const P = tvPlace();
+      let c = { x: s.x, y: s.y };
+      if (P && q.on === P.t.on && (P.face === 'S' || P.face === 'N') && P.host && /tv_console/.test(P.host.id)) c = { x: s.x, y: P.y + 6 };   // on the TV's stand, in front of it
+      tvDrawCon(c, C);
+      return true;
+    }
+    return false;
+  }
+  /** The glow: a cone of flickering light from the screen toward where it faces. */
+  function tvGlow(P, t) {
+    const w = t.w, h = tvH(w), x = P.x - CX, y = P.y - CY, side = P.face === 'E' || P.face === 'W';
+    const k = TVW.lit * (0.8 + Math.sin(T * 13) * 0.06 + Math.sin(T * 31) * 0.04), len = 30 + w, half = side ? h / 2 : w / 2;
+    const o = P.face === 'N' ? [x, y + 1 - h] : P.face === 'S' ? [x, y + 3] : P.face === 'E' ? [x + 2, y + 2 - h / 2] : [x - 2, y + 2 - h / 2];
+    const rot = { N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 }[P.face];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(Math.round(o[0]), Math.round(o[1])); ctx.rotate(rot);
+    const g = ctx.createLinearGradient(0, 0, 0, -len);
+    g.addColorStop(0, hexA(TVW.col, 0.34 * k)); g.addColorStop(0.5, hexA(TVW.col, 0.12 * k)); g.addColorStop(1, hexA(TVW.col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-half, 0); ctx.lineTo(half, 0); ctx.lineTo(half + 16, -len); ctx.lineTo(-half - 16, -len); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // the pieces
+  HH_DECO.add('tv', {
+    get name() { const t = myTv(); return t ? t.name + ' TV' : 'TV'; },
+    w: 1, h: 1, type: 'decor', place: 'table', noRoom: 'A TV NEEDS A TABLE OR A TV STAND.',
+    use: { label: 'TURN ON TV' },                                // (no run: TURN ON / OFF TV is the TV's own row, reachable from any side)
+    draw(g, W, H) {                                             // (the menu picture and the piece in your hands)
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(2, H - 2, W - 3, 2);
+      g.fillStyle = '#0c0c12'; g.fillRect(0, 2, W, 10);
+      g.fillStyle = '#3a6ab8'; g.fillRect(1, 3, W - 2, 8);
+      g.fillStyle = '#88b0f0'; g.fillRect(2, 4, 4, 1); g.fillRect(2, 6, 2, 1);
+      g.fillStyle = '#111118'; g.fillRect(7, 12, 2, 1); g.fillRect(4, 13, 8, 1);
+    },
+  });
+  HH_DECO.add('gameconsole', {
+    get name() { const C = conById(HTV.console); return C ? C.name : 'GAME CONSOLE'; },
+    w: 1, h: 1, type: 'decor', place: 'table', noRoom: 'A GAME CONSOLE NEEDS A TABLE OR A TV STAND.',
+    use: { label: 'PLAY' },                                      // (its row: the action source below)
+    draw(g, W, H) {
+      const C = conById(HTV.console) || CONSOLES[0];
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(2, H - 4, W - 3, 2);
+      g.fillStyle = '#08080c'; g.fillRect(1, 5, W - 2, 8);
+      g.fillStyle = C.body; g.fillRect(2, 6, W - 4, 5);
+      g.fillStyle = C.dark; g.fillRect(2, 11, W - 4, 1); g.fillRect(3, 7, 5, 1);
+      g.fillStyle = C.accent; g.fillRect(W - 4, 7, 1, 1);
+    },
+  });
+  // PLAY <console> at the console (any side of its table); on the TV's own stand the TV's row does it
+  addActionSource(() => {
+    if (!state.inside || player.car || player.act || !HTV.console) return [];
+    const R = decoHere(), q = tvTop(R, 'gameconsole'), s = q && decoSlotOf(R, q), C = conById(HTV.console);
+    if (!s || !C) return [];
+    const P = myTv() ? tvPlace() : null;
+    if (P && P.t.on === q.on) return [];
+    return [{ id: 'con_play', label: 'PLAY ' + C.name, x: s.x, y: s.y, r: 18, pri: 3, mark: 6, run: () => {
+      if (!P) { floatText('SET UP A TV IN THIS HOME FIRST', player.x, player.y - 14, 'red'); SFX.play('deny'); return; }
+      openConsole();
+    } }];
+  });
+  // world drawing: the TV and console drawn by tvDrawPiece while decoDrawWorld draws the room's pieces
+  let TVD_WORLD = false;
+  decoDrawWorld = ((f) => function () { TVD_WORLD = true; try { return f.apply(this, arguments); } finally { TVD_WORLD = false; } })(decoDrawWorld);
+  decoDrawTop = ((f) => function (id, x, y, tint) {
+    if (TVD_WORLD && !tint && (id === 'tv' || id === 'gameconsole')) { try { if (tvDrawPiece(id)) return; } catch (e) { /* fall back */ } }
+    return f.apply(this, arguments);
+  })(decoDrawTop);
+  // owning a TV / console = one piece of each, in storage or placed
+  function tvDecoCount(id) {
+    let n = DS.store.filter((q) => q.id === id).length;
+    for (const h of Object.values(DS.homes)) n += h.objs.filter((o) => o.id === id).length + h.tops.filter((t) => t.id === id).length;
+    return n;
+  }
+  /** Put a piece from storage on a free table slot in your house (a TV stand first, near where the old TV stood). */
+  function tvAutoPlace(id) {
+    const R = HOME_DOOR && decoRuntime(HOME_DOOR);
+    if (!R) return false;
+    const fr = decoSlots(R).filter((s) => s.kind === 'table' && !decoTopAt(R, s));
+    if (!fr.length) return false;
+    const hostId = (s) => (decoObjs(R).find((o) => o.u === s.on) || {}).id || '';
+    const tvT = decoTops(R).find((q) => q.id === 'tv'), tvS = tvT && decoSlotOf(R, tvT);
+    const score = (s) => (id === 'gameconsole' && tvS ? (s.on === tvS.on ? -1000 : 0) + dist(s.x, s.y, tvS.x, tvS.y) : (/tv_console/.test(hostId(s)) ? -1000 : 0) + dist(s.x, s.y, 36, 137));
+    fr.sort((a, b) => score(a) - score(b));
+    const q = decoTakeStock(id);
+    if (!q) return false;
+    decoTops(R).push({ u: q.u, id, on: fr[0].on, k: fr[0].k });
+    decoSave();
+    return true;
+  }
+  /** Saves from before: the TV stood on its own stand by the living room's south wall. That stand becomes a TV STAND piece there. */
+  function tvOldStand() {
+    const R = HOME_DOOR && decoRuntime(HOME_DOOR);
+    if (!R || decoObjs(R).some((o) => /tv_console/.test(o.id)) || !decoItem('tv_console')) return;
+    const D = HH_DECO._t();
+    for (const [c, r] of [[1, 3], [2, 3], [0, 3], [3, 3], [1, 2], [2, 2], [4, 3]]) {
+      const o = { u: decoUid(), id: 'tv_console', room: 'liv', c, r, rot: 0 };
+      if (!D.fits(R, o)) continue;
+      decoObjs(R).push(o); decoApply(R); decoSave();
+      return;
+    }
+    decoStoreAdd('tv_console', 1);                              // no room: it waits in storage
+  }
+  function tvDecoSync(auto) {
+    if (myTv() && tvDecoCount('tv') < 1) { decoStoreAdd('tv', 1); if (auto) { tvOldStand(); tvAutoPlace('tv'); } }
+    if (HTV.console && HTV.consoles.length && tvDecoCount('gameconsole') < 1) { decoStoreAdd('gameconsole', 1); if (auto) tvAutoPlace('gameconsole'); }
+    const k = (HTV.tv || '') + '|' + (HTV.console || '');
+    if (k !== TVD.last) { TVD.last = k; DECO_ART.clear(); }
+  }
+  /** The shop's line after buying: where the piece went. */
+  function tvDecoNote(id) {
+    const placed = Object.values(DS.homes).some((h) => h.tops.some((t) => t.id === id));
+    if (placed) return id === 'tv' ? ' IS SET UP AT HOME.' : (myTv() ? ' IS HOOKED UP AT HOME.' : ' IS AT HOME. YOU NEED A TV.');
+    return ' DELIVERED HOME. PLACE IT ON A TABLE OR TV STAND (DECORATE).';
+  }
+  try {
+    let first = true;
+    try { first = !localStorage.getItem(TVD.flag); localStorage.setItem(TVD.flag, '1'); } catch (e) { /* private mode */ }
+    tvDecoSync(first);                                          // saves from before: set up where it can go
+  } catch (e) { console.warn('tv piece', e); }
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      TVD.t -= dt || 0;
+      if (TVD.t <= 0) {
+        TVD.t = 0.5; tvDecoSync(false);
+        if (TVW.on && !Object.values(DS.homes).some((h) => h.tops.some((t) => t.id === 'tv'))) tvOff();   // put away while on
+      }
+    } catch (e) { /* never break the loop */ }
+    return r;
+  })(update);
+  window.HH_TVDECO = { tvPlace, conPlace, sync: tvDecoSync, auto: tvAutoPlace, count: tvDecoCount, draw: tvDrawPiece };
+  // ---- HH-MAPPINCH: on touch, pinch the map with two fingers to zoom in or out (about the point between them; moving
+  // both fingers pans too). The zoom (M.zz, world px per screen px) stays between MAP_ZMIN (2x closer than the near
+  // map) and MAP_ZMAX (1.5x farther than the far map). Once two fingers have been down, nothing else happens until
+  // every finger is off (no tap, no jump when one finger lifts first). Space / Fire still steps between the two zooms.
+  const MAP_ZMIN = 4, MAP_ZMAX = 24;
+  const PZ = { pts: new Map(), on: false, lock: false, d0: 0, z0: 0, wx: 0, wy: 0 };
+  function pinchMid() {
+    const [a, b] = [...PZ.pts.values()];
+    return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+  }
+  function pinchStart() {
+    const M = state.map, P = mapProj(M), m = pinchMid();
+    Object.assign(PZ, { on: true, lock: true, d0: m.d, z0: P.z, wx: M.x + (m.x - P.cx) * P.z, wy: M.y + (m.y - P.cy) * P.z });
+    DRAG = null;                                                   // the one-finger drag (and its tap) is over
+  }
+  function pinchMove() {
+    const M = state.map, m = pinchMid();
+    const z = clamp(PZ.z0 * PZ.d0 / m.d, MAP_ZMIN, MAP_ZMAX), P = mapProj(Object.assign({}, M, { zz: z }));
+    M.zz = z;
+    M.x = clamp(PZ.wx - (m.x - P.cx) * z, 0, CITY.w); M.y = clamp(PZ.wy - (m.y - P.cy) * z, 0, CITY.h);
+  }
+  const pinchOk = () => !!state.map && INPUT === 'touch';
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!pinchOk() || e.pointerType === 'mouse') { PZ.pts.clear(); PZ.on = PZ.lock = false; return; }
+    PZ.pts.set(e.pointerId, gameXY(e));
+    if (PZ.pts.size === 2) { try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } pinchStart(); }
+    if (PZ.lock) e.stopImmediatePropagation();
+  }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!PZ.pts.has(e.pointerId)) return;
+    PZ.pts.set(e.pointerId, gameXY(e));
+    if (PZ.on && PZ.pts.size >= 2 && state.map) pinchMove();
+    if (PZ.lock) e.stopImmediatePropagation();
+  }, true);
+  const pinchUp = (e) => {
+    if (!PZ.pts.has(e.pointerId)) return;
+    PZ.pts.delete(e.pointerId);
+    if (PZ.pts.size < 2) PZ.on = false;
+    if (PZ.lock) { e.stopImmediatePropagation(); if (!PZ.pts.size) PZ.lock = false; }
+  };
+  canvas.addEventListener('pointerup', pinchUp, true); canvas.addEventListener('pointercancel', pinchUp, true);
+  window.HH_MAPPINCH = { PZ, MAP_ZMIN, MAP_ZMAX };
+  // ---- HH-FASTTRAVEL: tap one of your homes on the map (or E / A with the crosshair on it) and a little menu opens:
+  // TRAVEL TO (you appear on foot at its front door, facing the street; a car you're in stays where it is), MARK /
+  // UNMARK, CANCEL. Not with a wanted level (the menu says to clear it first). Pad / keys: up / down pick, E / A runs, Esc / M / B closes.
+  const FT = { rects: [] };
+  function ftOpen(L) { const M = state.map; if (!M) return; M.hm = { L, sel: 0 }; M.hl = null; SFX.play('menu_move'); }
+  function ftClose() { const M = state.map; if (M && M.hm) { M.hm = null; M.hl = null; } }
+  function ftRows(L) {
+    return [
+      { id: 'go', label: 'TRAVEL TO', run: () => ftTravel(L) },
+      { id: 'mark', label: MARK && MARK.id === L.id ? 'UNMARK' : 'MARK', run: () => { setMark(L); ftClose(); } },
+      { id: 'x', label: 'CANCEL', run: () => { ftClose(); SFX.play('map_close'); } },
+    ];
+  }
+  function ftSay(text) { if (state.map && state.map.hm) { state.map.hm.msg = text; state.map.hm.msgT = 3; } SFX.play('deny'); }
+  function ftTravel(L) {
+    const door = DOOR_BY[L.door];
+    if (!door) { ftClose(); return; }
+    if (state.wanted > 0) { ftSay("YOU CAN'T FAST TRAVEL\nUNTIL YOU CLEAR YOUR\nWANTED LEVEL."); return; }
+    if (state.mode !== 'play' || state.trans) { ftSay("YOU CAN'T TRAVEL RIGHT NOW."); return; }
+    closeMap();
+    state.trans = { t: 0, dur: 0.8, swapped: false, act: () => {
+      if (state.talk) closeTalk();
+      if (player.car) exitCar(true);                             // the car stays where you left it
+      if (SC !== CITY || state.inside) { if (state.inside) onExitInterior(); useScene(CITY); state.inside = null; }
+      player.act = null; player.moving = false;
+      player.x = door.out[0]; player.y = door.out[1]; player.a = door.out[2];
+      state.justLeft = door; snapCamera();
+    } };
+    SFX.play('map_open');
+  }
+  const ftOwnAt = (M, gx, gy, r) => { const L = landmarkAt(M, gx, gy, r); return L && L.own && L.door ? L : null; };
+  // touch: a tap on a home opens the menu; with it open, a tap picks a row or (elsewhere) closes it
+  tapMap = ((f) => function (gx, gy) {
+    const M = state.map;
+    if (M && gy >= MAP_TOP && gy <= VH - mapBot()) {
+      if (M.hm) {
+        const k = FT.rects.findIndex((r) => inRect(r, gx, gy));
+        if (k >= 0) { const row = ftRows(M.hm.L)[k]; if (row) row.run(); return; }
+        if (inRect(FT.box || [0, 0, 0, 0], gx, gy)) return;
+        ftClose();
+        if (!ftOwnAt(M, gx, gy, INPUT === 'touch' ? 10 : 8)) return;   // (a tap on another home opens its menu below)
+      }
+      const L = ftOwnAt(M, gx, gy, INPUT === 'touch' ? 10 : 8);
+      if (L) { ftOpen(L); return; }
+    }
+    return f.apply(this, arguments);
+  })(tapMap);
+  // keys / pad
+  updateMap = ((f) => function (dt) {
+    const M = state.map;
+    if (M && M.hm) {
+      M.t += dt;
+      if (M.hm.msgT > 0) M.hm.msgT -= dt;
+      const rows = ftRows(M.hm.L);
+      if (pressed.has('up')) { M.hm.sel = (M.hm.sel + rows.length - 1) % rows.length; SFX.play('menu_move'); }
+      if (pressed.has('down')) { M.hm.sel = (M.hm.sel + 1) % rows.length; SFX.play('menu_move'); }
+      if (pressed.has('act')) { rows[M.hm.sel].run(); return; }
+      if (pressed.has('map') || pressed.has('pause') || pressed.has('back') || pressed.has('fire')) { ftClose(); SFX.play('map_close'); }
+      return;                                                      // the map waits while the menu is up
+    }
+    if (M && pressed.has('act')) {
+      const P = mapProj(M), L = ftOwnAt(M, P.cx, P.cy, 7);
+      if (L) { pressed.delete('act'); ftOpen(L); return; }
+    }
+    return f.apply(this, arguments);
+  })(updateMap);
+  drawMap = ((f) => function () {
+    const r = f.apply(this, arguments);
+    const M = state.map;
+    FT.rects = []; FT.box = null;
+    if (!M || !M.hm) return r;
+    const L = M.hm.L, rows = ftRows(L), P = mapProj(M), [X, Y] = P.at(L.x, L.y);
+    const sub = districtAt(L.x, L.y + 8), msg = M.hm.msgT > 0 ? String(M.hm.msg).split('\n') : null;
+    const rh = INPUT === 'touch' ? 15 : 12;
+    let w = 96;
+    for (const t of [L.name, sub]) if (t) w = Math.max(w, textW('white', t) + 12);
+    if (msg) for (const t of msg) w = Math.max(w, textW('red', t) + 12);
+    w = Math.min(w, VW - 8);
+    const h = 18 + (sub ? 10 : 0) + rows.length * rh + (msg ? msg.length * 10 + 2 : 0) + 2;
+    const top = MAP_TOP + 3, bot = VH - mapBot() - 3;
+    let bx = clamp(Math.round(X - w / 2), 4, VW - w - 4), by = Y + 9;
+    if (by + h > bot) by = Y - 9 - h;
+    by = clamp(by, top, Math.max(top, bot - h));
+    FT.box = [bx, by, w, h];
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(bx + 1, by + 1, w - 2, h - 2);
+    drawPanel(bx, by, w, h);
+    let y = by + 5;
+    drawText('gold', L.name, bx + 6, y); y += 10;
+    if (sub) { drawText('pager', sub, bx + 6, y); y += 10; }
+    y += 2;
+    rows.forEach((row, i) => {
+      const rr = [bx + 3, y, w - 6, rh - 1];
+      FT.rects.push(rr);
+      const on = INPUT !== 'touch' && i === M.hm.sel;
+      if (on || row.id === 'go') { ctx.fillStyle = on ? '#3a3a78' : '#28285a'; ctx.fillRect(rr[0], rr[1], rr[2], rr[3]); }
+      drawText(row.id === 'go' ? 'gold' : 'white', (on ? '> ' : '') + row.label, bx + 8, y + ((rh - 7) >> 1));
+      y += rh;
+    });
+    if (msg) msg.forEach((t, i) => drawText('red', t, bx + 6, y + 2 + i * 10));
+    return r;
+  })(drawMap);
+  window.HH_FASTTRAVEL = { FT, open: ftOpen, travel: ftTravel, rows: ftRows };
+  // ---- HH-FRIDGENOOK: in your house (myhome) the kitchen's north counter (under the bathroom wall) has a fridge-sized
+  // gap cut out of its middle (x 164-179): a one-square decor room 'nook' (68..83) where the fridge now starts. It's
+  // an ordinary floor square: the fridge (or anything 1 x 1) can go there or anywhere else. The picture: the counter
+  // in the gap is painted over with floor, the two counter ends get their edges, the wall above gets its bottom line.
+  const NOOK = { x0: 164, x1: 179, y0: 68, y1: 79, done: false };
+  function nookPaint() {
+    if (NOOK.done) return true;
+    const it = INTERIORS.myhome; if (!it) return (NOOK.done = true);
+    const c = ctrCanvas(it.img); if (!c) return false;
+    const g = c.getContext('2d'), px = (x, y) => g.getImageData(x, y, 1, 1).data, col = (d) => 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')';
+    const edge = col(px(170, 68)), lip = col(px(170, 76)), body = col(px(170, 72)), shade = col(px(170, 78));
+    const h = NOOK.y1 - NOOK.y0 + 1, w = NOOK.x1 - NOOK.x0 + 1;
+    g.drawImage(c, NOOK.x0, 92, w, h, NOOK.x0, NOOK.y0, w, h);      // floor from just below, same columns
+    g.fillStyle = edge; g.fillRect(NOOK.x0, NOOK.y0, w, 1);           // the wall's bottom edge over the gap
+    g.fillStyle = shade; g.fillRect(NOOK.x0, NOOK.y0 + 1, w, 1);
+    for (const [ex, sx] of [[NOOK.x0 - 1, NOOK.x0], [NOOK.x1 + 1, NOOK.x1]]) {   // the counter ends: an outline and a shadow on the floor
+      g.fillStyle = edge; g.fillRect(ex, NOOK.y0, 1, 10);
+      g.fillStyle = shade; g.fillRect(sx, NOOK.y0 + 1, 1, 10);
+    }
+    g.fillStyle = lip; g.fillRect(NOOK.x0 - 2, NOOK.y0 + 1, 1, 8); g.fillRect(NOOK.x1 + 2, NOOK.y0 + 1, 1, 8);
+    void body;
+    NOOK.done = true;
+    return true;
+  }
+  if (!nookPaint()) { const iv = setInterval(() => { if (nookPaint()) clearInterval(iv); }, 250); }
+  window.HH_FRIDGENOOK = { NOOK, paint: nookPaint };
+  // ===================================================================
+  // HH-DEALER: buying cars. Two dealerships stand in town, each a salesman by his sign: HARBOR USED CARS (near the
+  // warehouse) sells cheap used cars, PRESTIGE MOTORS (by the mall) sells off-road, sports and exotic cars.
+  // TALK TO THE SALESMAN: you say you want to buy a car, he answers, then the car menu opens. Left / Right (or the
+  // arrows) go through the cars, each with its name and price; BUY pays (cash at a lot, the bank card if the cash is
+  // short) and the car is delivered to a driveway (when you own more than one house, you pick which one first).
+  // The AUTOS phone app (from the APP STORE) and the AUTOS site on the home computer open the same menu with every
+  // car from both lots, paid from the bank. A delivered car is parked in that driveway (GARAGE) and is listed OWNED
+  // on the Vehicles tab (HH_VEHICLES.markBought). No motorcycles or four-wheelers: the game has no sprites or
+  // handling for them yet. CARBUY_LOTS lists the cars; a kind CAR_KINDS doesn't have is left out of the menu.
+  // ===================================================================
+  const CARBUY_LOTS = [
+    { id: 'used', name: 'HARBOR USED CARS', sign: 'USED CARS', near: ['warehouse', 'grocery', 'store', 'snack', 'diner'],
+      board: '#7a4a14', greet: ['A CAR? YOU CAME TO THE RIGHT PLACE. EVERY ONE OF THEM RUNS. MOSTLY.', 'LOOKING FOR WHEELS? I GOT A DEAL FOR YOU. HAVE A LOOK.', 'CHEAP, RELIABLE, ALMOST NO RUST. LET ME SHOW YOU.'],
+      cars: [['hatch_green', 'PEBBLE HATCHBACK', 900, 'USED'], ['sedan_white', 'CORONET SEDAN', 1200, 'USED'], ['sedan_teal', 'CORONET SEDAN SE', 1450, 'USED'],
+        ['sedan_purple', 'MARQUIS SEDAN', 1650, 'USED'], ['sedan_red', 'MARQUIS SEDAN GT', 1900, 'USED'], ['van', 'HAULMASTER VAN', 2400, 'USED'], ['pickup', 'RANCHER PICKUP', 2900, 'USED']] },
+    { id: 'prestige', name: 'PRESTIGE MOTORS', sign: 'PRESTIGE MOTORS', near: ['mall', 'casino', 'cafe', 'hostel'],
+      board: '#1c2a5a', greet: ['WELCOME TO PRESTIGE MOTORS. EXCELLENT TASTE. LET ME SHOW YOU WHAT WE HAVE.', 'OF COURSE. OFF-ROAD, SPORTS OR SOMETHING EXOTIC? TAKE A LOOK.', 'A FINE CHOICE TO STOP BY. HERE IS THE LINEUP.'],
+      cars: [['suv_grey', 'TRAILHAWK 4X4', 7500, 'OFF-ROAD'], ['pickup', 'RANCHER XL 4X4', 8900, 'OFF-ROAD'], ['sports', 'ZEPHYR GT', 14000, 'SPORTS'],
+        ['sports_orange', 'ZEPHYR GT SUNSET', 15500, 'SPORTS'], ['exotic_red', 'ROSSO VELOCE', 38000, 'EXOTIC']] },
+  ];
+  const CARBUY_THANKS = ['ENJOY THE RIDE!', 'PLEASURE DOING BUSINESS.', "SHE'S ALL YOURS. DRIVE SAFE.", 'COME BACK ANYTIME.'];
+  var CARBUY = { open: false, src: 'lot', lot: null, title: '', list: [], sel: 0, step: 'pick', hsel: 0, homes: [], msg: null, msgOk: false, msgT: 0, rects: [], busy: -99, hold: false, big: {} };
+  const carbuyMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  function carbuyItems(L) {
+    const lots = L ? [L] : CARBUY_LOTS, out = [];
+    for (const lot of lots) for (const [kind, name, price, tag] of lot.cars) if (CAR_KINDS[kind]) out.push({ kind, name, price, tag, lot: lot.name });
+    if (!L) out.sort((a, b) => a.price - b.price);
+    return out;
+  }
+  /** Where a lot's salesman stands: beside the first of its doors that has clear ground (worked out once). */
+  function carbuySpot(L) {
+    if (L.spot) return L.spot;
+    if (L.nextTry > T) return null;                                 // looked recently: the ground there may not be loaded yet
+    L.nextTry = T + 2;
+    const offs = [[34, 0], [-34, 0], [34, 14], [-34, 14], [44, -6], [-44, -6], [24, 26], [-24, 26], [0, 32], [56, 4], [-56, 4]];
+    for (const id of L.near) {
+      const d = DOOR_BY[id];
+      if (!d || !d.out || dist(player.x, player.y, d.out[0], d.out[1]) > 420) continue;   // only near you, where the ground is loaded
+      for (const [ox, oy] of offs) {
+        const x = Math.round(d.out[0] + ox), y = Math.round(d.out[1] + oy);
+        if (!canStand(x, y, 4) || !canStand(x - 8, y, 2) || !canStand(x + 8, y, 2)) continue;
+        if (CARBUY_LOTS.some((o) => o !== L && o.spot && dist(o.spot.x, o.spot.y, x, y) < 60)) continue;
+        return (L.spot = { x, y, door: id });
+      }
+    }
+    return null;
+  }
+  function carbuyMan(L) { const s = L.spot; if (!L.man) L.man = { x: s.x, y: s.y, phantom: true, name: 'SALESMAN' }; L.man.x = s.x; L.man.y = s.y; return L.man; }
+  /** TALK TO THE SALESMAN: you ask, he answers, then the menu. */
+  function carbuyTalk(L) {
+    if (CARBUY.open || T - CARBUY.busy < 3) return;
+    const s = L.spot;
+    CARBUY.busy = T;
+    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    later(1.0, () => {
+      say(carbuyMan(L), pick(L.greet), 2.6);
+      later(1.5, () => {
+        CARBUY.busy = -99;
+        if (state.mode === 'play' && SC === CITY && !state.inside && !player.car && dist(player.x, player.y, s.x, s.y) < 70) carbuyOpen({ src: 'lot', lot: L });
+      });
+    });
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || state.inside || state.mode !== 'play' || player.car || player.act || player.water === 2) return [];
+    const out = [];
+    for (const L of CARBUY_LOTS) {
+      const s = carbuySpot(L);
+      if (!s || dist(px, py, s.x, s.y) > 40) continue;
+      out.push({ id: 'carbuy_' + L.id, label: 'TALK TO THE SALESMAN', x: s.x, y: s.y, r: 24, pri: 3, mark: 6, run: () => carbuyTalk(L) });
+    }
+    return out;
+  });
+  function carbuyOtherUp() {
+    return !!(state.talk || state.map || state.profile || (typeof INV !== 'undefined' && INV.open) || PHONE.open || SHOP.open || STORE.open || ATM.open || (typeof DL !== 'undefined' && DL.open));
+  }
+  function carbuyOpen(o) {
+    if (CARBUY.open || carbuyOtherUp()) return false;
+    const L = o.lot || null, list = carbuyItems(L);
+    if (!list.length) return false;
+    Object.assign(CARBUY, { open: true, src: o.src, lot: L, title: L ? L.name : o.src === 'pc' ? 'AUTOS.COM' : 'AUTOS', list, sel: 0, step: 'pick', hsel: 0, homes: [], msg: null, msgT: 0, rects: [] });
+    SFX.play('map_open');
+    return true;
+  }
+  function carbuyClose() { CARBUY.open = false; CARBUY.step = 'pick'; SFX.play('map_close'); }
+  function carbuyMsg(s, ok = false) { CARBUY.msg = s; CARBUY.msgOk = ok; CARBUY.msgT = 2.6; if (!ok) SFX.play('deny'); }
+  const carbuyCanPay = (p) => CARBUY.src === 'lot' ? (player.money >= p || player.bank >= p) : player.bank >= p;
+  function carbuyPay(it) {
+    if (CARBUY.src === 'lot' && player.money >= it.price) return pay(it.price, 'cash') !== false;
+    if (player.bank < it.price) return false;
+    if (typeof bankAdd === 'function') return !!bankAdd(-it.price, 'CAR: ' + it.name);
+    return pay(it.price, 'bank') !== false;
+  }
+  function carbuyHomeName(door, i) {
+    const h = (META.homes || []).find((q) => q.door === door), d = DOOR_BY[door];
+    return (h && h.name) || (d && d.name) || (door === HOME_DOOR ? 'YOUR HOUSE' : 'HOUSE ' + (i + 1));
+  }
+  /** BUY: checks first (a home, a free driveway, the money), then the house list or straight to delivery. */
+  function carbuyBuy() {
+    const it = CARBUY.list[CARBUY.sel];
+    if (!it) return;
+    if (CARBUY.big[it.kind]) return carbuyMsg("THAT ONE WON'T FIT IN A DRIVEWAY.");
+    if (CARBUY.src !== 'lot' && signalBars() === 0) return carbuyMsg('NO SIGNAL');
+    const spots = homeSpots();
+    if (!spots.length) return carbuyMsg('YOU NEED A HOME WITH A DRIVEWAY FIRST.');
+    if (!spots.some((s) => !GARAGE[s.door])) return carbuyMsg(spots.length > 1 ? 'ALL YOUR DRIVEWAYS ARE FULL.' : 'YOUR DRIVEWAY IS FULL. MOVE YOUR CAR FIRST.');
+    if (!carbuyCanPay(it.price)) return carbuyMsg(CARBUY.src === 'lot' ? 'NOT ENOUGH MONEY.' : 'NOT ENOUGH IN THE BANK.');
+    if (spots.length > 1) {
+      CARBUY.homes = spots; CARBUY.step = 'home';
+      CARBUY.hsel = Math.max(0, spots.findIndex((s) => !GARAGE[s.door]));
+      SFX.play('menu_move');
+      return;
+    }
+    carbuyDeliver(it, spots[0]);
+  }
+  /** The car is paid for and parked in driveway `s`, owned (HH-VEHICLES). Nothing is spent if it can't be. */
+  function carbuyDeliver(it, s) {
+    if (GARAGE[s.door]) return carbuyMsg('THAT DRIVEWAY IS FULL.');
+    if (cars.some((q) => !q.dead && !q.gone && dist(q.x, q.y, s.x, s.y) < 14)) return carbuyMsg('SOMETHING IS PARKED IN THAT DRIVEWAY.');
+    const c = spawnCar(it.kind, s.x, s.y, s.a, null);
+    const drop = () => { const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); };
+    if (tooBig(c)) { drop(); CARBUY.big[it.kind] = true; return carbuyMsg("THAT ONE WON'T FIT IN A DRIVEWAY."); }
+    if (!carbuyPay(it)) { drop(); return carbuyMsg(CARBUY.src === 'lot' ? 'NOT ENOUGH MONEY.' : 'NOT ENOUGH IN THE BANK.'); }
+    c.home = s.door;
+    if (typeof c.fuel === 'number') c.fuel = c.fuel <= 1 ? 1 : 100;              // a new car comes with a full tank
+    if (c.maxHp) c.health = c.maxHp;
+    GARAGE[s.door] = { kind: c.kind, x: s.x, y: s.y, a: s.a, fuel: c.fuel, hp: c.health }; saveGarage();
+    c.vehBought = true;
+    try {
+      const H = window.HH_VEHICLES;
+      if (H) { H.list()[s.door] = { kind: c.kind, st: 'owned', ided: false, told: true }; c.vehDoor = s.door; H.markBought(c); }
+    } catch (e) { /* the list catches up on its own */ }
+    const L = CARBUY.lot, src = CARBUY.src;
+    carbuyClose();
+    SFX.play('cash');
+    notice(it.name + ' DELIVERED TO ' + (homeSpots().length > 1 ? carbuyHomeName(s.door, 0) : 'YOUR DRIVEWAY'));
+    floatText('-' + carbuyMoney(it.price), player.x - 18, player.y - 16, 'red');
+    if (src === 'lot' && L && L.spot) say(carbuyMan(L), pick(CARBUY_THANKS), 2.4);
+    return c;
+  }
+  function carbuyStep(d) {
+    if (CARBUY.step === 'home') { const n = CARBUY.homes.length; CARBUY.hsel = (CARBUY.hsel + d + n) % n; }
+    else { const n = CARBUY.list.length; CARBUY.sel = (CARBUY.sel + d + n) % n; CARBUY.msg = null; }
+    SFX.play('menu_move');
+  }
+  function carbuyBack() {
+    if (CARBUY.step === 'home') { CARBUY.step = 'pick'; SFX.play('menu_move'); return; }
+    carbuyClose();
+  }
+  function carbuyOk() {
+    if (CARBUY.step === 'home') { const s = CARBUY.homes[CARBUY.hsel], it = CARBUY.list[CARBUY.sel]; if (s && it) carbuyDeliver(it, s); return; }
+    carbuyBuy();
+  }
+  function carbuyUpdate(dt) {
+    try {
+      if (CARBUY.msgT > 0 && (CARBUY.msgT -= dt) <= 0) CARBUY.msg = null;
+      const P = pressed;
+      if (P.has('pause') || P.has('map') || P.has('inv')) { carbuyBack(); return; }
+      if (P.has('left') || P.has('up')) carbuyStep(-1);
+      else if (P.has('right') || P.has('down') || P.has('next')) carbuyStep(1);
+      if (P.has('act') || P.has('fire')) carbuyOk();
+    } catch (e) { CARBUY.open = false; }
+  }
+  // ---- drawing: the menu over everything (city or a room), the salesman and his sign in the street
+  function carbuyArrow(x, y, dir, on) {
+    ctx.fillStyle = on ? '#f8d038' : '#c8c8e0';
+    for (let i = 0; i < 6; i++) ctx.fillRect(dir > 0 ? x + i : x - i, y - 5 + i, 1, 11 - i * 2);
+  }
+  function carbuyDrawCar(kind, cx, cy, maxW, maxH) {
+    const K = CAR_KINDS[kind], im = K && IMG[K.img];
+    if (!im || !im.width) return;
+    const k = Math.max(1, Math.min(3, Math.floor(Math.min(maxW / im.height, maxH / im.width))));   // turned to face right
+    ctx.save(); ctx.translate(Math.round(cx), Math.round(cy)); ctx.rotate(Math.PI / 2); ctx.scale(k, k);
+    ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(im), -Math.floor(im.width / 2) - 1, -Math.floor(im.height / 2) + 1); ctx.globalAlpha = 1;
+    ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
+    ctx.restore();
+  }
+  function carbuyDraw() {
+    const C = CARBUY, R = (C.rects = []), touch = INPUT === 'touch';
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', C.title, TITLE_X(), 9);
+    const rb = drawBackBtn(BACK_RX(), 6, false);
+    if (rb) R.push({ r: rb, f: carbuyBack });
+    const it = C.list[C.sel], mx = VW >> 1;
+    if (C.step === 'home') {
+      drawText('gold', 'DELIVER IT TO WHICH HOUSE?', 12, 24);
+      const rh = touch ? 16 : 13;
+      C.homes.forEach((s, i) => {
+        const y = 38 + i * rh, r = [10, y, VW - 20, rh - 2], full = !!GARAGE[s.door], on = i === C.hsel;
+        if (on) { ctx.fillStyle = '#2a2a60'; ctx.fillRect(r[0], r[1], r[2], r[3]); ctx.fillStyle = '#f8d038'; ctx.fillRect(r[0], r[1], 1, r[3]); }
+        drawText(full ? 'red' : 'white', carbuyHomeName(s.door, i) + (full ? '  (FULL)' : ''), 16, y + ((rh - 9) >> 1));
+        R.push({ r, f: () => { C.hsel = i; carbuyOk(); } });
+      });
+      drawText('white', it ? it.name + '  ' + carbuyMoney(it.price) : '', 12, 128);
+    } else if (it) {
+      if (C.list.length > 1) { const n = (C.sel + 1) + '/' + C.list.length; drawText('pager', n, VW - 10 - textW('pager', n), 24); }
+      rrect(mx - 64, 30, 128, 58, 4, '#1a1c38');
+      ctx.fillStyle = '#2c2e58'; ctx.fillRect(mx - 56, 76, 112, 1);
+      try { carbuyDrawCar(it.kind, mx, 58, 52, 112); } catch (e) { /* no picture */ }
+      carbuyArrow(mx - 76, 59, -1, false); carbuyArrow(mx + 76, 59, 1, false);
+      R.push({ r: [mx - 92, 40, 26, 38], f: () => carbuyStep(-1) }, { r: [mx + 66, 40, 26, 38], f: () => carbuyStep(1) });
+      drawText('white', it.name, mx - (textW('white', it.name) >> 1), 94);
+      const K = CAR_KINDS[it.kind], sub = it.tag + (K && K.max ? '   TOP SPEED ' + K.max : '');
+      drawText('aqua', sub, mx - (textW('aqua', sub) >> 1), 105);
+      if (C.src !== 'lot') drawText('pager', it.lot, mx - (textW('pager', it.lot) >> 1), 115);
+      const pr = carbuyMoney(it.price);
+      drawText('gold', pr, mx - (textW('gold', pr) >> 1), C.src !== 'lot' ? 124 : 117);
+    }
+    if (C.msg) drawText(C.msgOk ? 'green' : 'red', C.msg, mx - (textW('red', C.msg) >> 1), 133);
+    drawText('white', C.src === 'lot' ? 'CASH ' + carbuyMoney(player.money) + '  BANK ' + carbuyMoney(player.bank) : 'BANK ' + carbuyMoney(player.bank), 8, 146);
+    const lab = C.step === 'home' ? ctl('E SEND HERE', 'SEND HERE', 'A SEND HERE') : ctl('E BUY', 'BUY', 'A BUY');
+    const ra = drawActBtn(VW - 8, 142, lab);
+    if (ra) R.push({ r: ra, f: carbuyOk });
+  }
+  function carbuyDrawMan(L) {
+    const s = L.spot, X = Math.round(s.x - CX), Y = Math.round(s.y - CY);
+    if (X < -40 || X > VW + 40 || Y < -40 || Y > VH + 40) return;
+    const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    // the sign on two posts, behind him
+    const w = textW('pager', L.sign) + 8, bx = -(w >> 1);
+    F('#4a3420', bx + 2, -20, 1, 12); F('#4a3420', bx + w - 3, -20, 1, 12);
+    F('#181428', bx - 1, -31, w + 2, 12); F(L.board, bx, -30, w, 10); F('rgba(255,255,255,0.18)', bx, -30, w, 1);
+    drawText('pager', L.sign, X + bx + 4, Y - 28);
+    // the salesman, in a suit, facing the street
+    F('rgba(0,0,0,0.3)', -4, 3, 9, 2);
+    F('#232633', -5, -1, 11, 4); F('#2e3346', -4, -2, 9, 4);
+    F('#e8e8f0', -1, -2, 3, 2); F('#c02828', 0, -2, 1, 4);
+    F('#d8a070', -5, 2, 1, 1); F('#d8a070', 5, 2, 1, 1);
+    F('#181428', -3, -8, 7, 6); F('#d8a070', -2, -7, 5, 4); F('#2a1a10', -2, -8, 5, 2);
+  }
+  drawDoorArrows = ((f) => function () {
+    try { if (state.mode !== 'title' && SC === CITY && !state.inside) for (const L of CARBUY_LOTS) if (carbuySpot(L)) carbuyDrawMan(L); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDoorArrows);
+  render = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (CARBUY.open) { try { carbuyDraw(); } catch (e) { CARBUY.open = false; } }
+    return r;
+  })(render);
+  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return CARBUY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
+  // ---- taps: the menu takes them (and the rest of that tap) while it's up
+  /** The tap is on the game picture (the canvas, something holding it, or a layer as big as it), not a pad button. */
+  function carbuyOverGame(t, cv) {
+    if (t === cv || (t.contains && t.contains(cv))) return true;
+    if (!t.getBoundingClientRect) return false;
+    const a = t.getBoundingClientRect(), b = cv.getBoundingClientRect();
+    return a.width >= b.width * 0.9 && a.height >= b.height * 0.9;
+  }
+  function carbuyPointer(e) {
+    if (!CARBUY.open && !CARBUY.hold) return;
+    const cv = ctx.canvas, t = e.target;
+    if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent);
+    if (CARBUY.hold && !CARBUY.open && !down) {                      // the rest of the tap that closed the menu
+      if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { CARBUY.hold = false; }, 60);
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      return;
+    }
+    if (!CARBUY.open) { CARBUY.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (e.type === 'click' || e.type === 'pointerup') setTimeout(() => { if (!CARBUY.open) CARBUY.hold = false; }, 60); return; }
+    CARBUY.hold = true;
+    const b = cv.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of CARBUY.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, carbuyPointer, { capture: true, passive: false });
+  // ---- the phone app and the home computer's site
+  APPS.autos = { name: 'AUTOS', col: '#d04848', desc: 'BUY A CAR, DELIVERED HOME.' };
+  openApp = ((f) => function (id) {
+    if (id !== 'autos') return f.apply(this, arguments);
+    if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
+    const pc = !!PHONE.pc;
+    closePhone();
+    carbuyOpen({ src: pc ? 'pc' : 'phone' });
+  })(openApp);
+  try { if (typeof appIcon === 'function') appIcon = ((f) => function (id) { return f.apply(this, id === 'autos' ? ['rides', ...[].slice.call(arguments, 1)] : arguments); })(appIcon); } catch (e) { /* its own icon */ }
+  try {
+    if (typeof pcSite === 'function') pcSite = ((f) => function (id) { if (id === 'autos') return 'AUTOS.COM'; return f.apply(this, arguments); })(pcSite);
+    if (typeof pcRows === 'function') pcRows = ((f) => function () {
+      const r = f.apply(this, arguments);
+      if (Array.isArray(r) && !r.some((q) => q && (q[3] === 'autos' || /AUTOS/.test(String(q[0]))))) r.push(['AUTOS.COM', null, () => openApp('autos'), 'autos']);
+      return r;
+    })(pcRows);
+  } catch (e) { /* the site list stays as it was */ }
+  window.HH_DEALER = { CARBUY, LOTS: CARBUY_LOTS, open: carbuyOpen, close: carbuyClose, buy: carbuyBuy, deliver: carbuyDeliver, spot: carbuySpot, talk: carbuyTalk, items: carbuyItems };
+  // ===================================================================
+  // HH-HOMEBUY: buying homes. Every home on the map that nobody lives in (a house, cottage, cabin, farmhouse,
+  // apartment or condo door whose PEOPLE home has no residents) is for sale. The REALTY phone app (from the APP STORE)
+  // and HOMEFINDER.COM on the home computer list them, cheapest first: Left / Right go through them, each with its
+  // type, size, driveway, which way it is from you and its price. MARK ON MAP puts the map marker on it; BUY, then
+  // BUY again to confirm, pays from the bank. Condos and farmhouses are the bigger homes (BIG HOME, dearer).
+  // A bought home is yours like the first one: its door unlocks and opens on the same inside as your first home
+  // (bed, fridge, shower, decor, computer), the map shows it as MY HOME, its driveway stores a car (GARAGE) and car
+  // deliveries can go there. Saved in localStorage hh_homes (door id -> { price, day, type, name }); ownedHomes()
+  // adds these doors (hbuyOwnedDoors). The STATUS screen's HOMES tab lists every home you own.
+  // window.HH_HOMEBUY = { HBUY, owned, list, open, close, buy, claim } for tests.
+  // ===================================================================
+  const HBUY_TYPES = {                                      // interior id -> [name, size 1-5, base price, tag]
+    cabin: ['CABIN', 1, 14000, 'STARTER'], cottage: ['COTTAGE', 2, 22000, 'STARTER'], apts: ['APARTMENT', 2, 28000, 'FAMILY'],
+    house: ['HOUSE', 3, 36000, 'FAMILY'], condo: ['CONDO', 4, 62000, 'BIG HOME'], farmhouse: ['FARMHOUSE', 5, 88000, 'BIG HOME'],
+  };
+  const HBUY_KEYS = Object.keys(HBUY_TYPES).sort((a, b) => b.length - a.length);   // farmhouse before house
+  const HBUY_SIZE = ['', 'SMALL', 'COSY', 'MEDIUM', 'LARGE', 'HUGE'];
+  var HBUY_OWNED = {};                                        // var: ownedHomes() can run before this line
+  try {
+    const o = JSON.parse(localStorage.getItem('hh_homes') || '{}');
+    if (o && typeof o === 'object' && !Array.isArray(o)) for (const [id, r] of Object.entries(o)) {
+      if (DOOR_BY[id] && r && typeof r === 'object' && DOOR_BY[id] !== HOME_DOOR) HBUY_OWNED[id] = { price: +r.price || 0, day: +r.day || 0, type: HBUY_TYPES[r.type] ? r.type : 'house', name: String(r.name || 'HOME') };
+    }
+  } catch (e) { HBUY_OWNED = {}; }
+  const hbuySave = () => { try { localStorage.setItem('hh_homes', JSON.stringify(HBUY_OWNED)); } catch (e) { /* private mode */ } };
+  var HBUY = { open: false, src: 'phone', title: '', list: [], sel: 0, confirm: false, msg: null, msgOk: false, msgT: 0, rects: [], hold: false, top: 0, rh: 23, vis: 4 };
+  const hbuyMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  /** The type key of a door's interior (house, cottage, ...) or null when it isn't a home. */
+  function hbuyType(d) {
+    const it = String((d && d.interior) || '');
+    return HBUY_KEYS.find((k) => it === k || it.startsWith(k)) || null;
+  }
+  /** The people-sim's record of a home (residents, park), wherever this build keeps it. */
+  function hbuyHomeRec(id) {
+    try { if (typeof HOMES !== 'undefined' && HOMES && HOMES[id]) return HOMES[id]; } catch (e) { /* not this build */ }
+    try { if (typeof PEOPLE !== 'undefined' && PEOPLE && PEOPLE.homes && PEOPLE.homes[id]) return PEOPLE.homes[id]; } catch (e) { /* not this build */ }
+    return null;
+  }
+  function hbuyAllDoors() {
+    try { if (typeof DOORS !== 'undefined' && Array.isArray(DOORS)) return DOORS; } catch (e) { /* fall through */ }
+    return Object.values(DOOR_BY);
+  }
+  /** A home nobody lives in: a home-type door with a people-sim home record that has no residents. */
+  function hbuyIsEmpty(d) {
+    if (!d || !d.id || d === HOME_DOOR || HBUY_OWNED[d.id] || !hbuyType(d)) return false;
+    const h = hbuyHomeRec(d.id);
+    return !!h && Array.isArray(h.residents) && h.residents.length === 0;
+  }
+  /** Its driveway spot [x, y, a], from the map's home list or the people-sim record, or null. */
+  function hbuyPark(d) {
+    const h = (META.homes || []).find((o) => o.door === d.id);
+    if (h && Array.isArray(h.park)) return h.park;
+    const p = (hbuyHomeRec(d.id) || {}).park;
+    if (Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])) return [p[0], p[1], p[2] || 0];
+    if (p && isFinite(p.x) && isFinite(p.y)) return [p.x, p.y, p.a || 0];
+    return null;
+  }
+  /** A price that differs a little from home to home of the same type (the same every time). */
+  function hbuyPrice(d, type) {
+    let h = 7;
+    for (const ch of String(d.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return Math.round(HBUY_TYPES[type][2] * (0.88 + (h % 1000) / 1000 * 0.3) / 500) * 500;
+  }
+  /** Which way a spot is from you (from your front door while you're inside). */
+  function hbuyDir(x, y) {
+    const D = state.inside && state.inside.door && state.inside.door.out, px = D ? D[0] : player.x, py = D ? D[1] : player.y;
+    const dx = x - px, dy = y - py, m = Math.hypot(dx, dy);
+    if (m < 120) return 'NEAR YOU';
+    const k = Math.round(Math.atan2(dx, -dy) / (Math.PI / 4));
+    return ['NORTH', 'NORTH-EAST', 'EAST', 'SOUTH-EAST', 'SOUTH', 'SOUTH-WEST', 'WEST', 'NORTH-WEST'][(k + 8) % 8] + ' OF YOU';
+  }
+  /** Every home for sale (cheapest first), with the names the listings use (CONDO 2 and so on). */
+  function hbuyItems() {
+    const out = [], seen = {};
+    for (const d of hbuyAllDoors()) {
+      if (!hbuyIsEmpty(d)) continue;
+      const type = hbuyType(d), T0 = HBUY_TYPES[type];
+      out.push({ id: d.id, d, type, tname: T0[0], size: T0[1], tag: T0[3], price: hbuyPrice(d, type), park: hbuyPark(d), x: d.out ? d.out[0] : 0, y: d.out ? d.out[1] : 0 });
+    }
+    out.sort((a, b) => a.x - b.x || a.y - b.y);                      // numbered west to east, so a name stays put
+    for (const it of out) { seen[it.type] = (seen[it.type] || 0) + 1; it.name = it.tname + ' ' + seen[it.type]; }
+    out.sort((a, b) => a.price - b.price);
+    return out;
+  }
+  /** Bought doors (as door objects) for ownedHomes(). A function declaration: it runs before this block does. */
+  function hbuyOwnedDoors() {
+    if (!HBUY_OWNED) return [];
+    const out = [];
+    for (const id of Object.keys(HBUY_OWNED)) { const d = DOOR_BY[id]; if (d && d !== HOME_DOOR) out.push(d); }
+    return out;
+  }
+  /** Make door `id` one of your homes: the same inside as your first home (so it's unlocked and has a bed, a
+   * fridge, ...), and a driveway in the map's home list so GARAGE, the parking box and car deliveries use it. */
+  function hbuyClaim(id) {
+    const d = DOOR_BY[id], r = HBUY_OWNED[id];
+    if (!d || !r) return;
+    const park = hbuyPark(d);
+    if (d.interior !== 'myhome') { d.hbuyWas = d.interior; d.interior = 'myhome'; }
+    try {
+      if (!Array.isArray(META.homes)) META.homes = [];
+      if (park && !META.homes.some((o) => o.door === id)) META.homes.push({ door: id, park: [park[0], park[1], park[2] || 0], name: r.name });
+    } catch (e) { /* no driveway then */ }
+  }
+  for (const id of Object.keys(HBUY_OWNED)) hbuyClaim(id);         // before the world loads: placeGarage keeps their cars
+  try { homeDoorLocked = ((f) => function (d) { if (d && HBUY_OWNED[d.id]) return false; return f.apply(this, arguments); })(homeDoorLocked); } catch (e) { /* the inside swap unlocks it anyway */ }
+  try {                                                             // car deliveries: name the houses
+    if (typeof carbuyHomeName === 'function') carbuyHomeName = ((f) => function (door, i) {
+      if (HBUY_OWNED[door]) return HBUY_OWNED[door].name;
+      if (HOME_DOOR && door === HOME_DOOR.id) return 'FIRST HOME';
+      return f.apply(this, arguments);
+    })(carbuyHomeName);
+  } catch (e) { /* the dealer names them its own way */ }
+  // ---- the menu (phone app or website)
+  function hbuyOtherUp() {
+    return !!(state.talk || state.map || state.profile || (typeof INV !== 'undefined' && INV.open) || PHONE.open || SHOP.open || STORE.open || ATM.open || (typeof DL !== 'undefined' && DL.open) || (typeof CARBUY !== 'undefined' && CARBUY.open));
+  }
+  function hbuyOpen(o) {
+    if (HBUY.open || hbuyOtherUp()) return false;
+    Object.assign(HBUY, { open: true, src: o.src, title: o.src === 'pc' ? 'HOMEFINDER.COM' : 'REALTY', list: hbuyItems(), sel: 0, confirm: false, msg: null, msgT: 0, rects: [] });
+    SFX.play('map_open');
+    return true;
+  }
+  function hbuyClose() { HBUY.open = false; HBUY.confirm = false; SFX.play('map_close'); }
+  function hbuyMsg(s, ok = false) { HBUY.msg = s; HBUY.msgOk = ok; HBUY.msgT = 2.6; if (!ok) SFX.play('deny'); }
+  function hbuyStep(d) {
+    const n = HBUY.list.length;
+    if (!n) return;
+    HBUY.sel = (HBUY.sel + d + n) % n; HBUY.confirm = false; HBUY.msg = null;
+    SFX.play('menu_move');
+  }
+  function hbuyMark() {
+    const it = HBUY.list[HBUY.sel];
+    if (!it) return;
+    try {
+      const id = 'forsale:' + it.id;
+      if (!(MARK && MARK.id === id)) setMark({ id, door: it.id, name: it.name });
+      hbuyMsg('MARKED ON YOUR MAP', true); SFX.play('menu_move');
+    } catch (e) { hbuyMsg("COULDN'T MARK IT"); }
+  }
+  /** BUY: the checks, then a second press to confirm, then the bank pays and the home is yours. */
+  function hbuyBuy() {
+    const it = HBUY.list[HBUY.sel];
+    if (!it) return;
+    if (HBUY_OWNED[it.id]) return hbuyMsg('YOU ALREADY OWN THIS ONE.');
+    if (signalBars() === 0) return hbuyMsg('NO SIGNAL');
+    if (!hbuyIsEmpty(it.d)) return hbuyMsg('SOMEONE LIVES THERE NOW.');
+    if (player.bank < it.price) return hbuyMsg('NOT ENOUGH IN THE BANK.');
+    if (!HBUY.confirm) { HBUY.confirm = true; HBUY.msg = null; SFX.play('menu_move'); return; }
+    HBUY.confirm = false;
+    const paid = typeof bankAdd === 'function' ? !!bankAdd(-it.price, 'HOME: ' + it.name) : pay(it.price, 'bank') !== false;
+    if (!paid) return hbuyMsg('NOT ENOUGH IN THE BANK.');
+    HBUY_OWNED[it.id] = { price: it.price, day: typeof day === 'number' ? day : 0, type: it.type, name: it.name };
+    hbuySave();
+    hbuyClaim(it.id);
+    hbuyClose();
+    SFX.play('cash');
+    notice('YOU BOUGHT ' + it.name + '. IT IS ON YOUR MAP AS MY HOME.');
+    floatText('-' + hbuyMoney(it.price), player.x - 18, player.y - 16, 'red');
+    return it;
+  }
+  function hbuyUpdate(dt) {
+    try {
+      if (HBUY.msgT > 0 && (HBUY.msgT -= dt) <= 0) HBUY.msg = null;
+      const P = pressed;
+      if (P.has('pause') || P.has('map') || P.has('inv')) { if (HBUY.confirm) { HBUY.confirm = false; SFX.play('menu_move'); } else hbuyClose(); return; }
+      if (P.has('left') || P.has('up')) hbuyStep(-1);
+      else if (P.has('right') || P.has('down') || P.has('next')) hbuyStep(1);
+      if (P.has('act')) hbuyBuy();
+      else if (P.has('fire')) hbuyMark();
+    } catch (e) { HBUY.open = false; }
+  }
+  /** The house picture in the listing: the MY HOME icon, scaled up. */
+  function hbuyDrawHouse(cx, cy, k, big) {
+    ctx.save(); ctx.translate(Math.round(cx), Math.round(cy)); ctx.scale(k, k);
+    try { drawHomeIcon(0, 0); if (big) { drawHomeIcon(-6, 1); drawHomeIcon(6, 1); } } catch (e) { /* no picture */ }
+    ctx.restore();
+  }
+  function hbuyDraw() {
+    const C = HBUY, R = (C.rects = []);
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', C.title, TITLE_X(), 9);
+    const rb = drawBackBtn(BACK_RX(), 6, false);
+    if (rb) R.push({ r: rb, f: () => { if (C.confirm) C.confirm = false; else hbuyClose(); } });
+    const it = C.list[C.sel], mx = VW >> 1;
+    if (!it) {
+      let y = 50;
+      for (const ln of ['NO HOMES FOR SALE RIGHT NOW.', 'EVERY HOME IN TOWN HAS SOMEONE LIVING IN IT.']) { drawText('white', ln, mx - (textW('white', ln) >> 1), y); y += 12; }
+    } else {
+      const n = (C.sel + 1) + '/' + C.list.length;
+      drawText('pager', n, VW - 10 - textW('pager', n), 24);
+      rrect(mx - 64, 30, 128, 50, 4, '#1a1c38');
+      ctx.fillStyle = '#2c2e58'; ctx.fillRect(mx - 56, 70, 112, 1);
+      hbuyDrawHouse(mx, 52, it.size >= 4 ? 3 : 4, it.size >= 4);
+      if (C.list.length > 1) {
+        hbuyArrow(mx - 76, 55, -1); hbuyArrow(mx + 76, 55, 1);
+        R.push({ r: [mx - 92, 34, 26, 40], f: () => hbuyStep(-1) }, { r: [mx + 66, 34, 26, 40], f: () => hbuyStep(1) });
+      }
+      drawText('white', it.name, mx - (textW('white', it.name) >> 1), 85);
+      const sub = it.tag + '  ' + HBUY_SIZE[it.size] + '  ' + (it.park ? 'DRIVEWAY' : 'NO DRIVEWAY');
+      drawText(it.tag === 'BIG HOME' ? 'gold' : 'aqua', sub, mx - (textW('aqua', sub) >> 1), 96);
+      const where = hbuyDir(it.x, it.y);
+      drawText('pager', where, mx - (textW('pager', where) >> 1), 106);
+      const pr = hbuyMoney(it.price);
+      drawText('gold', pr, mx - (textW('gold', pr) >> 1), 116);
+    }
+    if (C.confirm && it) { const q = 'BUY IT FOR ' + hbuyMoney(it.price) + '? PRESS BUY AGAIN.'; drawText('gold', q, mx - (textW('gold', q) >> 1), 128); }
+    else if (C.msg) drawText(C.msgOk ? 'green' : 'red', C.msg, mx - (textW('red', C.msg) >> 1), 128);
+    drawText('white', 'BANK ' + hbuyMoney(player.bank), 8, 146);
+    if (it) {
+      const own = !!HBUY_OWNED[it.id];
+      const lab = C.confirm ? ctl('E CONFIRM', 'CONFIRM', 'A CONFIRM') : ctl('E BUY', 'BUY', 'A BUY');
+      const ra = drawActBtn(VW - 8, 142, own ? 'OWNED' : lab);
+      if (ra) R.push({ r: ra, f: hbuyBuy });
+      const ml = 'MARK ON MAP', mw = textW('pager', ml) + 8, mxb = (ra ? ra[0] : VW - 60) - mw - 6;
+      drawPanel(mxb, 138, mw, 12); drawText('pager', ml, mxb + 4, 141);
+      R.push({ r: [mxb - 2, 136, mw + 4, 16], f: hbuyMark });
+    }
+  }
+  /** The dealer's arrow when it's there, else the same shape. */
+  function hbuyArrow(x, y, dir) {
+    if (typeof carbuyArrow === 'function') { carbuyArrow(x, y, dir, false); return; }
+    ctx.fillStyle = '#c8c8e0';
+    for (let i = 0; i < 6; i++) ctx.fillRect(dir > 0 ? x + i : x - i, y - 5 + i, 1, 11 - i * 2);
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (HBUY.open) { try { hbuyDraw(); } catch (e) { HBUY.open = false; } }
+    return r;
+  })(render);
+  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return HBUY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
+  /** Taps on the menu (and the rest of that tap) go to it while it's up, like the car menu. */
+  function hbuyPointer(e) {
+    if (!HBUY.open && !HBUY.hold) return;
+    const cv = ctx.canvas, t = e.target;
+    if (!cv || !t) return;
+    const overGame = t === cv || (t.contains && t.contains(cv)) || (() => {
+      if (!t.getBoundingClientRect) return false;
+      const a = t.getBoundingClientRect(), b = cv.getBoundingClientRect();
+      return a.width >= b.width * 0.9 && a.height >= b.height * 0.9;
+    })();
+    if (!overGame) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent);
+    if (HBUY.hold && !HBUY.open && !down) {
+      if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { HBUY.hold = false; }, 60);
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      return;
+    }
+    if (!HBUY.open) { HBUY.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (e.type === 'click' || e.type === 'pointerup') setTimeout(() => { if (!HBUY.open) HBUY.hold = false; }, 60); return; }
+    HBUY.hold = true;
+    const b = cv.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of HBUY.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, hbuyPointer, { capture: true, passive: false });
+  // ---- the phone app and the home computer's site
+  APPS.realty = { name: 'REALTY', col: '#3a9a6a', desc: 'BUY A HOME. EMPTY HOMES FOR SALE.' };
+  openApp = ((f) => function (id) {
+    if (id !== 'realty') return f.apply(this, arguments);
+    if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
+    const pc = !!PHONE.pc;
+    closePhone();
+    hbuyOpen({ src: pc ? 'pc' : 'phone' });
+  })(openApp);
+  try { if (typeof appIcon === 'function') appIcon = ((f) => function (id) { return f.apply(this, id === 'realty' ? ['maps', ...[].slice.call(arguments, 1)] : arguments); })(appIcon); } catch (e) { /* its own icon */ }
+  try {
+    if (typeof pcSite === 'function') pcSite = ((f) => function (id) { if (id === 'realty') return 'HOMEFINDER.COM'; return f.apply(this, arguments); })(pcSite);
+    if (typeof pcRows === 'function') pcRows = ((f) => function () {
+      const r = f.apply(this, arguments);
+      if (Array.isArray(r) && !r.some((q) => q && (q[3] === 'realty' || /HOMEFINDER/.test(String(q[0]))))) r.push(['HOMEFINDER.COM', null, () => openApp('realty'), 'realty']);
+      return r;
+    })(pcRows);
+  } catch (e) { /* the site list stays as it was */ }
+  // ---- STATUS > HOMES: every home you own
+  function hbuyRows() {
+    const out = [];
+    for (const d of ownedHomes()) {
+      const r = HBUY_OWNED[d.id], first = d === HOME_DOOR, g = GARAGE[d.id];
+      const spot = homeSpots().some((s) => s.door === d.id);
+      let car = spot ? 'DRIVEWAY EMPTY' : 'NO DRIVEWAY';
+      if (g) {
+        let nm = 'A CAR';
+        try { const v = window.HH_VEHICLES && window.HH_VEHICLES.rows().find((q) => q.door === d.id); if (v) nm = v.name; } catch (e) { /* plain name */ }
+        car = 'DRIVEWAY: ' + nm;
+      }
+      out.push({ door: d.id, name: first ? 'FIRST HOME' : r.name, type: first ? 'HOUSE' : HBUY_TYPES[r.type][0], price: first ? 0 : r.price, first, car, x: d.out ? d.out[0] : 0, y: d.out ? d.out[1] : 0, here: !!(state.inside && state.inside.door && state.inside.door.id === d.id) });
+    }
+    return out;
+  }
+  function hbuyScroll(d) {
+    const n = hbuyRows().length, t = clamp(HBUY.top + d, 0, Math.max(0, n - HBUY.vis));
+    if (t !== HBUY.top) { HBUY.top = t; SFX.play('menu_move'); }
+  }
+  function drawHomesTab(X, Y, W, H) {
+    const rows = hbuyRows(), n = rows.length, rh = HBUY.rh;
+    HBUY.vis = Math.max(2, Math.floor((H - 34) / rh));
+    HBUY.top = clamp(HBUY.top, 0, Math.max(0, n - HBUY.vis));
+    drawText('pager', 'HOMES ' + n, X + 6, Y + 18);
+    const help = n > HBUY.vis ? ctl('ARROWS SCROLL', 'DRAG TO SCROLL', 'UP/DOWN SCROLL') : 'BUY MORE IN REALTY';
+    drawText('pager', help, X + W - 6 - textW('pager', help), Y + 18);
+    const L0 = Y + 29, x0 = X + 5, xr = X + W - 8;
+    if (!n) { drawText('white', 'NO HOMES YET.', X + 8, L0 + 6); return; }
+    ctx.fillStyle = '#16142a'; ctx.fillRect(x0 - 1, L0 - 1, xr - x0 + 2, HBUY.vis * rh + 1);
+    for (let k = 0; k < HBUY.vis; k++) {
+      const v = rows[HBUY.top + k];
+      if (!v) break;
+      const y = L0 + k * rh;
+      ctx.fillStyle = k % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x0, y, xr - x0, rh - 1);
+      try { drawHomeIcon(x0 + 7, y + 6); } catch (e) { /* no icon */ }
+      const rt = v.first ? 'FIRST' : 'PAID ' + hbuyMoney(v.price), rf = v.first ? 'aqua' : 'gold';
+      drawText(rf, rt, xr - 3 - textW(rf, rt), y + 2);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 14, y, xr - x0 - textW(rf, rt) - 20, rh); ctx.clip();
+      drawText('white', v.name + (v.here ? '  (HERE)' : ''), x0 + 14, y + 2);
+      ctx.restore();
+      const dir = hbuyDir(v.x, v.y).replace(' OF YOU', '');
+      drawText('pager', dir, xr - 3 - textW('pager', dir), y + 12);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 3, y + 10, xr - x0 - textW('pager', dir) - 10, rh - 10); ctx.clip();
+      drawText('pager', v.type + '  ' + v.car, x0 + 3, y + 12);
+      ctx.restore();
+    }
+    if (n > HBUY.vis) {
+      const th = HBUY.vis * rh, bh = Math.max(6, Math.round(th * HBUY.vis / n)), by = L0 + Math.round((th - bh) * HBUY.top / (n - HBUY.vis));
+      ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh);
+    }
+  }
+  updateStatus = ((f) => function () {
+    if (STATUS.open && STATUS.tab === 'homes' && !STATUS.msg) { if (pressed.has('up')) hbuyScroll(-1); if (pressed.has('down')) hbuyScroll(1); }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  statusScroll = ((f) => function (d) { if (STATUS.tab === 'homes') { hbuyScroll(d); return; } return f.apply(this, arguments); })(statusScroll);
+  statusDrag = ((f) => function (D, gy) {
+    if (STATUS.tab === 'homes') { if (D.htop === undefined) D.htop = HBUY.top; HBUY.top = D.htop; hbuyScroll(Math.round((D.y - gy) / HBUY.rh)); return; }
+    return f.apply(this, arguments);
+  })(statusDrag);
+  window.HH_HOMEBUY = { HBUY, owned: () => HBUY_OWNED, list: hbuyItems, open: hbuyOpen, close: hbuyClose, buy: hbuyBuy, claim: hbuyClaim, rows: hbuyRows };
+  // ==== end HH-HOMEBUY ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
