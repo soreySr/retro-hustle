@@ -6459,7 +6459,7 @@ window.RetroSFX = (() => {
   // items lying about: [near this door, item, respawns (food) or not]
   const ITEM_SPOTS = [['warehouse', 'crowbar'], ['store', 'crowbar'], ['hostel', 'pack_s'], ['mall', 'pack_m'], ['ranger', 'pack_l'],
     ['grocery', 'sandwich', true], ['snack', 'soda', true], ['diner', 'apple', true], ['cafe', 'sandwich', true]];
-  const newInventory = () => ({ equip: null, pack: null, face: null, body: null, slots: ['pistol', 'apple', null, null, null, null] });   // HH-GEAR: face, body
+  const newInventory = () => ({ equip: null, pack: null, face: null, body: null, slots: ['apple', null, null, null, null, null] });   // HH-GEAR: face, body. HH-NOSTARTGUN (1.5a): no pistol to start
   const inv = () => player.inv;
   const slotCount = () => BASE_SLOTS + ((ITEMS[inv().pack] || {}).pack || 0);
   function fitSlots() { const I = inv(), n = slotCount(); while (I.slots.length < n) I.slots.push(null); I.slots.length = n; }
@@ -20042,7 +20042,7 @@ window.RetroSFX = (() => {
     ['phone', 'OPEN YOUR PHONE', () => ctl('PRESS C TO TAKE OUT THE PHONE YOU START WITH.', 'TAP PHONE TO TAKE OUT THE PHONE YOU START WITH.', 'PRESS LEFT ON THE D-PAD TO TAKE OUT THE PHONE YOU START WITH.')],
     ['app', 'INSTALL AN APP', 'OPEN THE APP STORE ON YOUR PHONE AND GET AN APP.', false, () => PH.apps.some((id) => APPS[id] && !APPS[id].builtin)],
     ['bankapp', 'CHECK THE BANK APP', 'GET BANK FROM THE APP STORE AND OPEN IT TO SEE YOUR BALANCE.'],
-    ['shots', 'FIRE A GUN IN PUBLIC', () => ctl('PRESS Q', 'TAP ITEM', 'PRESS Y') + ' FOR YOUR PISTOL, THEN ' + ctl('SPACE', 'FIRE', 'X') + '. PEOPLE PANIC.', true],
+    ['shots', 'FIRE A GUN IN PUBLIC', () => ctl('PRESS Q', 'TAP ITEM', 'PRESS Y') + ' FOR A GUN (HARBOR ARMS SELLS THEM), THEN ' + ctl('SPACE', 'FIRE', 'X') + '. PEOPLE PANIC.', true],
     ['gunstore', 'VISIT THE GUN STORE', 'HARBOR ARMS IS ON MAIN STREET, WEST OF THE DONUT HUT. WALK IN.', false, () => !!(state.inside && state.inside.it.id === 'guns')],
     ['buygun', 'BUY A GUN AT HARBOR ARMS', 'BROWSE THE GUN COUNTER AT HARBOR ARMS AND BUY ANY GUN. ADD AMMO TOO.'],
     ['arsenal', 'CARRY 3 KINDS OF GUNS', () => 'BUY MORE GUNS AT HARBOR ARMS. ' + ctl('PRESS Q', 'TAP ITEM', 'PRESS Y') + ' SWAPS BETWEEN THEM.', false, () => gunKinds() >= 3, () => [Math.min(3, gunKinds()), 3]],
@@ -28165,6 +28165,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.5A', date: 'DEC 13 2026', items: [
+      'HOTFIX: YOU NO LONGER START WITH A PISTOL.',
+    ] },
     { v: '1.5', date: 'DEC 13 2026', items: [
       'SMARTER WALKERS IN TOWN.',
       'DRIVEWAY AND GARAGE FIXES.',
