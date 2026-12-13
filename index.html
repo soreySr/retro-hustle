@@ -182,6 +182,24 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }
 
 </style>
+<style>/* HH-PADPOS: touch buttons a little higher (clear of the screen edge, still under the prompts), and in a car GAS + BRAKE
+   are fire-sized, a little in from the edge with a gap before FIRE, and LOCK / HORN / ITEM sit centred between USE and GAS. */
+@media (pointer: coarse), (hover: none) {
+  body.touchui .btns { bottom: calc(var(--p) * 7); }
+  body.touchui .stick { bottom: calc(var(--p) * 9); }
+  body.touchui .sys { bottom: calc(var(--p) * 18); }
+  body.touchui.incar .pad .steer { bottom: calc(var(--p) * 11); }
+}
+body.touchui.incar .btns { width: calc(var(--p) * 104); }
+.btns .car { width: calc(var(--p) * 22); height: calc(var(--p) * 22); bottom: calc(var(--p) * 1); font-size: 9px; --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%23f07888' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%235c1a28' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); }
+.btns #btn-gas { right: calc(var(--p) * 2); --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%236cc89a' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%231c4632' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); }
+.btns #btn-brake { right: calc(var(--p) * 27); }
+body.touchui.incar .btns #btn-fire { right: calc(var(--p) * 54); }
+body.touchui.incar .btns #btn-act { right: calc(var(--p) * 81); }
+body.touchui.incar .btns #btn-swap { right: calc(var(--p) * 19); }
+body.touchui.incar .btns #btn-horn { right: calc(var(--p) * 43); }
+body.touchui.incar .btns #btn-lock { right: calc(var(--p) * 67); }
+</style>
 
 <div id="rotate" role="alert">
   <svg viewBox="0 0 21 21" shape-rendering="crispEdges" aria-hidden="true"><path fill="#9a94b8" d="M7 2h7v1h1v15h-1v1h-7v-1h-1v-15h1zM7 4v12h7v-12z"/><path fill="#f8d048" d="M2 13h1v2h1v1h1v1h2v1h-3v-1h-1v-1h-1zM16 8h-1v-2h-1v-1h-1v-1h-2v-1h3v1h1v1h1z"/><path fill="#f8d048" d="M9 17h3v1h-3z"/></svg>
@@ -612,6 +630,37 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
         { say: 'FIXING STUFF IS FOR LOSERS.', ans: 'THEN DON\'T COME CRYING WHEN IT BREAKS.', rel: -5 }] } });
     if (P.carRects) P.carRects.rayf = (P.carRects.earl || P.carRects.tessa || Object.values(P.carRects)[0]).slice();
     if (P.homes && P.homes.apts && !P.homes.apts.residents.includes('rayf')) P.homes.apts.residents.push('rayf');
+  }
+})();
+</script>
+<script>/* HH-PRESTIGE data: PRESTIGE MOTORS, the car dealership on its own block across from the hospital (building 4560-4800, 3352-3436; lot below), added to GAME_DATA */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors || D.interiors.prestige || !D.interiors.bank) return;
+  D.assets.int_prestige = 'data:image/png;base64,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';
+  D.interiors.prestige = { id: 'prestige', name: 'PRESTIGE MOTORS', w: 304, h: 192,
+    npcs: [{ kind: 'shopkeeper', x: 244, y: 58, a: 3.14159 }, { kind: 'suit', x: 112, y: 128, a: 4.7 }, { kind: 'woman', x: 196, y: 120, a: 0 }, { kind: 'tourist', x: 104, y: 40, a: 3.5 }],
+    locked: [], dark: [], ambience: 'store', radio: null, exit: { x0: 144, y0: 185, x1: 160, y1: 192 }, spawn: [152, 172, 0],
+    chairs: [], tables: [], img: 'int_prestige', mask: 'AsQJAGYCXABmAggAZgJcAGYCCABmAlwAZgIIAGYCXABmAggAZgJcAGYCCAAEAgsAVwJcAFcCCwAEAggABAILAFcCXABXAgsABAIIAAQCCwBXAlwAVwILAAQCCAAEAgsAVwJcAFcCCwAEAggABAILAFcCXABXAgsABAIIAAQCCwBXAlwAVwILAAQCCAAEAgsAVwJcAFcCCwAEAggABAILAFcCXABXAgsABAIIAAQCCwBXAlwAVwILAAQCCAAEAgsAVwJcAFcCCwAEAggABAILAFcCXABXAgsABAIIAGYCXABmAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIADQCDADoAQIIADMCDgDnAQIIADICEADmAQIIADICEgDkAQIIADECFADjAQIIAC8CFgDjAQIIAC8CFwDiAQIIAC8CFwDiAQIIAC4CGADiAQIIAC4CGADiAQIIAC0CGgDhAQIIACwCGwDhAQIIACsCHADhAQIIACsCHADhAQIIACoCHQDhAQIIACkCHQDiAQIIACkCHADjAQIIACgCHQDjAQIIACcCHQDkAQIIACcCHQDkAQIIACYCHgBHAgUAmAECCAAlAh0AQQIiAIMBAggAJQIcAEECJAAoAkUAFQIIACUCHABAAiYAJwJFABUCCAAlAhsAQAIoACYCRQAVAggAJQIaAEECKAAmAkUAFQIIACYCGABCAigAJgJFABUCCAAmAhgAQgIoACYCRQAVAggAJgIXAEMCKAAmAkUAFQIIACYCFgBEAigAJgJFABUCCAAnAhUARAIoACYCRQAVAggAJwIUAEUCKAAmAkUAFQIIACgCEgBGAigAJgJFABUCCAAqAhAARgIoACYCRQAVAggAKwIOAEcCKAAmAkUAFQIIACwCDABIAigAJgJFABUCCACAAQIoACYCRQAVAggAgAECKAAmAkUAFQIIAIABAigAJgJFABUCCACAAQIoAIABAggAgQECJgCBAQIIAIIBAiQAggECCACDAQIiAIMBAggAiwECBQCYAQIIAKgCAggAqAICCACoAgIIANMBAgsAJQILABoCCADTAQILACUCCwAaAggA0wECCwAlAgsAGgIIANMBAgsAJQILABoCCADTAQILACUCCwAaAggA0wECCwAlAgsAGgIIANMBAgsAJQILABoCCADTAQILACUCCwAaAggA0wECCwAlAgsAGgIIANMBAgsAJQILABoCCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAqAICCACoAgIIAKgCAggAngICEgCeAgISAJ4CAhIAngICEgAvAgcA6AECEgAtAgsA5gECEgArAg4A5QECEgAqAhEA4wECEgApAhMA4gECEgAoAhQA4gECEgAoAhQA4gECEgAnAhUA4gECEgAnAhYA4QECEgAnAhYA4QECEgAnAhgA3wECEgAnAhgA3wECEgAnAhgA3wECEgAnAhkA3gECEgAoAhgA6AECCAAoAhkA5wECCAAoAhoAsAECIQAVAggAKAIbAK8BAiEAFQIIACkCGwCuAQIhABUCCAAqAhoArgECIQAVAggAKwIZAK4BAiEAFQIIACwCGACuAQIhABUCCAAsAhkArQECIQAVAggALQIYAK0BAiEAFQIIAC0CGACtAQIhABUCCAAuAhcArQECIQAVAggALwIWAK0BAiEAFQIIAC8CFgCtAQIhABUCCAAwAhUArQECIQAVAggAMAIUAK4BAiEAFQIIADACFACuAQIhABUCCAAwAhMA5QECCAAxAhEA5gECCAAzAg4A5wECCAAzAgwA6QECCAA2AgcA6wECCACoAgIIAKgCAggAqAICCACoAgIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAOYBAjkACQIIAAQCCwDXAQI+AAQCCAAEAgsA1wECPgAEAggABAILANcBAj4ABAIIAAQCCwDXAQI+AAQCCAAEAgsAigICCwAEAggABAILAIoCAgsABAIIAAQCCwCKAgILAAQCCAAEAgsAigICCwAEAggABAILAIoCAgsABAIIAAQCCwCKAgILAAQCCAAEAgsAigICCwAEAggAqAICCACoAgIIAKgCAggAqAIClAEAEAKgAgAQAqACABACoAIAEAKQAQ==', surf: 'EMQJCKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEAgIqAIQCAioAhAICKgCEJQBCRAQoAIJEBCgAgkQEKACCRAQkAE=' };
+  D.city.meta.doors.push({ id: 'prestige', name: 'PRESTIGE MOTORS', interior: 'prestige', x0: 4672, y0: 3428, x1: 4688, y1: 3436, out: [4680, 3446, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'prestige', name: 'PRESTIGE MOTORS', x: 4680, y: 3394, icon: 'mm_garage' });
+  const P = D.people;
+  if (P && P.places && !P.places.prestige) {
+    P.places.prestige = { name: 'PRESTIGE MOTORS', door: 'prestige', interior: 'prestige', spot: [4680, 3446] };
+    P.npcs.push({ job: { place: 'prestige', title: 'CAR SALESMAN', start: 9, end: 19, post: 0 }, beach: null, id: 'chet', name: 'CHET LANGFORD',
+      gender: 'M', heritage: 'AMERICAN', age: 44, look: { skin: 'tan', hair: 'slick', top: 'suit', bottom: 'slacks', shoes: 'dress' },
+      personality: 'smooth', interest: 'GOLF', places: ['prestige', 'casino', 'cafe'], home: { door: 'condo', unit: 'UNIT 8D' },
+      car: { body: 'sports', rgb: [176, 40, 52], desc: 'CHERRY RED COUPE' }, inv: ['BUSINESS CARD', 'GOLF TEE'], out: 8, back: 21,
+      lines: { greet: { lo: 'WELCOME IN! LOOKING FOR SOMETHING SPECIAL?', mid: 'MY FAVOURITE CUSTOMER! WHAT CAN I PUT YOU IN TODAY?', hi: 'THERE\'S MY BUDDY! I SAVED THE BEST ONE FOR YOU.' },
+        bye: { lo: 'TAKE A CARD. CALL ME.', mid: 'DRIVE SAFE OUT THERE!', hi: 'DON\'T BE A STRANGER, PAL.' },
+        small: 'SOLD TWO ZEPHYRS THIS WEEK. PEOPLE LOVE THAT ENGINE.', hang: 'YOU\'LL FIND ME AT {place}, CLOSING DEALS.',
+        knock: { in: 'COME ON IN. COFFEE?', busy: 'I\'M ON A CALL. LATER.', away: 'NOT TODAY, FRIEND.' } },
+      talk: { intro: 'EVERY CAR HAS A PERFECT DRIVER. MY JOB IS TO INTRODUCE THEM.', replies: [
+        { say: 'THAT\'S KIND OF BEAUTIFUL.', ans: 'SEE? YOU GET IT. YOU\'VE GOT TASTE.', rel: 6 },
+        { say: 'I\'M JUST LOOKING.', ans: 'LOOKING IS HOW IT STARTS. TAKE YOUR TIME.', rel: 2 },
+        { say: 'YOU\'RE JUST A SALESMAN.', ans: 'AND YOU\'RE STILL STANDING IN MY SHOWROOM.', rel: -5 }] } });
+    if (P.carRects) P.carRects.chet = (P.carRects.tomas || Object.values(P.carRects)[0]).slice();
+    if (P.homes && P.homes.condo && !P.homes.condo.residents.includes('chet')) { P.homes.condo.residents.push('chet'); P.homes.condo.vacant = (P.homes.condo.vacant || []).filter((u) => u !== 'UNIT 8D'); }
   }
 })();
 </script>
@@ -2181,6 +2230,8 @@ window.RetroSFX = (() => {
     mask: decodeRLE(D.city.mask, D.city.w * D.city.h), surf: decodeRLE(D.city.surf, D.city.w * D.city.h) };
   const INTERIORS = {};
   for (let y = 2826; y < 2854; y++) CITY.mask.fill(2, y * CITY.w + 87, y * CITY.w + 124);   // HH-KARMA: Madame Orla's hut (ORLA), drawn in code
+  for (let y = 3352; y < 3436; y++) CITY.mask.fill(2, y * CITY.w + 4560, y * CITY.w + 4800);   // HH-PRESTIGE: the Prestige Motors showroom (its doorway below)
+  for (let y = 3428; y < 3436; y++) CITY.mask.fill(0, y * CITY.w + 4673, y * CITY.w + 4687);
   for (const [id, it] of Object.entries(D.interiors)) {
     INTERIORS[id] = Object.assign({}, it, { kind: 'interior', oob: 2, mask: decodeRLE(it.mask, it.w * it.h), surf: decodeRLE(it.surf, it.w * it.h) });
   }
@@ -2393,7 +2444,7 @@ window.RetroSFX = (() => {
     if (TVSHOP.open) { narrowTap(tapTvShop, gx, gy); return; }  // BYTEZONE's TV + console counter
     if (state.paused) { narrowTap(svMenuTap, gx, gy); return; }  // HH-SAVE: the pause menu (a tap outside it resumes)
     if (decoPointer('down', gx, gy, e)) return;                   // HH-DECO: the house button, decor mode, a long press on furniture
-    if (STATUS.open) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'status', x: gx, y: gy, top: STATUS.top || 0, moved: false, slop: 6 * VW / r.width }; return; }   // tabs, tasks (drag scrolls)
+    if (STATUS.open) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'status', x: gx, y: gy, top: STATUS.top || 0, moved: false, slop: 6 * VW / r.width, tabs: gy < 19, off0: STATUS.tabOff || 0 }; return; }   // tabs, tasks (drag scrolls)
     if (talkLock > 0 && !state.talk) return;                    // a conversation just closed: this tap was meant for it
     if (inRect(STATUS.bar, gx, gy) && canOpenStatus()) { openStatus(); return; }   // tap the stats row: the status screen
     if (INV.open) { canvas.setPointerCapture(e.pointerId); invPointer('down', gx, gy); return; }
@@ -2419,6 +2470,7 @@ window.RetroSFX = (() => {
     if (!D.moved) return;
     if (D.kind === 'store' && STORE.open) STORE.top = clamp(D.top + Math.round((D.y - gy) / 11), 0, Math.max(0, STORE.rows.length - STORE_ROWS));
     else if (D.kind === 'talk' && state.talk && state.talk.opts.length) talkDrag(D, gy);
+    else if (D.kind === 'status' && STATUS.open && D.tabs) STATUS.tabOff = Math.max(0, D.off0 + (D.x - gx));   // HH-TABROW: swipe the tab row
     else if (D.kind === 'status' && STATUS.open) statusDrag(D, gy);
     else if (D.kind === 'map' && state.map) { const z = mapProj(state.map).z; state.map.x = clamp(D.mx - (gx - D.x) * z, 0, CITY.w); state.map.y = clamp(D.my - (gy - D.y) * z, 0, CITY.h); }
   }
@@ -2434,6 +2486,11 @@ window.RetroSFX = (() => {
   const invUp = (e) => { if (DRAG) dragUp(...gameXY(e)); if (INV.open && INV.drag) invPointer('up', ...gameXY(e)); if (PHONE.open && PHONE.drag) phonePointer('up', ...gameXY(e)); decoPointer('up', ...gameXY(e)); };
   // a mouse wheel / trackpad scrolls the same lists
   canvas.addEventListener('wheel', (e) => {
+    if (STATUS.open && !state.paused && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || gameXY(e)[1] < 19)) {   // HH-TABROW
+      const dd = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (dd) { STATUS.tabOff = Math.max(0, (STATUS.tabOff || 0) + Math.sign(dd) * 30); e.preventDefault(); }
+      return;
+    }
     const d = Math.sign(e.deltaY);
     if (!d) return;
     if (STORE.open) STORE.top = clamp(STORE.top + d, 0, Math.max(0, STORE.rows.length - STORE_ROWS));
@@ -2778,7 +2835,8 @@ window.RetroSFX = (() => {
     DECALS.clear();
     for (const p of META.parked) spawnCar(p.kind, p.x, p.y, p.a, null);
     // no anonymous crowds or traffic: everyone about is one of the named people (see "People", ambient())
-    pickups = D.city.pickups.map((p) => Object.assign({}, p, { t: rnd(0, 6), gone: 0 }));
+    pickups = D.city.pickups.filter((p) => p.type !== 'pistol' && p.type !== 'rifle')   // HH-NOGUNDROPS: no free guns lying in the world
+      .map((p) => Object.assign({}, p, { t: rnd(0, 6), gone: 0 }));
     placeItems();
     placeAtms();
     boat = { x: -60, y: META.boat.y, dir: 1, speed: 34, wait: 0 };
@@ -3918,7 +3976,7 @@ window.RetroSFX = (() => {
     if (D.path) {
       const reached = (q, nx) => { const e = dist(o.x, o.y, q[0], q[1]); return e < 1.5 || (e < 4 && (!nx || lineClear(o.x, o.y, nx[0], nx[1], !!o.canSwim))); };
       while (D.path.length && reached(D.path[0], D.path[1])) { D.path.shift(); D.aim = null; D.fails = Math.max(0, D.fails - 1); }
-      if (++D.k % 10 === 0 && !D.still && lineClear(o.x, o.y, tx, ty, !!o.canSwim)) D.path = null;   // a straight line has opened up
+      if (++D.k % 10 === 0 && !D.still && walkLineClear(o, o.x, o.y, tx, ty)) D.path = null;   // a straight line has opened up
       if (D.path && D.path.length) [gx, gy] = D.path[0]; else D.path = null;
     }
     if (polite) {
@@ -3956,7 +4014,7 @@ window.RetroSFX = (() => {
     const x0 = Math.min(ax - R, near ? bx - 40 : ax - R), y0 = Math.min(ay - R, near ? by - 40 : ay - R);
     const x1 = Math.max(ax + R, near ? bx + 40 : ax + R), y1 = Math.max(ay + R, near ? by + 40 : ay + R);
     const W = Math.ceil((x1 - x0) / C), H = Math.ceil((y1 - y0) / C);
-    const ok = (x, y) => canStand(x, y, BODY_R, swim);
+    const ok = (x, y) => canStand(x, y, BODY_R, swim) && carFreeAt(x, y);     // HH-WALKFIX: cars too
     const sx = Math.round((ax - x0) / C), sy = Math.round((ay - y0) / C), tx = Math.round((bx - x0) / C), ty = Math.round((by - y0) / C);
     const prev = new Int32Array(W * H).fill(-1), q = [sy * W + sx];
     prev[sy * W + sx] = sy * W + sx;
@@ -3984,7 +4042,7 @@ window.RetroSFX = (() => {
     let from = [ax, ay];
     for (let i = 0; i < out.length; i++) {
       const nxt = out[i + 1];
-      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim)) { thin.push(out[i]); from = out[i]; }
+      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim) || !carLineFree(from[0], from[1], nxt[0], nxt[1])) { thin.push(out[i]); from = out[i]; }
     }
     if (found) thin.push([bx, by]);
     return thin;
@@ -4052,8 +4110,7 @@ window.RetroSFX = (() => {
     }
     if (p.state === 'idle') { p.timer -= dt; if (p.timer <= 0) p.state = 'walk'; return; }
     p.a = Math.atan2(dx, -dy);
-    p.x += dx / d * p.speed * dt; p.y += dy / d * p.speed * dt;
-    p.step += p.speed * dt;
+    if (seek(p, tgt[0], tgt[1], p.speed, dt)) p.step += p.speed * dt;      // HH-WALKFIX: round cars
   }
   /** Someone on foot about to be hit by a moving car hops out of its way, to whichever side is nearer (the other
    * side if a wall is there), until they are clear of its path. Returns true while they're getting out of the way. */
@@ -5091,17 +5148,32 @@ window.RetroSFX = (() => {
     cam.y = WH <= VH ? (WH - VH) / 2 : clamp(cam.y, 0, WH - VH);
   }
   function snapCamera() { cam.x = player.x - VW / 2; cam.y = player.y - VH / 2; clampCam(); }
+  // HH-LOCKONCE: a locked door (or room) speaks up once as you reach it; stand there and it stays quiet. Step away
+  // (a few px past its edge, or into a car / another scene) and the next approach says it again.
+  function lockOnce(z) {
+    const k = state.lockZone;
+    if (k && k.z === z) return false;
+    state.lockZone = { z, sc: SC };
+    return true;
+  }
+  function lockZoneTick() {
+    const k = state.lockZone, m = 6;
+    if (!k) return;
+    const z = k.z;
+    if (k.sc !== SC || player.car || state.trans || player.x < z.x0 - m || player.x > z.x1 + m || player.y < z.y0 - m || player.y > z.y1 + m) state.lockZone = null;
+  }
   function checkDoors() {
+    lockZoneTick();
     if (player.car || state.trans) return;
     for (const d of DOORS) {
       const inZone = player.x >= d.x0 && player.x <= d.x1 && player.y >= d.y0 && player.y <= d.y1;
       if (state.justLeft === d) { if (!inZone) state.justLeft = null; continue; }   // no bouncing straight back in
       if (inZone && homeDoorLocked(d)) {
-        if (T - (state.lockSay || -9) > 2.5) { state.lockSay = T; say(player, 'IT\'S LOCKED.', 1.3); SFX.play('deny'); }
+        if (lockOnce(d)) { state.lockSay = T; say(player, 'IT\'S LOCKED.', 1.3); SFX.play('deny'); }
         continue;
       }
       if (inZone && shopLocked(d)) {
-        if (T - (state.lockSay || -9) > 2.5) { state.lockSay = T; say(player, 'CLOSED. OPENS AT ' + hourText(HOURS[d.id].open) + '.', 1.8); SFX.play('deny'); }
+        if (lockOnce(d)) { state.lockSay = T; say(player, 'CLOSED. OPENS AT ' + hourText(HOURS[d.id].open) + '.', 1.8); SFX.play('deny'); }
         continue;
       }
       if (inZone) { goInside(d); return; }
@@ -5164,8 +5236,9 @@ window.RetroSFX = (() => {
     policeIndoors(dt);                                          // HH-ENTRY: POLICE INDOORS
     tickSuspect(dt);                                            // HH-SUS: the yellow ? (somewhere staff only)
     ins.lockT -= dt; ins.nameT -= dt;
+    lockZoneTick();
     for (const L of it.locked) {
-      if (!L.open && player.x > L.x0 && player.x < L.x1 && player.y > L.y0 && player.y < L.y1 && ins.lockT <= 0) {
+      if (!L.open && player.x > L.x0 && player.x < L.x1 && player.y > L.y0 && player.y < L.y1 && lockOnce(L)) {
         ins.lockT = 1.6;
         floatText('LOCKED: ' + L.label, (L.x0 + L.x1) / 2, L.y0 - 6, 'red');
         SFX.play('dryfire');
@@ -6692,7 +6765,14 @@ window.RetroSFX = (() => {
     bar('STRENGTH', 'gold', STATS.str, y, null, '#e0b030'); y += 15;
     bar('INTELLIGENCE', 'blue', STATS.int, y, null, '#4c8cf0'); y += 15;
     bar('CHARISMA', 'green', STATS.cha, y, null, '#40c060'); y += 15;
-    bar(crimRepLabel(bw - 18 - textW('red', String(crimRep()))), 'red', crimRep(), y, null, '#d83c3c');   // HH-REP
+    {                                                                // HH-REPSCALE: REPUTATION, -100..100: half full at 0
+      const v = repValue(), font = v > 0 ? 'green' : v < 0 ? 'red' : 'gold', vs = String(v), x0 = bx + 14, w0 = bw - 14;
+      drawText('pager', crimRepLabel(bw - 18 - textW(font, vs)), bx + 14, y);
+      drawText(font, vs, bx + bw - textW(font, vs), y);
+      ctx.fillStyle = '#181428'; ctx.fillRect(x0, y + 10, w0, 4);
+      ctx.fillStyle = v > 0 ? '#40c060' : v < 0 ? '#d83c3c' : '#e0b030'; ctx.fillRect(x0 + 1, y + 11, Math.round((w0 - 2) * (v + 100) / 200), 2);
+      ctx.fillStyle = '#f0ece0'; ctx.fillRect(x0 + (w0 >> 1), y + 9, 1, 6);   // the middle (0)
+    }
   }
 
   function openInventory(store = null) {
@@ -8116,8 +8196,7 @@ window.RetroSFX = (() => {
     SFX.play('unlock', { x: c.x, y: c.y });
     return true;
   }
-  function hotwireStop(msg) {
-    if (msg) floatText(msg, player.x - textW('white', msg) / 2, player.y - 20, 'white');
+  function hotwireStop(msg) {                                     // HH-HWQUIET: a cancelled break-in just stops, no words
     HW = null;
   }
   /** Someone noticed the break-in: a car alarm (tier 2 and 3) or just a look (old cars), then a crime at the car. */
@@ -8141,7 +8220,7 @@ window.RetroSFX = (() => {
     if (state.mode !== 'play' || SC !== CITY || player.car || state.talk) { HW = null; return; }
     if (c.gone || c.dead || c.burn > 0 || c.driver || !cars.includes(c)) { hotwireStop('TOO LATE.'); return; }
     if (dist(player.x, player.y, HW.px, HW.py) > 5 || dist(player.x, player.y, c.x, c.y) > c.hl + 14) { hotwireStop('GAVE UP.'); return; }
-    if (player.health + player.armor < HW.hp) { hotwireStop('OUCH!'); return; }
+    if (HW.hit) { hotwireStop(); return; }                          // HH-HWQUIET: hit by something (not a slow drain)
     if (state.paused || state.map || state.profile || STORE.open || INV.open) return;
     HW.t += dt;
     if (!HW.noticed) {
@@ -9142,7 +9221,7 @@ window.RetroSFX = (() => {
   const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   const casBet = () => CAS_BETS[CAS.game.kind][CAS.high ? 1 : 0][CAS.bi];
   function casMsg(s, t = 2.4) { CAS.msg = s; CAS.msgT = t; }
-  function stake(n) { if (player.money < n) { casMsg('NOT ENOUGH CASH. THE ATM IS BY THE BANK.'); SFX.play('deny'); return false; } player.money -= n; return true; }
+  function stake(n) { if (player.money < n) { casMsg('NOT ENOUGH CASH.'); SFX.play('deny'); return false; } player.money -= n; return true; }
   function payout(n, label) { if (n > 0) { player.money += n; SFX.play(n >= casBet() * 20 ? 'casino_jackpot' : 'casino_win'); } casMsg(label, 3); }
 
   // ---- slots: 3x3 screen, several pay lines (rows, diagonals, Vs) paid x the line bet, plus a scatter symbol
@@ -9683,6 +9762,7 @@ window.RetroSFX = (() => {
     SFX.play('menu_move');
   }
   const CAS_BOX = [4, 4, 232, 152];
+  const CAS_SHORT = { 'QUICK PICK': 'QUICK', RULES: '?' };                         // HH-CASHCORNER: shorter labels for a crowded row
   function tapCasino(gx, gy) {
     const r = CAS.btns.find((q) => inRect(q.r, gx, gy));
     if (r) { r.fn(); SFX.play('atm_key'); return; }
@@ -9696,9 +9776,8 @@ window.RetroSFX = (() => {
     ctx.fillStyle = CAS.high ? '#1c2458' : '#16341e'; ctx.fillRect(X + 2, Y + 14, W - 4, H - 34);
     drawText('white', 'X', X + 5, Y + 4);                       // HH-CLOSEL: the X at the top left
     drawText('gold', G.title, X + 17, Y + 4);
-    const cash = 'CASH $' + player.money, room = X + W - 10 - textW('green', cash) - (X + 21 + textW('gold', G.title));
+    const room = X + W - 6 - (X + 21 + textW('gold', G.title));
     if (CAS.high) { const hl = textW('violet', 'HIGH LIMIT') <= room ? 'HIGH LIMIT' : 'HIGH'; if (textW('violet', hl) <= room) drawText('violet', hl, X + 21 + textW('gold', G.title), Y + 4); }
-    drawText('green', cash, X + W - 6 - textW('green', cash), Y + 4);
     const ax = X + 4, ay = Y + 18, aw = W - 8, ah = H - 40;
     if (CAS.rules && G.drawRules) G.drawRules(CAS.st, ax, ay, aw, ah);
     else if (CAS.rules) {
@@ -9707,7 +9786,7 @@ window.RetroSFX = (() => {
     } else G.draw(CAS.st, ax, ay, aw, ah);
     // the message line and the buttons
     if (CAS.msg && !CAS.rules) {                                          // the result covers the game's hint line
-      const w = textW('gold', CAS.msg), my = Y + H - 32;
+      const w = textW('gold', CAS.msg), my = Y + H - 32;   // (centred: a message too wide is never sent, see stake)
       ctx.fillStyle = CAS.high ? '#1c2458' : '#16341e'; ctx.fillRect(X + 2, my - 2, W - 4, 13);
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(X + 2, my - 2, W - 4, 13);
       drawText('gold', CAS.msg, X + Math.round((W - Math.min(w, W - 8)) / 2), my);
@@ -9716,19 +9795,30 @@ window.RetroSFX = (() => {
     CAS.btns = [];
     let bx = X + 4;
     const by = Y + H - 17;
-    const tight = B.reduce((a, [l]) => a + Math.max(14, textW('pager', l) + 8) + 3, 0) > W - 5, pad = tight ? 4 : 8;   // a long row (keno) packs tighter so every button shows
-    B.forEach(([label, fn], i) => {
-      const w = Math.max(14, textW('pager', label) + pad);
-      if (bx + w > X + W - 4) return;
-      const main = label === (G.buttons(CAS.st)[0] || [])[0] && !CAS.rules;
+    // HH-CASHCORNER: the cash sits in the bottom right corner, at the end of the button row (CASH $n, or just $n when
+    // the row is long); the buttons use the room left of it, packing tighter (and QUICK PICK showing as QUICK, RULES as ?) if needed
+    const TIERS = [[8, 3, 14, false], [4, 2, 14, false], [4, 2, 14, true], [2, 1, 11, true]];   // [pad, gap, min width, short labels]
+    const rowW = (t) => B.reduce((a, [l]) => a + Math.max(t[2], textW('pager', t[3] && CAS_SHORT[l] || l) + t[0]) + t[1], 0);
+    const m = player.money, kM = (n, d, u) => (n / d).toFixed(n < d * 10 ? 2 : n < d * 100 ? 1 : 0).replace(/\.?0+$/, '') + u;
+    const short = m >= 1e6 ? '$' + kM(m, 1e6, 'M') : m >= 1e4 ? '$' + kM(m, 1e3, 'K') : '$' + m;
+    const fits = (txt, t) => X + 4 + rowW(t) <= X + W - 9 - textW('green', txt);
+    const cash = ['CASH $' + m, '$' + m, short].find((txt) => fits(txt, TIERS[2])) || short;   // the full count when the row leaves room, else shorter
+    const right = X + W - 9 - textW('green', cash), tier = TIERS.find((t) => fits(cash, t)) || TIERS[3];
+    const [pad, gap, minW, sh] = tier;
+    drawText('green', cash, X + W - 6 - textW('green', cash), by + 3);
+    B.forEach(([label0, fn], i) => {
+      const label = sh && CAS_SHORT[label0] || label0;
+      const w = Math.max(minW, textW('pager', label) + pad);
+      if (bx + w > right) return;
+      const main = label0 === (G.buttons(CAS.st)[0] || [])[0] && !CAS.rules;
       const info = label.startsWith('$');
       ctx.fillStyle = info ? '#202038' : main ? '#2a8a44' : '#3a3e5a'; ctx.fillRect(bx, by, w, 13);
       ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(bx, by, w, 1);
       drawText(info ? 'gold' : 'pager', label, bx + Math.round((w - textW('pager', label)) / 2), by + 3);
       if (!info && !fn) { ctx.fillStyle = 'rgba(16,14,30,0.55)'; ctx.fillRect(bx, by, w, 13); }   // greyed out until the round ends
       if (!info && fn) CAS.btns.push({ r: [bx, by, w, 13], fn });
-      if (!info && label === CAS.blab && INPUT !== 'touch') { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, 14); }
-      bx += w + (tight ? 2 : 3);
+      if (!info && label0 === CAS.blab && INPUT !== 'touch') { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, 14); }
+      bx += w + gap;
     });
   }
   addActionSource((px, py) => {
@@ -11962,7 +12052,7 @@ window.RetroSFX = (() => {
       sand: 4, asphalt: 3, grass: 6, leaves: 8, crops: 24, hay: 24 };
     const SCOST = D.surfaces.map((s) => PREF[s] || 6);
     const ASPHALT = D.surfaces.indexOf('asphalt');
-    const ROAD_COST = 40, CROSS_COST = 3, BOX_COST = 12;      // road mid-block / on a crosswalk / inside the junction
+    const ROAD_COST = 120, CROSS_COST = 3, BOX_COST = 12;   // HH-WALKFIX: was 40      // road mid-block / on a crosswalk / inside the junction
     // where the roads are: 1 roadway, 2 crosswalk band beside a junction, 3 inside the junction
     const ROAD = new Uint8Array(N);
     const mark = (x, y, r, v, only) => {
@@ -14305,7 +14395,7 @@ window.RetroSFX = (() => {
     if (dd < 1.5) { p.idx += p.dir; if (p.idx >= p.path.length || p.idx < 0) { p.dir *= -1; p.idx += p.dir * 2; } p.idx = clamp(p.idx, 0, p.path.length - 1); return; }
     p.a = Math.atan2(dx, -dy);
     const k = Math.min(dd, p.speed * dt);
-    p.x += dx / dd * k; p.y += dy / dd * k; p.step += k;
+    if (stepWalker(p, dx, dy, k / Math.max(dt, 1e-4), dt)) p.step += k;   // HH-WALKFIX
   }
   /** One step along p.path toward the player: waypoint by waypoint to the segment they're beside, then along it to the
    *  point level with them, then straight over. */
@@ -14326,7 +14416,7 @@ window.RetroSFX = (() => {
     }
     p.a = Math.atan2(dx, -dy);                                   // on the footpath they walk it like everyone else does
     const k = Math.min(dd, 24 * dt);
-    p.x += dx / dd * k; p.y += dy / dd * k; p.step += k;
+    if (stepWalker(p, dx, dy, k / Math.max(dt, 1e-4), dt)) p.step += k;   // HH-WALKFIX
   }
   /** The street action for a panhandler: a proper conversation while they're asking, a parting word once they're leaving. */
   function panAction(p) {
@@ -15243,20 +15333,8 @@ window.RetroSFX = (() => {
     else if (far && beachOn) clearBeach();
     if (!beachOn) return;
     tickBeachDay(dt);
-    // dogs trot along behind their owners, stopping to sniff and barking now and then
-    for (const d of dogs) {
-      const o = d.owner;
-      if (o.state === 'down') { d.sniff = 1; }
-      const tx = o.x - hx(o.a) * 11 + Math.cos(o.a) * 5, ty = o.y - hy(o.a) * 11 + Math.sin(o.a) * 5;
-      d.sniff -= dt;
-      const dd = dist(d.x, d.y, tx, ty);
-      if (dd > 3 && (d.sniff <= 0 || dd > 16)) {
-        const sp = Math.min(o.state === 'flee' ? 50 : 32, dd * 3);
-        d.a = angTo(d.x, d.y, tx, ty); d.x += hx(d.a) * sp * dt; d.y += hy(d.a) * sp * dt; d.step += sp * dt; d.moving = true;
-      } else { d.moving = false; if (Math.random() < dt * 0.3) d.sniff = rnd(1, 2.5); }
-      d.barkT -= dt;
-      if (d.barkT <= 0) { d.barkT = rnd(6, 16); if (onScreen(d.x, d.y, 40)) SFX.play('bark', { x: d.x, y: d.y }); }
-    }
+    // dogs trot along behind their owners, stopping to sniff and barking now and then (HH-WALKFIX: on the owner's trail)
+    tickDogTrail(dogs, dt);
     // games of catch: a frisbee between two, a volleyball over the net between two teams
     for (const gm of tosses) {
       if (gm.players.some((p) => p.state !== 'toss')) { gm.flight = null; continue; }   // someone ran off
@@ -15831,9 +15909,9 @@ window.RetroSFX = (() => {
     if (SC === CITY) drawBars();
     drawActionLayer('world');                                       // nearby actions: world marker + speech (the menu comes last)
     presentWorld();                                                 // all above moves with the world; the HUD below stays put
-    // weapon panel
-    ctx.drawImage(IMG.panel, 4, 4);
-    if (player.car) {
+    // weapon panel (HH-DECOHUD: hidden in decor mode, like the phone)
+    const decoUp = !!(DECO && DECO.open);
+    if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, 4, 4), player.car)) {
       const kmh = Math.abs(Math.round(player.car.speed * 1.1));
       drawText('white', String(kmh), 19 - textW('white', String(kmh)) / 2, 6);
       drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, 16);
@@ -15906,10 +15984,11 @@ window.RetroSFX = (() => {
     }
     drawActionLayer('menu');                                        // the action menu, in front of the whole HUD
     drawTalk();                                                     // a conversation (speech box + replies), in front of it all
-    drawPhoneButton(); drawJobHud();                                // the phone icon (bottom left) + DropRun parcels
+    if (!decoUp) { drawPhoneButton(); drawJobHud(); }               // the phone icon (bottom left) + DropRun parcels (not in decor mode: HH-DECOHUD)
     drawTaskToast();                                                // TASK DONE! (TASK_LIST)
     if (DECO) { drawDecoButton(); drawDecoMode(); }                 // HH-DECO: the house button, decor mode's bars and menus
     drawSleepFade();                                                // asleep: the screen dims and the clock races
+    try { if (typeof idDrawIcons === 'function') idDrawIcons(); } catch (e) { /* HH-IDLAYER: never break the HUD */ }
     if (INV.open) drawInventory();                                  // the inventory screen (game paused)
     const DIM = 'rgba(8,6,20,0.6)';                                 // (fixed-size screens: 240 wide in the middle of a wide view)
     if (STATUS.open) narrow(drawStatus, DIM);                       // the status screen (game paused)
@@ -18555,12 +18634,13 @@ window.RetroSFX = (() => {
   }
   const opCheckDoors = checkDoors;
   checkDoors = function () {
+    lockZoneTick();
     if (!player.car && !state.trans) for (const op of OPL) {
       const d = op.door;
       if (state.justLeft === d) continue;
       if (!(player.x >= d.x0 && player.x <= d.x1 && player.y >= d.y0 && player.y <= d.y1)) continue;
       if (opMayEnter(op)) break;
-      if (T - (state.lockSay || -9) > 2.5) {
+      if (lockOnce(d)) {
         state.lockSay = T; SFX.play('deny');
         const g = OPG[op.id];
         say(player, g && g.state !== 'down' ? 'LOCKED. THE GUARD HAS THE KEY.' : 'IT\'S LOCKED. BOLTED FROM INSIDE.', 1.6);
@@ -19914,6 +19994,7 @@ window.RetroSFX = (() => {
     ['mark', 'MARK A PLACE ON THE MAP', () => 'ON THE MAP, ' + ctl('PRESS E ON', 'TAP', 'PRESS A ON') + ' A PLACE. AN ARROW THEN LEADS YOU THERE.', false, () => !!MARK],
     ['talk', 'TALK TO SOMEONE', 'WALK UP TO A PERSON AND USE TALK TO.'],
     ['petdog', 'PET A DOG', 'DOG WALKERS ARE OUT IN TOWN IN THE DAYTIME, AND ON GULL POINT BEACH. WALK UP TO A DOG AND PICK PET DOG.'],
+    ['prestige', 'VISIT PRESTIGE MOTORS', 'THE CAR DEALERSHIP ACROSS FROM THE HOSPITAL. TALK TO THE SALESMAN INSIDE TO BUY A CAR.'],
     ['hardware', 'VISIT HARBOR HARDWARE', 'THE HARDWARE STORE ON MAPLE HILLS SELLS SPARE PARTS, TOOLS AND WORKWEAR.'],
     ['fixit', 'FIX A BROKEN APPLIANCE', 'BUY THE PART A BROKEN APPLIANCE NEEDS (HARDWARE STORE OR FIXIT APP), THEN FIX IT.'],
     ['smelly', 'GET TOLD YOU SMELL', 'LET YOUR HYGIENE DROP UNDER 25, THEN TALK TO SOMEONE. WASH TO FIX IT.', true],
@@ -19935,7 +20016,8 @@ window.RetroSFX = (() => {
     ['drive', 'GO FOR A DRIVE', 'DRIVE A CAR AROUND TOWN FOR A WHILE.', false, () => TK.drive >= 3000, () => [Math.floor(TK.drive / 30), 100]],
     ['horn', 'HONK THE HORN', () => ctl('PRESS H', 'TAP HORN', 'PRESS B') + ' WHILE YOU DRIVE.'],
     ['wanted', 'GET A WANTED STAR', 'DO A CRIME WHERE SOMEONE SEES IT. THEY CALL THE COPS.', true, () => state.wanted >= 1],
-    ['rep', 'EARN CRIMINAL REP', 'DO A CRIME. YOUR CRIMINAL REP ON THE STATUS SCREEN GOES UP.', true, () => crimRep() >= 1],
+    ['rep', 'GET A BAD REPUTATION', 'DO A FEW CRIMES. YOUR REPUTATION ON THE STATUS SCREEN SLOWLY DROPS.', true, () => repValue() <= -1],
+    ['repgood', 'EARN A GOOD REPUTATION', 'BE GOOD TO PEOPLE: KIND WORDS, GIFTS AND SPARE CHANGE SLOWLY RAISE YOUR REPUTATION.', false, () => repValue() >= 5, () => [Math.max(0, Math.min(5, repValue())), 5]],
     ['lose', 'LOSE THE COPS', 'WITH STARS UP, GET FAR AWAY AND OUT OF SIGHT UNTIL THEY GIVE UP.', true],
     ['raided', 'COPS COME IN AFTER YOU', 'RUN INTO A BUILDING WHILE THE COPS CHASE YOU. THEY FOLLOW YOU INSIDE.', true],
     ['hidein', 'HIDE INDOORS FROM THE COPS', 'WITH STARS UP, SLIP INTO A BUILDING WHERE NO COP SEES YOU AND WAIT IT OUT.', true],
@@ -20041,7 +20123,7 @@ window.RetroSFX = (() => {
     ['deadshift', 'PLAY DEAD SHIFT', 'BUY DEAD SHIFT IN THE CONSOLE\'S STORE (BANK MONEY) AND START IT.'],
     ['round5', 'DEAD SHIFT: REACH ROUND 5', 'HOLD THE WAREHOUSE: FIX THE BOARDS AND BUY GUNS FROM THE GUN BOX.', false, () => (HTV.best.deadshift || 0) >= 5],
     ['stars3', 'REACH 3 WANTED STARS', 'KEEP CAUSING TROUBLE WHILE THE COPS ARE AFTER YOU.', true, () => state.wanted >= 3],
-    ['repknown', 'BECOME A KNOWN CRIMINAL', 'GET YOUR CRIMINAL REP TO 30. DEALERS STOP ASKING QUESTIONS AND GIVE BETTER PRICES.', true,
+    ['repknown', 'BECOME A KNOWN CRIMINAL', 'GET YOUR REPUTATION DOWN TO -30. DEALERS STOP ASKING QUESTIONS AND GIVE BETTER PRICES.', true,
       () => crimRep() >= 30, () => [Math.min(30, crimRep()), 30]],
     // people and love
     ['close', 'BECOME CLOSE FRIENDS', 'GET SOMEONE\'S HEART TO 80. THEN YOU CAN ASK THEM OUT.', false, () => anySoc((s) => s.rel >= 80)],
@@ -20067,9 +20149,9 @@ window.RetroSFX = (() => {
     ['opin', 'GET PAST A DOOR GUARD', 'TELL THE GUARD WHO SENT YOU AND THE WORD, AND ANSWER WHAT ELSE THEY ASK.', true],
     ['opbreak', 'BREAK INTO A DRUG DEN', 'TAKE THE GUARD DOWN AND FORCE THE DOOR. THE CREW INSIDE WILL SHOOT ON SIGHT.', true],
     ['opstash', 'STEAL A DRUG STASH', 'FIND THE STASH INSIDE A TRAP HOUSE OR WAREHOUSE AND TAKE IT.', true],
-    ['opking', 'MEET A KINGPIN', 'FIND THE BOSS IN THEIR BACK ROOM AND TALK. YOUR CRIMINAL REP DECIDES THE REST.', true],
+    ['opking', 'MEET A KINGPIN', 'FIND THE BOSS IN THEIR BACK ROOM AND TALK. YOUR REPUTATION DECIDES THE REST.', true],
     ['optake', 'TAKE OVER A DRUG DEN', 'MAKE A KINGPIN GIVE UP THEIR PLACE, OR CLEAR IT OUT. IT JOINS YOUR BUSINESSES.', true],
-    ['repfeared', 'BECOME FEARED', 'GET YOUR CRIMINAL REP TO 50. SOME MUGGERS BACK OFF WHEN THEY SEE WHO YOU ARE.', true,
+    ['repfeared', 'BECOME FEARED', 'GET YOUR REPUTATION DOWN TO -50. SOME MUGGERS BACK OFF WHEN THEY SEE WHO YOU ARE.', true,
       () => crimRep() >= 50, () => [Math.min(50, crimRep()), 50]],
     // HH-ID: the cops identify your car and your face
     ['carid', 'GET A STOLEN CAR REPORTED', 'BREAK THE LAW IN A STOLEN CAR. THE COPS LEARN THE CAR AND HUNT FOR IT.', true],
@@ -20079,14 +20161,61 @@ window.RetroSFX = (() => {
     ['faceclear', 'LET THE COPS FORGET YOU', 'ONCE YOUR FACE IS KNOWN, STAY AWAY FROM COPS UNTIL THE FACE ICON GOES.'],
     ['maskcrime', 'BREAK THE LAW IN A MASK', 'WEAR A SKI MASK IN THE FACE SLOT. THE COPS GET CALLED BUT NEVER SEE YOUR FACE.', true],
   ].map(([id, t, h, bad, check, need]) => ({ id, t, h, bad: !!bad, check, need }));
+  // HH-TASKSTYLE: three kinds of task. GOOD (green) helps or pleases someone else, BAD (red) harms someone or
+  // breaks the law, NEUTRAL (grey) touches nobody else (menus, needs, shopping, getting around, your own trouble).
+  // A row's bad flag still marks the red ones; TASK_GOOD lists the green ones; every other row is grey, and
+  // TASK_NEUTRAL_BAD / TASK_BAD_EXTRA move a few across. q.cat is 'good' | 'bad' | 'neutral' (q.bad stays in step).
+  const TASK_GOOD = new Set(['talk', 'petdog', 'pet', 'friend', 'pangive', 'number', 'call', 'close', 'askout', 'date', 'hands', 'gift', 'movein',
+    'droprun', 'deliver', 'ontime', 'bizowner', 'repgood']);
+  const TASK_NEUTRAL_BAD = new Set(['smelly', 'mugged', 'wasted']);       // trouble that only lands on you
+  const TASK_BAD_EXTRA = new Set(['faceclear']);                          // only makes sense after a crime
+  for (const q of TASK_LIST) {
+    q.cat = TASK_BAD_EXTRA.has(q.id) || (q.bad && !TASK_NEUTRAL_BAD.has(q.id)) ? 'bad' : TASK_GOOD.has(q.id) ? 'good' : 'neutral';
+    q.bad = q.cat === 'bad';
+  }
+  const TASK_FONT = { good: 'green', bad: 'red', neutral: 'grey' }, TASK_COL = { good: '#60d070', bad: '#e86060', neutral: '#9a9eb0' };
+  const taskFont = (q) => TASK_FONT[(q && q.cat) || 'neutral'];
+  D.fonts.grey = D.fonts.grey || D.fonts.white;                            // a grey copy of the white font (tinted once the pictures load)
   const TASK_BY = Object.fromEntries(TASK_LIST.map((q) => [q.id, q]));
   const taskResolved = (q) => !!(TK.done[q.id] || TK.skip[q.id]);
-  /** Which tasks are on view: everything up to the TASK_OPEN-th unfinished one, and any seen before. */
-  function taskView() {
-    let open = 0, cut = TASK_LIST.length;
-    for (let i = 0; i < TASK_LIST.length; i++) if (!taskResolved(TASK_LIST[i]) && ++open === TASK_OPEN) { cut = i; break; }
-    return TASK_LIST.map((q, i) => i <= cut || !!TK.seen[q.id]);
+  // HH-TASKSTYLE: which tasks are on the list. Nothing locked shows: the list only ever grows, with what fits how you
+  // play. Your style is what you've finished (good vs bad tasks) and your reputation (HH-REPSCALE):
+  //   - no bad task done and a reputation above -5: no bad tasks at all;
+  //   - bad tasks done, no good ones and a reputation under 5: no good tasks (only bad and neutral);
+  //   - otherwise both, and the TASK_OPEN unfinished places are shared out by weight: neutral gets 4 at first,
+  //     dropping to 2 as you finish style tasks; good and bad split the rest by how many of each you've done
+  //     (and how far your reputation leans), each eligible side keeping at least 1.
+  // Done tasks always show; seen or skipped ones show while their kind still fits. New ones come in list order.
+  function taskStyle() {
+    let g = 0, b = 0;
+    for (const q of TASK_LIST) if (TK.done[q.id]) { if (q.cat === 'good') g++; else if (q.cat === 'bad') b++; }
+    let rep = 0; try { rep = typeof repValue === 'function' ? repValue() : 0; } catch (e) { rep = 0; }
+    const okB = b > 0 || rep <= -5, okG = !(b > 0 && g === 0 && rep < 5);
+    const wG = okG ? 1 + g + Math.max(0, rep) / 10 : 0, wB = okB ? b + Math.max(0, -rep) / 10 + 0.5 : 0;
+    const nN = Math.max(2, 4 - Math.floor((g + b) / 4)), rest = TASK_OPEN - nN;
+    let tG = okG ? (okB ? Math.round(rest * wG / (wG + wB)) : rest) : 0;
+    if (okG && okB) tG = clamp(tG, 1, rest - 1);
+    return { g, b, rep, ok: { good: okG, bad: okB, neutral: true }, want: { neutral: nN, good: tG, bad: okB ? rest - tG : 0 } };
   }
+  /** Which tasks are on view (a flag per TASK_LIST row). */
+  function taskView() {
+    const st = taskStyle();
+    const v = TASK_LIST.map((q) => !!TK.done[q.id] || (st.ok[q.cat] && !!(TK.seen[q.id] || TK.skip[q.id])));
+    const open = { good: 0, bad: 0, neutral: 0 };
+    TASK_LIST.forEach((q, i) => { if (v[i] && !taskResolved(q)) open[q.cat]++; });
+    const add = (cat, n) => {
+      for (let i = 0; i < TASK_LIST.length && n > 0; i++) {
+        const q = TASK_LIST[i];
+        if (!v[i] && q.cat === cat && !taskResolved(q)) { v[i] = true; open[cat]++; n--; }
+      }
+    };
+    for (const cat of ['neutral', 'good', 'bad']) if (st.ok[cat]) add(cat, st.want[cat] - open[cat]);
+    let total = open.good + open.bad + open.neutral;                       // a kind that ran out: the others fill in
+    for (const cat of ['neutral', 'good', 'bad']) if (st.ok[cat] && total < TASK_OPEN) { const before = open[cat]; add(cat, TASK_OPEN - total); total += open[cat] - before; }
+    return v;
+  }
+  /** The rows of the list: TASK_LIST indexes on view, in order. */
+  function taskRows() { const v = taskView(), out = []; v.forEach((on, i) => { if (on) out.push(i); }); return out; }
   function taskSeeAll() {
     const v = taskView();
     TASK_LIST.forEach((q, i) => { if (v[i] && !TK.seen[q.id]) { TK.seen[q.id] = 1; tkDirty = true; } });
@@ -20096,8 +20225,8 @@ window.RetroSFX = (() => {
   function taskDone(id, quiet) {
     const q = TASK_BY[id];
     if (!q || TK.done[id]) return;
-    const shown = taskView()[TASK_LIST.indexOf(q)] && !TK.skip[id];
     TK.done[id] = 1; delete TK.skip[id];
+    const shown = true;                                               // HH-TASKSTYLE: a done task always joins the list
     taskSeeAll(); saveTasks();
     if (shown && !quiet) { TOASTS.push({ q, t0: -1 }); if (TOASTS.length > 4) TOASTS.splice(1, 1); SFX.play('phone_install'); }
   }
@@ -20260,17 +20389,17 @@ window.RetroSFX = (() => {
     o.t = T - o.t0;
     if (o.t > 3) { TOASTS.shift(); return; }
     const k = clamp(Math.min(o.t / 0.25, (3 - o.t) / 0.3), 0, 1), e = k * k * (3 - 2 * k);
-    const lead = 'TASK DONE!', font = o.q.bad ? 'red' : 'green';
+    const lead = 'TASK DONE!', font = taskFont(o.q);
     const w = 16 + Math.max(textW('white', lead), textW(font, o.q.t)) + 6, X = Math.round((VW - w) / 2), Y = Math.round(17 - 26 * (1 - e));
     drawPanel(X, Y, w, 24);
-    drawTaskBox(X + 5, Y + 4, 'done', o.q.bad);
+    drawTaskBox(X + 5, Y + 4, 'done', o.q);
     drawText('white', lead, X + 16, Y + 3);
     drawText(font, o.q.t, X + 16, Y + 13);
   }
   /** A 7x7 check box: 'open', 'done' (a tick), 'skip' (a dash) or 'lock'. */
-  function drawTaskBox(x, y, kind, bad) {
+  function drawTaskBox(x, y, kind, q) {
     ctx.fillStyle = '#181428'; ctx.fillRect(x, y, 7, 7);
-    ctx.fillStyle = kind === 'lock' ? '#3a3e5c' : kind === 'skip' ? '#6a6e8c' : bad ? '#e86060' : '#60d070';
+    ctx.fillStyle = kind === 'lock' ? '#3a3e5c' : kind === 'skip' ? '#6a6e8c' : TASK_COL[(q && typeof q === 'object' && q.cat) || (q === true ? 'bad' : 'good')];
     ctx.fillRect(x, y, 7, 1); ctx.fillRect(x, y + 6, 7, 1); ctx.fillRect(x, y, 1, 7); ctx.fillRect(x + 6, y, 1, 7);
     if (kind === 'done') {
       ctx.fillStyle = '#ffffff';
@@ -20302,19 +20431,19 @@ window.RetroSFX = (() => {
   }
   /** Opening the TASKS tab: the cursor starts on the first unfinished task. */
   function taskFocus() {
-    const v = taskView(), i = TASK_LIST.findIndex((q, k) => v[k] && !taskResolved(q));
+    const R = taskRows(), i = R.findIndex((k) => !taskResolved(TASK_LIST[k]));
     STATUS.sel = i < 0 ? 0 : i; taskKeepInView(true);
   }
   function taskKeepInView(centre) {
-    const max = Math.max(0, TASK_LIST.length - TL.vis);
+    const max = Math.max(0, taskRows().length - TL.vis);
     if (centre) STATUS.top = STATUS.sel - 2;
     if (STATUS.sel < STATUS.top) STATUS.top = STATUS.sel;
     if (STATUS.sel >= STATUS.top + TL.vis) STATUS.top = STATUS.sel - TL.vis + 1;
     STATUS.top = clamp(STATUS.top, 0, max);
   }
   function taskToggle(i) {
-    const q = TASK_LIST[i], v = taskView();
-    if (!q || !v[i] || TK.done[q.id]) { SFX.play('deny'); return; }
+    const q = TASK_LIST[taskRows()[i]];
+    if (!q || TK.done[q.id]) { SFX.play('deny'); return; }
     taskSkip(q, !TK.skip[q.id]);
   }
   function statusOpenGuide() { STATUS.open = false; openTut(); }
@@ -20329,7 +20458,7 @@ window.RetroSFX = (() => {
     else if (pressed.has('right') || pressed.has('next')) statusTab(1);
     if (STATUS.tab === 'tasks') {
       if (pressed.has('up')) { STATUS.sel = Math.max(0, STATUS.sel - 1); taskKeepInView(); SFX.play('menu_move'); }
-      if (pressed.has('down')) { STATUS.sel = Math.min(TASK_LIST.length - 1, STATUS.sel + 1); taskKeepInView(); SFX.play('menu_move'); }
+      if (pressed.has('down')) { STATUS.sel = Math.min(taskRows().length - 1, STATUS.sel + 1); taskKeepInView(); SFX.play('menu_move'); }
       if (pressed.has('act') || pressed.has('fire')) taskToggle(STATUS.sel);
     } else if (STATUS.tab === 'guide') {
       if (pressed.has('act') || pressed.has('fire')) statusOpenGuide();
@@ -20347,13 +20476,13 @@ window.RetroSFX = (() => {
     if (STATUS.tab === 'jobs') { hhJobScroll(d); return; }          // HH-JOBS
     if (STATUS.tab === 'business') { bizScroll(d); return; }        // HH-BIZ
     if (STATUS.tab !== 'tasks') return;
-    STATUS.top = clamp(STATUS.top + d, 0, Math.max(0, TASK_LIST.length - TL.vis));
+    STATUS.top = clamp(STATUS.top + d, 0, Math.max(0, taskRows().length - TL.vis));
   }
   function statusDrag(D, gy) {
     if (STATUS.tab === 'jobs') { if (D.jtop === undefined) D.jtop = HHJOB_UI.top; HHJOB_UI.top = D.jtop; hhJobScroll(Math.round((D.y - gy) / HHJOB_UI.rh)); return; }   // HH-JOBS
     if (STATUS.tab === 'business') { if (D.btop === undefined) D.btop = BIZ_UI.top; BIZ_UI.top = D.btop; bizScroll(Math.round((D.y - gy) / BIZ_UI.rh)); return; }   // HH-BIZ
     if (STATUS.tab !== 'tasks') return;
-    STATUS.top = clamp(D.top + Math.round((D.y - gy) / TL.rh), 0, Math.max(0, TASK_LIST.length - TL.vis));
+    STATUS.top = clamp(D.top + Math.round((D.y - gy) / TL.rh), 0, Math.max(0, taskRows().length - TL.vis));
   }
   /** A tap on the status screen (narrow coordinates). */
   function tapStatus(gx, gy) {
@@ -20376,11 +20505,14 @@ window.RetroSFX = (() => {
     // HH-HOMEBUY: the tabs keep their size. When they don't all fit before the right edge, the row scrolls
     // (STATUS.tabOff px, keeping the open tab in view when it changes) and a small gold arrow at either end shows
     // there are more tabs that way; tapping it scrolls the row. Left / Right still go through every tab.
-    const tabPad = 8, tabGap = 3, AW = 8, L0x = X + 17, R0x = X + W - 5;
-    const ws = STATUS_TABS.map((id) => textW('white', STATUS_TAB_NAME[id]) + tabPad);
+    const tabPad = 8, tabGap = 3, AW = 8, L0x = X + 16, R0x = X + W - 5;   // HH-TABROW: starts right after the X
+    const ws = STATUS_TABS.map((id) => Math.max(textW('white', STATUS_TAB_NAME[id]), textW('gold', STATUS_TAB_NAME[id])) + tabPad);
     const full = ws.reduce((a, w) => a + w, 0) + tabGap * (ws.length - 1), over = full > R0x - L0x;
-    const vx0 = over ? L0x + AW : L0x, vx1 = over ? R0x - AW : R0x, vw = vx1 - vx0, maxOff = Math.max(0, full - vw);
+    // HH-TABROW: an arrow only takes room on a side that has more tabs, so at the start the tabs sit right by the X
+    const maxOff = over ? Math.max(0, full - (R0x - L0x - AW)) : 0;
     let off = over ? clamp(STATUS.tabOff || 0, 0, maxOff) : 0;
+    const vxs = (o) => [o > 0 ? L0x + AW : L0x, o < maxOff ? R0x - AW : R0x];
+    let [vx0, vx1] = vxs(off), vw = vx1 - vx0;
     if (over && STATUS.tabSeen !== STATUS.tab) {
       let s0 = 0;
       for (let i = 0; i < STATUS_TABS.length; i++) {
@@ -20389,6 +20521,7 @@ window.RetroSFX = (() => {
       }
     }
     STATUS.tabSeen = STATUS.tab; STATUS.tabOff = off = clamp(off, 0, maxOff);
+    [vx0, vx1] = vxs(off); vw = vx1 - vx0;
     ctx.save(); ctx.beginPath(); ctx.rect(vx0, Y, vw, 15); ctx.clip();
     let x = vx0 - off;
     STATUS_TABS.forEach((id, i) => {
@@ -20418,8 +20551,9 @@ window.RetroSFX = (() => {
   }
   function drawTasksTab(X, Y, W, H) {
     TL.vis = Math.max(3, Math.floor((H - 63) / TL.rh));          // HH-DATE: rows that fit the panel (8 at its new size)
-    const v = taskView(), N = TASK_LIST.length;
-    const nDone = TASK_LIST.filter((q) => TK.done[q.id]).length;
+    const R = taskRows(), N = R.length;                                  // HH-TASKSTYLE: only the tasks on view, no locked rows
+    const nDone = R.filter((k) => TK.done[TASK_LIST[k].id]).length;
+    STATUS.sel = clamp(STATUS.sel, 0, Math.max(0, N - 1));
     drawText('pager', 'DONE ' + nDone + '/' + N, X + 6, Y + 18);
     const skT = 'SKIPS ' + skipsLeft(), skX = X + 12 + textW('pager', 'DONE ' + nDone + '/' + N);   // HH-SKIPS: skips left
     drawText(skipsLeft() ? 'pager' : 'red', skT, skX, Y + 18);
@@ -20430,12 +20564,12 @@ window.RetroSFX = (() => {
     STATUS.top = clamp(STATUS.top, 0, Math.max(0, N - TL.vis));
     ctx.fillStyle = '#16142a'; ctx.fillRect(x0 - 1, L0 - 1, xr - x0 + 2, TL.vis * rh + 1);
     for (let k = 0; k < TL.vis; k++) {
-      const i = STATUS.top + k, q = TASK_LIST[i];
+      const i = STATUS.top + k, q = TASK_LIST[R[i]];
       if (!q) break;
-      const y = L0 + k * rh, sel = i === STATUS.sel, shown = v[i];
-      const kind = !shown ? 'lock' : TK.done[q.id] ? 'done' : TK.skip[q.id] ? 'skip' : 'open';
+      const y = L0 + k * rh, sel = i === STATUS.sel;
+      const kind = TK.done[q.id] ? 'done' : TK.skip[q.id] ? 'skip' : 'open';
       if (sel) { ctx.fillStyle = '#34305c'; ctx.fillRect(x0, y, xr - x0, rh - 1); ctx.fillStyle = '#f8d038'; ctx.fillRect(x0, y, 1, rh - 1); }
-      drawTaskBox(x0 + 3, y + 2, kind, q.bad);
+      drawTaskBox(x0 + 3, y + 2, kind, q);
       STATUS.rects.push({ kind: 'row', i, r: [x0, y, xr - x0, rh] });
       let right = xr - 2;
       if (sel && (kind === 'open' || kind === 'skip')) {             // the SKIP / UNDO button on the picked row
@@ -20448,9 +20582,8 @@ window.RetroSFX = (() => {
         if (p) { const s = Math.min(p[0], p[1]) + '/' + p[1]; drawText('pager', s, right - textW('pager', s), y + 1); right -= textW('pager', s) + 4; }
       }
       ctx.save(); ctx.beginPath(); ctx.rect(x0 + 13, y, right - x0 - 13, rh); ctx.clip();
-      if (kind === 'lock') drawText('pager', '?????', x0 + 14, y + 1);
-      else {
-        drawText(kind === 'skip' ? 'pager' : q.bad ? 'red' : 'green', q.t, x0 + 14, y + 1);
+      {
+        drawText(kind === 'skip' ? 'pager' : taskFont(q), q.t, x0 + 14, y + 1);
         if (kind === 'skip') { ctx.fillStyle = '#8a8eac'; ctx.fillRect(x0 + 13, y + 5, textW('pager', q.t) + 2, 1); }
       }
       ctx.restore();
@@ -20460,12 +20593,11 @@ window.RetroSFX = (() => {
       ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh);
     }
     // the picked task: how to do it
-    const q = TASK_LIST[STATUS.sel], fy = L0 + TL.vis * rh + 2;
+    const q = TASK_LIST[R[STATUS.sel]], fy = L0 + TL.vis * rh + 2;
     ctx.fillStyle = '#5a6090'; ctx.fillRect(X + 4, fy, W - 8, 1);
     if (!q) return;
     let txt;
-    if (!v[STATUS.sel]) txt = skipsLeft() ? 'LOCKED. FINISH OR SKIP THE OPEN TASKS ABOVE TO UNLOCK MORE.' : 'LOCKED. FINISH THE OPEN TASKS ABOVE TO UNLOCK MORE.';
-    else if (TK.done[q.id]) txt = 'DONE! ' + taskHint(q);
+    if (TK.done[q.id]) txt = 'DONE! ' + taskHint(q);
     else if (TK.skip[q.id]) txt = 'SKIPPED. ' + ctl('PRESS E', 'TAP UNDO', 'PRESS A') + ' TO BRING IT BACK.';
     else txt = taskHint(q);
     twrap('pager', txt, W - 12).slice(0, 3).forEach((ln, k) => drawText('pager', ln, X + 6, fy + 3 + k * 9));
@@ -20530,7 +20662,7 @@ window.RetroSFX = (() => {
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
     { t: 'TROUBLE', hi: () => [VW - 3 - 48 - 1, 13, 50, 10], b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
       ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'FIRE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. LOCK AIMS.', 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
-      'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME RAISES YOUR CRIMINAL REP (ON STATUS).',
+      'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME LOWERS YOUR REPUTATION (ON STATUS).',
       'CAR OR FACE ICON: THE COPS KNOW IT.'] },
     { t: 'SAVING', b: () => ['IT SAVES BY ITSELF EVERY 5 MINUTES, AFTER A TASK OR JOB, IN YOUR HOMES AND WHEN YOU CLOSE IT.',
       ctl('ESC OR P PAUSES.', 'PAUSE (ABOVE THE STICK) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
@@ -20617,7 +20749,7 @@ window.RetroSFX = (() => {
     const nx = btn(last ? ctl('E PLAY!', 'PLAY!', 'A PLAY!') : ctl('E NEXT', 'NEXT', 'A NEXT'), -(X + W - 6), 'next', true);
     if (TUT.page > 0) btn('BACK', -(nx - 4), 'back');
   }
-  window.HH_TASKS = { TASK_LIST, TK: () => TK, taskDone, taskView, taskSkip, openTut, TUT, STATUS, TASK_SKIPS, skipsLeft };
+  window.HH_TASKS = { TASK_LIST, TK: () => TK, taskDone, taskView, taskRows, taskStyle, taskSkip, openTut, TUT, STATUS, TASK_SKIPS, skipsLeft };
 
   // ===================================================================
   // HH-KARMA: hidden good and bad karma, and Madame Orla, the fortune teller who can read it.
@@ -21513,6 +21645,8 @@ window.RetroSFX = (() => {
     { id: 'beachW', at: ['snack'], style: 'none', pave: [[3301, 5017, 3333, 5036]], rows: [[3179, 4999, 6, 22, 0, Math.PI]],
       aisle: [[3317, 5036], [3317, 4955], [3150, 4955]], anchor: [3317, 5048] },
     { id: 'beachE', at: ['snack'], style: 'none', rows: [[3333, 4999, 5, 22, 0, Math.PI]], aisle: [[3317, 5036], [3317, 4955], [3452, 4955]], anchor: [3317, 5048] },
+    { id: 'prestige', at: ['prestige'], style: 'city', pave: [[4548, 3446, 4812, 3692], [4812, 3500, 4836, 3536]],   // HH-PRESTIGE: the dealership lot (a gap in the top row by the door)
+      rows: [[4562, 3468, 5, 22, 0, 0], [4710, 3468, 5, 22, 0, 0], [4562, 3566, 11, 22, 0, Math.PI]], aisle: [[4836, 3518], [4556, 3518]], anchor: [4848, 3518] },
     { id: 'bait', at: ['bait'], style: 'gravel', d: 40, pave: [[1066, 730, 1110, 772]], rows: [[1077, 751, 2, 22, 0, 0]] },   // no road reaches the lake: yours alone
   ];
   const LOTS = [], LOTS_AT = {}, LOT_PICK = new Map(), LOT_OLD = {};
@@ -21910,53 +22044,95 @@ window.RetroSFX = (() => {
   // was tipped off about you skips the vetting questions; from FEARED (50) a mugger may recognize you and back off.
   // Tasks (red): rep, repknown, repfeared. window.HH_REP for tests and other blocks.
   // ===================================================================
+  // HH-REPSCALE: REPUTATION, one signed score from -100 (the worst) to 100 (the best), 0 to start. Crimes (REP_GAIN,
+  // the hooks below) push it down; good deeds (HH-KARMA's good acts: spare change, kind words, gifts, dates, covering
+  // for someone) push it up, and being mean, rude to a panhandler or standing up a date push it down a little
+  // (REP_BAD_KARMA). Both ways it moves slowly (HH-REPSLOW, below). The record: hh_rep v3 { f: exact score, pts: the
+  // whole part (toward 0), dg / gg: today's bad / good totals }. A v1/v2 save (criminal rep 0..100) becomes -that.
+  // crimRep() is still the CRIMINAL side, 0..100 (= how far below 0 you are): dealers, muggers, the kingpins' guards
+  // and the red tasks read it as before. repValue() is the signed score. crimRepRank() names the score's level.
   function repRec() {
     if (!repRec.r) {
-      let pts = 0;
-      try { const s = JSON.parse(localStorage.getItem('hh_rep') || 'null'); if (s && typeof s === 'object') pts = +s.pts || 0; } catch (e) { pts = 0; }
-      repRec.r = { v: 1, pts: Math.max(0, Math.min(100, Math.floor(pts))) };
+      let f = 0, dg = null, gg = null;
+      try {
+        const s = JSON.parse(localStorage.getItem('hh_rep') || 'null');
+        if (s && typeof s === 'object') {
+          if (s.v === 3) { f = +s.f || 0; dg = s.dg; gg = s.gg; }
+          else { f = -(typeof s.f === 'number' ? s.f : +s.pts || 0); dg = s.dg; }   // the old criminal rep, as a bad reputation
+        }
+      } catch (e) { f = 0; }
+      f = Math.max(-100, Math.min(100, f));
+      repRec.r = { v: 3, f, pts: Math.trunc(f + (f < 0 ? -1e-9 : 1e-9)), dg: dg || { day: -1, n: 0 }, gg: gg || { day: -1, n: 0 } };
     }
     return repRec.r;
   }
-  /** Criminal reputation, 0 to 100. */
-  function crimRep() { return repRec().pts; }
+  /** Your reputation, -100 to 100. */
+  function repValue() { return repRec().pts; }
+  /** The criminal side of it, 0 to 100 (0 for anyone at or above 0). */
+  function crimRep() { return Math.max(0, -repRec().pts); }
   function crimRepRanks() {
-    return crimRepRanks.R || (crimRepRanks.R = [[0, 'NOBODY'], [5, 'PETTY CROOK'], [15, 'SMALL-TIME'], [30, 'KNOWN'], [50, 'FEARED'], [75, 'NOTORIOUS'], [100, 'LEGEND']]);
+    return crimRepRanks.R || (crimRepRanks.R = [[-100, 'PUBLIC ENEMY'], [-75, 'NOTORIOUS'], [-50, 'FEARED'], [-30, 'KNOWN'], [-15, 'SMALL-TIME'], [-5, 'PETTY CROOK'],
+      [0, 'UNKNOWN'], [5, 'DECENT'], [15, 'LIKED'], [30, 'RESPECTED'], [50, 'ADMIRED'], [75, 'BELOVED'], [100, 'HERO']]);
   }
-  /** The rank for a rep (default: yours): { tier: 0-6, name, min }. */
+  /** The level for a score (default: yours): { tier: -6..6, name, min }. 0 is UNKNOWN (-4 to 4). */
   function crimRepRank(pts) {
-    const R = crimRepRanks(), v = pts === undefined ? crimRep() : +pts || 0;
-    let i = 0;
-    while (i + 1 < R.length && v >= R[i + 1][0]) i++;
-    return { tier: i, name: R[i][1], min: R[i][0] };
+    const R = crimRepRanks(), v = pts === undefined ? repValue() : +pts || 0;
+    let i = 6;
+    if (v >= 5) while (i + 1 < R.length && v >= R[i + 1][0]) i++;
+    else if (v <= -5) while (i - 1 >= 0 && v <= R[i - 1][0]) i--;
+    return { tier: i - 6, name: R[i][1], min: R[i][0] };
   }
-  /** Add (or with a negative n take away) rep; returns how much it really moved. why: a short id for the log. */
-  /** The status bar's label, the longest that fits in w px: CRIMINAL REP: KNOWN, CRIME REP: KNOWN, REP: KNOWN, CRIMINAL REP. */
+  /** The status bar's label, the longest that fits in w px: REPUTATION: LIKED, REP: LIKED, REPUTATION. */
   function crimRepLabel(w) {
     const nm = crimRepRank().name;
-    for (const s of ['CRIMINAL REP: ' + nm, 'CRIME REP: ' + nm, 'REP: ' + nm]) if (textW('pager', s) <= w) return s;
-    return 'CRIMINAL REP';
+    for (const s of ['REPUTATION: ' + nm, 'REP: ' + nm]) if (textW('pager', s) <= w) return s;
+    return 'REPUTATION';
   }
-  function crimRepAdd(n, why) {
-    n = Math.round(+n || 0);
-    try { if (!n || state.mode === 'title') return 0; } catch (e) { return 0; }
-    const r = repRec(), before = r.pts;
-    r.pts = Math.max(0, Math.min(100, before + n));
+  // HH-REPSLOW: reputation moves slowly, over many deeds and many days. Every move is scaled right down (REP_SCALE),
+  // grows harder the further from 0 you already are in that direction, and past REP_DAY_SOFT points one way in one
+  // game day only a quarter of it counts. The record keeps the exact score (f); the score you see is its whole part.
+  function repMove(g, why, dir) {
+    const r = repRec(), before = r.pts, key = dir > 0 ? 'gg' : 'dg';
+    g *= Math.max(0.25, 1 - Math.max(0, dir * r.f) / 140);                  // the further out, the slower
+    if (r[key].day !== day) r[key] = { day, n: 0 };
+    const free = Math.max(0, REP_DAY_SOFT - r[key].n), full = Math.min(g, free);
+    g = full + (g - full) * 0.25;                                            // a spree in one day: diminishing returns
+    r[key].n += g;
+    r.f = Math.max(-100, Math.min(100, r.f + dir * g));
+    r.pts = Math.trunc(r.f + (r.f < 0 ? -1e-9 : 1e-9));
+    try { localStorage.setItem('hh_rep', JSON.stringify(r)); } catch (e) { /* private mode */ }
     const d = r.pts - before;
     if (!d) return 0;
-    try { localStorage.setItem('hh_rep', JSON.stringify(r)); } catch (e) { /* private mode */ }
     const L = crimRepAdd.log || (crimRepAdd.log = []);
     L.push([why || '?', d, r.pts]); if (L.length > 60) L.shift();
-    if (d > 0) { REPX.pend += d; REPX.flushT = Math.max(REPX.flushT, 0.35); }
+    REPX.pend += d; REPX.flushT = Math.max(REPX.flushT, 0.35);
     return d;
+  }
+  /** A bad deed worth n (REP_GAIN): your reputation goes down. A negative n undoes some (it goes up). Returns the move. */
+  function crimRepAdd(n, why) {
+    n = +n || 0;
+    try { if (!n || state.mode === 'title') return 0; } catch (e) { return 0; }
+    if (n > 0) return repMove(n * REP_SCALE, why, -1);
+    const r = repRec(), before = r.pts;                                     // taking back: straight up, no slowing
+    r.f = Math.min(100, r.f - n * REP_SCALE); r.pts = Math.trunc(r.f + (r.f < 0 ? -1e-9 : 1e-9));
+    try { localStorage.setItem('hh_rep', JSON.stringify(r)); } catch (e) { /* private mode */ }
+    return r.pts - before;
+  }
+  /** A good deed worth n: your reputation goes up. */
+  function repGood(n, why) {
+    n = +n || 0;
+    try { if (n <= 0 || state.mode === 'title') return 0; } catch (e) { return 0; }
+    return repMove(n * REP_GOOD_SCALE, why, 1);
   }
   const REP_GAIN = {
     punch: 1, weapon: 1, shots: 1, gun: 3, runover: 3, destroy: 3, kill: 6, carjack: 3, copcar: 3, copjack: 4, hotwire: [0, 2, 3, 5],
     cop: 4, door: 4, room: 3, blast: 6, loot: 2, vault: 15, trespass: 1, shoplift: 2, dealsell: 3, dealbuy: 1, dealer: 2,
     called: 1, lose: 2, mugwin: 2, mugscare: 1,
   };
+  const REP_SCALE = 0.15, REP_GOOD_SCALE = 0.25, REP_DAY_SOFT = 3;       // HH-REPSLOW (good deeds are rarer, so they count a little more)
+  const REP_BAD_KARMA = { mean: 1, panrude: 2, standup: 2 };              // HH-REPSCALE: unkind, not criminal
   const REP_TRUST = 30, REP_FEAR = 50;                                     // KNOWN: dealers skip questions; FEARED: muggers think twice
-  const REPX = { pend: 0, flushT: 0, rank: -1, gap: {} };                  // a pending '+N REP' and the last rank shown
+  const REPX = { pend: 0, flushT: 0, rank: -1, seen: false, gap: {} };                  // a pending '+N REP' and the last rank shown
   /** True at most once per `gap` seconds for this kind of act (per person when `who` is given). */
   function repOnce(key, who, gap) {
     const m = who && typeof who === 'object' ? (who._rep || (who._rep = {})) : REPX.gap;
@@ -21967,18 +22143,18 @@ window.RetroSFX = (() => {
   const repPlay = () => state.mode === 'play';
   // ---- the '+N REP' over your head, and the rank coming up (polled with the tasks, every frame)
   function tickRep(dt) {
-    if (REPX.rank < 0) REPX.rank = crimRepRank().tier;
-    if (REPX.flushT > 0 && (REPX.flushT -= dt) <= 0 && REPX.pend > 0) {
-      const s = '+' + REPX.pend + ' REP', P = player.car || player;
-      floatText(s, P.x - textW('red', s) / 2, P.y - 30, 'red');
+    if (REPX.rank === -1 && !REPX.seen) { REPX.seen = true; REPX.rank = crimRepRank().tier; }
+    if (REPX.flushT > 0 && (REPX.flushT -= dt) <= 0 && REPX.pend !== 0) {
+      const s = (REPX.pend > 0 ? '+' : '') + REPX.pend + ' REP', P = player.car || player;
+      floatText(s, P.x - textW('red', s) / 2, P.y - 30, REPX.pend > 0 ? 'green' : 'red');
       REPX.pend = 0;
     }
     const rk = crimRepRank();
-    if (rk.tier > REPX.rank && REPX.pend === 0 && (!state.notice || state.notice.t < 1.2)) {
+    if (rk.tier !== REPX.rank && REPX.pend === 0 && (!state.notice || state.notice.t < 1.2)) {
+      const out = Math.abs(rk.tier) > Math.abs(REPX.rank) || Math.sign(rk.tier) !== Math.sign(REPX.rank);   // a new level further out: say so
       REPX.rank = rk.tier;
-      notice('CRIMINAL REP: ' + rk.name);
-      SFX.play('pager');
-    } else if (rk.tier < REPX.rank) REPX.rank = rk.tier;
+      if (out && rk.tier !== 0) { notice('REPUTATION: ' + rk.name); SFX.play('pager'); }
+    }
   }
   tickTasks = taskHook(tickTasks, null, (s, a) => { if (player && state.mode !== 'title') tickRep(a[0] || 0); });
   // ---- the hooks: street crimes through crime() (only when it really was one: in the city, not self-defence).
@@ -22068,7 +22244,27 @@ window.RetroSFX = (() => {
     }
     return repOpenMug(p);
   };
-  window.HH_REP = { get: crimRep, rank: crimRepRank, ranks: crimRepRanks, add: crimRepAdd, GAIN: REP_GAIN, TRUST: REP_TRUST, FEAR: REP_FEAR,
+  karma = ((f) => function (id) {                                       // HH-REPSCALE: good deeds raise it, unkindness lowers it
+    const r = f.apply(this, arguments);
+    try {
+      const k = KARMA[id];
+      if (k && state.mode === 'play') { if (k[0] === 'good') repGood(k[1], id); else if (REP_BAD_KARMA[id]) crimRepAdd(REP_BAD_KARMA[id], id); }
+    } catch (e) { /* never break a deed */ }
+    return r;
+  })(karma);
+  loadAll = ((f) => function () {                                      // HH-TASKSTYLE: the grey font, from the white one
+    return f.apply(this, arguments).then((r) => {
+      try {
+        const im = IMG.font_white, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+        const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+        const id = g.getImageData(0, 0, cv.width, cv.height), a = id.data;
+        for (let i = 0; i < a.length; i += 4) if (a[i + 3] && a[i] + a[i + 1] + a[i + 2] > 300) { const l = (a[i] + a[i + 1] + a[i + 2]) / 765; a[i] = 150 * l + 10; a[i + 1] = 152 * l + 10; a[i + 2] = 170 * l + 12; }
+        g.putImageData(id, 0, 0); IMG.font_grey = cv;
+      } catch (e) { IMG.font_grey = IMG.font_white; }
+      return r;
+    });
+  })(loadAll);
+  window.HH_REP = { value: repValue, good: repGood, get: crimRep, rank: crimRepRank, ranks: crimRepRanks, add: crimRepAdd, GAIN: REP_GAIN, TRUST: REP_TRUST, FEAR: REP_FEAR,
     get log() { return crimRepAdd.log || []; }, mugChance: repMugChance, REPX };
 
   // ===================================================================
@@ -23622,8 +23818,7 @@ window.RetroSFX = (() => {
     if (h && h.obj && P.sq && P.sq.slot && P.sq.slot.on === h.obj.u && decoSqFree(R, P.sq)) { decoOpenPick(R, P.sq); return; }   // HH-PCDESK: a table top
     if (h && !(h.obj && decoWalk(h.obj) && P.sq && decoSqFree(R, P.sq))) { decoMenuFor(R, h); return; }   // (a rug: tap adds on top, hold for its menu)
     if (P.sq && decoSqFree(R, P.sq)) { decoOpenPick(R, P.sq); return; }
-    const wx = P.x + CX, wy = P.y + CY, f = R.plan.fixed.find((q) => wx >= q[0] && wy >= q[1] && wx <= q[2] && wy <= q[3]);
-    if (f) decoSay(f[4] + " IS PART OF THE HOUSE. IT CAN'T MOVE.");
+    // (a tap on a built-in piece, the wardrobe, counters, the shower: nothing happens; HH-DECOHUD dropped the message)
   }
   function decoPickTap(R, gx, gy) {
     const p = DECO.pick, b = p.rects.find((q) => inRect(q, gx, gy));
@@ -24787,7 +24982,7 @@ window.RetroSFX = (() => {
     setRenderScale(n); SFX.play('menu_move');
   }
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
-  function svResume() { state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
+  function svResume() { SV.help = false; state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
   function svSay(t, f) { SV.msg = { t, f: f || 'white', at: performance.now() }; }
   /** Keys and pad while paused (state.paused): the world waits. */
   function svMenuUpdate() {
@@ -24797,6 +24992,11 @@ window.RetroSFX = (() => {
     SV.sel = Math.max(0, Math.min(rows.length - 1, SV.sel));
     if (pressed.has('up')) { SV.sel = (SV.sel + rows.length - 1) % rows.length; SFX.play('menu_move'); }
     if (pressed.has('down')) { SV.sel = (SV.sel + 1) % rows.length; SFX.play('menu_move'); }
+    if (SV.help) {                                                // HH-SCALEHELP: the hint closes on any key first
+      if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
+      return;
+    }
+    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.help = true; SV.sel = 0; SFX.play('phone_tap'); return; }
     if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
@@ -24807,7 +25007,7 @@ window.RetroSFX = (() => {
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' ? 50 : SV.menu === 'settings' ? 48 : SV.menu === 'manage' ? 28 : 20, rh = 15;
+    const rows = svMenuRows(), top = SV.menu === 'confirm' ? 50 : SV.menu === 'settings' ? 22 : SV.menu === 'manage' ? 28 : 20, rh = 15;
     const W = 176, X = Math.round((VW - W) / 2);
     const H = top + rows.length * rh + 3 + (SV.menu === 'main' ? 10 : 0) + 32;
     const Y = Math.max(2, Math.round((VH - H) / 2) - 4);
@@ -24824,8 +25024,6 @@ window.RetroSFX = (() => {
     if (SV.menu === 'confirm') {
       const lines = SV.conf && SV.conf.kind === 'reset' ? ['THIS ERASES YOUR PROGRESS', 'AND STARTS A NEW GAME. A', 'BACKUP CAN BRING IT BACK.'] : (SV.conf ? SV.conf.lines : []);
       lines.forEach((s, i) => { s = svFit(s, W - 12); drawText('pager', s, X + (W - textW('pager', s)) / 2, iy + i * 9); });
-    } else if (SV.menu === 'settings') {                           // HH-HIRES: what the scale does
-      ['HOW SHARP THE GAME IS DRAWN.', 'HIGHER: SMOOTHER TURNING. LOWER', 'IT IF THE GAME RUNS SLOWLY.'].forEach((t, i) => drawText('pager', t, X + (W - textW('pager', t)) / 2, iy + i * 9));
     } else if (SV.menu === 'manage') {
       const s = SV.ok ? svAgo() : 'THIS BROWSER WON\'T KEEP SAVES!';
       drawText(SV.ok ? 'pager' : 'red', svFit(s, W - 12), X + (W - textW('pager', svFit(s, W - 12))) / 2, iy - 2);
@@ -24835,8 +25033,20 @@ window.RetroSFX = (() => {
       ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       const f = label.startsWith('YES, RESET') ? 'red' : on ? 'gold' : 'white';
-      drawText(f, label, rx + (rw - textW(f, label)) / 2, ry + 3);
+      if (SV.menu === 'settings' && i === 0) {                     // HH-SCALEHELP: a little ? box at the left; the label fits in beside it
+        ctx.fillStyle = SV.help ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
+        drawText('gold', '?', rx + 5, ry + 3);
+        drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + 3);
+      } else drawText(f, label, rx + (rw - textW(f, label)) / 2, ry + 3);
     });
+    if (SV.menu === 'settings' && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
+      const lines = svWrapText('HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.', W - 30, 'pager', 4);
+      const [rx, ry, rw, rh] = B.rect(0), hx_ = rx, hy_ = ry + rh + 1, hw = rw, hh = lines.length * 9 + 7;
+      ctx.fillStyle = '#100e24'; ctx.fillRect(hx_, hy_, hw, hh);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(hx_, hy_, hw, 1); ctx.fillRect(hx_, hy_ + hh - 1, hw, 1); ctx.fillRect(hx_, hy_, 1, hh); ctx.fillRect(hx_ + hw - 1, hy_, 1, hh);
+      ctx.fillRect(rx + 6, hy_ - 1, 3, 1);                          // a little tick pointing up at the ?
+      lines.forEach((t, k) => drawText('pager', t, hx_ + (hw - textW('pager', t)) / 2, hy_ + 4 + k * 9));
+    }
     let my = Y + B.top + B.rows.length * B.rh + 3;
     if (SV.menu === 'main') { const s = svAgo(); drawText('pager', s, X + (W - textW('pager', s)) / 2, my); my += 9; }
     const m = SV.msg;
@@ -24844,8 +25054,8 @@ window.RetroSFX = (() => {
       const f = m.f === 'red' ? 'red' : m.f === 'green' ? 'green' : m.f === 'gold' ? 'gold' : 'white';
       svWrapText(m.t, W - 10, f).forEach((s, i) => drawText(f, s, X + (W - textW(f, s)) / 2, my + i * 10));
     } else {
-      const hint = ctl('ARROWS + ENTER. ESC: BACK', '', 'D-PAD + A. B: BACK');   // (touch: no hint, the rows are buttons)
-      if (hint) drawText('pager', hint, X + (W - textW('pager', hint)) / 2, Y + H - 11);
+      const hint = SV.menu === 'settings' ? ctl('H: HELP.  ESC: BACK', '', 'Y: HELP.  B: BACK') : ctl('ARROWS + ENTER. ESC: BACK', '', 'D-PAD + A. B: BACK');   // (touch: no hint, the rows are buttons)
+      if (hint && !SV.help) drawText('pager', hint, X + (W - textW('pager', hint)) / 2, Y + H - 11);
     }
   }
   const svFit = (s, w) => { while (s.length > 3 && textW('pager', s) > w) s = s.slice(0, -1); return s; };
@@ -24859,6 +25069,11 @@ window.RetroSFX = (() => {
   function svMenuTap(gx, gy) {
     if (SV.halt || SV.overlay) return;
     const B = svMenuBox();
+    if (SV.help) { SV.help = false; SFX.play('menu_move'); return; }  // HH-SCALEHELP: a tap anywhere closes the hint
+    if (SV.menu === 'settings') {
+      const [x, y, , h] = B.rect(0);
+      if (gx >= x && gx <= x + 14 && gy >= y - 1 && gy <= y + h + 1) { SV.sel = 0; SV.help = true; SFX.play('phone_tap'); return; }
+    }
     for (let i = 0; i < B.rows.length; i++) {
       const [x, y, w, h] = B.rect(i);
       if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); if (SV.menu === 'settings' && i === 0) { svScaleStep(gx < x + w / 2 ? -1 : 1); return; } B.rows[i][1](); return; }
@@ -25128,7 +25343,7 @@ window.RetroSFX = (() => {
       }
     }
   }
-  drawHUD = ((h) => function () { h(); try { idDrawIcons(); } catch (e) { /* never break the HUD */ } })(drawHUD);
+  // (HH-IDLAYER: drawn inside drawHUD before the menus, like the wanted stars, so the status screen covers it)
   // ---- saved with the game (saves only happen with no stars up)
   saveAdd('id', {
     save: () => ({
@@ -27950,6 +28165,21 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.5', date: 'DEC 13 2026', items: [
+      'SMARTER WALKERS IN TOWN.',
+      'DRIVEWAY AND GARAGE FIXES.',
+      'A NEW HINT IN SETTINGS.',
+      'STATUS SCREEN TOUCH-UPS.',
+      'A REPUTATION TAKES TIME TO BUILD.',
+      'TOUCH CONTROL TWEAKS.',
+      'A DEALERSHIP MOVES IN.',
+      'LOCKED DOORS TALK LESS.',
+      'CASINO SCREEN TIDY-UP.',
+      'A CLEANER DECOR MODE.',
+      'REPUTATION NOW GOES BOTH WAYS.',
+      'TASKS THAT FIT HOW YOU PLAY.',
+      'NO MORE FREE GUNS ON THE STREET.',
+    ] },
     { v: '1.4', date: 'DEC 12 2026', items: [
       'DOG WALKERS: SOME TOWNSPEOPLE NOW WALK THEIR DOGS AROUND TOWN IN THE DAYTIME, NOT JUST ON THE BEACH.',
       'PET DOG: WALK UP TO ANY DOG TO PET IT. THE OWNER LIKES YOU A LITTLE MORE (ONCE A DAY PER DOG).',
@@ -28216,7 +28446,7 @@ window.RetroSFX = (() => {
       ctx.fillStyle = '#18181e'; ctx.fillRect(X + 6, y + 5, 4, 3);
       if (p.ok && p.t <= 0.7 && ((T * 8) | 0) % 2) { ctx.fillStyle = '#f8d038'; ctx.fillRect(X + 4, y, 1, 1); }
     },
-    task: (X, Y, h, p) => drawTaskBox(X + 4, Y + 4, 'done', p.bad),
+    task: (X, Y, h, p) => drawTaskBox(X + 4, Y + 4, 'done', p.q || p.bad),
   };
   const PQ_TW = { police: 10, update: 10, kill: 10, trespass: 10, package: 12, save: 16, task: 14 };
   /** Pick up whatever the game has just announced and queue it. */
@@ -28242,8 +28472,8 @@ window.RetroSFX = (() => {
     PQS.save = I;
     while (TOASTS.length) {                                         // TASK DONE!
       const o_ = TOASTS.shift(), q = o_.q, xp = o_.xp;
-      pqPush({ key: 'task:' + q.t, tab: 'task', bad: q.bad, len: 3,
-        rows: (p) => [['white', 'TASK DONE!' + (xp ? '  +' + xp + ' XP' : '')], ...twrap(p.bad ? 'red' : 'green', q.t, pqMaxT() - p.tw - 6).map((s) => [p.bad ? 'red' : 'green', s])] });
+      pqPush({ key: 'task:' + q.t, tab: 'task', bad: q.bad, q, len: 3,
+        rows: (p) => [['white', 'TASK DONE!' + (xp ? '  +' + xp + ' XP' : '')], ...twrap(taskFont(q), q.t, pqMaxT() - p.tw - 6).map((s) => [taskFont(q), s])] });
     }
     if (typeof ORDU !== 'undefined' && ORDU.toast) { pqPush({ key: 'pkg', text: ORDU.toast.text, len: 4.5, tab: 'package' }); ORDU.toast = null; }
     const up = typeof UPD !== 'undefined' && UPD.t > 0;
@@ -31023,6 +31253,132 @@ window.RetroSFX = (() => {
   enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'hardware') taskDone('hardware'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
   window.HH_HARDWARE = { STORE: STORES.hardware, place: () => PLACES.hardware, door: () => DOOR_BY.hardware };
   // ==== end HH-HARDWARE ====
+  // ==== HH-PRESTIGE ====
+  // PRESTIGE MOTORS has its own building now: a glass-fronted showroom on the empty lawn block across the road from
+  // the hospital (building 4560-4800 x 3352-3436, solid in CITY.mask from the line by `const INTERIORS`), a striped
+  // customer lot below it (LOT_DEFS 'prestige': named drivers park there) and a display pad by the street with the
+  // stock out front. The room, the door and the salesman (CHET LANGFORD, CAR SALESMAN, 9-19, in a suit) come from the
+  // HH-PRESTIGE data script. Inside, BUY A CAR by Chet opens the PRESTIGE MOTORS car menu (HH-DEALER); the old street
+  // salesman for this lot is gone (carbuySpot gives no spot for it). HARBOR USED CARS keeps its street salesman, now
+  // drawn as an ordinary townsperson in a suit (carbuyDrawMan). The roof sign is drawn each frame (pmSign).
+  const PM_LOT = CARBUY_LOTS.find((L) => L.id === 'prestige'), PM_B = [4560, 3352, 4800, 3436];
+  const PM_STOCK = [['exotic_red', 4580, 3646, 2.75], ['sports', 4622, 3646, 3.53], ['sports_orange', 4664, 3646, 2.75], ['suv_grey', 4706, 3646, 3.53],
+    ['pickup', 4748, 3646, 2.75], ['exotic_red', 4790, 3646, 3.53], ['sports', 4584, 3566, Math.PI], ['suv_grey', 4628, 3566, Math.PI], ['sports_orange', 4738, 3566, Math.PI], ['pickup', 4782, 3566, Math.PI]];
+  for (const [kind, x, y, a] of PM_STOCK) if (CAR_KINDS[kind]) META.parked.push({ kind, x, y, a });
+  function pmChunk(key, e) {
+    if (key !== 'g7_5' && key !== 'o7_5') return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'), ox = 4480, oy = 3200, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      g.drawImage(e.img, 0, 0);
+      if (key === 'o7_5') { lotClear(g, [{ pave: [[PM_B[0] - 6, PM_B[1] - 6, PM_B[2] + 6, PM_B[3] + 10]] }], ox, oy, cv.width, cv.height); e.img = cv; return; }
+      const [x0, y0, x1, y1] = PM_B, w = x1 - x0, h = y1 - y0;
+      F(x0 - 6, y1, w + 12, 10, '#b0a8a0'); F(x0 - 6, y1 + 9, w + 12, 1, '#8a8480');                 // the front walk
+      F(x0 + 4, y0 + 4, w, h, 'rgba(0,0,0,0.28)');                                                    // the shadow
+      F(x0 - 1, y0 - 1, w + 2, h + 2, '#181428');
+      F(x0, y0, w, h, '#4e5468'); F(x0, y0, w, 2, '#6c7388'); F(x0, y0, 2, h, '#646a80'); F(x1 - 2, y0, 2, h, '#3c4152');
+      F(x0 + 6, y0 + 6, w - 12, h - 26, '#575d72');                                                   // the roof deck
+      for (const [ax, ay] of [[4578, 3364], [4598, 3364], [4762, 3366], [4776, 3390]]) {               // rooftop units
+        F(ax - 1, ay - 1, 12, 10, '#181428'); F(ax, ay, 10, 8, '#9aa0ac'); F(ax, ay, 10, 1, '#c0c6d0'); F(ax + 2, ay + 2, 6, 4, '#6c7280');
+      }
+      F(x0, y1 - 14, w, 14, '#181428');                                                               // the glass showroom front
+      for (let x = x0 + 1; x < x1 - 1; x += 12) { F(x, y1 - 13, 11, 12, '#88c0d8'); F(x, y1 - 13, 11, 2, '#c8e8f0'); F(x + 7, y1 - 10, 2, 6, 'rgba(255,255,255,0.35)'); }
+      F(4664, y1 - 18, 32, 5, '#1c2a5a'); F(4664, y1 - 18, 32, 1, '#3a5098');                         // the canopy over the doors
+      F(4672, y1 - 13, 16, 13, '#181428'); F(4673, y1 - 12, 7, 12, '#6aa8c8'); F(4681, y1 - 12, 6, 12, '#6aa8c8');
+      F(4679, y1 - 7, 1, 3, '#e8c048'); F(4681, y1 - 7, 1, 3, '#e8c048');
+      // the display pad by the street: pale paving with a navy border
+      F(4552, 3600, 256, 88, '#1c2a5a'); F(4554, 3602, 252, 84, '#c4c0b8');
+      for (let x = 4554; x < 4806; x += 14) F(x, 3602, 1, 84, '#b4b0a8');
+      for (let y = 3602; y < 3686; y += 14) F(4554, y, 252, 1, '#b4b0a8');
+      // pennant bunting between the lot and the pad
+      F(4550, 3594, 260, 1, '#303040');
+      const pc = ['#c83838', '#f0d048', '#3a5ab8', '#f0ece0'];
+      for (let i = 0, x = 4552; x < 4806; x += 6, i++) { g.fillStyle = pc[i % 4]; g.beginPath(); g.moveTo(x - ox, 3595 - oy); g.lineTo(x + 4 - ox, 3595 - oy); g.lineTo(x + 2 - ox, 3599 - oy); g.fill(); }
+      for (const x of [4549, 4809]) { F(x - 1, 3586, 3, 10, '#303040'); F(x, 3586, 1, 9, '#8890a0'); }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); pmChunk(key, e); })(sportsChunk);
+  loadAll = ((f) => function () {                                  // the maps show the roof
+    return f.apply(this, arguments).then((r) => {
+      try {
+        for (const [k, z] of [['minimap', MAP_Z[0]], ['map_far', MAP_Z[1]]]) {
+          const im = IMG[k]; if (!im) continue;
+          const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+          const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+          g.fillStyle = '#4e5468'; g.fillRect(Math.floor(PM_B[0] / z), Math.floor(PM_B[1] / z), Math.max(1, Math.round((PM_B[2] - PM_B[0]) / z)), Math.max(1, Math.round((PM_B[3] - PM_B[1]) / z)));
+          IMG[k] = cv;
+        }
+      } catch (e) { /* the maps keep their old look */ }
+      return r;
+    });
+  })(loadAll);
+  function pmSign() {
+    const cx = 4680, cy = 3384, X = Math.round(cx - CX), Y = Math.round(cy - CY);
+    if (X < -90 || X > VW + 90 || Y < -30 || Y > VH + 30) return;
+    const t = PM_LOT ? PM_LOT.sign : 'PRESTIGE MOTORS', w = textW('pager', t) + 12, bx = X - (w >> 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 2, Y - 6, w + 2, 15);
+    ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y - 8, w + 2, 15);
+    ctx.fillStyle = '#1c2a5a'; ctx.fillRect(bx, Y - 7, w, 13);
+    ctx.fillStyle = '#e8c048'; ctx.fillRect(bx + 1, Y - 6, w - 2, 1); ctx.fillRect(bx + 1, Y + 4, w - 2, 1);
+    drawText('pager', t, bx + 6, Y - 3);
+  }
+  // the street salesman: gone for Prestige (it has a showroom); Harbor Used Cars keeps one, an ordinary person in a suit
+  const pmSpot0 = carbuySpot;
+  carbuySpot = function (L) { return L === PM_LOT ? null : pmSpot0(L); };
+  carbuyDrawMan = function (L) {
+    const s = L.spot, X = Math.round(s.x - CX), Y = Math.round(s.y - CY);
+    if (X < -40 || X > VW + 40 || Y < -40 || Y > VH + 40) return;
+    const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    const w = textW('pager', L.sign) + 8, bx = -(w >> 1);
+    F('#4a3420', bx + 2, -20, 1, 12); F('#4a3420', bx + w - 3, -20, 1, 12);
+    F('#181428', bx - 1, -31, w + 2, 12); F(L.board, bx, -30, w, 10); F('rgba(255,255,255,0.18)', bx, -30, w, 1);
+    drawText('pager', L.sign, X + bx + 4, Y - 28);
+    const p = L.ped || (L.ped = { kind: 'suit', x: s.x, y: s.y, a: Math.PI, state: 'idle', step: 0 });
+    p.x = s.x; p.y = s.y;
+    const near = dist(player.x, player.y, s.x, s.y) < 70;
+    p.a = near ? angTo(s.x, s.y, player.x, player.y) : Math.PI;
+    F('rgba(0,0,0,0.25)', -4, 4, 9, 3);
+    drawPed(p);
+  };
+  drawDoorArrows = ((f) => function () {
+    try { if (state.mode !== 'title' && SC === CITY && !state.inside) pmSign(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDoorArrows);
+  // inside: BUY A CAR by the salesman
+  const pmMan = () => {
+    const ins = state.inside;
+    if (SC === CITY || !ins || ins.it.id !== 'prestige') return null;
+    return ins.npcs.find((q) => q.who && q.who.id === 'chet' && q.state !== 'down' && !(q.roomWalk && q.roomWalk.out)) || null;
+  };
+  function pmTalk() {
+    const o = pmMan();
+    if (!o || !PM_LOT || CARBUY.open || T - CARBUY.busy < 3) return;
+    CARBUY.busy = T;
+    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    later(1.0, () => {
+      const m = pmMan();
+      if (m) say(m, pick(PM_LOT.greet), 2.6);
+      later(1.5, () => {
+        CARBUY.busy = -99;
+        if (state.mode === 'play' && pmMan()) carbuyOpen({ src: 'lot', lot: PM_LOT });
+      });
+    });
+  }
+  addActionSource((px, py) => {
+    if (state.mode !== 'play' || player.act) return [];
+    const o = pmMan();
+    if (!o || dist(px, py, o.x, o.y) > 46) return [];
+    return [{ id: 'carbuy_prestige', label: 'BUY A CAR', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: pmTalk }];
+  });
+  carbuyDeliver = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const m = r && pmMan(); if (m) say(m, pick(CARBUY_THANKS), 2.4); } catch (e) { /* no thanks */ }
+    return r;
+  })(carbuyDeliver);
+  enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'prestige') taskDone('prestige'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
+  window.HH_PRESTIGE = { LOT: PM_LOT, B: PM_B, STOCK: PM_STOCK, man: pmMan, talk: pmTalk, door: () => DOOR_BY.prestige };
+  // ==== end HH-PRESTIGE ====
   // ==== HH-PETDOG: walk up to a dog (Gull Point Beach) and pet it ====
   // The dog stops, wags (a happy bark), its owner says something; once a day per dog the owner warms to you a little.
   const PET_LINES = ['AWW, HE LIKES YOU!', 'SHE NEVER LETS STRANGERS DO THAT.', 'CAREFUL, HE\'LL WANT THAT ALL DAY.', 'GOOD DOG! SAY THANK YOU.',
@@ -31074,20 +31430,7 @@ window.RetroSFX = (() => {
       if (townDogs.some((d) => d.owner === p)) continue;
       townDogs.push({ owner: p, town: true, kind: hashStr(p.who.id) % 2 ? 'dog2' : 'dog', x: p.x - hx(p.a || 0) * 11, y: p.y - hy(p.a || 0) * 11, a: p.a || 0, step: 0, barkT: rnd(4, 14), sniff: 0 });
     }
-    for (const d of townDogs) {
-      const o = d.owner;
-      if (o.state === 'down') d.sniff = 1;
-      const tx = o.x - hx(o.a) * 11 + Math.cos(o.a) * 5, ty = o.y - hy(o.a) * 11 + Math.sin(o.a) * 5;
-      d.sniff -= dt;
-      const dd = dist(d.x, d.y, tx, ty);
-      if (dd > 40) { d.x = tx; d.y = ty; d.moving = false; }       // owner turned a sharp corner / went through a door: catch up
-      else if (dd > 3 && (d.sniff <= 0 || dd > 16)) {
-        const sp = Math.min(o.state === 'flee' ? 55 : 34, dd * 3);
-        d.a = angTo(d.x, d.y, tx, ty); d.x += hx(d.a) * sp * dt; d.y += hy(d.a) * sp * dt; d.step += sp * dt; d.moving = true;
-      } else { d.moving = false; if (Math.random() < dt * 0.3) d.sniff = rnd(1, 2.5); }
-      d.barkT -= dt;
-      if (d.barkT <= 0) { d.barkT = rnd(8, 20); if (onScreen(d.x, d.y, 40)) SFX.play('bark', { x: d.x, y: d.y }); }
-    }
+    tickDogTrail(townDogs, dt);                                    // HH-WALKFIX: on the owner's trail, round cars
   }
   function drawTownDogs() {
     if (SC !== CITY) return;
@@ -31110,6 +31453,201 @@ window.RetroSFX = (() => {
   drawBeachExtras = ((f) => function () { f.apply(this, arguments); drawTownDogs(); })(drawBeachExtras);
   window.HH_DOGWALK = { townDogs: () => townDogs, ownsDog, owners: () => NPCS.filter(ownsDog).map((n) => n.id) };
   // ==== end HH-DOGWALK ====
+  // ==== HH-GARSHUT: a car shut away in a closed garage offers nothing from outside ====
+  // (no UNLOCK / BREAK IN / HOTWIRE / GET IN through the wall or the closed roll-up door: you have to be in the garage)
+  gatherActions = ((f) => function () {
+    const out = f.apply(this, arguments);
+    if (SC !== CITY || !out.length) return out;
+    return out.filter((a) => {
+      if (!/^car/.test(String(a.id))) return true;
+      const G = GAR.list.find((g) => g.open < 0.95 && garIn(g, a.x, a.y));
+      return !G || garIn(G, player.x, player.y);
+    });
+  })(gatherActions);
+  // ==== end HH-GARSHUT ====
+  // ==== HH-DRIVEFIX: driveway parking at houses ====
+  // (1) A house with a garage parks its driveway car clear of the roll-up door (the old spot sat up to 10 px inside the
+  //     garage, so a car there was half in a closed garage and stuck). (2) Housemates no longer share one driveway
+  //     spot (their cars spawned stacked): the first resident keeps the driveway, the others park at the kerb.
+  const DRIVE_GAP = 21;                                               // a car's half length (17.5) + a little air
+  (function driveFix() {
+    const fixed = new Set();
+    for (const G of GAR.list) {
+      for (const P of [HOMES[G.id] && HOMES[G.id].park, ...(META.homes || []).filter((h) => h.door === G.id).map((h) => h.park)]) {
+        if (!P || fixed.has(P) || P[0] < G.x - 6 || P[0] > G.x + G.w + 6) continue;
+        fixed.add(P);
+        if (G.s > 0) P[1] = Math.max(P[1], G.y + G.h + DRIVE_GAP); else P[1] = Math.min(P[1], G.y - DRIVE_GAP);
+      }
+    }
+  })();
+  homeLoc = ((f) => function (n) {
+    const L = f.apply(this, arguments);
+    if (!L || L.dfix || !L.park || !n || !n.home || (LOVE.living && isPartner(n))) return L;
+    L.dfix = true;
+    const d = DOOR_BY[n.home.door], h = HOMES[n.home.door];
+    if (!d || !h || L.park !== h.park) return L;                       // already a kerb spot
+    const mates = NPCS.filter((m) => m.home && m.home.door === d.id);
+    if (mates.length > 1 && mates.indexOf(n) > 0) {
+      const loc = Object.assign({}, L, { park: homeCurb(n, d) || L.park, dfix: true });
+      LOC.set('home:' + n.id, loc);
+      return loc;
+    }
+    return L;
+  })(homeLoc);
+  window.HH_DRIVE = { park: (id) => { const L = homeLoc(NPC_BY[id]); return L && L.park; } };
+  // ==== end HH-DRIVEFIX ====
+  // ==== HH-WALKFIX: cars are solid to everyone on foot; dogs follow their owner's footsteps; sidewalks first ====
+  // (1) stepWalker (every walk: seek, flee, dodge, loiter, chase) refuses a step into a car's box (+2.5 px). A person
+  //     already overlapping a car may only move away from it. Their own car (walking to it to drive off) and an
+  //     officer's unit car (getting back in) don't block the last few steps. detourPath plans round cars too.
+  // (2) A safety pass every frame: anyone on foot found inside a car (a car parked or pushed onto them, an odd spawn)
+  //     is moved out to the nearest clear spot. Nobody ends a frame inside a car.
+  // (3) Dogs walk the trail their owner actually walked (a breadcrumb line ~12 px behind), so where the owner can
+  //     go the dog can; their steps are car-checked too and they never stand in a car.
+  // (4) Routes: crossing a road mid-block costs 3x what it did (ROAD_COST 40 -> 120), so walkers go round by the
+  //     crosswalks unless the detour is long; the road is still used when there's no sensible other way.
+  const CAR_PAD = 2.5;
+  function walkerIgnores(o) {                                       // the car this walker is allowed to touch
+    if (o.goal && o.goal.then === 'car' && o.who && o.who.carEnt) return o.who.carEnt;
+    if (o.boarding && o.unitCar) return o.unitCar;
+    return null;
+  }
+  function carBox(c, x, y, pad) {
+    const dx = x - c.x, dy = y - c.y;
+    return Math.abs(dx * Math.cos(c.a) + dy * Math.sin(c.a)) < c.hw + pad && Math.abs(dx * hx(c.a) + dy * hy(c.a)) < c.hl + pad;
+  }
+  /** Would standing at (x, y) put o inside a car it isn't allowed in (moving away from one it's already in is fine)? */
+  function walkerCarHit(o, x, y, pad = CAR_PAD) {
+    if (SC !== CITY) return false;
+    const ign = walkerIgnores(o);
+    for (const c of cars) {
+      if (c.gone || c === ign || Math.abs(c.x - x) > 40 || Math.abs(c.y - y) > 40) continue;
+      if (!carBox(c, x, y, pad)) continue;
+      if (carBox(c, o.x, o.y, pad) && dist(x, y, c.x, c.y) > dist(o.x, o.y, c.x, c.y) + 0.01) continue;   // stepping out of it
+      return true;
+    }
+    return false;
+  }
+  stepWalker = ((f) => function (o, dx, dy, speed, dt) {
+    if (SC !== CITY || o === player || !cars.length) return f.apply(this, arguments);
+    const m = Math.hypot(dx, dy) || 1, vx = dx / m * speed * dt, vy = dy / m * speed * dt, sw = !!o.canSwim;
+    const ok = (x, y) => canStand(x, y, BODY_R, sw) && !walkerCarHit(o, x, y);
+    if (ok(o.x + vx, o.y + vy)) { o.x += vx; o.y += vy; return true; }
+    let moved = false;
+    if (ok(o.x + vx, o.y)) { o.x += vx; moved = true; }
+    if (ok(o.x, o.y + vy)) { o.y += vy; moved = true; }
+    if (moved) return true;
+    // square against a car's side: edge along it (whichever way is closer to the heading), so they walk round it
+    for (const s of [1, -1]) {
+      const ex = -vy * s * 0.8 + vx * 0.3, ey = vx * s * 0.8 + vy * 0.3;
+      if (ok(o.x + ex, o.y + ey) && (ex * dx + ey * dy) >= 0) { o.x += ex; o.y += ey; return true; }
+    }
+    return false;
+  })(stepWalker);
+  /** For path searches: is a person able to stand here, cars included (only cars near the search). */
+  let pathCars = null;
+  const carLineFree = (ax, ay, bx, by) => { if (!pathCars || !pathCars.length) return true; const L = dist(ax, ay, bx, by); for (let t = 0; t <= L; t += 3) if (!carFreeAt(ax + (bx - ax) * t / (L || 1), ay + (by - ay) * t / (L || 1))) return false; return true; };
+  let pathNoRoad = false;
+  const carFreeAt = (x, y) => { if (pathNoRoad && WALKNAV.roadAt(x, y) === 1) return false; if (!pathCars) return true; for (const c of pathCars) if (carBox(c, x, y, CAR_PAD)) return false; return true; };
+  detourPath = ((f) => function (ax, ay, bx, by, swim) {
+    if (SC !== CITY) return f.apply(this, arguments);
+    const R = 150 + dist(ax, ay, bx, by);
+    pathCars = cars.filter((c) => !c.gone && Math.abs(c.x - ax) < R && Math.abs(c.y - ay) < R && !carBox(c, ax, ay, CAR_PAD));
+    try {
+      // first a way round that stays off the roadway (unless they're on it already, or heading onto it); only if
+      // there's none does the detour step into the road
+      if (!WALKNAV.roadAt(ax, ay) && WALKNAV.roadAt(bx, by) !== 1) {
+        pathNoRoad = true;
+        const r = f.apply(this, arguments);
+        pathNoRoad = false;
+        if (r && r.length) { const e = r[r.length - 1]; if (dist(e[0], e[1], bx, by) < 2) return r; }
+      }
+      return f.apply(this, arguments);
+    } finally { pathCars = null; pathNoRoad = false; }
+  })(detourPath);
+  /** A straight line on foot that crosses no wall and no car. */
+  function walkLineClear(o, ax, ay, bx, by) {
+    if (!lineClear(ax, ay, bx, by, !!o.canSwim)) return false;
+    const L = dist(ax, ay, bx, by);
+    for (let s = 2; s < L; s += 3) if (walkerCarHit(o, ax + (bx - ax) * s / L, ay + (by - ay) * s / L)) return false;
+    return true;
+  }
+  // (2) the safety pass, and (3) dog trails
+  function walkSafety() {
+    if (SC !== CITY) return;
+    for (const p of peds) {
+      if (p.inside || p.ems || p.love || p.beach === 'lie' || p.state === 'lie') continue;
+      const ign = walkerIgnores(p);
+      let hit = null;
+      for (const c of cars) if (!c.gone && c !== ign && Math.abs(c.x - p.x) < 40 && Math.abs(c.y - p.y) < 40 && carBox(c, p.x, p.y, 1)) { hit = c; break; }
+      if (!hit) continue;
+      const f = findFreeSpot(p.x, p.y, 60);
+      if (f) { p.x = f.x; p.y = f.y; if (p.nav) p.nav.path = null; }
+    }
+  }
+  function dogStep(d, o, dt) {
+    // the owner's trail: a point every 2 px of their walk; aim at the one ~12 px of walking behind them
+    const tr = d.trail || (d.trail = [[o.x, o.y]]), last = tr[tr.length - 1];
+    if (dist(last[0], last[1], o.x, o.y) >= 2) { tr.push([o.x, o.y]); if (tr.length > 40) tr.shift(); }
+    let k = tr.length - 1, run = dist(tr[k][0], tr[k][1], o.x, o.y);
+    while (k > 0 && run < 12) { run += dist(tr[k][0], tr[k][1], tr[k - 1][0], tr[k - 1][1]); k--; }
+    const [tx, ty] = tr[k];
+    if (k > 0) tr.splice(0, Math.max(0, k - 2));                  // the dog has passed the older points
+    return [tx, ty];
+  }
+  const dogBlocked = (x, y) => { if (!canStand(x, y, 2)) return true; for (const c of cars) if (!c.gone && Math.abs(c.x - x) < 40 && Math.abs(c.y - y) < 40 && carBox(c, x, y, 2)) return true; return false; };
+  function moveDog(d, tx, ty, sp, dt) {
+    const a = angTo(d.x, d.y, tx, ty), vx = hx(a) * sp * dt, vy = hy(a) * sp * dt;
+    d.a = a;
+    if (!dogBlocked(d.x + vx, d.y + vy)) { d.x += vx; d.y += vy; }
+    else if (!dogBlocked(d.x + vx, d.y)) d.x += vx;
+    else if (!dogBlocked(d.x, d.y + vy)) d.y += vy;
+    else return false;
+    d.step += sp * dt; d.moving = true;
+    return true;
+  }
+  /** Every dog (beach and town): follow the owner's trail, round cars; never left standing in a car. */
+  function tickDogTrail(list, dt) {
+    for (const d of list) {
+      const o = d.owner;
+      if (!o) continue;
+      if (o.state === 'down') d.sniff = 1;
+      const [tx, ty] = dogStep(d, o, dt);
+      d.sniff -= dt;
+      const dd = dist(d.x, d.y, tx, ty);
+      if (dd > 40) { d.x = tx; d.y = ty; d.trail = [[o.x, o.y]]; d.moving = false; }   // lost the trail (a door, a teleport): catch up
+      else if (dd > 2 && (d.sniff <= 0 || dd > 14)) { if (!moveDog(d, tx, ty, Math.min(o.state === 'flee' ? 55 : 34, dd * 3), dt)) d.moving = false; }
+      else { d.moving = false; if (Math.random() < dt * 0.3) d.sniff = rnd(1, 2.5); }
+      if (dogBlocked(d.x, d.y) && !dogBlocked(o.x, o.y)) { d.x = o.x; d.y = o.y; d.trail = [[o.x, o.y]]; }   // safety: never in a car
+      d.barkT -= dt;
+      if (d.barkT <= 0) { d.barkT = rnd(8, 20); if (onScreen(d.x, d.y, 40)) SFX.play('bark', { x: d.x, y: d.y }); }
+    }
+  }
+  updateBeach = ((f) => function (dt) { f.apply(this, arguments); walkSafety(); })(updateBeach);
+  window.HH_WALK = { WALKNAV, insideCar, walkerCarHit, walkSafety, carBox };
+  // ==== end HH-WALKFIX ====
+  // ==== HH-HWQUIET: a real hit (punch, bullet, car, blast) interrupts hotwiring; hunger or sickness slowly draining health doesn't ====
+  hurtPlayer = ((f) => function () {
+    const before = player.health + player.armor, r = f.apply(this, arguments);
+    if (HW && player.health + player.armor < before) HW.hit = true;
+    return r;
+  })(hurtPlayer);
+  // ==== end HH-HWQUIET ====
+  // ==== HH-USELABEL: the touch USE button says ENTER by a car you can get into, EXIT in a car, USE otherwise ====
+  const USE_BTN = document.getElementById('btn-act');
+  let useLbl = '';
+  function useLabel() {
+    if (player && player.car && state.mode === 'play') return 'Exit';
+    const a = menu && menu.list && menu.list.find((q) => q.id === menu.sel);
+    if (a && /^car/.test(String(a.id)) && /^(GET IN|TAKE|STEAL|JACK)/.test(String(a.label || ''))) return 'Enter';
+    return 'Use';
+  }
+  drawHUD = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const t = useLabel(); if (USE_BTN && t !== useLbl) { useLbl = t; USE_BTN.textContent = t; } } catch (e) { /* never break the HUD */ }
+    return r;
+  })(drawHUD);
+  // ==== end HH-USELABEL ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
