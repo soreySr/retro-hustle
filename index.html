@@ -345,6 +345,16 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     tv_console: ['TV STAND', 2, 1, 'furniture', 240, 'nest', 'tv_console', '#3c3440', '#202028'],
     rug_round: ['ROUND RUG', 2, 2, 'decor', 90, 'nest', 'rug_round', '#c86858', '#f0d8b0'],
     rug_shag: ['SHAG RUG', 3, 2, 'decor', 140, 'nest', 'rug', '#e8e0d0', '#c8bca8'],
+    // HH-RUGSHOP: more rugs (anything with 'rug' in its id is a rug at home: walked on, under the furniture, RUGS tab)
+    rug_stripe: ['STRIPED RUG', 3, 2, 'decor', 120, 'nest', 'rug_stripe', '#e8dcc0', '#4878a8'],
+    rug_check: ['CHECKER RUG', 2, 2, 'decor', 95, 'nest', 'rug_check', '#e8e4dc', '#383440'],
+    rug_round_blue: ['BLUE ROUND RUG', 2, 2, 'decor', 90, 'nest', 'rug_round', '#4870a8', '#a8c8e0'],
+    rug_shag_grey: ['GREY SHAG RUG', 2, 2, 'decor', 110, 'nest', 'rug', '#8c8c98', '#b0b0bc'],
+    rug_red_big: ['CLASSIC RED RUG', 4, 2, 'decor', 120, 'oak', 'rug_border', '#903838', '#b06058'],
+    rug_red_small: ['SMALL RED RUG', 2, 1, 'decor', 55, 'oak', 'rug_border', '#903838', '#b06058'],
+    rug_braided: ['BRAIDED OVAL RUG', 3, 2, 'decor', 110, 'oak', 'rug_round', '#8a6038', '#c8a068'],
+    rug_persian: ['PERSIAN RUG', 3, 2, 'decor', 260, 'oak', 'rug_persian', '#7a2830', '#d8b070'],
+    rug_runner: ['HALLWAY RUNNER', 1, 3, 'decor', 65, 'oak', 'rug_border', '#3c6848', '#88a868'],
     arc_lamp: ['ARC FLOOR LAMP', 1, 1, 'decor', 85, 'nest', 'arc_lamp', '#f0e8c8', '#9098a8'],
     mirror: ['WALL MIRROR', 1, 1, 'decor', 60, 'nest', 'mirror', '#c8dce8', '#c8a048'],
     wall_art: ['ABSTRACT WALL ART', 1, 1, 'decor', 75, 'nest', 'wall_art', '#e86848', '#2860a8'],
@@ -450,8 +460,8 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     locked: [], dark: [], ambience: 'store', radio: null, exit: { x0: 120, y0: 153, x1: 136, y1: 160 }, spawn: [128, 144, 0],
     browse: [[96, 8, 156, 36, 'BROWSE BEDS', 'oak_beds'], [16, 52, 64, 36, 'BROWSE SOFAS + CHAIRS', 'oak_living'],
       [98, 64, 96, 26, 'BROWSE DINING SETS', 'oak_dining'], [196, 58, 56, 12, 'BROWSE DRESSERS', 'oak_storage'],
-      [4, 102, 22, 20, 'BROWSE BOOKSHELVES', 'oak_storage'], [194, 106, 26, 26, 'BROWSE DESKS', 'oak_storage'], [4, 134, 14, 14, 'BROWSE PLANTS + LAMPS', 'oak_decor'],
-      [82, 38, 14, 14, 'BROWSE PLANTS + LAMPS', 'oak_decor'], [234, 134, 14, 14, 'BROWSE PLANTS + LAMPS', 'oak_decor']],
+      [4, 102, 22, 20, 'BROWSE BOOKSHELVES', 'oak_storage'], [194, 106, 26, 26, 'BROWSE DESKS', 'oak_storage'], [4, 134, 14, 14, 'BROWSE DECOR + RUGS', 'oak_decor'],
+      [82, 38, 14, 14, 'BROWSE DECOR + RUGS', 'oak_decor'], [234, 134, 14, 14, 'BROWSE DECOR + RUGS', 'oak_decor']],
     tables: [], img: 'int_furn', show: OAK_SHOW }, room(256, 160, oakR, OAK_SHOW));
   // ---- COUNTERTOP CO.: 192 x 128 (surf 11 shop floor), two display islands and wall shelves
   const APPL_SHOW = [
@@ -569,6 +579,39 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
         { say: 'RUNNING IS POINTLESS.', ans: 'WOW. OKAY THEN.', rel: -5 }] } });
     if (P.carRects) P.carRects.tessa = (P.carRects.earl || Object.values(P.carRects)[0]).slice();   // the same blue pickup body as Earl's
     if (P.homes && P.homes.apts && !P.homes.apts.residents.includes('tessa')) P.homes.apts.residents.push('tessa');
+  }
+})();
+</script>
+<script>/* HH-HARDWARE data: HARBOR HARDWARE, the city's hardware store in the empty flat-roofed building on Maple Hills (3564-3636, 2808-2853), added to GAME_DATA */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors || D.interiors.hardware || !D.interiors.feed) return;
+  // the room: Valley Feed + Hardware's (same picture and walls), its own name, a clerk and a customer
+  const R = JSON.parse(JSON.stringify(D.interiors.feed));
+  Object.assign(R, { id: 'hardware', name: 'HARBOR HARDWARE', radio: null,
+    npcs: [{ kind: 'shopkeeper', x: 46, y: 112, a: 3.14159 }, { kind: 'suit', x: 170, y: 100, a: 1.5708 }] });
+  R.browse = R.browse.map((b) => b[5] === 'feed_wear' ? [b[0], b[1], b[2], b[3], 'BROWSE WORKWEAR', 'hardware_wear']
+    : b[4] === 'BROWSE TOOLS' ? [b[0], b[1], b[2], b[3], 'BROWSE TOOLS', 'hardware_tools'] : [b[0], b[1], b[2], b[3], 'BROWSE SPARE PARTS', 'hardware_parts']);
+  D.interiors.hardware = R;
+  D.city.meta.doors.push({ id: 'hardware', name: 'HARBOR HARDWARE', interior: 'hardware', x0: 3606, y0: 2846, x1: 3618, y1: 2853, out: [3612, 2859, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'hardware', name: 'HARBOR HARDWARE', x: 3600, y: 2826, icon: 'mm_shop' });
+  const P = D.people;
+  if (P && P.places && !P.places.hardware) {
+    P.places.hardware = { name: 'HARBOR HARDWARE', door: 'hardware', interior: 'hardware', spot: [3612, 2859] };
+    P.npcs.push({ job: { place: 'hardware', title: 'HARDWARE CLERK', start: 8, end: 19, post: 0 }, beach: 'walk', id: 'rayf', name: 'RAY FERREIRA',
+      gender: 'M', heritage: 'PORTUGUESE', age: 58, look: { skin: 'light', hair: 'grey_crop', top: 'flannel', bottom: 'cargo', shoes: 'boots' },
+      personality: 'gentle', interest: 'WOODWORKING', places: ['hardware', 'diner', 'feed'], home: { door: 'apts', unit: 'APT 1A' },
+      car: { body: 'pickup', rgb: [150, 40, 36], desc: 'BARN RED PICKUP' }, inv: ['TAPE MEASURE', 'PENCIL STUB'], out: 7, back: 20,
+      lines: { greet: { lo: 'AFTERNOON. NEED A HAND?', mid: 'HELLO AGAIN! WHAT ARE WE FIXING?', hi: 'THERE\'S MY FAVOURITE HANDYMAN! WHAT BROKE NOW?' },
+        bye: { lo: 'TAKE CARE.', mid: 'MEASURE TWICE, CUT ONCE!', hi: 'COME BACK IF IT FIGHTS YOU, FRIEND.' },
+        small: 'SOLD THREE COMPRESSORS THIS WEEK. MUST BE THE HEAT.', hang: 'YOU\'LL FIND ME AT {place} MOST DAYS.',
+        knock: { in: 'COME IN, MIND THE SAWDUST.', busy: 'I\'M IN THE MIDDLE OF A PROJECT. LATER.', away: 'NOT NOW, THANKS.' } },
+      talk: { intro: 'THE FRIDGE TELLS YOU WHEN IT\'S DYING. YOU JUST HAVE TO LISTEN.', replies: [
+        { say: 'TEACH ME TO FIX THINGS!', ans: 'THE FIRST LESSON: BUY THE RIGHT PART.', rel: 6 },
+        { say: 'I JUST BUY A NEW ONE.', ans: 'AND THROW AWAY A GOOD MACHINE? HM.', rel: 1 },
+        { say: 'FIXING STUFF IS FOR LOSERS.', ans: 'THEN DON\'T COME CRYING WHEN IT BREAKS.', rel: -5 }] } });
+    if (P.carRects) P.carRects.rayf = (P.carRects.earl || P.carRects.tessa || Object.values(P.carRects)[0]).slice();
+    if (P.homes && P.homes.apts && !P.homes.apts.residents.includes('rayf')) P.homes.apts.residents.push('rayf');
   }
 })();
 </script>
@@ -2291,7 +2334,7 @@ window.RetroSFX = (() => {
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!(state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open));   // HH-DECO: decor mode
+  const overlayUp = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open));   // HH-DECO: decor mode
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -3199,19 +3242,19 @@ window.RetroSFX = (() => {
   }
 
   function drive(c, throttle, steer, handbrake, dt) {
-    const max = c.K.max;
+    const pf = c.perf || BODY_PERF1, max = c.K.max * pf.top;   // HH-BODYSHOP: upgrades and worn parts (c.perf)
     if (c.fuel <= 0 && !NO_FUEL.has(c.kind)) throttle = 0;                      // out of gas: it only rolls
     let sp = c.speed;
-    if (throttle > 0.05) sp += (sp < -2 ? 280 : 150 * (1 - 0.55 * Math.max(0, sp) / max)) * throttle * dt;
-    else if (throttle < -0.05) sp -= (sp > 2 ? 280 : 110) * -throttle * dt;
+    if (throttle > 0.05) sp += (sp < -2 ? 280 * pf.brk : 150 * pf.acc * (1 - 0.55 * Math.max(0, sp) / max)) * throttle * dt;
+    else if (throttle < -0.05) sp -= (sp > 2 ? 280 * pf.brk : 110) * -throttle * dt;
     else sp -= Math.sign(sp) * Math.min(Math.abs(sp), 55 * dt);
     if (handbrake) sp -= Math.sign(sp) * Math.min(Math.abs(sp), 80 * dt);
     sp = clamp(sp, -max * 0.4, max);
     const tf = clamp(Math.abs(sp) / 40, 0, 1) * (sp < 0 ? -1 : 1);
-    const na = c.a + steer * 2.7 * tf * dt * (handbrake ? 1.45 : 1);
+    const na = c.a + steer * 2.7 * pf.steer * tf * dt * (handbrake ? 1.45 : 1);
     if (!carHitsWorld(c, c.x, c.y, na)) c.a = na;
     const fx_ = hx(c.a), fy_ = hy(c.a);
-    const grip = Math.min(1, (handbrake ? 1.8 : 8.5) * dt);
+    const grip = Math.min(1, (handbrake ? 1.8 : 8.5 * pf.grip) * dt);
     c.vx += (fx_ * sp - c.vx) * grip;
     c.vy += (fy_ * sp - c.vy) * grip;
     c.speed = sp;
@@ -4619,7 +4662,7 @@ window.RetroSFX = (() => {
   // and it's stored: CAR PARKED, saved in localStorage `hh_garage` (door id -> kind, place, fuel, health) and put
   // back there on every load, never culled. Driving it out of the box takes it out of storage again.
   const PARK_W = 22, PARK_L = 40;                      // the box: across x along the driveway
-  const homeSpots = () => ownedHomes().map((d) => { const h = (META.homes || []).find((o) => o.door === d.id); return h && { door: d.id, x: h.park[0], y: h.park[1], a: h.park[2] }; }).filter(Boolean);
+  const homeSpots = () => ownedHomes().map((d) => { const h = (META.homes || []).find((o) => o.door === d.id); return h && { door: d.id, x: h.park[0], y: h.park[1], a: h.park[2] }; }).filter(Boolean).concat(typeof GAR !== 'undefined' && GAR ? garSpots() : []);   // HH-HOUSEGARAGE: + garages
   let GARAGE = {};
   try { GARAGE = JSON.parse(localStorage.getItem('hh_garage') || '{}') || {}; } catch (e) { GARAGE = {}; }
   const saveGarage = () => { try { localStorage.setItem('hh_garage', JSON.stringify(GARAGE)); } catch (e) { /* private mode */ } };
@@ -4863,6 +4906,10 @@ window.RetroSFX = (() => {
       pressed.clear(); return;
     } else if (HBUY.open) {                                      // HH-HOMEBUY: the home listings, the world waits
       hbuyUpdate(dt);
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if (BODY.open) {                                      // HH-BODYSHOP: the shop menu, the world waits
+      bodyUpdate(dt);
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
     } else if (CARBUY.open) {                                    // HH-DEALER: the car menu, the world waits
@@ -5974,8 +6021,9 @@ window.RetroSFX = (() => {
     const sel = menu.list.find((a) => a.id === menu.sel);
     if (world && sel && ((T * 3) | 0) % 3 !== 2) {
       const X = Math.round((sel.mx ?? sel.x) - CX), Y = Math.round((sel.my ?? sel.y) - CY), s = sel.mark || 7;
+      const smx = sel.markW ?? s, smy = sel.markH ?? s;              // HH-BEDMARK: a row can frame a rectangle (half width / height)
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const cx = X + sx * s, cy = Y + sy * s;
+        const cx = X + sx * smx, cy = Y + sy * smy;
         ctx.fillStyle = '#181428';
         ctx.fillRect(cx - (sx > 0 ? 3 : 0) - 1, cy - (sy > 0 ? 0 : 0) - 1, 5, 3); ctx.fillRect(cx - 1, cy - (sy > 0 ? 3 : 0) - 1, 3, 5);
         ctx.fillStyle = '#f8d038';
@@ -10120,6 +10168,7 @@ window.RetroSFX = (() => {
     H.couch.forEach((seat, i) => out.push({ id: 'seat' + i, label: 'SIT DOWN', x: seat[0], y: seat[1], r: 15, pri: 3, mark: 7, run: () => beginSit(seat) }));
     const B = decoNearest(H.beds && H.beds.length ? H.beds : H.bed ? [H.bed] : [], px, py, (b) => [b.x, b.y + 8]);   // HH-DECO: the nearest bed, if any
     if (B) out.push({ id: 'bed', label: 'SLEEP', x: B.x, y: B.y + 8, r: 24, pri: 6, mark: 7,
+      ...(B.box ? { mx: B.box[0], my: B.box[1], markW: B.box[2], markH: B.box[3] } : {}),   // HH-BEDMARK: the highlight frames the bed, wherever it stands and however it's turned
       can: () => state.wanted > 0 ? "NOT WITH THE COPS AFTER ME." : player.sleep > 75 ? "I'M NOT TIRED." : true, run: () => { H.bed = B; beginSleep(); } });
     // only the nearest seat offers SIT DOWN
     const seats = out.filter((a) => a.id.startsWith('seat')).sort((a, b) => dist(px, py, a.x, a.y) - dist(px, py, b.x, b.y));
@@ -15790,7 +15839,7 @@ window.RetroSFX = (() => {
       drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, 16);
     } else {
       const gun = GUNS[player.weapon], held = ITEMS[inv().equip], ic = gun ? IMG['icon_' + player.weapon] : held ? IMG[held.icon] : IMG.icon_fist;
-      if (!INV.open) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
+      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
       if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, 17); }
     }
     drawFuelGauge();
@@ -19864,6 +19913,10 @@ window.RetroSFX = (() => {
     ['map', 'OPEN THE MAP', () => ctl('PRESS M', 'TAP MAP', 'PRESS RIGHT ON THE D-PAD') + ' TO SEE THE WHOLE TOWN.'],
     ['mark', 'MARK A PLACE ON THE MAP', () => 'ON THE MAP, ' + ctl('PRESS E ON', 'TAP', 'PRESS A ON') + ' A PLACE. AN ARROW THEN LEADS YOU THERE.', false, () => !!MARK],
     ['talk', 'TALK TO SOMEONE', 'WALK UP TO A PERSON AND USE TALK TO.'],
+    ['petdog', 'PET A DOG', 'DOG WALKERS ARE OUT IN TOWN IN THE DAYTIME, AND ON GULL POINT BEACH. WALK UP TO A DOG AND PICK PET DOG.'],
+    ['hardware', 'VISIT HARBOR HARDWARE', 'THE HARDWARE STORE ON MAPLE HILLS SELLS SPARE PARTS, TOOLS AND WORKWEAR.'],
+    ['fixit', 'FIX A BROKEN APPLIANCE', 'BUY THE PART A BROKEN APPLIANCE NEEDS (HARDWARE STORE OR FIXIT APP), THEN FIX IT.'],
+    ['smelly', 'GET TOLD YOU SMELL', 'LET YOUR HYGIENE DROP UNDER 25, THEN TALK TO SOMEONE. WASH TO FIX IT.', true],
     ['sit', 'SIT DOWN', 'USE SIT DOWN AT A CHAIR OR YOUR COUCH. ANY MOVE STANDS YOU UP.'],
     ['pickrow', 'PICK FROM SEVERAL ACTIONS', () => 'WHEN 2 OR MORE ROWS SHOW, ' + ctl('PRESS R TO PICK ONE, THEN E.', 'TAP THE ONE YOU WANT.', 'D-PAD UP AND DOWN PICK ONE. A DOES IT.')],
     ['shop', 'BUY SOMETHING IN A SHOP', 'GO INTO A SHOP LIKE THE CORNER GROCERY, BROWSE AND BUY. SHOPS TAKE CASH.'],
@@ -19888,6 +19941,10 @@ window.RetroSFX = (() => {
     ['hidein', 'HIDE INDOORS FROM THE COPS', 'WITH STARS UP, SLIP INTO A BUILDING WHERE NO COP SEES YOU AND WAIT IT OUT.', true],
     ['gas', 'FILL UP AT A GAS PUMP', 'PARK A CAR AT A PUMP, GET OUT AND USE BUY GAS. CARS BURN GAS AS THEY DRIVE.'],
     ['park', 'PARK IN YOUR DRIVEWAY', 'STOP A CAR IN THE BOX ON YOUR DRIVEWAY AND GET OUT. IT STAYS YOURS.'],
+    ['garage', 'OPEN A GARAGE DOOR', 'IN A HOUSE WITH A GARAGE, PRESS THE BUTTON ON THE GARAGE WALL.'],
+    ['garsteal', 'STEAL A CAR FROM A GARAGE', 'BREAK IN, TAKE THE CAR KEYS OR HOTWIRE IT, OPEN THE GARAGE AND DRIVE OUT.', true],
+    ['bodyshop', 'UPGRADE YOUR CAR', 'DRIVE INTO A BODY SHOP BAY (WRENCH ON THE MAP), GET OUT, TALK TO THE MECHANIC.'],
+    ['carfix', 'FIX A DAMAGED CAR PART', 'CRASHES CAN DAMAGE CAR PARTS. THE REPAIR TAB AT A BODY SHOP FIXES THEM.'],
     ['lotpark', 'PARK IN A SHOP LOT', 'STOP A CAR IN A SPACE AT A SHOP\'S PARKING LOT AND GET OUT.', false, () => lotTaskCheck()],
     ['steal', 'STEAL A CAR', 'TAKE A CAR WHILE SOMEONE IS DRIVING IT. THEY WON\'T LIKE IT.', true],
     ['runcar', 'TAKE A CAR LEFT RUNNING', 'AN EMPTY CAR WITH ITS ENGINE ON NEEDS NO TOOLS. SHOTS MAKE DRIVERS JUMP OUT.', true],
@@ -22362,6 +22419,36 @@ window.RetroSFX = (() => {
           for (let k = 0; k < W * H / 12; k++) { const x = (k * 37) % (W - 4) + 2, y = (k * 53) % (H - 2 * fr - 4) + fr + 2; R(x, y, 1, 1, c2); }
           break;
         }
+        case 'rug_border': {                                       // HH-RUGSHOP: flat, a border line and a dotted middle (the house rugs' look)
+          R(0, 0, W, H, c1); R(0, 0, W, 1, c2); R(0, H - 1, W, 1, furnShade(c1, -0.2));
+          const b = Math.max(2, Math.round(u / 8));
+          R(b, b, W - 2 * b, 1, c2); R(b, H - b - 1, W - 2 * b, 1, c2); R(b, b, 1, H - 2 * b, c2); R(W - b - 1, b, 1, H - 2 * b, c2);
+          for (let y = b + 3; y < H - b - 3; y += 4) for (let x = b + 3 + (((y - b - 3) / 4) % 2) * 4; x < W - b - 3; x += 8) R(x, y, 1, 1, c2);
+          break;
+        }
+        case 'rug_persian': {                                      // HH-RUGSHOP: fringe, a patterned border, a medallion in the middle
+          const fr = Math.max(1, Math.round(s * 1.5));
+          for (let x = 1; x < W - 1; x += 2) { R(x, 0, 1, fr, '#e8dcc0'); R(x, H - fr, 1, fr, '#e8dcc0'); }
+          R(0, fr, W, H - 2 * fr, furnShade(c1, -0.3)); R(1, fr + 1, W - 2, H - 2 * fr - 2, c1);
+          const b = fr + 3;
+          R(3, b - 1, W - 6, 1, c2); R(3, H - b, W - 6, 1, c2); R(3, b - 1, 1, H - 2 * b + 2, c2); R(W - 4, b - 1, 1, H - 2 * b + 2, c2);
+          for (let x = 5; x < W - 5; x += 3) { R(x, b - 2 < fr + 1 ? fr + 1 : b - 2, 1, 1, '#2c3868'); R(x, H - b + 1, 1, 1, '#2c3868'); }
+          ell(W / 2, H / 2, W * 0.22, H * 0.28, c2); ell(W / 2, H / 2, W * 0.15, H * 0.19, '#2c3868'); ell(W / 2, H / 2, W * 0.07, H * 0.09, c2);
+          for (const [cx, cy] of [[6, b + 2], [W - 7, b + 2], [6, H - b - 3], [W - 7, H - b - 3]]) R(cx, cy, 2, 2, '#2c3868');
+          break;
+        }
+        case 'rug_stripe': {                                       // HH-RUGSHOP: wide bands across, a darker edge
+          R(0, 0, W, H, furnShade(c1, -0.2)); R(1, 1, W - 2, H - 2, c1);
+          const bw = Math.max(2, Math.round(u / 4));
+          for (let x = 2 + bw; x < W - 2; x += bw * 2) R(x, 1, Math.min(bw, W - 1 - x), H - 2, c2);
+          break;
+        }
+        case 'rug_check': {                                        // HH-RUGSHOP: a checkerboard with a thin border
+          const q = Math.max(2, Math.round(u / 4));
+          R(0, 0, W, H, c2);
+          for (let y = 1; y < H - 1; y += q) for (let x = 1; x < W - 1; x += q) if (((x - 1) / q + (y - 1) / q) % 2 === 0) R(x, y, Math.min(q, W - 1 - x), Math.min(q, H - 1 - y), c1);
+          break;
+        }
         case 'arc_lamp': {
           disc(W * 0.25, H * 0.75, u * 0.18, u * 0.18, c2);
           for (let t = 0; t <= 1; t += 0.05) R(W * 0.25 + t * W * 0.45, H * 0.75 - Math.sin(t * Math.PI * 0.6) * H * 0.55, 1, 1, c2);
@@ -22479,7 +22566,7 @@ window.RetroSFX = (() => {
   STORES.oak_living = { title: 'OAK + PINE: LIVING ROOM', items: furnRows((f) => f.store === 'oak' && /sofa|chair|recliner|coffee|end_table|table_lamp/.test(f.id) && f.id !== 'dining_chair' && f.id !== 'office_chair') };
   STORES.oak_dining = { title: 'OAK + PINE: DINING', items: furnRows((f) => f.store === 'oak' && /dining/.test(f.id)) };
   STORES.oak_storage = { title: 'OAK + PINE: STORAGE + OFFICE', items: furnRows((f) => f.store === 'oak' && /dresser|wardrobe|bookshelf|desk|office_chair|nightstand/.test(f.id)) };
-  STORES.oak_decor = { title: 'OAK + PINE: PLANTS + DECOR', items: furnRows((f) => f.store === 'oak' && (f.type === 'plant' || f.type === 'decor')) };
+  STORES.oak_decor = { title: 'OAK + PINE: DECOR + RUGS', items: furnRows((f) => f.store === 'oak' && (f.type === 'plant' || f.type === 'decor')) };
   STORES.appl = { title: 'COUNTERTOP CO.', items: furnRows(isStore('appl')) };
   STORES.mall_home = { title: 'NEST HOME', items: furnRows(isStore('nest')) };
   const FURN_TYPE = { furniture: 'FURNITURE', decor: 'DECOR', plant: 'PLANT', appliance: 'COUNTER-TOP' };
@@ -22514,7 +22601,7 @@ window.RetroSFX = (() => {
     const u = Math.max(4, Math.min(22, Math.floor(Math.min((PW - 8) / F.w, 44 / F.h))));
     const im = furnArt(r.id, u);
     if (im) ctx.drawImage(im, Math.round(cx - im.width / 2), LY + 26 - Math.round(im.height / 2));
-    const L1 = F.w + 'X' + F.h + ' ' + (F.w * F.h > 1 ? 'SQUARES' : 'SQUARE'), L2 = furnCount(r.id) ? 'YOU OWN ' + furnCount(r.id) : FURN_TYPE[F.type];
+    const L1 = F.w + 'X' + F.h + ' ' + (F.w * F.h > 1 ? 'SQUARES' : 'SQUARE'), L2 = furnCount(r.id) ? 'YOU OWN ' + furnCount(r.id) : /rug/.test(r.id) ? 'RUG' : FURN_TYPE[F.type];   // (HH-RUGSHOP)
     const ls = [...fitWrap('pager', L1, PW - 4).map((t) => ['pager', t]), ...fitWrap('pager', L2, PW - 4).map((t) => [furnCount(r.id) ? 'green' : 'pager', t])].slice(0, 3);   // HH-SHOPWRAP
     ls.forEach(([f, t], k) => drawText(f, t, Math.round(cx - textW(f, t) / 2), LY + 54 + k * 9));
   }
@@ -23077,7 +23164,7 @@ window.RetroSFX = (() => {
       }
       if (I.bed) {
         const rt = o.rot & 3, k = Math.min(12, (rt & 1 ? w : h) / 2);           // the pillow end: top, right, bottom, left
-        H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, cover: null, u: o.u, blanket: () => decoBlanket(R, o) });
+        H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, cover: null, u: o.u, blanket: () => decoBlanket(R, o), box: [x + w / 2, y + h / 2, Math.round(w / 2), Math.round(h / 2)] });   // (HH-BEDMARK: the bed itself, for the highlight)
       }
       if (I.storage === 'fridge') H.fridges.push([use[0], use[1] + 6, x + w / 2, y + h / 2]);   // (HH-FRIDGENOOK: + its middle, for the highlight)
       if (I.storage === 'drawer') H.drawers.push({ use, key: o.L ? R.door.id : R.door.id + ':' + o.u, u: o.u });
@@ -24307,6 +24394,7 @@ window.RetroSFX = (() => {
         c = spawnCar(C.kind, C.x, C.y, svNum(C.a, 0), null);
         c.fuel = Math.max(0, Math.min(1, svNum(C.fuel, c.fuel)));
         c.health = Math.max(1, Math.min(c.maxHp, svNum(C.hp, c.maxHp)));
+        try { if (C.mods || C.cond) bodyLoad(c, C); } catch (e) { /* HH-BODYSHOP: a stock car */ }
       }
       c.x = C.x; c.y = C.y; c.a = svNum(C.a, c.a); c.lx = c.x; c.ly = c.y; c.speed = 0; c.vx = 0; c.vy = 0;
       c.driver = 'player'; c.route = null; player.car = c;
@@ -27863,12 +27951,24 @@ window.RetroSFX = (() => {
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '1.4', date: 'DEC 12 2026', items: [
+      'DOG WALKERS: SOME TOWNSPEOPLE NOW WALK THEIR DOGS AROUND TOWN IN THE DAYTIME, NOT JUST ON THE BEACH.',
+      'PET DOG: WALK UP TO ANY DOG TO PET IT. THE OWNER LIKES YOU A LITTLE MORE (ONCE A DAY PER DOG).',
+      'WHAT\'S NEW: LONG UPDATE NOTES NOW SCROLL, WITH A SCROLL BAR AND AN ARROW WHEN THERE IS MORE TO READ. DRAG, USE THE WHEEL OR UP / DOWN.',
+      'HARBOR HARDWARE: A HARDWARE STORE OPENS ON MAPLE HILLS (THE SHOP ICON ON THE MAP). RAY SELLS EVERY SPARE PART, TOOLS AND WORKWEAR, 8 AM TO 7 PM.',
+      'HOME REPAIRS: FRIDGES, SINKS, SHOWERS, TVS, COMPUTERS, KITCHEN GADGETS AND GYM MACHINES WEAR OUT AFTER 30 TO 60 USES. EACH NEEDS ITS OWN PART: A COMPRESSOR, PIPES, A HEATING ELEMENT AND MORE. BUY PARTS AT VALLEY FEED + HARDWARE, COUNTERTOP CO. OR THE FIXIT PARTS APP.',
+      'KITCHEN GADGETS: COFFEE MAKERS, TOASTERS, BLENDERS AND THE REST NOW WORK. USE ONE FOR A LITTLE FOOD OR ENERGY.',
+      'HYGIENE AND PEOPLE: UNDER 25 HYGIENE PEOPLE NOTICE. THEY MAY NOT WANT TO TALK, THEY COMMENT ON THE SMELL, AND FRIENDSHIPS GROW SLOWER. CLOSE FRIENDS PUT UP WITH IT. WASH UP FIRST.',
+      'GARAGES: HOUSES WITH A GARAGE INSIDE NOW HAVE ONE OUTSIDE TOO. A BUTTON ON THE GARAGE WALL OPENS THE DOOR, SO YOU CAN WALK OR DRIVE OUT THROUGH IT. YOUR OWN GARAGE OPENS AS YOU DRIVE UP AND HOLDS A SECOND CAR.',
+      'GARAGE THEFT: OTHER HOUSES KEEP A CAR IN THE GARAGE. TAKE THE KEYS FROM THE HOOK OR HOTWIRE IT. IF NOBODY SEES, IT IS ONLY REPORTED STOLEN A FEW HOURS LATER.',
+      'BODY SHOPS: TWO BODY SHOPS OPEN IN TOWN (WRENCH ON THE MAP). DRIVE INTO THE BAY, GET OUT AND TALK TO THE MECHANIC TO BUY ENGINE, TURBO, TRANSMISSION, BRAKES, SUSPENSION, TIRES AND ARMOR UPGRADES.',
+      'CAR DAMAGE: CRASHES CAN NOW DAMAGE CAR PARTS (ENGINE, TRANSMISSION, SUSPENSION, BRAKES, TIRES, RADIATOR). A PROMPT SAYS WHAT BROKE, AND THE REPAIR TAB AT A BODY SHOP FIXES IT.',
+      'RUGS FOR SALE: OAK + PINE AND NEST HOME NOW SELL RUGS IN MANY STYLES, FROM CLASSIC RED AND PERSIAN TO STRIPES AND CHECKS.',
       'HOMES FOR SALE: EVERY EMPTY HOME IN TOWN CAN BE BOUGHT IN THE NEW REALTY PHONE APP OR ON HOMEFINDER.COM AT HOME, WITH CONDOS AND FARMHOUSES AS THE BIGGER HOMES. A HOME YOU BUY OPENS LIKE YOUR FIRST HOME, SHOWS ON THE MAP AND HAS A DRIVEWAY FOR YOUR CARS. NEW HOMES TAB ON THE STATUS SCREEN, AND THE STATUS TABS NOW SCROLL WITH A LITTLE ARROW WHEN THEY DO NOT ALL FIT.',
       'CAR DEALERSHIPS: TALK TO THE SALESMAN AT HARBOR USED CARS OR PRESTIGE MOTORS TO BUY A CAR, OR BUY ONE IN THE NEW AUTOS PHONE APP OR ON AUTOS.COM AT HOME. IT IS DELIVERED TO YOUR DRIVEWAY (PICK THE HOUSE IF YOU OWN MORE THAN ONE) AND SHOWS AS OWNED ON THE VEHICLES TAB.',
       'VEHICLES TAB ON THE STATUS SCREEN: THE CARS IN YOUR DRIVEWAYS, WITH SPEED, ACCELERATION, HANDLING, CONDITION AND OWNED OR STOLEN. COPS MAY SPOT YOU IN A STOLEN CAR, AND AN ARREST LOSES THE STOLEN CAR YOU WERE USING.',
-      'TOUCH: ON FOOT THE STICK NOW FLOATS. TOUCH ANYWHERE ON THE LEFT, BELOW THE PHONE BUTTON, AND IT APPEARS UNDER YOUR FINGER.',
+      'TOUCH: ON FOOT THE STICK NOW FLOATS. TOUCH ANYWHERE ON THE LEFT, BELOW THE PHONE BUTTON, AND IT APPEARS UNDER YOUR FINGER. IT STAYS HIDDEN UNTIL YOU DO.',
       'SHARPER GRAPHICS: PEOPLE AND CARS NOW TURN SMOOTHLY AT ANY ANGLE. PAUSE > SETTINGS > PIXEL SCALE (1X-4X) IF IT RUNS SLOWLY.',
-      'YOUR KITCHEN COUNTER NOW HAS A NOOK FOR THE FRIDGE, AND THE SINK + FRIDGE HIGHLIGHTS SIT ON THEM PROPERLY.',
+      'YOUR KITCHEN COUNTER NOW HAS A NOOK FOR THE FRIDGE, AND THE SINK, FRIDGE AND BED HIGHLIGHTS SIT ON THEM PROPERLY.',
       'FAST TRAVEL: TAP ONE OF YOUR HOMES ON THE MAP AND PICK TRAVEL TO. YOU ARRIVE AT ITS FRONT DOOR.',
       'TOUCH: PINCH THE MAP TO ZOOM IN AND OUT.',
       'YOUR TV, GAME CONSOLE AND COMPUTER ARE NOW DECOR: PLACE THEM ON ANY TABLE, DESK OR TV STAND AT HOME. THE TV FACES YOUR COUCH.',
@@ -27917,7 +28017,7 @@ window.RetroSFX = (() => {
     return out.length === CHANGELOG.length && clSeen() ? out.slice(0, 1) : out;   // an unknown old version: just the latest
   }
   /** Pages for the guide's screen: each entry's lines packed into as many pages as they need. */
-  function clPages(entries) {
+  let clPages = function (entries) {   // (HH-CLSCROLL replaces this)
     const pages = [], W = TUT_BOX.w - 14, ROOM = TUT_BOX.h - 20 - 22;
     for (const e of entries) {
       const head = 'VERSION ' + e.v + ' - ' + e.date;
@@ -27930,7 +28030,7 @@ window.RetroSFX = (() => {
       pages.push(cur);
     }
     return pages.map((body) => ({ t: 'WHAT\'S NEW', b: () => body }));
-  }
+  };
   function clOpen(entries) {
     CL.saved = TUT_PAGES.splice(0, TUT_PAGES.length, ...clPages(entries));
     CL.active = true; window.HH_CL_ACTIVE = true;
@@ -27953,6 +28053,83 @@ window.RetroSFX = (() => {
   })(tutAuto);
   window.HH_CHANGELOG = { CHANGELOG, version: () => CHANGELOG[0].v, missed: clMissed, open: () => clOpen(CHANGELOG.slice(0, 1)), CL };
   // ==== end HH-CHANGELOG ====
+  // ---- HH-CLSCROLL: the WHAT'S NEW pages scroll. Each version is one page; when its notes are taller than the panel,
+  // the body scrolls inside it (clipped above the SKIP / NEXT buttons), with a scroll bar on the right and a bobbing
+  // gold arrow in the button row (or the title row) while there is more to read that way. Scroll by dragging the text (touch or mouse),
+  // the mouse wheel, Up / Down (held keys and the controller stick keep scrolling). Up at the top and Down at the end
+  // still go back / on a page, as before. NEXT always goes on.
+  const CLS = { sy: 0, max: 0, page: -1, area: null, drag: null, last: 0 };
+  const CLS_STEP = 18, CLS_SPEED = 110;
+  clPages = function (entries) {
+    return entries.map((e) => ({ t: 'WHAT\'S NEW', scroll: true, head: 'VERSION ' + e.v + ' - ' + e.date, items: e.items.map((it) => '+ ' + it), b: () => [] }));
+  };
+  /** The page's lines laid out at width w: [font, text, y] from the top of the body, and the total height. */
+  function clsLayout(P, w) {
+    const out = [[ 'gold', P.head, 0 ]];
+    let y = 12;
+    for (const it of P.items) { for (const ln of twrap('white', it, w)) { out.push(['white', ln, y]); y += 9; } y += 3; }
+    return { lines: out, h: y - 3 };
+  }
+  const clsScroll = (d) => { CLS.sy = clamp(CLS.sy + d, 0, CLS.max); };
+  drawTut = ((orig) => function () {
+    const r = orig.apply(this, arguments);
+    const P = TUT_PAGES[TUT.page];
+    if (!P || !P.scroll) { CLS.area = null; return r; }
+    if (CLS.page !== TUT.page) { CLS.page = TUT.page; CLS.sy = 0; }
+    const o = Math.round((VW - BASE_W) / 2), B = TUT_BOX, X = o + B.x, Y = B.y, W = B.w, H = B.h;
+    const top = Y + 20, bot = Y + H - 21, bh = bot - top, L = clsLayout(P, W - 20);
+    CLS.max = Math.max(0, L.h - bh); CLS.sy = clamp(CLS.sy, 0, CLS.max);
+    CLS.area = [X + 3, top - 2, W - 6, bh + 3];
+    const sy = Math.round(CLS.sy);
+    ctx.save(); ctx.beginPath(); ctx.rect(X + 3, top - 1, W - 6, bh + 1); ctx.clip();
+    for (const [f, s, ly] of L.lines) { const yy = top + ly - sy; if (yy > top - 10 && yy < bot + 1) drawText(f, s, X + 7, yy); }
+    ctx.restore();
+    if (CLS.max > 0) {
+      const tx = X + W - 8, th = Math.max(10, Math.round(bh * bh / L.h)), ty = top + Math.round((bh - th) * (CLS.sy / CLS.max));
+      ctx.fillStyle = '#2c2a4c'; ctx.fillRect(tx, top, 3, bh);                           // the scroll bar
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(tx, ty, 3, th);
+      const bob = Math.floor(T * 3) % 2, cx = X + Math.round(W / 2);
+      const arrow = (ay, dn) => {                                                      // a small bobbing gold arrow, clear of the text
+        ctx.fillStyle = '#f8d038';
+        for (let i = 0; i < 4; i++) ctx.fillRect(cx - 3 + i, dn ? ay + i : ay + 3 - i, 7 - i * 2, 1);
+      };
+      if (CLS.sy < CLS.max) arrow(Y + H - 13 + bob, true);                           // in the middle of the button row
+      if (CLS.sy > 0) arrow(Y + 6 - bob, false);                                        // in the middle of the title row
+    }
+    return r;
+  })(drawTut);
+  updateTut = ((orig) => function () {
+    const now = performance.now(), dt = Math.min(0.05, (now - (CLS.last || now)) / 1000); CLS.last = now;
+    const P = TUT_PAGES[TUT.page];
+    if (P && P.scroll && CLS.max > 0 && CLS.page === TUT.page) {
+      if (pressed.has('down') && CLS.sy < CLS.max) { pressed.delete('down'); clsScroll(CLS_STEP); }
+      else if (pressed.has('up') && CLS.sy > 0) { pressed.delete('up'); clsScroll(-CLS_STEP); }
+      else if (keys.has('down') && !pressed.has('down') && CLS.sy < CLS.max) clsScroll(CLS_SPEED * dt);
+      else if (keys.has('up') && !pressed.has('up') && CLS.sy > 0) clsScroll(-CLS_SPEED * dt);
+    }
+    return orig.apply(this, arguments);
+  })(updateTut);
+  (function clsPointer() {
+    const g = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH, r.height / VH]; };
+    const live = () => TUT.open && CLS.area && CLS.max > 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!live()) return;
+      const [gx, gy, k] = g(e);
+      if (inRect(CLS.area, gx, gy)) CLS.drag = { id: e.pointerId, y: e.clientY, sy: CLS.sy, k };
+    }, true);
+    canvas.addEventListener('pointermove', (e) => {
+      if (!CLS.drag || e.pointerId !== CLS.drag.id) return;
+      if (!live()) { CLS.drag = null; return; }
+      CLS.sy = clamp(CLS.drag.sy - (e.clientY - CLS.drag.y) / CLS.drag.k, 0, CLS.max);
+      e.stopImmediatePropagation(); e.preventDefault();
+    }, true);
+    const end = (e) => { if (CLS.drag && e.pointerId === CLS.drag.id) CLS.drag = null; };
+    canvas.addEventListener('pointerup', end, true); canvas.addEventListener('pointercancel', end, true);
+    canvas.addEventListener('wheel', (e) => { if (!live()) return; e.preventDefault(); clsScroll(e.deltaY * (e.deltaMode === 1 ? 9 : 0.25)); }, { passive: false });
+  })();
+  window.HH_CLSCROLL = { CLS, state: () => ({ open: TUT.open, page: TUT.page, pages: TUT_PAGES.length, sy: Math.round(CLS.sy), max: CLS.max, scroll: !!(TUT_PAGES[TUT.page] || {}).scroll }) };
+  // ---- end HH-CLSCROLL
+
   // ==== HH-UPDNOTE: a new version finished downloading while you play (HH-OFFLINE sets window.HH_UPDATE_READY;
   // on the title screen it reloads instead). The notices slot shows UPD_TEXT with a green tab for UPD_SHOW seconds,
   // again every UPD_EVERY seconds, until the app is restarted. ====
@@ -28455,14 +28632,14 @@ window.RetroSFX = (() => {
   window.HH_AILMENT = { AIL, getSick, getWell, ailCard, ailTreat, ailInfoOpen, hurt: (n, i, w) => hurtPlayer(n, i, w), give: (id) => stackAdd(inv().slots, id, 1), tick: (h) => tickNeeds(h), wake: () => wakeUp(), use: (i) => useItem({ kind: 'slot', i }) };
   // ---- HH-JOYFLOAT: on foot with touch (landscape, the pad over the game), the stick floats: touch anywhere on the
   // left side below the phone button (up to the PAUSE / MAP pills) and the stick jumps under your finger. Let go and it
-  // waits, faded, at its usual spot bottom left. In a car the steering buttons take over as before (HH-CARPAD).
+  // disappears: nothing shows until the next touch in that area (HH-JOYHIDE). In a car the steering buttons take over as before (HH-CARPAD).
   const JF = { zone: null, on: false, rest: null };
   (function joyFloatInit() {
     const pad = document.querySelector('.pad'); if (!pad || !stick) return;
     const st = document.createElement('style');
     st.textContent = '#joyzone { position: absolute; display: none; pointer-events: auto; touch-action: none; z-index: 0; }' +
       'body.joyfloat .pad .stick { pointer-events: none; transition: opacity .15s; }' +
-      'body.joyfloat .pad .stick.idle { opacity: 0.45; }' +
+      'body.joyfloat .pad .stick.idle { opacity: 0; visibility: hidden; }'   /* HH-JOYHIDE: hidden until touched */ +
       'body.joyfloat:not(.incar):not(.menuup):not(.padhide) #joyzone { display: block; }';
     document.head.appendChild(st);
     const z = document.createElement('div'); z.id = 'joyzone'; pad.insertBefore(z, pad.firstChild); JF.zone = z;
@@ -29516,6 +29693,1423 @@ window.RetroSFX = (() => {
   })(statusDrag);
   window.HH_HOMEBUY = { HBUY, owned: () => HBUY_OWNED, list: hbuyItems, open: hbuyOpen, close: hbuyClose, buy: hbuyBuy, claim: hbuyClaim, rows: hbuyRows };
   // ==== end HH-HOMEBUY ====
+  // ==== HH-BODYSHOP ====
+  // Body shops: repairs and upgrades for your car, and car parts that break in crashes.
+  //  - Two shops stand in town (BODY_SHOPS): WESTSIDE BODY SHOP in the big lot west of the old town and SOUTHSIDE
+  //    BODY SHOP in the parking lot to the south. Each is a garage drawn in code (floor, walls, roof, sign) with one
+  //    drive-in bay; its walls are written into CITY.mask (2 = solid), leaving the roll-up door open. The roof fades
+  //    out while you (or your car) are inside, like the gas station canopies. Both are on the map (wrench icon).
+  //  - Drive your car into the bay, get out and TALK TO THE MECHANIC: you ask, he answers, then the shop menu opens
+  //    on your car (the car in the bay you got out of last, or one you own). Two tabs: REPAIR lists every part with
+  //    its condition and price (and REPAIR ALL); UPGRADES lists the parts you can buy, one level at a time (no
+  //    skipping levels, as in Need for Speed; the GTA Los Santos Customs set of parts). Stat bars show SPEED, ACCEL,
+  //    HANDLING, BRAKING and DURABILITY, with what the picked row would add. Pays from cash, then the bank card.
+  //  - Upgrades (BODY_UP): ENGINE stage 1-4 (top speed + power), TURBO (big acceleration kick), TRANSMISSION, BRAKES,
+  //    SUSPENSION and TIRES street / sport / race, ARMOR 20-100% (more health, parts break less). A new part is
+  //    installed at 100%.
+  //  - Part damage (BODY_PARTS): a player's car keeps the condition (0-100) of its ENGINE, TRANSMISSION, SUSPENSION,
+  //    BRAKES, TIRES and RADIATOR in c.cond. Each crash (into a wall or another car) adds wear (c.crashN): one bump
+  //    seldom breaks anything, a run of crashes will. A front hit mostly hurts the engine and radiator, a rear hit the
+  //    transmission. When a part is hit, a prompt says which and what it does (ENGINE DAMAGED: LESS POWER). Worn parts
+  //    cut the car's numbers (bodyPerfOf); a bad radiator makes the engine overheat and wear while you drive fast.
+  //    BODY is the car's health, as before.
+  //  - drive() reads c.perf (top, acc, brk, steer, grip multipliers; BODY_PERF1 for a stock car).
+  //  - Saved with the car: c.mods / c.cond go into the driveway store (GARAGE, hh_garage) and the QUICK SAVE car.
+  // window.HH_BODY = { BODY, SHOPS, UP, PARTS, open, close, talk, carIn, perfOf, apply, crash, ... } for tests.
+  // =====================================================================
+  var BODY = { open: false, shop: null, car: null, tab: 0, sel: 0, msg: null, msgOk: false, msgT: 0, rects: [], hold: false, busy: -99, last: null, lastT: 0 };
+  var BODY_PERF1 = { top: 1, acc: 1, brk: 1, steer: 1, grip: 1 };
+  var BODY_CRASH = 0, BODY_SP = 0;
+  const BODY_WALL = 4;
+  const BODY_SHOPS = [
+    { id: 'west', name: 'WESTSIDE BODY SHOP', x: 1466, y: 3430, w: 104, h: 104, side: 'E', door: 45, ra: 1 },   // door between the sidewalk trees
+    { id: 'south', name: 'SOUTHSIDE BODY SHOP', x: 1772, y: 4744, w: 104, h: 104, side: 'S', door: 28, ra: 1 },
+  ];
+  const BODY_UP = [
+    { id: 'engine', name: 'ENGINE', tiers: ['STOCK', 'STAGE 1', 'STAGE 2', 'STAGE 3', 'STAGE 4'], cost: [500, 1200, 2500, 4500], what: 'MORE TOP SPEED AND POWER' },
+    { id: 'turbo', name: 'TURBO', tiers: ['NONE', 'TURBO KIT'], cost: [3000], what: 'A BIG KICK OF ACCELERATION' },
+    { id: 'trans', name: 'TRANSMISSION', tiers: ['STOCK', 'STREET', 'SPORT', 'RACE'], cost: [800, 1800, 3500], what: 'QUICKER SHIFTS + ACCELERATION' },
+    { id: 'brakes', name: 'BRAKES', tiers: ['STOCK', 'STREET', 'SPORT', 'RACE'], cost: [400, 900, 1800], what: 'STOPS SHORTER' },
+    { id: 'susp', name: 'SUSPENSION', tiers: ['STOCK', 'STREET', 'SPORT', 'RACE'], cost: [600, 1400, 2800], what: 'SHARPER STEERING, MORE GRIP' },
+    { id: 'tires', name: 'TIRES', tiers: ['STOCK', 'STREET', 'SPORT', 'RACE'], cost: [300, 700, 1500], what: 'MORE GRIP IN THE CORNERS' },
+    { id: 'armor', name: 'ARMOR', tiers: ['NONE', '20%', '40%', '60%', '80%', '100%'], cost: [1000, 2000, 3500, 5500, 8000], what: 'TAKES MORE HITS, PARTS BREAK LESS' },
+  ];
+  // [id, name, repair price at 0%, what a worn one does]
+  const BODY_PARTS = [
+    ['engine', 'ENGINE', 900, 'LESS POWER'], ['trans', 'TRANSMISSION', 700, 'SLOWER ACCELERATION'],
+    ['susp', 'SUSPENSION', 500, 'WORSE HANDLING'], ['brakes', 'BRAKES', 350, 'WEAKER BRAKES'],
+    ['tires', 'TIRES', 250, 'LESS GRIP'], ['rad', 'RADIATOR', 400, 'ENGINE CAN OVERHEAT'],
+  ];
+  const BODY_GREET = ['SURE. HAVE A LOOK AT WHAT I CAN DO.', 'NICE RIDE. WANT TO MAKE IT FASTER?', 'PULLED RIGHT IN, GOOD. HERE IS THE MENU.'];
+  const BODY_HURT = ['OOF, SHE TOOK A BEATING. LET ME SHOW YOU.', 'YOU DRIVE LIKE MY COUSIN. LET ME SEE THE DAMAGE.', 'THAT WILL NEED SOME WORK. HAVE A LOOK.'];
+  const BODY_BYE = ['DRIVE SAFE OUT THERE.', 'COME BACK ANY TIME.', 'TRY NOT TO HIT ANY WALLS.'];
+  const bodyMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const bodyIn = (S) => [S.x + BODY_WALL, S.y + BODY_WALL, S.w - BODY_WALL * 2, S.h - BODY_WALL * 2];
+  /** The door opening in the wall: [x, y, w, h] in world px. */
+  function bodyDoor(S) {
+    if (S.side === 'E') return [S.x + S.w - BODY_WALL, S.y + S.door, BODY_WALL, 48];
+    return [S.x + S.door, S.y + S.h - BODY_WALL, 48, BODY_WALL];
+  }
+  const bodyManAt = (S) => [S.x + 15, S.y + 15];
+  const bodyTires = (S) => [S.x + BODY_WALL + 2, S.y + S.h - BODY_WALL - 16, 12, 14];   // tyre stack, back corner
+  const bodyBench = (S) => S.side === 'E' ? [S.x + 30, S.y + BODY_WALL, 30, 7] : [S.x + S.w - BODY_WALL - 7, S.y + 24, 7, 30];   // tool bench on a wall
+  // ---- the buildings go into the city's collision mask (walls, the tyre stack and the bench)
+  (function bodyBuild() {
+    const M = CITY.mask, W = CITY.w;
+    const fill = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (xx >= 0 && yy >= 0 && xx < W && yy < CITY.h) M[yy * W + xx] = 2; };
+    for (const S of BODY_SHOPS) {
+      const d = bodyDoor(S), t = BODY_WALL;
+      const walls = [[S.x, S.y, S.w, t], [S.x, S.y + S.h - t, S.w, t], [S.x, S.y, t, S.h], [S.x + S.w - t, S.y, t, S.h]];
+      for (const [x, y, w, h] of walls) {
+        for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+          if (xx >= d[0] && xx < d[0] + d[2] && yy >= d[1] && yy < d[1] + d[3]) continue;   // the roll-up door is open
+          fill(xx, yy, 1, 1);
+        }
+      }
+      fill(...bodyTires(S)); fill(...bodyBench(S));
+      // no parked cars left inside the walls
+      if (Array.isArray(META.parked)) META.parked = META.parked.filter((p) => !(p.x > S.x - 12 && p.x < S.x + S.w + 12 && p.y > S.y - 12 && p.y < S.y + S.h + 12));
+      if (Array.isArray(META.landmarks)) META.landmarks.push({ id: 'body_' + S.id, name: S.name, x: S.x + (S.w >> 1), y: S.y + (S.h >> 1), icon: 'mm_bodyshop' });
+    }
+    // the map icon: a white wrench on orange, like the other 9x9 map icons
+    try {
+      const cv = document.createElement('canvas'); cv.width = 9; cv.height = 9;
+      const g = cv.getContext('2d'), F = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      F('#181428', 1, 1, 7, 7); F('#e07a20', 2, 2, 5, 5);
+      F('#ffffff', 2, 5, 1, 1); F('#ffffff', 3, 4, 1, 1); F('#ffffff', 4, 3, 1, 1); F('#ffffff', 5, 2, 1, 2); F('#ffffff', 6, 3, 1, 1);
+      IMG.mm_bodyshop = cv;
+    } catch (e) { /* no icon: the map skips it */ }
+  })();
+
+  // ---- the car's numbers
+  /** The multipliers for a car with these upgrades and part conditions (and its max health). */
+  function bodyPerfOf(mods, cond, baseHp) {
+    const m = (k) => (mods && mods[k]) || 0, q = (k) => cond && cond[k] != null ? Math.max(0, Math.min(100, cond[k])) / 100 : 1;
+    const E = m('engine'), Tb = m('turbo'), R = m('trans'), B = m('brakes'), Su = m('susp'), Ti = m('tires'), A = m('armor');
+    const eng = 0.55 + 0.45 * q('engine');
+    return {
+      top: (1 + 0.04 * E + 0.05 * Tb + 0.02 * R) * eng,
+      acc: (1 + 0.06 * E + 0.15 * Tb + 0.07 * R) * eng * (0.6 + 0.4 * q('trans')),
+      brk: (1 + 0.2 * B) * (0.4 + 0.6 * q('brakes')),
+      steer: (1 + 0.08 * Su + 0.04 * Ti) * (0.75 + 0.25 * q('susp')) * (0.85 + 0.15 * q('tires')),
+      grip: (1 + 0.1 * Su + 0.12 * Ti) * (0.6 + 0.4 * q('susp')) * (0.5 + 0.5 * q('tires')),
+      maxHp: Math.round((baseHp || 230) * (1 + 0.2 * A)),
+    };
+  }
+  /** Give a car its mods / parts records (once). */
+  function bodyInit(c) {
+    if (!c.mods) c.mods = {};
+    if (!c.cond) c.cond = {};
+    for (const [id] of BODY_PARTS) if (c.cond[id] == null) c.cond[id] = 100;
+    if (!c.baseHp) c.baseHp = c.maxHp || 230;
+    return c;
+  }
+  /** Work the car's numbers out again after a change (c.perf, c.maxHp). */
+  function bodyApply(c) {
+    bodyInit(c);
+    const P = bodyPerfOf(c.mods, c.cond, c.baseHp);
+    c.perf = { top: P.top, acc: P.acc, brk: P.brk, steer: P.steer, grip: P.grip };
+    c.maxHp = P.maxHp;
+    if (c.health > c.maxHp) c.health = c.maxHp;
+    return c;
+  }
+  function bodyClean(o, keys, lo, hi) {
+    const out = {};
+    if (o && typeof o === 'object') for (const k of keys) if (typeof o[k] === 'number' && isFinite(o[k])) out[k] = Math.max(lo, Math.min(hi(k), Math.round(o[k])));
+    return out;
+  }
+  /** Put saved mods / parts back on a car (a driveway car, or the QUICK SAVE car). */
+  function bodyLoad(c, g) {
+    if (!c || !g) return;
+    c.mods = bodyClean(g.mods, BODY_UP.map((u) => u.id), 0, (k) => BODY_UP.find((u) => u.id === k).tiers.length - 1);
+    c.cond = bodyClean(g.cond, BODY_PARTS.map((p) => p[0]), 0, () => 100);
+    bodyApply(c);
+    const hp = typeof g.hp === 'number' ? g.hp : c.maxHp;
+    c.health = Math.max(1, Math.min(c.maxHp, hp));
+  }
+  const bodyHas = (c) => !!(c && (c.mods || c.cond));
+  const bodyPartName = (id) => (BODY_PARTS.find((p) => p[0] === id) || [id, id.toUpperCase()])[1];
+  const bodyState = (v) => v <= 0 ? 'BROKEN' : v < 35 ? 'BADLY DAMAGED' : v < 70 ? 'DAMAGED' : v < 100 ? 'WORN' : 'GOOD';
+
+  // ---- crashes damage parts
+  /** The player's car hit something hard enough to hurt it (d health). Maybe a part breaks. */
+  function bodyCrash(c, d) {
+    bodyInit(c);
+    const now = T;
+    if (now - (c.crashT || -99) < 0.35) return;                       // one crash, not every frame of the scrape
+    if (now - (c.crashT || -99) > 90) c.crashN = 0;                    // a clean minute and a half: the wear eases off
+    c.crashT = now;
+    c.crashN = (c.crashN || 0) + 1;
+    const arm = c.mods.armor || 0;
+    const p = Math.min(0.8, (0.02 + 0.12 * (c.crashN - 1) + d / 130) * (1 - 0.13 * arm));
+    if (Math.random() >= p) return;
+    c.crashN = Math.max(0, c.crashN - 2);
+    // which part: a front hit mostly the engine and radiator, a rear hit the transmission, a side hit the wheels
+    const W = BODY_CRASH === 1 ? (BODY_SP >= 0 ? { engine: 3, rad: 3, susp: 2, tires: 1, brakes: 1, trans: 1 } : { trans: 3, susp: 2, tires: 2, brakes: 2, engine: 1 })
+      : { susp: 3, tires: 3, brakes: 1, engine: 1, rad: 1, trans: 1 };
+    const live = Object.keys(W).filter((k) => c.cond[k] > 0);
+    if (!live.length) return;
+    let r = Math.random() * live.reduce((s, k) => s + W[k], 0), id = live[0];
+    for (const k of live) { r -= W[k]; if (r <= 0) { id = k; break; } }
+    const hit = Math.round((12 + d * 1.1 + Math.random() * 10) * (1 - 0.08 * arm));
+    bodyHurt(c, id, hit);
+  }
+  /** Part `id` of car c loses `n`: the prompt says which part and what that does. */
+  function bodyHurt(c, id, n) {
+    bodyInit(c);
+    const was = c.cond[id], now = Math.max(0, Math.round(was - n));
+    if (now === was) return;
+    c.cond[id] = now;
+    bodyApply(c);
+    if (c !== player.car) return;
+    const P = BODY_PARTS.find((q) => q[0] === id), st = bodyState(now);
+    notice(P[1] + ' ' + (st === 'WORN' ? 'DAMAGED' : st) + ': ' + P[3]);
+    floatText(P[1] + '!', c.x - 14, c.y - 18, 'red');
+  }
+  moveCar = ((f) => function (c) {
+    if (c !== player.car) return f.apply(this, arguments);
+    BODY_CRASH = 1; BODY_SP = c.speed;
+    try { return f.apply(this, arguments); } finally { BODY_CRASH = 0; }
+  })(moveCar);
+  carCollisions = ((f) => function () {
+    BODY_CRASH = 2;
+    try { return f.apply(this, arguments); } finally { BODY_CRASH = 0; }
+  })(carCollisions);
+  damageCar = ((f) => function (c, d) {
+    const r = f.apply(this, arguments);
+    try { if (BODY_CRASH && c && c === player.car && !c.dead && c.burn <= 0 && d >= 4) bodyCrash(c, d); } catch (e) { /* never break a crash */ }
+    return r;
+  })(damageCar);
+  // ---- a bad radiator: the engine overheats (steam) and wears while you drive fast
+  function bodyHeat(dt) {
+    const c = player.car;
+    if (!c || !c.cond || c.dead || c.burn > 0 || state.mode !== 'play') return;
+    const rad = c.cond.rad;
+    if (rad == null || rad >= 35 || Math.abs(c.speed) < 45 || c.cond.engine <= 0) return;
+    c.heatT = (c.heatT || 0) + dt;
+    c.cond.engine = Math.max(0, c.cond.engine - dt * (rad <= 0 ? 1.4 : 0.6));
+    if ((c.steamT = (c.steamT || 0) - dt) <= 0) {
+      c.steamT = 0.25;
+      parts.push({ x: c.x + hx(c.a) * (c.hl - 3), y: c.y + hy(c.a) * (c.hl - 3), vx: rnd(-4, 4), vy: rnd(-14, -8), life: rnd(0.6, 1.0), t: 0, kind: 'smokeL' });
+    }
+    if ((c.perfT = (c.perfT || 0) - dt) <= 0) { c.perfT = 0.5; bodyApply(c); }
+    if (T - (c.hotSaid || -99) > 25) { c.hotSaid = T; notice('ENGINE OVERHEATING: FIX THE RADIATOR'); }
+    const st = bodyState(c.cond.engine);
+    if (c.engSt && c.engSt !== st && (st === 'DAMAGED' || st === 'BADLY DAMAGED' || st === 'BROKEN')) notice('ENGINE ' + st + ': ' + 'LESS POWER');
+    c.engSt = st;
+  }
+
+  // ---- saving with the car
+  parkAtHome = ((f) => function (c) {
+    const r = f.apply(this, arguments);
+    try { if (c && c.home && GARAGE[c.home] && bodyHas(c)) { const g = GARAGE[c.home]; g.mods = c.mods; g.cond = c.cond; g.hp = c.health; saveGarage(); } } catch (e) { /* saved without parts */ }
+    return r;
+  })(parkAtHome);
+  placeGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { for (const c of cars) { const g = c.home && GARAGE[c.home]; if (g && (g.mods || g.cond)) bodyLoad(c, g); } } catch (e) { /* stock cars */ }
+    return r;
+  })(placeGarage);
+  let bodyLastT = null;
+  tickGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const dt = bodyLastT == null ? 0 : Math.max(0, Math.min(0.1, T - bodyLastT)); bodyLastT = T;
+      for (const c of cars) { const g = c.home && GARAGE[c.home]; if (g && bodyHas(c)) { g.mods = c.mods; g.cond = c.cond; } }
+      bodyHeat(dt);
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickGarage);
+  svWhere = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const c = player.car; if (r && r.car && bodyHas(c)) { r.car.mods = Object.assign({}, c.mods); r.car.cond = Object.assign({}, c.cond); } } catch (e) { /* saved stock */ }
+    return r;
+  })(svWhere);
+  exitCar = ((f) => function () {
+    const c = player.car, r = f.apply(this, arguments);
+    if (c && !player.car) { BODY.last = c; BODY.lastT = T; }
+    return r;
+  })(exitCar);
+
+  // ---- the mechanic, the bay and the talk
+  function bodyMan(S) { const [x, y] = bodyManAt(S); if (!S.man) S.man = { x, y, phantom: true, name: 'MECHANIC' }; S.man.x = x; S.man.y = y; return S.man; }
+  const bodyInside = (S, x, y, pad = 0) => x >= S.x - pad && x < S.x + S.w + pad && y >= S.y - pad && y < S.y + S.h + pad;
+  /** Your car in the shop: the one you got out of last, or one you own, parked inside the walls. */
+  function bodyCarIn(S) {
+    const r = bodyIn(S), ok = (c) => !c.dead && !c.gone && !c.driver && !(c.burn > 0) && inRect(r, c.x, c.y);
+    if (BODY.last && ok(BODY.last)) return BODY.last;
+    return cars.find((c) => ok(c) && (c.home || c.vehBought || c.vehDoor)) || null;
+  }
+  function bodyNeeds(c) {
+    if (!c) return false;
+    bodyInit(c);
+    return c.health < c.maxHp - 1 || BODY_PARTS.some(([id]) => c.cond[id] < 100);
+  }
+  function bodyTalk(S) {
+    if (BODY.open || T - BODY.busy < 3) return;
+    BODY.busy = T;
+    const man = bodyMan(S), c = bodyCarIn(S);
+    say(player, c ? pick(['CAN YOU LOOK AT MY CAR?', 'I NEED SOME WORK ON MY CAR.', 'WHAT CAN YOU DO FOR MY RIDE?']) : 'HEY, ARE YOU OPEN?', 1.6);
+    later(1.0, () => {
+      if (!c) { BODY.busy = -99; say(man, 'ALWAYS. PULL YOUR CAR INTO THE BAY AND I WILL TAKE A LOOK.', 3); return; }
+      if (state.wanted > 0) { BODY.busy = -99; say(man, 'NOT WITH THE COPS ON YOU. LOSE THEM FIRST.', 2.6); return; }
+      const hurt = bodyNeeds(c);
+      say(man, pick(hurt ? BODY_HURT : BODY_GREET), 2.6);
+      later(1.5, () => {
+        BODY.busy = -99;
+        if (state.mode === 'play' && SC === CITY && !state.inside && !player.car && dist(player.x, player.y, man.x, man.y) < 110 && bodyCarIn(S) === c) bodyOpen(S, c, hurt ? 0 : 1);
+      });
+    });
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || state.inside || state.mode !== 'play' || player.car || player.act || player.water === 2) return [];
+    const out = [];
+    for (const S of BODY_SHOPS) {
+      const m = bodyMan(S);
+      if (dist(px, py, m.x, m.y) > 40) continue;
+      out.push({ id: 'body_' + S.id, label: 'TALK TO THE MECHANIC', x: m.x, y: m.y, r: 24, pri: 3, mark: 6, run: () => bodyTalk(S) });
+    }
+    return out;
+  });
+
+  // ---- the menu
+  function bodyOtherUp() {
+    return !!(state.talk || state.map || state.profile || (typeof INV !== 'undefined' && INV.open) || PHONE.open || SHOP.open || STORE.open || ATM.open || CARBUY.open || (typeof DL !== 'undefined' && DL.open));
+  }
+  function bodyOpen(S, c, tab) {
+    if (BODY.open || bodyOtherUp() || !c) return false;
+    bodyApply(c);
+    Object.assign(BODY, { open: true, shop: S, car: c, tab: tab || 0, sel: 0, msg: null, msgT: 0, rects: [] });
+    SFX.play('map_open');
+    return true;
+  }
+  function bodyClose() {
+    if (!BODY.open) return;
+    BODY.open = false; SFX.play('map_close');
+    const S = BODY.shop;
+    if (S && BODY.did) say(bodyMan(S), pick(BODY_BYE), 2.2);
+    BODY.did = false;
+  }
+  function bodyMsg(s, ok = false) { BODY.msg = s; BODY.msgOk = ok; BODY.msgT = 2.6; if (!ok) SFX.play('deny'); }
+  const bodyCanPay = (n) => player.money >= n || player.bank >= n;
+  function bodyPay(n, what) {
+    if (player.money >= n) return pay(n, 'cash') !== false;
+    if (player.bank < n) return false;
+    if (typeof bankAdd === 'function') return !!bankAdd(-n, 'BODY SHOP: ' + what);
+    return pay(n, 'bank') !== false;
+  }
+  const bodyUpLvl = (c, u) => (c.mods && c.mods[u.id]) || 0;
+  /** What fixing part `id` costs now (upgraded parts cost more to fix). */
+  function bodyFixCost(c, id) {
+    if (id === 'body') return Math.ceil(Math.max(0, c.maxHp - c.health) * 2);
+    const P = BODY_PARTS.find((q) => q[0] === id), u = BODY_UP.find((q) => q.id === id);
+    const lvl = u ? bodyUpLvl(c, u) : 0;
+    return Math.ceil(P[2] * (100 - c.cond[id]) / 100 * (1 + 0.35 * lvl));
+  }
+  /** The REPAIR tab's rows: every part, BODY, then REPAIR ALL. */
+  function bodyRepairRows(c) {
+    const rows = BODY_PARTS.map(([id, name, , eff]) => ({ id, name, v: c.cond[id], cost: bodyFixCost(c, id), eff }));
+    rows.push({ id: 'body', name: 'BODY', v: Math.round(100 * c.health / c.maxHp), cost: bodyFixCost(c, 'body'), eff: 'DENTS, SMOKE AND FIRE' });
+    rows.push({ id: 'all', name: 'REPAIR ALL', v: null, cost: rows.reduce((s, r) => s + r.cost, 0), eff: 'FIX EVERYTHING AT ONCE' });
+    return rows;
+  }
+  const bodyRows = () => BODY.tab === 0 ? bodyRepairRows(BODY.car) : BODY_UP;
+  function bodyFix(c, row) {
+    const ids = row.id === 'all' ? BODY_PARTS.map((p) => p[0]).concat('body') : [row.id];
+    if (row.cost <= 0) return bodyMsg(row.id === 'all' ? 'NOTHING NEEDS FIXING.' : 'THAT PART IS FINE.');
+    if (!bodyCanPay(row.cost)) return bodyMsg('NOT ENOUGH MONEY.');
+    if (!bodyPay(row.cost, row.name)) return bodyMsg('NOT ENOUGH MONEY.');
+    for (const id of ids) { if (id === 'body') c.health = c.maxHp; else c.cond[id] = 100; }
+    c.crashN = 0; c.engSt = null;
+    bodyApply(c);
+    if (ids.includes('body')) { c.smokeT = 0; c.burn = 0; }
+    SFX.play('cash'); BODY.did = true;
+    floatText('-' + bodyMoney(row.cost), player.x - 18, player.y - 16, 'red');
+    bodyMsg(row.id === 'all' ? 'ALL FIXED UP. GOOD AS NEW.' : row.name + ' FIXED.', true);
+    try { taskDone('carfix'); } catch (e) { /* no tasks */ }
+  }
+  function bodyInstall(c, u) {
+    const lvl = bodyUpLvl(c, u);
+    if (lvl >= u.tiers.length - 1) return bodyMsg(u.name + ' IS MAXED OUT.');
+    const price = u.cost[lvl];
+    if (!bodyCanPay(price) || !bodyPay(price, u.name + ' ' + u.tiers[lvl + 1])) return bodyMsg('NOT ENOUGH MONEY.');
+    const oldMax = c.maxHp;
+    c.mods[u.id] = lvl + 1;
+    if (c.cond[u.id] != null) c.cond[u.id] = 100;                       // a new part goes in at 100%
+    bodyApply(c);
+    if (c.maxHp > oldMax) c.health = Math.min(c.maxHp, c.health + (c.maxHp - oldMax));
+    SFX.play('cash'); BODY.did = true;
+    floatText('-' + bodyMoney(price), player.x - 18, player.y - 16, 'red');
+    bodyMsg('INSTALLED: ' + u.name + ' ' + u.tiers[lvl + 1], true);
+    try { taskDone('bodyshop'); } catch (e) { /* no tasks */ }
+  }
+  function bodyOk() {
+    const c = BODY.car, rows = bodyRows(), r = rows[BODY.sel];
+    if (!c || !r) return;
+    if (BODY.tab === 0) bodyFix(c, r); else bodyInstall(c, r);
+  }
+  function bodyStep(d) { const n = bodyRows().length; BODY.sel = (BODY.sel + d + n) % n; BODY.msg = null; SFX.play('menu_move'); }
+  function bodyTab(t) { if (BODY.tab === t) return; BODY.tab = t; BODY.sel = 0; BODY.msg = null; SFX.play('menu_move'); }
+  function bodyUpdate(dt) {
+    try {
+      if (BODY.msgT > 0 && (BODY.msgT -= dt) <= 0) BODY.msg = null;
+      const P = pressed;
+      if (!BODY.car || BODY.car.dead || BODY.car.gone) { bodyClose(); return; }
+      if (P.has('pause') || P.has('map') || P.has('inv')) { bodyClose(); return; }
+      if (P.has('left')) bodyTab(0);
+      else if (P.has('right')) bodyTab(1);
+      else if (P.has('next')) bodyTab(BODY.tab === 0 ? 1 : 0);
+      if (P.has('up')) bodyStep(-1);
+      else if (P.has('down')) bodyStep(1);
+      if (P.has('act') || P.has('fire')) bodyOk();
+    } catch (e) { BODY.open = false; }
+  }
+  function bodyCarName(c) {
+    for (const L of CARBUY_LOTS) for (const [k, n] of L.cars) if (k === c.kind) return n;
+    return (c.K && c.K.name) || String(c.kind).replace(/_/g, ' ').toUpperCase();
+  }
+  /** The five bars (0..1) for a car with these mods / parts. */
+  function bodyBars(c, mods, cond, hp) {
+    const P = bodyPerfOf(mods, cond, c.baseHp), K = c.K || {};
+    return [
+      ['SPEED', Math.min(1, (K.max || 106) * P.top / 220)],
+      ['ACCEL', Math.min(1, P.acc / 1.9)],
+      ['HANDLING', Math.min(1, P.steer * P.grip / 2.4)],
+      ['BRAKING', Math.min(1, P.brk / 1.9)],
+      ['DURABILITY', Math.min(1, P.maxHp / 700 * (hp == null ? 1 : Math.max(0.15, hp)))],
+    ];
+  }
+  function bodyDraw() {
+    const B = BODY, c = B.car, R = (B.rects = []), touch = INPUT === 'touch';
+    if (!c) return;
+    const rows = bodyRows();
+    if (B.sel >= rows.length) B.sel = rows.length - 1;
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', B.shop ? B.shop.name : 'BODY SHOP', TITLE_X(), 9);
+    const rb = drawBackBtn(BACK_RX(), 6, false);
+    if (rb) R.push({ r: rb, f: bodyClose });
+    // tabs
+    let tx = 8;
+    ['REPAIR', 'UPGRADES'].forEach((t, i) => {
+      const w = textW('white', t) + 10, on = B.tab === i;
+      rrect(tx, 22, w, 11, 2, on ? '#2a2a60' : '#14142c');
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(tx + 2, 32, w - 4, 1); }
+      drawText(on ? 'gold' : 'white', t, tx + 5, 24);
+      R.push({ r: [tx - 2, 19, w + 4, 16], f: () => bodyTab(i) });
+      tx += w + 4;
+    });
+    // the car's name, right of the tabs
+    const nm = bodyCarName(c);
+    if (textW('white', nm) <= VW - 10 - tx) drawText('white', nm, VW - 10 - textW('white', nm), 24);
+    const LW = VW - 94, rh = touch ? 11 : 10, y0 = 37, px = 86;            // px: where the bar / level pips start
+    // the rows: name, a condition bar (repair) or level pips (upgrades), price
+    rows.forEach((r, i) => {
+      const y = y0 + i * rh, on = i === B.sel, box = [6, y - 1, LW, rh];
+      if (on) { ctx.fillStyle = '#2a2a60'; ctx.fillRect(box[0], box[1], box[2], box[3]); ctx.fillStyle = '#f8d038'; ctx.fillRect(box[0], box[1], 1, box[3]); }
+      R.push({ r: box, f: () => { if (B.sel === i) bodyOk(); else { B.sel = i; B.msg = null; SFX.play('menu_move'); } } });
+      let p, pc;
+      if (B.tab === 0) {
+        const col = r.v == null ? 'aqua' : 'white';                          // (the bar's colour shows how bad; the bold red / gold fonts are too wide here)
+        drawText(col, r.name, 10, y + 1);
+        if (r.v != null) {
+          const bw = 19;
+          ctx.fillStyle = '#08080c'; ctx.fillRect(px, y + 2, bw + 2, 5);
+          ctx.fillStyle = r.v < 35 ? '#e84838' : r.v < 70 ? '#f8b030' : '#58d868'; ctx.fillRect(px + 1, y + 3, Math.round(bw * r.v / 100), 3);
+        }
+        p = r.cost > 0 ? bodyMoney(r.cost) : 'OK'; pc = r.cost > 0 ? 'gold' : 'green';
+      } else {
+        const lvl = bodyUpLvl(c, r), n = r.tiers.length - 1, max = lvl >= n;
+        drawText('white', r.name, 10, y + 1);
+        for (let k = 0; k < n; k++) {                                     // one pip per level, lit up to the one fitted
+          ctx.fillStyle = '#08080c'; ctx.fillRect(px + k * 5, y + 1, 4, 7);
+          ctx.fillStyle = k < lvl ? '#58d868' : k === lvl && on ? 'rgba(88,216,104,' + (0.35 + 0.3 * Math.sin(T * 6)) + ')' : '#2c2e58';
+          ctx.fillRect(px + k * 5 + 1, y + 2, 2, 5);
+        }
+        p = max ? 'MAX' : bodyMoney(r.cost[lvl]); pc = max ? 'green' : 'gold';
+      }
+      drawText(pc, p, 6 + LW - 1 - textW(pc, p), y + 1);
+    });
+    // the car and its numbers, right
+    const PX = VW - 88, PW = 82;
+    rrect(PX, 36, PW, 90, 3, '#1a1c38');
+    try { carbuyDrawCar(c.kind, PX + (PW >> 1), 48, 18, 70); } catch (e) { /* no picture */ }
+    const sel = rows[B.sel];
+    let mods = c.mods, cond = c.cond, hp = c.health / c.maxHp;
+    if (sel && B.tab === 1 && bodyUpLvl(c, sel) < sel.tiers.length - 1) {
+      mods = Object.assign({}, c.mods, { [sel.id]: bodyUpLvl(c, sel) + 1 });
+      if (c.cond[sel.id] != null) cond = Object.assign({}, c.cond, { [sel.id]: 100 });
+    } else if (sel && B.tab === 0 && sel.cost > 0) {
+      cond = Object.assign({}, c.cond);
+      for (const id of sel.id === 'all' ? Object.keys(cond) : [sel.id]) if (id in cond) cond[id] = 100;
+      if (sel.id === 'all' || sel.id === 'body') hp = 1;
+    }
+    const now = bodyBars(c, c.mods, c.cond, c.health / c.maxHp), nxt = bodyBars(c, mods, cond, hp);
+    now.forEach(([lab, v], i) => {
+      const y = 60 + i * 13, bx = PX + 5, bw = PW - 10;
+      drawText('pager', lab, bx, y);
+      ctx.fillStyle = '#08080c'; ctx.fillRect(bx, y + 8, bw, 4);
+      const a = Math.round((bw - 2) * v), b = Math.round((bw - 2) * nxt[i][1]);
+      ctx.fillStyle = '#5870d8'; ctx.fillRect(bx + 1, y + 9, a, 2);
+      if (b > a) { ctx.fillStyle = '#58d868'; ctx.fillRect(bx + 1 + a, y + 9, b - a, 2); }
+    });
+    // what the row does, the message, the money and the button
+    const fit = (a, b) => textW('white', a) <= VW - 16 ? a : b;
+    if (B.msg) drawText(B.msgOk ? 'green' : 'red', B.msg, 8, 130);
+    else if (sel) {
+      let s;
+      if (B.tab === 0) {
+        if (sel.v == null) s = sel.eff;
+        else if (sel.v >= 100) s = sel.id === 'body' ? 'NO DENTS.' : 'IN GOOD SHAPE.';
+        else if (sel.id === 'body') s = 'BODY ' + sel.v + '%: ' + sel.eff;
+        else s = fit(sel.v + '% ' + bodyState(sel.v) + ': ' + sel.eff, bodyState(sel.v) + ': ' + sel.eff);
+      } else { const l = bodyUpLvl(c, sel); s = l >= sel.tiers.length - 1 ? sel.name + ' FULLY UPGRADED.' : fit(sel.tiers[l + 1] + ': ' + sel.what, sel.what); }
+      drawText('white', s, 8, 130);
+    }
+    drawText('white', 'CASH ' + bodyMoney(player.money) + '  BANK ' + bodyMoney(player.bank), 8, 146);
+    const lab = B.tab === 0 ? ctl('E REPAIR', 'REPAIR', 'A REPAIR') : ctl('E INSTALL', 'INSTALL', 'A INSTALL');
+    const ra = drawActBtn(VW - 8, 142, lab);
+    if (ra) R.push({ r: ra, f: bodyOk });
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (BODY.open) { try { bodyDraw(); } catch (e) { BODY.open = false; } }
+    return r;
+  })(render);
+  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return BODY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
+  function bodyPointer(e) {
+    if (!BODY.open && !BODY.hold) return;
+    const cv = ctx.canvas, t = e.target;
+    if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent);
+    if (BODY.hold && !BODY.open && !down) {
+      if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { BODY.hold = false; }, 60);
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      return;
+    }
+    if (!BODY.open) { BODY.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (e.type === 'click' || e.type === 'pointerup') setTimeout(() => { if (!BODY.open) BODY.hold = false; }, 60); return; }
+    BODY.hold = true;
+    const b = cv.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of BODY.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, bodyPointer, { capture: true, passive: false });
+
+  // ---- drawing the shops in the street
+  const bodyOn = (S) => S.x + S.w - CX > -20 && S.x - CX < VW + 20 && S.y + S.h - CY > -40 && S.y - CY < VH + 20;
+  function bodyDrawFloor(S) {
+    const X = Math.round(S.x - CX), Y = Math.round(S.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    F('#8c8c94', 0, 0, S.w, S.h);                                       // concrete
+    for (let i = 0; i < S.w; i += 16) F('rgba(0,0,0,0.07)', i, 0, 1, S.h);
+    for (let j = 0; j < S.h; j += 16) F('rgba(0,0,0,0.07)', 0, j, S.w, 1);
+    F('rgba(30,26,36,0.25)', 46, 40, 9, 6); F('rgba(30,26,36,0.18)', 60, 66, 6, 4); F('rgba(30,26,36,0.2)', 30, 70, 5, 3);   // oil stains
+    // the bay: yellow lines and the two lift pads
+    const ys = '#f0c030', m = S.door + 24;                               // m: the middle of the bay, across
+    if (S.side === 'E') {
+      F(ys, 34, m - 22, S.w - 38, 1); F(ys, 34, m + 21, S.w - 38, 1);
+      F('#3c3c44', 52, m - 18, 26, 4); F('#3c3c44', 52, m + 14, 26, 4); F(ys, 52, m - 18, 3, 4); F(ys, 75, m + 14, 3, 4);
+    } else {
+      F(ys, m - 22, 34, 1, S.h - 38); F(ys, m + 21, 34, 1, S.h - 38);
+      F('#3c3c44', m - 18, 52, 4, 26); F('#3c3c44', m + 14, 52, 4, 26); F(ys, m - 18, 52, 4, 3); F(ys, m + 14, 75, 4, 3);
+    }
+    // hazard stripes on the threshold, and arrows on the apron outside pointing in
+    const d = bodyDoor(S), dx = d[0] - S.x, dy = d[1] - S.y;
+    for (let k = 0; k < 48; k += 4) {
+      if (S.side === 'E') { F('#f0c030', dx, dy + k, 4, 2); F('#202028', dx, dy + k + 2, 4, 2); }
+      else { F('#f0c030', dx + k, dy, 2, 4); F('#202028', dx + k + 2, dy, 2, 4); }
+    }
+    for (let k = 0; k < (S.side === 'E' ? 1 : 2); k++) {
+      if (S.side === 'E') { const ax = S.w + 4 + k * 8, ay = dy + 24; for (let i = 0; i < 4; i++) F('#e8e8e8', ax + i, ay - i, 1, 1 + i * 2); }      // pointing in (west)
+      else { const ax = dx + 24, ay = S.h + 4 + k * 8; for (let i = 0; i < 4; i++) F('#e8e8e8', ax - i, ay + i, 1 + i * 2, 1); }      // pointing in (north)
+    }
+    // tyre stack and the tool bench
+    const t = bodyTires(S);
+    F('#16161c', t[0] - S.x, t[1] - S.y, t[2], t[3]);
+    for (let k = 0; k < 3; k++) { F('#2c2c34', t[0] - S.x + 1, t[1] - S.y + 1 + k * 4, t[2] - 2, 3); F('#4a4a56', t[0] - S.x + 3, t[1] - S.y + 2 + k * 4, t[2] - 6, 1); }
+    const b = bodyBench(S), bx = b[0] - S.x, by = b[1] - S.y;
+    F('#7a1e1a', bx, by, b[2], b[3]); F('#c03028', bx + 1, by + 1, b[2] - 2, b[3] - 2);
+    if (S.side === 'E') { for (let k = 3; k < b[2] - 2; k += 6) F('#e8e8f0', bx + k, by + 3, 3, 1); }
+    else { for (let k = 3; k < b[3] - 2; k += 6) F('#e8e8f0', bx + 3, by + k, 1, 3); }
+  }
+  function bodyDrawMan(S) {
+    const m = bodyMan(S), X = Math.round(m.x - CX), Y = Math.round(m.y - CY);
+    const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    F('rgba(0,0,0,0.3)', -4, 3, 9, 2);
+    F('#1e3a78', -5, -1, 11, 4); F('#2a4c98', -4, -2, 9, 4);           // blue overalls
+    F('#d8a070', -5, 2, 1, 1); F('#d8a070', 5, 2, 1, 1);
+    F('#b0b0bc', 6, 0, 1, 4); F('#b0b0bc', 5, 0, 3, 1);                 // a wrench
+    F('#181428', -3, -8, 7, 6); F('#c08858', -2, -7, 5, 4);
+    F('#c83020', -3, -9, 7, 3); F('#c83020', -4, -7, 2, 1);             // red cap
+  }
+  function bodyDrawTop(S, dt) {
+    const p = player.car || player, inside = bodyInside(S, p.x, p.y, 2) && SC === CITY && !state.inside;
+    S.ra += ((inside ? 0.07 : 1) - S.ra) * Math.min(1, dt * 7);
+    const X = Math.round(S.x - CX), Y = Math.round(S.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    // walls (always), roof over them (fades while you're inside)
+    const d = bodyDoor(S), t = BODY_WALL;
+    const wall = (x, y, w, h) => { F('#6a3a30', x, y, w, h); };
+    const segs = S.side === 'E'
+      ? [[0, 0, S.w, t], [0, S.h - t, S.w, t], [0, 0, t, S.h], [S.w - t, 0, t, d[1] - S.y], [S.w - t, d[1] - S.y + d[3], t, S.h - (d[1] - S.y + d[3])]]
+      : [[0, 0, S.w, t], [0, 0, t, S.h], [S.w - t, 0, t, S.h], [0, S.h - t, d[0] - S.x, t], [d[0] - S.x + d[2], S.h - t, S.w - (d[0] - S.x + d[2]), t]];
+    for (const s of segs) wall(...s);
+    F('#9a5a48', 0, 0, S.w, 1); F('#9a5a48', 0, 0, 1, S.h);
+    ctx.save(); ctx.globalAlpha = S.ra;
+    F('#181428', -2, -2, S.w + 4, S.h + 4);
+    F('#545a6c', -1, -1, S.w + 2, S.h + 2);
+    for (let j = 2; j < S.h; j += 4) F('#4a4f60', -1, j, S.w + 2, 2);   // corrugated roof
+    F('#6a7088', -1, -1, S.w + 2, 1); F('#2e3240', -1, S.h, S.w + 2, 1);
+    // the roll-up door's frame on the roof edge
+    if (S.side === 'E') { F('#202028', S.w - 3, d[1] - S.y, 4, d[3]); F('#f0c030', S.w - 3, d[1] - S.y - 1, 4, 1); F('#f0c030', S.w - 3, d[1] - S.y + d[3], 4, 1); }
+    else { F('#202028', d[0] - S.x, S.h - 3, d[2], 4); F('#f0c030', d[0] - S.x - 1, S.h - 3, 1, 4); F('#f0c030', d[0] - S.x + d[2], S.h - 3, 1, 4); }
+    // the sign
+    const s1 = 'BODY SHOP', w = textW('white', s1) + 10, sx = (S.w - w) >> 1, sy = (S.h >> 1) - 8;
+    F('#181428', sx - 1, sy - 1, w + 2, 15); F('#b02820', sx, sy, w, 13); F('rgba(255,255,255,0.2)', sx, sy, w, 1);
+    drawText('white', s1, X + sx + 5, Y + sy + 3);
+    const s2 = S.id === 'west' ? 'WESTSIDE' : 'SOUTHSIDE', w2 = textW('pager', s2);
+    F('rgba(16,12,30,0.7)', ((S.w - w2) >> 1) - 3, sy + 16, w2 + 6, 9);
+    drawText('pager', s2, X + ((S.w - w2) >> 1), Y + sy + 17);
+    ctx.restore();
+  }
+  let bodyDrawT = null;
+  drawPools = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { if (SC === CITY && !state.inside) for (const S of BODY_SHOPS) if (bodyOn(S)) bodyDrawFloor(S); } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawPools);
+  drawBenches = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { if (SC === CITY && !state.inside) for (const S of BODY_SHOPS) if (bodyOn(S)) bodyDrawMan(S); } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawBenches);
+  drawCanopies = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const dt = bodyDrawT == null ? 0.016 : Math.max(0, Math.min(0.1, T - bodyDrawT)); bodyDrawT = T;
+      if (SC === CITY && !state.inside) for (const S of BODY_SHOPS) if (bodyOn(S)) bodyDrawTop(S, dt);
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawCanopies);
+  window.HH_BODY = { BODY, SHOPS: BODY_SHOPS, UP: BODY_UP, PARTS: BODY_PARTS, open: bodyOpen, close: bodyClose, talk: bodyTalk, carIn: bodyCarIn,
+    perfOf: bodyPerfOf, apply: bodyApply, crash: bodyCrash, hurt: bodyHurt, install: bodyInstall, fix: bodyFix, repairRows: bodyRepairRows, man: bodyMan, door: bodyDoor, load: bodyLoad };
+  // ==== end HH-BODYSHOP ====
+  // ==== HH-HOUSEGARAGE ====
+  // Houses with a garage. The HOUSE interior (int_house) has a garage room (bottom right, its roll-up door on the
+  // front wall), so every house door that opens on it gets a garage wing outside to match (GAR_GEO, worked out from
+  // each home's driveway in META.homes): a one-car garage right behind the driveway, its door facing the street,
+  // roofed in the house's own colour. Cottages, cabins, the farmhouse and flats have no garage and are unchanged.
+  //  - The wing is drawn in code: floor (drawPools), walls, roof and the roll-up door (drawCanopies); the roof fades
+  //    while you or your car are in it. Its walls are written into CITY.mask; the door's row is solid while shut.
+  //  - Inside the house: a GARAGE DOOR button on the garage wall opens / closes it (it rolls up over a second, both
+  //    inside and out). With it open you can LEAVE BY THE GARAGE (you come out on the driveway) and come back in
+  //    through it (GO INSIDE, standing in the garage). The garage room shows the car that's really in the garage
+  //    (the car painted in int_house is taken out of the picture, and the room's mask follows the real car).
+  //  - Your own house: the garage is a second parking spot (homeSpots adds '<door>#g', stored in GARAGE like the
+  //    driveway), and the door opens by itself as you drive up (a remote) and shuts once you've gone. On foot by
+  //    the door: OPEN GARAGE.
+  //  - Someone else's house (lived in, not for sale): a car is parked in the garage (a kind picked from the door id).
+  //    The door stays shut: break into the house, press the button. Take the CAR KEYS from the hook by the garage
+  //    door (the car is then open: GET IN CAR), or hotwire / unlock it like any parked car (HH-HOTWIRE).
+  //  - A car taken out of a garage is stolen. If anyone saw (a witness to the break-in, a car alarm, someone in the
+  //    street as you drive out), it's reported at once (HH-ID: YOUR VEHICLE HAS BEEN IDENTIFIED). If nobody did, the
+  //    owners report it 2 to 4 hours later (game time): the car is identified from then on (c.idStolen).
+  //    A house whose car was taken gets another after 3 days (localStorage hh_garstolen: door -> day).
+  // window.HH_GARAGE = { GAR, list, by, toggle, carIn, ... } for tests.
+  // =====================================================================
+  const GAR_GEO = {"house360":[3931,2454,1,"#c86050"],"house361":[3991,2454,1,"#98a888"],"house362":[4051,2454,1,"#7890a8"],"house363":[4111,2454,1,"#a08068"],"sb1":[5476,4086,1,"#c86050"],"sb2":[5476,4286,-1,"#405068"],"sb3":[5562,4086,1,"#809070"],"sb4":[5562,4286,-1,"#988058"],"sb5":[5648,4086,1,"#b87858"],"sb6":[5648,4286,-1,"#383038"],"sb8":[5734,4286,-1,"#405068"],"sb9":[5820,4086,1,"#c86050"],"sb10":[5820,4286,-1,"#988058"],"td1":[5654,4386,1,"#c86050"],"td2":[5654,4586,-1,"#405068"],"td3":[5740,4386,1,"#809070"],"td4":[5740,4586,-1,"#988058"],"td5":[5826,4386,1,"#b87858"],"td6":[5826,4586,-1,"#383038"]};
+  const GAR_W = 30, GAR_L = 48, GAR_T = 2;                       // outer width, length (away from the street), wall
+  const GAR_KINDS = ['sedan_white', 'sedan_teal', 'hatch_green', 'suv_grey', 'pickup', 'sedan_purple', 'sedan_red', 'sports'];
+  // the garage room in int_house: the real car's spot, the roll-up door strip, the wall button, the key hook
+  const GAR_IN = { car: [197, 108], strip: [176, 155, 52, 4], btn: [234, 129], keys: [157, 88], out: [201, 147], carBox: [186, 91, 22, 35] };
+  var GAR = { list: [], by: {}, keys: {}, stolen: {}, reports: [], cleaned: false, lastT: null };
+  try { const o = JSON.parse(localStorage.getItem('hh_garstolen') || '{}'); if (o && typeof o === 'object') GAR.stolen = o; } catch (e) { GAR.stolen = {}; }
+  const garSaveStolen = () => { try { localStorage.setItem('hh_garstolen', JSON.stringify(GAR.stolen)); } catch (e) { /* private mode */ } };
+  const garHours = () => day * 24 + clock;
+  (function garBuild() {
+    const M = CITY.mask, W = CITY.w, set = (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < CITY.h) M[y * W + x] = v; };
+    const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < CITY.h && M[y * W + x] >= 2;
+    for (const [id, [x, y0, s, roof]] of Object.entries(GAR_GEO)) {
+      const d = DOOR_BY[id];
+      if (!d || (d.interior !== 'house' && d.hbuyWas !== 'house')) continue;
+      // the house beside it: line the garage up with its back wall, its door a little ahead of the house's front
+      let house = null;
+      for (const side of [-1, 1]) {
+        const cx = side < 0 ? x - 2 : x + GAR_W + 1, my = y0 + (GAR_L >> 1);
+        let ys = -1;
+        for (let k = 0; k < 30 && ys < 0; k++) { if (solid(cx, my + k)) ys = my + k; else if (solid(cx, my - k)) ys = my - k; }
+        if (ys < 0) continue;
+        let a = ys, b = ys, e = cx;
+        while (a > ys - 90 && solid(cx, a - 1)) a--;
+        while (b < ys + 90 && solid(cx, b + 1)) b++;
+        while (Math.abs(e - cx) < 120 && solid(e + side, (a + b) >> 1)) e += side;
+        const dx = (d.x0 + d.x1) / 2, owns = dx >= Math.min(cx, e) && dx <= Math.max(cx, e);
+        if (b - a < 24 || b - a > 80 || (house && (house.owns || !owns))) continue;
+        house = { side, owns, x0: Math.min(cx, e), x1: Math.max(cx, e), y0: a, y1: b };
+      }
+      let y = y0, L = GAR_L;
+      if (house) {
+        if (s > 0) { y = house.y0 + 2; L = Math.max(40, house.y1 + 5 - y); }
+        else { const bot = house.y1 - 1; y = Math.min(house.y0 - 4, bot - 40); L = bot - y; }
+      }
+      const G = { id, d, x, y, w: GAR_W, h: L, s, roof, house, open: 0, want: false, solid: true, car: null, idle: 0, ra: 1, mayEnter: false };
+      G.cx = x + GAR_W / 2; G.cy = y + L / 2;
+      G.a = s > 0 ? 0 : Math.PI;                                   // a car parked nose-in
+      G.dy = s > 0 ? y + L - GAR_T : y;                              // the door's row
+      G.front = [G.cx, s > 0 ? y + L + 6 : y - 6];                   // on the driveway, just outside the door
+      for (let yy = y; yy < y + L; yy++) for (let xx = x; xx < x + GAR_W; xx++) {
+        const wall = xx < x + GAR_T || xx >= x + GAR_W - GAR_T || (s > 0 ? yy < y + GAR_T : yy >= y + L - GAR_T);
+        const door = yy >= G.dy && yy < G.dy + GAR_T;
+        set(xx, yy, wall || door ? 2 : 0);
+      }
+      // a yard fence across the way out (the row houses on Main Street): pave a driveway through it to the sidewalk
+      G.drive = 0;
+      const M = CITY.mask, MW = CITY.w, solidAt = (xx, yy) => M[yy * MW + xx] >= 2;
+      for (let k = 1; k <= 40; k++) {
+        const yy = s > 0 ? y + L - 1 + k : y - k;
+        for (let xx = x + 1; xx < x + GAR_W - 1; xx++) {
+          if (!solidAt(xx, yy)) continue;
+          const thinH = !solidAt(xx - 1, yy) && !solidAt(xx + 1, yy), thinV = !solidAt(xx, yy - 1) && !solidAt(xx, yy + 1);
+          if (!thinH && !thinV) continue;                         // fence lines only, not posts or buildings
+          M[yy * MW + xx] = 0; G.drive = k + 3;
+        }
+      }
+      GAR.list.push(G); GAR.by[id] = G;
+    }
+    if (Array.isArray(META.parked)) META.parked = META.parked.filter((p) => !GAR.list.some((G) => p.x > G.x - 4 && p.x < G.x + G.w + 4 && p.y > G.y - 4 && p.y < G.y + G.h + 4));
+  })();
+  /** The door's row in the mask: solid while it's shut (or moving). */
+  function garDoorMask(G, solid) {
+    const M = CITY.mask, W = CITY.w;
+    for (let yy = G.dy; yy < G.dy + GAR_T; yy++) for (let xx = G.x + GAR_T; xx < G.x + G.w - GAR_T; xx++) M[yy * W + xx] = solid ? 2 : 0;
+  }
+  const garOwned = (G) => ownedHomes().some((d) => d.id === G.id);
+  const garIn = (G, x, y, pad = 0) => x >= G.x - pad && x < G.x + G.w + pad && y >= G.y - pad && y < G.y + G.h + pad;
+  /** Lived in and not yours (and not for sale): the household's car is in the garage. */
+  function garLivedIn(G) {
+    if (garOwned(G)) return false;
+    try { if (typeof hbuyIsEmpty === 'function' && hbuyIsEmpty(G.d)) return false; } catch (e) { /* assume lived in */ }
+    return true;
+  }
+  function garHash(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+  /** The car in the garage now (any car whose middle is inside the walls). */
+  const garCarIn = (G) => cars.find((c) => !c.gone && !c.dead && garIn(G, c.x, c.y)) || null;
+  function garToggle(G, want) {
+    if (want == null) want = !G.want;
+    if (!want && garBlocked(G)) { say(player, 'SOMETHING IS IN THE WAY.', 1.4); return false; }
+    G.want = want; G.idle = 0;
+    SFX.play('unlock', { x: G.cx, y: G.cy });
+    taskDone('garage');
+    return true;
+  }
+  /** Someone (or a car) standing in the doorway: the door won't come down on them. */
+  function garBlocked(G) {
+    const row = G.dy + GAR_T / 2;
+    if (SC === CITY && !state.inside && !player.car && Math.abs(player.x - G.cx) < G.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
+    return cars.some((c) => !c.gone && !c.dead && Math.abs(c.x - G.cx) < G.w / 2 + c.hw && Math.abs(c.y - row) < Math.max(c.hl, c.hw) + 1);
+  }
+  // ---- your own garage is a parking spot too
+  function garSpots() {
+    return GAR.list.filter(garOwned).map((G) => ({ door: G.id + '#g', x: G.cx, y: G.cy, a: G.a, gar: G.id }));
+  }
+  // ---- every frame: the doors, the household cars, the stolen-car reports
+  function garTick(dt) {
+    const pc = player.car, inCity = SC === CITY && !state.inside;
+    for (const G of GAR.list) {
+      // the door rolls up / down; the mask opens once it's all the way up
+      G.open = clamp(G.open + (G.want ? dt : -dt) * 1.1, 0, 1);
+      const solid = G.open < 0.95;
+      if (G.solid !== solid) { garDoorMask(G, solid); G.solid = solid; }
+      const own = garOwned(G), near = inCity && dist(player.x, player.y, G.cx, G.cy) < 70;
+      if (own && inCity && pc && dist(pc.x, pc.y, G.front[0], G.front[1]) < 46 && !G.want) { G.want = true; SFX.play('unlock', { x: G.cx, y: G.cy }); }   // the remote
+      // a door left up closes once nobody is about (yours after a moment, someone else's when you're well away)
+      if (G.want && !(state.inside && state.inside.door.id === G.id)) {
+        const away = own ? !near : !(inCity && dist(player.x, player.y, G.cx, G.cy) < 320);
+        G.idle = away ? G.idle + dt : 0;
+        if (G.idle > (own ? 2.5 : 4) && !garBlocked(G)) { G.want = false; G.idle = 0; if (!own) G.mayEnter = false; }
+      }
+      // the household's car
+      if (G.car && (G.car.gone || G.car.dead || !cars.includes(G.car))) G.car = null;
+      if (G.car && G.car.driver === 'player' && !garIn(G, G.car.x, G.car.y, 6)) garTaken(G, G.car);
+      const close = (inCity && dist(player.x, player.y, G.cx, G.cy) < 620) || (state.inside && state.inside.door.id === G.id);
+      if (!G.car && close && garLivedIn(G) && !(day - (GAR.stolen[G.id] ?? -99) < 3) && !garCarIn(G)) {
+        const kind = GAR_KINDS[garHash(G.id) % GAR_KINDS.length];
+        if (CAR_KINDS[kind]) {
+          const c = spawnCar(kind, G.cx, G.cy, G.a, null);
+          c.garDoor = G.id; c.running = false; c.fuel = 0.5 + (garHash(G.id + 'f') % 40) / 100;
+          if (GAR.keys[G.id]) c.opened = true;
+          G.car = c;
+        }
+      }
+    }
+    // a car the owners haven't missed yet: reported a few hours on
+    const now = garHours();
+    for (const R of GAR.reports.slice()) {
+      if (now < R.at) continue;
+      GAR.reports.splice(GAR.reports.indexOf(R), 1);
+      const c = R.c;
+      if (!c || c.dead || c.gone || c.garReported) continue;
+      c.garReported = true; c.idStolen = true;
+      try { if (c.home && VEH.list[c.home]) { VEH.list[c.home].ided = true; vehSave(); } } catch (e) { /* the list catches up */ }
+      if (player.car === c) { try { idFlagCar(c); } catch (e) { /* no HH-ID */ } }
+      notice('THE CAR YOU TOOK FROM A GARAGE WAS REPORTED STOLEN');
+    }
+  }
+  /** The household's car has left its garage with the player in it: stolen, seen or not. */
+  function garTaken(G, c) {
+    G.car = null;
+    GAR.stolen[G.id] = day; garSaveStolen();
+    delete GAR.keys[G.id];
+    if (c.driver !== 'player') return;
+    taskDone('garsteal');
+    let seen = !!c.garSeen;
+    if (!seen) {                                                  // anyone out in the street who sees it drive out
+      const n0 = calls.length, w0 = state.wanted;
+      crime('steal', c.x, c.y, null, 110);
+      seen = calls.length > n0 || state.wanted > w0;
+    }
+    if (seen) { c.garReported = true; c.idStolen = true; try { idFlagCar(c); } catch (e) { /* no HH-ID */ } return; }
+    GAR.reports.push({ c, at: garHours() + 2 + Math.random() * 2, door: G.id });
+  }
+  // being noticed while breaking into a garage car (a car alarm, a look) or getting in while someone sees
+  hotwireNoticed = ((f) => function (c) { if (c && c.garDoor) c.garSeen = true; return f.apply(this, arguments); })(hotwireNoticed);
+  enterCar = ((f) => function (c) {
+    if (!c || !c.garDoor || c.garSeen) return f.apply(this, arguments);
+    const n0 = calls.length, w0 = state.wanted, was = !!c.idStolen, r = f.apply(this, arguments);
+    if (calls.length > n0 || state.wanted > w0) c.garSeen = true;
+    else if (!was && !c.garReported) c.idStolen = false;          // nobody saw: not known stolen until the owners report it
+    return r;
+  })(enterCar);
+  let garLastT = null;
+  tickGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const dt = garLastT == null ? 0 : Math.max(0, Math.min(0.1, T - garLastT)); garLastT = T; garTick(dt); } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickGarage);
+  // inside a house the city's tick may not run: keep the doors moving there too
+  updateInterior = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try { if (state.inside && GAR.by[state.inside.door.id]) { garLastT = T; garTick(dt); garRoomMask(); } } catch (e) { /* never break the frame */ }
+    return r;
+  })(updateInterior);
+
+  // ---- the house's garage room
+  /** Take the painted car out of int_house (once its picture has loaded): the real car is drawn instead. */
+  function garCleanImg() {
+    if (GAR.cleaned) return;
+    const im = IMG.int_house;
+    if (!im || !im.width || (im.complete === false)) return;
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+    const [bx, by, bw, bh] = GAR_IN.carBox;
+    g.fillStyle = 'rgb(152,152,160)'; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = 'rgb(120,120,128)'; g.fillRect(192, by, 1, bh); g.fillRect(bx, 96, bw, 1);   // the floor's tile lines
+    IMG.int_house = cv; GAR.cleaned = true;
+  }
+  /** The room's mask follows the real car: solid where it stands, clear when the garage is empty. */
+  function garRoomMask() {
+    const ins = state.inside, G = ins && GAR.by[ins.door.id], it = ins && ins.it;
+    if (!G || !it || it.id !== 'house') return;
+    const has = !!(G.car || garCarIn(G)), [bx, by, bw, bh] = GAR_IN.carBox;
+    if (it.garHas === has) return;
+    it.garHas = has;
+    for (let y = by + 2; y < by + bh - 2; y++) for (let x = bx + 2; x < bx + bw - 2; x++) it.mask[y * it.w + x] = has ? 2 : 0;
+  }
+  function garDrawRoom() {
+    const ins = state.inside, G = ins && GAR.by[ins.door.id];
+    if (!G || ins.it.id !== 'house') return;
+    garCleanImg();
+    const c = G.car || garCarIn(G);
+    if (c && c.K && IMG[c.K.img]) {                               // the car in the garage, as it stands out there
+      const im = IMG[c.K.img], a = c.a - G.a;
+      drawRot(im, 0, 0, im.width, im.height, GAR_IN.car[0], GAR_IN.car[1], a, [2, 3]);
+    }
+    const [sx, sy, sw, sh] = GAR_IN.strip, k = G.open;
+    if (k > 0) {                                                  // the door rolled up: daylight under it
+      ctx.fillStyle = '#5a5a66'; ctx.fillRect(sx - CX, sy - CY, sw, sh);
+      ctx.fillStyle = '#c03028'; ctx.fillRect(sx - CX, sy - CY, sw, Math.round(sh * (1 - k)));
+    }
+    const [bx, by] = GAR_IN.btn, X = bx - CX, Y = by - CY;        // the button on the wall
+    ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 4, 4, 9);
+    ctx.fillStyle = '#c8c8d0'; ctx.fillRect(X, Y - 3, 2, 7);
+    ctx.fillStyle = G.want ? '#58d868' : '#e84838'; ctx.fillRect(X, Y - 2, 2, 2);
+    ctx.fillStyle = '#404048'; ctx.fillRect(X, Y + 1, 2, 2);
+    if (garKeysHere(G)) {                                         // the key hook, keys on it
+      const [kx, ky] = GAR_IN.keys, KX = kx - CX, KY = ky - CY;
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(KX - 3, KY - 2, 7, 2);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(KX - 1, KY, 1, 3); ctx.fillRect(KX - 2, KY + 2, 3, 2);
+      ctx.fillStyle = '#c8c8d0'; ctx.fillRect(KX + 2, KY, 1, 2);
+    }
+  }
+  const garKeysHere = (G) => !!(G.car && !GAR.keys[G.id] && !garOwned(G));
+  drawDrawerChest = ((f) => function () {
+    try { garDrawRoom(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDrawerChest);
+  /** Out through the garage door: onto the driveway, in front of it. */
+  function garLeave(G) {
+    const door = G.d;
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      onExitInterior(); closeTalk(); useScene(CITY); state.inside = null; state.justLeft = door;
+      let [x, y] = G.front;
+      if (!canStand(x, y)) { const f = findFreeSpot(x, y, 30); if (f) { x = f.x; y = f.y; } }
+      player.x = x; player.y = y; player.a = G.s > 0 ? Math.PI : 0; player.moving = false;
+      G.mayEnter = true;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  /** In through the garage: into the house's garage room. */
+  function garEnter(G) {
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      enterInterior(G.d);
+      if (G.d.interior !== 'house') return;                       // a bought house has your home's layout: in by its front door
+      garRoomMask();
+      player.x = GAR_IN.out[0]; player.y = GAR_IN.out[1]; player.a = 0; player.moving = false;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  addActionSource((px, py) => {
+    const out = [];
+    if (state.mode !== 'play' || player.car || player.act) return out;
+    const ins = state.inside;
+    if (ins) {                                                    // in the house
+      const G = GAR.by[ins.door.id];
+      if (!G || ins.it.id !== 'house') return out;
+      const [bx, by] = GAR_IN.btn;
+      if (dist(px, py, bx - 4, by) < 20) out.push({ id: 'gar_btn', label: G.want ? 'CLOSE GARAGE DOOR' : 'OPEN GARAGE DOOR', x: bx - 1, y: by, r: 16, pri: 3, mark: 5, run: () => garToggle(G) });
+      const [ox, oy] = GAR_IN.out;
+      if (G.open >= 0.95 && dist(px, py, ox, oy) < 22) out.push({ id: 'gar_out', label: 'LEAVE BY THE GARAGE', x: ox, y: oy + 6, r: 20, pri: 2, mark: 6, run: () => garLeave(G) });
+      const [kx, ky] = GAR_IN.keys;
+      if (garKeysHere(G) && dist(px, py, kx - 4, ky + 2) < 18) out.push({ id: 'gar_keys', label: 'TAKE CAR KEYS', x: kx, y: ky, r: 14, pri: 3, mark: 5, run: () => {
+        GAR.keys[G.id] = true; if (G.car) G.car.opened = true;
+        SFX.play('pickup'); floatText('CAR KEYS', player.x - 16, player.y - 18, 'gold');
+        say(player, 'NOW I DON\'T NEED TO HOTWIRE IT.', 2);
+      } });
+      return out;
+    }
+    if (SC !== CITY || player.water === 2) return out;
+    for (const G of GAR.list) {
+      if (Math.abs(px - G.cx) > 60 || Math.abs(py - G.cy) > 70) continue;
+      const own = garOwned(G), inside = garIn(G, px, py, 1), atDoor = dist(px, py, G.front[0], G.front[1]) < 20;
+      if (inside && (own || G.mayEnter)) out.push({ id: 'gar_in_' + G.id, label: 'GO INSIDE', x: G.cx, y: G.cy, r: 24, pri: 2, mark: 6, run: () => garEnter(G) });
+      if (inside) out.push({ id: 'gar_btn_' + G.id, label: G.want ? 'CLOSE GARAGE DOOR' : 'OPEN GARAGE DOOR', x: G.x + G.w - 4, y: G.cy, r: 20, pri: 1, mark: 5, run: () => garToggle(G) });
+      else if (own && atDoor) out.push({ id: 'gar_rem_' + G.id, label: G.want ? 'CLOSE GARAGE' : 'OPEN GARAGE', x: G.front[0], y: G.front[1], r: 18, pri: 1, mark: 6, run: () => garToggle(G) });
+    }
+    return out;
+  });
+
+  // ---- drawing the garage wings in the street
+  const garOnScreen = (G) => G.x + G.w - CX > -10 && G.x - CX < VW + 10 && G.y + G.h - CY > -50 && G.y - CY < VH + 50;
+  function garShade(hex, k) {
+    const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const f = (v) => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1))));
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+  function garDrawFloor(G) {
+    const X = Math.round(G.x - CX), Y = Math.round(G.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    F('#86868e', 0, 0, G.w, G.h);
+    F('rgba(0,0,0,0.08)', 0, (G.h >> 1), G.w, 1);
+    F('rgba(30,26,36,0.22)', 11, 20, 7, 5); F('rgba(30,26,36,0.14)', 14, 27, 4, 3);     // an oil stain
+    if (G.drive) {                                                // the driveway paved through the yard fence
+      const y0 = G.s > 0 ? G.h : -G.drive;
+      F('#a09890', 1, y0, G.w - 2, G.drive); F('#b0a8a0', 2, y0, G.w - 4, G.drive);
+      for (let k = 6; k < G.drive; k += 8) F('#a09890', 2, G.s > 0 ? y0 + k : y0 + G.drive - k, G.w - 4, 1);
+    }
+  }
+  /** Clip to the garage, leaving out the house next to it: the garage sits under the house's eaves. */
+  function garClip(G, m) {
+    const H = G.house;
+    ctx.save(); ctx.beginPath();
+    ctx.rect(Math.round(G.x - CX) - m, Math.round(G.y - CY) - m, G.w + 2 * m, G.h + 2 * m);
+    if (H) ctx.rect(H.x0 - CX - 1, H.y0 - CY - 2, H.x1 - H.x0 + 3, H.y1 - H.y0 + 4);
+    ctx.clip('evenodd');
+  }
+  /** The garage roof: a column of the house's roof from the ground chunks, repeated across, rows kept in line. */
+  function garTex(G) {
+    if (G.tex) return G.tex;
+    const H = G.house;
+    if (!H || G.texFail) return null;
+    const S = CHUNKS.size, sw = 6, sx = H.side < 0 ? H.x1 - 8 - sw : H.x0 + 8;
+    const ry0 = G.s > 0 ? H.y0 : H.y0 + 10, ry1 = G.s > 0 ? H.y1 - 10 : H.y1;   // the roof, not the porch
+    if (ry1 - ry0 < 10) { G.texFail = true; return null; }
+    const src = document.createElement('canvas'); src.width = sw; src.height = ry1 - ry0;
+    const c2 = src.getContext('2d');
+    for (let j = Math.floor(ry0 / S); j <= Math.floor((ry1 - 1) / S); j++) for (let i = Math.floor(sx / S); i <= Math.floor((sx + sw - 1) / S); i++) {
+      const im = chunkImg('g' + i + '_' + j);
+      if (!im) return null;                                       // not loaded yet: try again next frame
+      c2.drawImage(im, i * S - sx, j * S - ry0);
+    }
+    const T = document.createElement('canvas'); T.width = G.w; T.height = G.h;
+    const t2 = T.getContext('2d'), n = ry1 - ry0, rep8 = Math.min(8, n);
+    for (let r = 0; r < G.h; r++) {
+      const wy = G.y + r;
+      let sr = wy - ry0;
+      if (wy < ry0) sr = (ry0 - wy - 1) % rep8;
+      else if (wy >= ry1) sr = n - rep8 + ((wy - ry1) % rep8);
+      for (let x = 0; x < G.w; x += sw) t2.drawImage(src, 0, sr, sw, 1, x, r, sw, 1);
+    }
+    return (G.tex = T);
+  }
+  function garDrawTop(G, dt) {
+    const p = player.car || player, inside = SC === CITY && !state.inside && garIn(G, p.x, p.y, 1);
+    G.ra += ((inside ? 0.08 : 1) - G.ra) * Math.min(1, dt * 7);
+    const X = Math.round(G.x - CX), Y = Math.round(G.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    const wall = garShade(G.roof, 0.55), t = GAR_T, front = G.s > 0 ? G.h - t : 0, back = G.s > 0 ? 0 : G.h - t;
+    F(wall, 0, 0, t, G.h); F(wall, G.w - t, 0, t, G.h); F(wall, 0, back, G.w, t);
+    ctx.save(); ctx.globalAlpha = G.ra;
+    const H = G.house, tex = garTex(G), hs = H ? H.side : 0;        // the outline, but not along the house's wall
+    F('#181428', hs < 0 ? 0 : -1, -1, G.w + (hs ? 1 : 2), G.h + 2);
+    if (tex) ctx.drawImage(tex, X, Y);                              // the house's own roof, carried across
+    else {
+      F(G.roof, 0, 0, G.w, G.h);
+      const dark = garShade(G.roof, 0.8);
+      for (let j = 2; j < G.h; j += 4) F(dark, 0, j, G.w, 1);
+    }
+    F('rgba(16,12,32,0.16)', 0, 0, G.w, G.h);                     // a touch lower than the house's roof
+    F('rgba(16,12,32,0.22)', hs < 0 ? 0 : G.w - 2, 0, 2, G.h);      // the house's shadow on it
+    ctx.restore();
+    // the roll-up door on the street side: white panels, rolled up as it opens
+    const k = G.open, dh = 4, dy = G.s > 0 ? G.h - 1 : -dh + 1;
+    F('#181428', t - 1, dy - 1, G.w - 2 * t + 2, dh + 2);
+    F('#2a2a34', t, dy, G.w - 2 * t, dh);
+    const shut = Math.round(dh * (1 - k));
+    if (shut > 0) {
+      const y0 = G.s > 0 ? dy : dy + dh - shut;
+      F('#e0e0e8', t, y0, G.w - 2 * t, shut);
+      for (let r = 1; r < shut; r += 2) F('#a8a8b4', t, y0 + r, G.w - 2 * t, 1);
+    }
+  }
+  let garDrawLast = null;
+  drawPools = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { if (SC === CITY && !state.inside) for (const G of GAR.list) if (garOnScreen(G)) { garClip(G, 48); try { garDrawFloor(G); } finally { ctx.restore(); } } } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawPools);
+  drawCanopies = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const dt = garDrawLast == null ? 0.016 : Math.max(0, Math.min(0.1, T - garDrawLast)); garDrawLast = T;
+      if (SC === CITY && !state.inside) for (const G of GAR.list) if (garOnScreen(G)) { garClip(G, 6); try { garDrawTop(G, dt); } finally { ctx.restore(); } }
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawCanopies);
+  window.HH_GARAGE = { GAR, list: GAR.list, by: GAR.by, toggle: garToggle, carIn: garCarIn, spots: garSpots, leave: garLeave, enter: garEnter, IN: GAR_IN, tick: garTick };
+  // ==== end HH-HOUSEGARAGE ====
+  // ==== HH-SMELL ====
+  // Hygiene and people. Under SMELL_LO (25, the GROSS face) people notice: a named person may not want to talk at all
+  // (the chance falls the better they know you; under SMELL_VLO (10) only close friends, 80+, still talk), and
+  // whoever does talk says something about it first. While you smell, friendship comes slowly: each gain in a
+  // conversation is halved (a +1 is a coin flip), and under SMELL_VLO it's lost. A turned-away person thinks a bit
+  // less of you (-1, once a day). Strangers' one-liners become remarks about the smell, and now and then someone
+  // you walk past says something. Phone calls are spared (they can't smell you); staff on shift still serve you.
+  // window.HH_SMELL = { level, LINES, open, soc, npcs } for tests.
+  const SMELL_LO = 25, SMELL_VLO = 10;
+  const smellLevel = () => player.hygiene < SMELL_VLO ? 2 : player.hygiene < SMELL_LO ? 1 : 0;
+  const SMELL_LINES = {   // [refuse, comment-but-talk]
+    sunny: ['OH! UM, MAYBE ANOTHER TIME? YOU MIGHT WANT A SHOWER FIRST.', 'HI! OOF, HAVE YOU BEEN WORKING OUT? YOU SMELL LIKE IT.'],
+    grumpy: ['UGH, BACK UP. YOU REEK. GO WASH.', 'WHAT IS THAT SMELL? IS THAT YOU? FINE, WHAT?'],
+    shy: ['I, UM... I HAVE TO GO. SORRY. IT\'S... THE SMELL.', 'H-HI. I DON\'T WANT TO BE RUDE, BUT... HAVE YOU SHOWERED?'],
+    smooth: ['FRIEND, I CAN\'T DO THIS. FIND A SHOWER, THEN FIND ME.', 'EASY THERE. A LITTLE SOAP WOULDN\'T HURT YOU.'],
+    nerdy: ['YOUR ODOR IS... STATISTICALLY SIGNIFICANT. I\'LL PASS.', 'FUN FACT: SOAP WAS INVENTED AROUND 2800 BC. JUST SAYING.'],
+    tough: ['YOU STINK. GET LOST UNTIL YOU DON\'T.', 'YOU SMELL LIKE A GYM BAG. WHAT DO YOU WANT?'],
+    gentle: ['OH, DEAR. GO HOME AND HAVE A NICE BATH, THEN WE\'LL TALK.', 'OH, DEAR... HAVE YOU BEEN ABLE TO WASH LATELY?'],
+    wild: ['WHOA, NOPE! YOU SMELL LIKE A DUMPSTER. LATER!', 'HAHA, DUDE, YOU STINK! WHAT\'S UP THOUGH?'],
+    proper: ['I\'M AFRAID I CANNOT. YOUR HYGIENE IS... LACKING.', 'GOOD DAY. YOU MIGHT CONSIDER A BATH. NOW, WHAT IS IT?'],
+    dreamy: ['WHOA... THAT\'S A STRONG VIBE. LIKE, A SMELL VIBE. LATER.', 'HEY... DO YOU SMELL THAT? OH. IT\'S YOU.'],
+  };
+  const SMELL_STRANGER = ['UGH, YOU SMELL.', 'PEE-YEW! TAKE A SHOWER.', 'BACK UP, YOU STINK.', 'WHAT IS THAT SMELL?', 'NO THANKS. YOU REEK.', 'HAVE YOU HEARD OF SOAP?'];
+  const SMELL_PASS = ['EW, WHAT\'S THAT SMELL?', 'PEE-YEW!', 'SOMEBODY NEEDS A SHOWER.', 'UGH...', 'GROSS.'];
+  const smellLine = (n, k) => (SMELL_LINES[n.personality] || SMELL_LINES.sunny)[k];
+  openTalk = ((f) => function (n, who) {
+    const lv = smellLevel();
+    if (!lv || !n) return f.apply(this, arguments);
+    const first = !soc(n).met, rel = soc(n).rel, onJob = onShift(n) && rel < 60;
+    // will they talk? close friends always do; staff on shift do (it's their job)
+    const pRefuse = onJob || rel >= 80 ? 0 : lv === 2 ? 1 : rel >= 60 ? 0.15 : rel >= 40 ? 0.4 : 0.75;
+    const r = f.apply(this, arguments), t = state.talk;
+    if (!t || t.n !== n || t.phone) return r;
+    if (rel < 15) return r;                                       // they weren't talking to you anyway
+    t.smell = lv;
+    if (Math.random() < pRefuse) {
+      say2(t, smellLine(n, 0));
+      t.opts = [['SORRY. I\'LL GO WASH.', () => goodbye(t)]];
+      if (daily(n, 'smell')) changeRel(n, -1, t.who);
+      taskDone('smelly');
+      return r;
+    }
+    say2(t, smellLine(n, 1) + (first ? ' I\'M ' + introName(n) + '.' : ''));   // they talk, but they mention it first
+    taskDone('smelly');
+    return r;
+  })(openTalk);
+  // friendship comes slowly while you smell
+  changeRel = ((f) => function (n, d, who) {
+    const t = state.talk;
+    if (d > 0 && t && t.smell && t.n === n && smellLevel()) {
+      if (smellLevel() === 2) d = 0;
+      else d = d >= 2 ? Math.floor(d / 2) : (Math.random() < 0.5 ? d : 0);
+    }
+    return f.call(this, n, d, who);
+  })(changeRel);
+  // strangers: the one-liner is about the smell
+  talkTo = ((f) => function (n, kind, staff) {
+    const r = f.apply(this, arguments);
+    if (smellLevel() && !staff && Math.random() < (smellLevel() === 2 ? 0.9 : 0.6)) {
+      speech = speech.filter((b) => b.who !== n);
+      say(n, pick(SMELL_STRANGER));
+      taskDone('smelly');
+    }
+    return r;
+  })(talkTo);
+  // walking past people: now and then someone says something
+  let smellPassT = 8;
+  tickBody = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      if (smellLevel() === 2 && !player.car && state.mode === 'play' && !state.talk) {
+        smellPassT -= dt;
+        if (smellPassT <= 0) {
+          smellPassT = 14 + Math.random() * 16;
+          const list = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
+          const p = list.find((q) => q && !q.cop && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 26);
+          if (p) say(p, pick(SMELL_PASS), 2);
+        }
+      }
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickBody);
+  window.HH_SMELL = { level: smellLevel, LINES: SMELL_LINES, open: (n, who) => openTalk(n, who), soc, npcs: () => NPCS };
+  // ==== end HH-SMELL ====
+  // ==== HH-REPAIR ====
+  // Home repairs. Every appliance in a home you own wears out: each use counts, and after 30 to 60 uses (a fresh
+  // number each time) it breaks. A broken appliance's row turns into FIX <NAME>; that needs the spare part that fits
+  // it (bought at Valley Feed + Hardware, Countertop Co., or the FIXIT PARTS app / FIXITPARTS.COM, shipped to your
+  // porch), and fixing it uses the part up. What counts as an appliance is read from the action rows themselves, so
+  // pieces added later are covered without listing them:
+  //   OPEN FRIDGE (each fridge, by spot), WASH UP (bathroom / kitchen sink), TURN ON SHOWER, TURN ON TV, PLAY
+  //   <console>, USE COMPUTER, and every decor piece's own use row (deco_use<u>: the home gym machines with moving
+  //   parts, the countertop appliances, anything new with a use).
+  // Countertop appliances (type 'appliance') had no use before: each now has one (MAKE COFFEE, MAKE TOAST ...) that
+  // gives a little hunger or sleep, once an hour per piece. A new appliance gets a USE <NAME> row by default.
+  // The part is picked by REPAIR_PARTS (first id/name match wins); nothing matching takes the UNIVERSAL REPAIR KIT.
+  // Saved in localStorage hh_repair: { key: { n uses, lim, b broken } }, key = home door id + ':' + what.
+  // window.HH_REPAIR = { REP, PARTS, partFor, state, rows } for tests.
+  const REPAIR_PARTS = [   // [part id, name, price, matches (id + ' ' + name), icon rows, palette]
+    ['part_compressor', 'COMPRESSOR', 80, /FRIDGE|FREEZER|COOLER|A\/C|AIR COND/],
+    ['part_pipes', 'PIPE KIT', 20, /SINK|FAUCET|TOILET|DISHWASH/],
+    ['part_valve', 'SHOWER VALVE', 30, /SHOWER|TUB|BATH/],
+    ['part_magnetron', 'MAGNETRON', 45, /MICROWAVE/],
+    ['part_heater', 'HEATING ELEMENT', 20, /COFFEE|ESPRESSO|KETTLE|TOAST|OVEN|WAFFLE|BREAD|RICE|SLOW|FRYER|STOVE|GRILL|HEATER|IRON|DRYER/],
+    ['part_motor', 'MOTOR', 35, /BLENDER|MIXER|PROCESSOR|JUICER|FAN|VACUUM|WASHER|WASHING/],
+    ['part_board', 'CIRCUIT BOARD', 55, /\bTV\b|TELEVISION|CONSOLE|COMPUTER|\bPC\b|MONITOR|STEREO|RECORD|RADIO|BOOMBOX|SPEAKER|ARCADE|JUKEBOX|LAMP/],
+    ['part_belt', 'DRIVE BELT', 30, /TREADMILL|BIKE|ROWER|ELLIPTICAL/],
+    ['part_kit', 'UNIVERSAL REPAIR KIT', 60, null],
+  ];
+  const PART_ICONS = {
+    part_compressor: [['..kkkkkkk..', '.kgggggggk.', 'kgssggggsgk', 'kgggggggggk', 'kgggggggggk', 'kgssggggsgk', '.kgggggggk.', '..kkkkkkk..'], { k: '#181428', g: '#58606c', s: '#a8b0bc' }],
+    part_pipes: [['...........', 'kkkkkkk....', 'cccccck....', 'kkkkkcck...', '....kcck...', '....kcckkkk', '....kcccccc', '....kkkkkkk'], { k: '#181428', c: '#c8d0dc' }],
+    part_valve: [['....kkk....', '...kyyyk...', '....kyk....', 'kkkkkykkkkk', 'cccccyccccc', 'kkkkkkkkkkk', '...........', '...........'], { k: '#181428', c: '#c8d0dc', y: '#e8c048' }],
+    part_magnetron: [['.kkkkkkkkk.', 'kcckccckcck', 'kcckcrckcck', 'kcckcrckcck', 'kcckccckcck', 'kcckkkkkcck', '.kkk...kkk.', '...........'], { k: '#181428', c: '#a8b0bc', r: '#d04040' }],
+    part_heater: [['...........', 'kkkkkkkkk..', 'rrrrrrrrk..', 'kkkkkkkrk..', 'rrrrrrrrk..', 'rkkkkkkkk..', 'rrrrrrrrrrk', 'kkkkkkkkkkk'], { k: '#181428', r: '#e86838' }],
+    part_motor: [['...........', '.kkkkkk....', 'kbbbbbbk...', 'kbssssbkkkk', 'kbbbbbbkccc', 'kbssssbkkkk', 'kbbbbbbk...', '.kkkkkk....'], { k: '#181428', b: '#3c60a8', s: '#7098d8', c: '#c8d0dc' }],
+    part_board: [['kkkkkkkkkkk', 'kgggggggggk', 'kgykkgykggk', 'kgykkgggykk', 'kggggykkgyk', 'kgykggykggk', 'kgggggggggk', 'kkkkkkkkkkk'], { k: '#181428', g: '#2f8048', y: '#e8c048' }],
+    part_belt: [['...kkkkk...', '.kkbbbbbkk.', 'kbbk...kbbk', 'kbk.....kbk', 'kbk.....kbk', 'kbbk...kbbk', '.kkbbbbbkk.', '...kkkkk...'], { k: '#181428', b: '#38343c' }],
+    part_kit: [['..kkkkkkk..', '..k.....k..', 'kkkkkkkkkkk', 'krrrrrrrrrk', 'krrrkykrrrk', 'krrrrrrrrrk', 'krrrrrrrrrk', 'kkkkkkkkkkk'], { k: '#181428', r: '#c83838', y: '#e8c048' }],
+  };
+  const PART_FITS = {   // what the item card says it fixes
+    part_compressor: ['FRIDGES'], part_pipes: ['SINKS'], part_valve: ['SHOWERS'], part_magnetron: ['MICROWAVES'],
+    part_heater: ['COFFEE,', 'KETTLES,', 'TOASTERS,', 'COOKERS'], part_motor: ['BLENDERS,', 'MIXERS,', 'JUICERS'],
+    part_board: ['TVS,', 'CONSOLES,', 'COMPUTERS'], part_belt: ['TREADMILLS,', 'BIKES,', 'ROWERS'], part_kit: ['ANYTHING', 'ELSE'],
+  };
+  for (const [id, name] of REPAIR_PARTS) {
+    const ic = PART_ICONS[id];
+    IMG['it_' + id] = hwIcon(ic[0], ic[1]);
+    ITEMS[id] = { name, icon: 'it_' + id, part: true, stack: 5, fits: PART_FITS[id] || [] };
+  }
+  itemLines = ((f) => (it) => {
+    const out = f(it);
+    if (it && it.part) out.push('FIXES:', ...(it.fits || []));
+    return out;
+  })(itemLines);
+  const partFor = (id, name) => {
+    const s = (String(id || '') + ' ' + String(name || '')).toUpperCase().replace(/_/g, ' ');
+    return (REPAIR_PARTS.find((p) => p[3] && p[3].test(s)) || REPAIR_PARTS[REPAIR_PARTS.length - 1]);
+  };
+  // stock: the hardware store, the appliance store
+  const PART_ROWS = REPAIR_PARTS.map((p) => [p[0], p[2]]);
+  try { if (STORES.feed) STORES.feed.items.push(...PART_ROWS); } catch (e) { /* no store */ }
+  try { if (STORES.appl) STORES.appl.items.push(...PART_ROWS.filter((r) => !/belt/.test(r[0]))); } catch (e) { /* no store */ }
+
+  // ---- the wear
+  let REP = {};
+  try { const o = JSON.parse(localStorage.getItem('hh_repair') || '{}'); if (o && typeof o === 'object') REP = o; } catch (e) { REP = {}; }
+  const repSave = () => { try { localStorage.setItem('hh_repair', JSON.stringify(REP)); } catch (e) { /* private mode */ } };
+  const repLim = () => 30 + Math.floor(Math.random() * 31);
+  const repState = (k) => REP[k] || (REP[k] = { n: 0, lim: repLim(), b: 0 });
+  const repHome = () => {
+    const ins = state.inside;
+    if (SC === CITY || !ins || !ins.door) return null;
+    try { return ownedHomes().some((d) => d.id === ins.door.id) ? ins.door.id : null; } catch (e) { return null; }
+  };
+  /** The piece behind a deco_use row, by its unique number. */
+  function repPiece(home, u) {
+    try {
+      const h = DS.homes[home];
+      if (!h) return null;
+      const o = h.objs.find((q) => q.u === u) || h.tops.find((q) => q.u === u);
+      return o || null;
+    } catch (e) { return null; }
+  }
+  const HG_FIXED = /^hg_(bag|bench|squat|dumbbell)$/;               // nothing in these to break
+  /** Which appliance an action row uses: { k (save key), name, part } or null. */
+  function repWhat(a, home) {
+    const id = String(a.id || ''), L = String(a.label || '');
+    let what = null, name = null, src = null;
+    if (id === 'fridge') { what = 'fridge@' + Math.round(a.x) + ',' + Math.round(a.y); name = 'FRIDGE'; src = 'fridge'; }
+    else if (id === 'sink') { what = 'sink'; name = 'BATHROOM SINK'; src = 'sink'; }
+    else if (id === 'ksink') { what = 'ksink'; name = 'KITCHEN SINK'; src = 'sink'; }
+    else if (/^shower_/.test(id)) { if (!/TURN ON/.test(L)) return null; what = id; name = 'SHOWER'; src = 'shower'; }
+    else if (/^TURN ON TV/.test(L)) { what = 'tv'; name = 'TV'; src = 'tv'; }
+    else if (id === 'con_play') { what = 'console'; name = L.replace(/^PLAY /, '') || 'CONSOLE'; src = 'console'; }
+    else if (id === 'pc_use') { what = 'computer'; name = 'COMPUTER'; src = 'computer'; }
+    else if (/^deco_use\d+$/.test(id)) {
+      const o = repPiece(home, +id.slice(8));
+      if (!o || HG_FIXED.test(o.id)) return null;
+      const I = decoItem(o.id);
+      if (!I) return null;
+      if (o.id === 'computer') { what = 'computer'; name = 'COMPUTER'; src = 'computer'; }
+      else { what = 'd' + o.u; name = String(I.name || o.id).toUpperCase(); src = o.id; }
+    }
+    if (!what) return null;
+    return { k: home + ':' + what, name, part: partFor(src, name) };
+  }
+  const aOrAn = (s) => (/^[AEIOU]/.test(s) ? 'AN ' : 'A ') + s;
+  function repBreak(W) {
+    const S = repState(W.k);
+    S.b = 1; repSave();
+    SFX.play('deny');
+    floatText('BROKEN!', player.x - 18, player.y - 22, 'red');
+    say(player, 'THE ' + W.name + ' BROKE! I NEED ' + aOrAn(W.part[1]) + '.', 3);
+  }
+  function repFix(W) {
+    if (!takeItems(W.part[0], 1)) { say(player, 'I NEED ' + aOrAn(W.part[1]) + '.', 2); return; }
+    REP[W.k] = { n: 0, lim: repLim(), b: 0 }; repSave();
+    SFX.play('pickup_item');
+    floatText('FIXED!', player.x - 14, player.y - 22, 'green');
+    say(player, 'GOOD AS NEW.', 1.6);
+    taskDone('fixit');
+  }
+  gatherActions = ((f) => function () {
+    const list = f.apply(this, arguments);
+    const home = list.length ? repHome() : null;
+    if (!home) return list;
+    return list.map((a) => {
+      const W = repWhat(a, home);
+      if (!W) return a;
+      const S = repState(W.k);
+      if (S.b) return { id: 'fix_' + a.id, label: 'FIX ' + W.name, x: a.x, y: a.y, mx: a.mx, my: a.my, r: a.r, d: a.d, pri: a.pri, mark: a.mark,
+        can: () => countItem(W.part[0]) > 0 ? true : 'IT\'S BROKEN. I NEED ' + aOrAn(W.part[1]) + '.', run: () => repFix(W) };
+      const run0 = a.run;
+      return Object.assign({}, a, { run: function () {
+        const s = repState(W.k);
+        if (s.n + 1 >= s.lim) { s.n = s.lim; repBreak(W); return; }  // this use is the one that breaks it
+        const r = run0.apply(this, arguments);
+        if (r !== false) { s.n++; repSave(); }                     // (false: it said no, e.g. "I JUST USED IT")
+        return r;
+      } });
+    });
+  })(gatherActions);
+
+  // ---- the countertop appliances get a use
+  const APPL_USE = {   // id: [label, hunger, sleep, what you say]
+    coffee_maker: ['MAKE COFFEE', 2, 8, 'AH, COFFEE.'], espresso: ['MAKE AN ESPRESSO', 2, 10, 'NOW I\'M AWAKE.'], kettle: ['MAKE TEA', 2, 5, 'A NICE CUP OF TEA.'],
+    toaster: ['MAKE TOAST', 8, 0, 'TOAST!'], toaster_oven: ['BAKE A SNACK', 10, 0, 'MMM, CRISPY.'], microwave: ['HEAT UP A SNACK', 10, 0, 'HOT FOOD, FAST.'],
+    air_fryer: ['AIR FRY A SNACK', 12, 0, 'CRUNCHY.'], waffle_maker: ['MAKE WAFFLES', 12, 0, 'WAFFLES!'], bread_maker: ['BAKE BREAD', 14, 0, 'FRESH BREAD.'],
+    rice_cooker: ['COOK RICE', 14, 0, 'PERFECT RICE.'], slow_cooker: ['MAKE A STEW', 18, 0, 'WORTH THE WAIT.'], blender: ['MAKE A SMOOTHIE', 8, 2, 'SMOOTH.'],
+    juicer: ['MAKE JUICE', 6, 2, 'FRESH JUICE.'], food_processor: ['PREP A SALAD', 10, 0, 'CHOP CHOP.'], stand_mixer: ['BAKE COOKIES', 12, 0, 'COOKIES!'],
+  };
+  const APPL_LAST = {};                                            // piece u -> game hour last used
+  function applUse(id, I) {
+    const U = APPL_USE[id] || ['USE ' + String(I.name || id).toUpperCase(), 6, 0, 'THAT HIT THE SPOT.'];
+    return {
+      label: U[0],
+      run: (o) => {
+        const now = day * 24 + clock, last = APPL_LAST[o.u];
+        if (last != null && now - last < 1) { say(player, 'I JUST USED IT. MAYBE LATER.', 1.6); SFX.play('deny'); return false; }
+        if (U[1] && !U[2] && player.hunger >= 100) { say(player, 'I\'M NOT HUNGRY.', 1.4); return false; }
+        APPL_LAST[o.u] = now;
+        if (U[1]) player.hunger = Math.min(100, player.hunger + U[1]);
+        if (U[2]) player.sleep = Math.min(100, player.sleep + U[2]);
+        floatText(U[1] ? '+' + U[1] + ' FOOD' : '+' + U[2] + ' ENERGY', player.x - 16, player.y - 20, U[1] ? 'orange' : 'violet');
+        say(player, U[3], 1.6);
+        SFX.play('pickup_item');
+      },
+    };
+  }
+  decoWrap = ((f) => function (id, F) {
+    const it = f.apply(this, arguments);
+    if (it && it.type === 'appliance' && !it.use) it.use = applUse(id, it);
+    return it;
+  })(decoWrap);
+
+  // ---- FIXIT PARTS: the online shop (a phone app, and FIXITPARTS.COM on the computer), shipped like IRONHOME
+  APPS.fixit = { name: 'FIXIT PARTS', col: '#e08830', desc: 'SPARE PARTS FOR HOME APPLIANCES.', shop: true };
+  PC_SITES.fixit = 'FIXITPARTS.COM';
+  const fixRows = () => [ordOpenRow()].concat(REPAIR_PARTS.map((p) => [p[1], '$' + p[2],
+    () => orderStart({ app: 'fixit', name: p[1], price: p[2], items: [{ item: p[0], n: 1 }] })]));
+  phoneRows = ((f) => function () {
+    if (PHONE.app === 'fixit' && !PHONE.view && !PHONE.call) return fixRows();
+    return f.apply(this, arguments);
+  })(phoneRows);
+  appIcon = ((f) => function (id, x, y, s, P) {
+    f.apply(this, arguments);
+    if (id !== 'fixit' || s < 8) return;
+    ctx.fillStyle = P.ui === 'lcd' ? '#b8e0a0' : '#ffffff';
+    const c = x + (s >> 1), mid = y + (s >> 1), r = (dx, dy, w, h) => ctx.fillRect(c + dx, mid + dy, w, h);
+    r(-3, 2, 2, 2); r(-2, 1, 2, 2); r(-1, 0, 2, 2); r(0, -1, 2, 2); r(1, -3, 3, 2); r(2, -4, 1, 1);   // a wrench
+  })(appIcon);
+  window.HH_REPAIR = { REP, PARTS: REPAIR_PARTS, partFor, state: repState, rows: fixRows, what: repWhat, home: repHome, gather: () => gatherActions(), meta: () => SC.home, run: (a) => runAction(a), deco: () => DS };
+  // ==== end HH-REPAIR ====
+  // ==== HH-HARDWARE ====
+  // HARBOR HARDWARE: the city's hardware store, in the empty flat-roofed building on Maple Hills (the door, the room and
+  // the clerk, Ray Ferreira, come from the HH-HARDWARE data script). The room is Valley Feed + Hardware's, with its own
+  // shelves: BROWSE SPARE PARTS (every HH-REPAIR part), BROWSE TOOLS, BROWSE WORKWEAR; Ray sells all of it
+  // (STORES.hardware). Open while Ray's shift runs (8-19). The shopfront (red and white awning, glass door, a hammer
+  // and wrench sign on the roof) is painted onto map piece g5_4 as it loads (hwChunk, chained after sportsChunk).
+  const HW_PART_ROWS = REPAIR_PARTS.map((p) => [p[0], p[2]]);
+  STORES.hardware_parts = { title: 'HARBOR HARDWARE: SPARE PARTS', items: HW_PART_ROWS };
+  STORES.hardware_tools = { title: 'HARBOR HARDWARE: TOOLS', items: [['crowbar', 25], ['lockout', 55], ['floor_lamp', 35]].filter((r) => ITEMS[r[0]] || (window.HH_FURN && HH_FURN.FURN && HH_FURN.FURN[r[0]])) };
+  STORES.hardware_wear = { title: 'HARBOR HARDWARE: WORKWEAR', items: (STORES.feed_wear ? STORES.feed_wear.items : []).slice() };
+  STORES.hardware = { title: 'HARBOR HARDWARE', items: [...HW_PART_ROWS, ...STORES.hardware_tools.items, ...STORES.hardware_wear.items] };
+  try { if (SUS_ZONES.feed) SUS_ZONES.hardware = SUS_ZONES.feed.map((z) => z.slice()); } catch (e) { /* no zones */ }
+  try { if (DOOR_SEC.feed != null) DOOR_SEC.hardware = DOOR_SEC.feed; } catch (e) { /* no security */ }
+  (function hwDoorway() {                                          // the doorway: open floor through the front wall
+    const d = DOOR_BY.hardware, M = CITY.mask, W = CITY.w;
+    if (!d) return;
+    for (let y = d.y0; y <= d.y1; y++) for (let x = d.x0 + 1; x < d.x1; x++) M[y * W + x] = 0;
+  })();
+  function hwChunk(key, e) {
+    if (key !== 'g5_4') return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'), ox = 3200, oy = 2560, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      g.drawImage(e.img, 0, 0);
+      for (const [x0, x1] of [[3568, 3604], [3620, 3632]]) {                         // the awning, in two halves
+        F(x0, 2843, x1 - x0, 1, '#181428');
+        for (let x = x0; x < x1; x++) {
+          const on = Math.floor((x - x0) / 3) % 2;
+          F(x, 2844, 1, 6, on ? '#f0ece0' : '#c83838'); F(x, 2850, 1, 1, on ? '#b0aca0' : '#802020');
+        }
+        F(x0, 2851, x1 - x0, 2, 'rgba(0,0,0,0.25)');
+      }
+      const dx = 12;                                                                   // the door (right of the bin on the sidewalk)
+      F(3593 + dx, 2843, 14, 10, '#181428');                                          // a frame, two glass panes
+      F(3594 + dx, 2844, 12, 9, '#6a4a30');
+      F(3595 + dx, 2845, 4, 6, '#88c0d8'); F(3601 + dx, 2845, 4, 6, '#88c0d8');
+      F(3595 + dx, 2845, 4, 1, '#c8e8f0'); F(3601 + dx, 2845, 4, 1, '#c8e8f0');
+      F(3599 + dx, 2848, 1, 2, '#e8c048'); F(3600 + dx, 2848, 1, 2, '#e8c048');
+      F(3593 + dx, 2852, 14, 1, '#585860');
+      const sx = 3588, sy = 2814;                                                      // the roof sign: a red board, hammer + wrench
+      F(sx - 1, sy - 1, 26, 14, '#181428'); F(sx, sy, 24, 12, '#c83838'); F(sx, sy, 24, 1, '#e06060');
+      F(sx + 4, sy + 2, 2, 8, '#f0ece0'); F(sx + 2, sy + 2, 6, 3, '#d0d0d8');              // the hammer
+      F(sx + 15, sy + 4, 2, 7, '#d0d0d8'); F(sx + 13, sy + 1, 6, 4, '#d0d0d8'); F(sx + 15, sy + 1, 2, 2, '#c83838'); F(sx + 14, sy + 9, 4, 2, '#d0d0d8');   // the wrench
+      F(sx - 1, sy + 13, 26, 2, 'rgba(0,0,0,0.25)');
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); hwChunk(key, e); })(sportsChunk);
+  enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'hardware') taskDone('hardware'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
+  window.HH_HARDWARE = { STORE: STORES.hardware, place: () => PLACES.hardware, door: () => DOOR_BY.hardware };
+  // ==== end HH-HARDWARE ====
+  // ==== HH-PETDOG: walk up to a dog (Gull Point Beach) and pet it ====
+  // The dog stops, wags (a happy bark), its owner says something; once a day per dog the owner warms to you a little.
+  const PET_LINES = ['AWW, HE LIKES YOU!', 'SHE NEVER LETS STRANGERS DO THAT.', 'CAREFUL, HE\'LL WANT THAT ALL DAY.', 'GOOD DOG! SAY THANK YOU.',
+    'HE\'S A BIG SOFTIE.', 'YOU\'VE GOT A FRIEND FOR LIFE NOW.', 'SHE LOVES EAR SCRATCHES.', 'HA, LOOK AT THAT TAIL GO.'];
+  const PET_DAY = new Map();
+  let petT = 0;
+  function petDog(d) {
+    if (T < petT) return;
+    petT = T + 1.2;
+    const o = d.owner;
+    d.sniff = 2.5; d.moving = false; d.a = angTo(d.x, d.y, player.x, player.y);
+    SFX.play('bark', { x: d.x, y: d.y });
+    floatText('WOOF!', d.x - 10, d.y - 14, 'gold');
+    if (o && o.state !== 'down' && o.state !== 'flee') say(o, PET_LINES[(Math.random() * PET_LINES.length) | 0], 2.2);
+    const key = o && o.who ? o.who.id : null;
+    if (key && PET_DAY.get(key) !== day) {
+      PET_DAY.set(key, day);
+      try { changeRel(o.who, 1, o); } catch (e) {}
+      xpReward(2);
+    }
+    if (typeof taskDone === 'function') taskDone('petdog');
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || player.car) return [];
+    const out = [];
+    for (const d of [...(beachOn ? dogs : []), ...townDogs]) {
+      if (Math.abs(d.x - px) > 24 || Math.abs(d.y - py) > 24) continue;
+      if (d.owner && d.owner.state === 'flee') continue;
+      out.push({ id: 'petdog' + (d.owner && d.owner.who ? d.owner.who.id : dogs.indexOf(d)), label: 'PET DOG', x: d.x, y: d.y, r: 16, pri: 2, mark: 6, run: () => petDog(d) });
+    }
+    return out;
+  });
+  window.HH_PET = { petDog, dogs: () => dogs, PET_DAY };
+  // ==== end HH-PETDOG ====
+  // ==== HH-DOGWALK: dog walkers around town ====
+  // The beach dog owners plus about 1 in 7 townspeople (fixed per person) own a dog and take it along on foot,
+  // 7 AM to 9 PM, when they aren't on shift. The dog follows on a leash like at the beach and can be petted.
+  const ownsDog = (n) => n && (n.beach === 'dog' || (!isCop(n) && hashStr(n.id + ':dog') % 7 === 0));
+  let townDogs = [];
+  function tickTownDogs(dt) {
+    if (SC !== CITY) { townDogs = []; return; }
+    const day_ = clock >= 7 && clock < 21;
+    townDogs = townDogs.filter((d) => peds.includes(d.owner) && !d.owner.inside && !d.owner.beach && d.owner.state !== 'dead');
+    if (day_) for (const p of peds) {
+      if (p.kind !== 'named' || p.beach || p.inside || p.state === 'down' || p.dogT || !ownsDog(p.who)) continue;
+      p.dogT = 1;                                                    // decided once per body: walking the dog now or not
+      const st = statusOf(p.who);
+      if (st.kind === 'at' && st.work) continue;
+      if (townDogs.some((d) => d.owner === p)) continue;
+      townDogs.push({ owner: p, town: true, kind: hashStr(p.who.id) % 2 ? 'dog2' : 'dog', x: p.x - hx(p.a || 0) * 11, y: p.y - hy(p.a || 0) * 11, a: p.a || 0, step: 0, barkT: rnd(4, 14), sniff: 0 });
+    }
+    for (const d of townDogs) {
+      const o = d.owner;
+      if (o.state === 'down') d.sniff = 1;
+      const tx = o.x - hx(o.a) * 11 + Math.cos(o.a) * 5, ty = o.y - hy(o.a) * 11 + Math.sin(o.a) * 5;
+      d.sniff -= dt;
+      const dd = dist(d.x, d.y, tx, ty);
+      if (dd > 40) { d.x = tx; d.y = ty; d.moving = false; }       // owner turned a sharp corner / went through a door: catch up
+      else if (dd > 3 && (d.sniff <= 0 || dd > 16)) {
+        const sp = Math.min(o.state === 'flee' ? 55 : 34, dd * 3);
+        d.a = angTo(d.x, d.y, tx, ty); d.x += hx(d.a) * sp * dt; d.y += hy(d.a) * sp * dt; d.step += sp * dt; d.moving = true;
+      } else { d.moving = false; if (Math.random() < dt * 0.3) d.sniff = rnd(1, 2.5); }
+      d.barkT -= dt;
+      if (d.barkT <= 0) { d.barkT = rnd(8, 20); if (onScreen(d.x, d.y, 40)) SFX.play('bark', { x: d.x, y: d.y }); }
+    }
+  }
+  function drawTownDogs() {
+    if (SC !== CITY) return;
+    for (const d of townDogs) {
+      const o = d.owner, im = IMG['anim_' + d.kind];
+      if (!im || !onScreen(d.x, d.y, 30) || (typeof onLayer === 'function' && !onLayer(o, 0))) continue;
+      const w = im.width / 2;
+      const hxp = o.x + Math.cos(o.a) * 4 + hx(o.a), hyp = o.y + Math.sin(o.a) * 4 + hy(o.a);
+      const cx_ = d.x + hx(d.a) * 4, cy_ = d.y + hy(d.a) * 4;
+      if (o.state !== 'down' && dist(hxp, hyp, cx_, cy_) < 30) {
+        ctx.strokeStyle = 'rgba(52,30,36,0.9)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(Math.round(hxp - CX) + 0.5, Math.round(hyp - CY) + 0.5);
+        ctx.quadraticCurveTo((hxp + cx_) / 2 - CX, (hyp + cy_) / 2 - CY + 3, Math.round(cx_ - CX) + 0.5, Math.round(cy_ - CY) + 0.5); ctx.stroke();
+      }
+      const fr = d.moving ? ((d.step / 5) | 0) % 2 : (((T * 3) | 0) % 2);
+      drawRot(im, fr * w, 0, w, im.height, d.x, d.y, d.a, [1, 1], 16);
+    }
+  }
+  updateBeach = ((f) => function (dt) { f.apply(this, arguments); tickTownDogs(dt); })(updateBeach);
+  drawBeachExtras = ((f) => function () { f.apply(this, arguments); drawTownDogs(); })(drawBeachExtras);
+  window.HH_DOGWALK = { townDogs: () => townDogs, ownsDog, owners: () => NPCS.filter(ownsDog).map((n) => n.id) };
+  // ==== end HH-DOGWALK ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
