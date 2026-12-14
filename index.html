@@ -2209,7 +2209,7 @@ window.RetroSFX = (() => {
   const buffers = {};
   const raw = {};
   let ac = null, master = null, echoIn = null, muted = false;
-  const listener = { x: 0, y: 0 };
+  const listener = { x: 0, y: 0, a: 0 };                  // a: the way the camera faces (HH-CAMTURN)
   const voices = {}, lastPlay = {};
   const loops = [];
 
@@ -2249,7 +2249,8 @@ window.RetroSFX = (() => {
   function spatial(x, y) {
     if (x == null) return { vol: 1, pan: 0 };
     const dx = x - listener.x, dy = y - listener.y, d = Math.hypot(dx, dy);
-    return { vol: Math.max(0, Math.min(1, 1 - (d - 70) / 230)), pan: Math.max(-0.85, Math.min(0.85, dx / 150)) };
+    const sx = listener.a ? dx * Math.cos(listener.a) + dy * Math.sin(listener.a) : dx;   // across the (turned) screen
+    return { vol: Math.max(0, Math.min(1, 1 - (d - 70) / 230)), pan: Math.max(-0.85, Math.min(0.85, sx / 150)) };
   }
 
   function route(rec, gainNode) {
@@ -2312,7 +2313,7 @@ window.RetroSFX = (() => {
     return h;
   }
 
-  function setListener(x, y) { listener.x = x; listener.y = y; }
+  function setListener(x, y, a = 0) { listener.x = x; listener.y = y; listener.a = a; }
   function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.02); }
 
   return {
@@ -2332,7 +2333,7 @@ window.RetroSFX = (() => {
   // setup
   // ===================================================================
   const D = window.GAME_DATA;
-  let VW = 240; const VH = 160;            // VW widens to fill a landscape phone (fitView); VH never changes
+  let VW = 240; let VH = 160;              // VW widens to fill a landscape phone (fitView); VH stays 160 (it only grows while a turned view is drawn: HH-CAMTURN)
   let WW = D.city.w, WH = D.city.h;
   const canvas = document.getElementById('screen');
   const ctx = canvas.getContext('2d');
@@ -2955,6 +2956,10 @@ window.RetroSFX = (() => {
     return c;
   }
   let cam = { x: 0, y: 0 };
+  // HH-CAMTURN (1.7): CAMV.a is the way the top of the screen faces, clockwise from north (0: north up, as before). CAMV.z is
+  // kept for the zoom that comes next (1: as now). back: easing back to north up. TURN: this frame's turned drawing (turnBegin).
+  const CAMV = { a: 0, z: 1, back: false };
+  const TURN = { on: false, k: false, a: 0, vw: 0, vh: 0, cx: 0, cy: 0, px: 0, py: 0 };
   let T = 0;
 
   function resetWorld(saved) {
@@ -2972,6 +2977,7 @@ window.RetroSFX = (() => {
       canSwim: true, water: 0, swimStep: 0, inv: newInventory(), bank: loadBank(),
       sleep: 100, act: null, injured: false, sick: false, fridge: newFridge() };
     cam.x = (META.cityRect[0] + META.cityRect[2]) / 2 - VW / 2; cam.y = META.cityRect[3] - 480 - VH / 2;
+    CAMV.a = 0; CAMV.back = false;                                // HH-CAMTURN: a new game starts north up
     cars = []; peds = []; bullets = []; fx = []; parts = []; texts = [];
     DECALS.clear();
     for (const p of META.parked) spawnCar(p.kind, p.x, p.y, p.a, null);
@@ -3975,10 +3981,11 @@ window.RetroSFX = (() => {
     return true;
   }
   /** Health bars over anyone the player is hurting, and stars round the heads of the dazed. */
-  function drawBars() {
-    for (const p of peds) {
+  function drawBars() { for (const p of peds) upright(Math.round(p.x - CX), Math.round(p.y - CY), () => drawBar1(p)); }   // HH-CAMTURN: upright over each person
+  function drawBar1(p) {
+    {
       const X = Math.round(p.x - CX), Y = Math.round(p.y - CY);
-      if (X < -10 || X > VW + 10 || Y < -20 || Y > VH + 10) continue;
+      if (X < -10 || X > VW + 10 || Y < -20 || Y > VH + 10) return;
       if (p.dizzyT > 0) {
         const a = T * 6;
         for (const k of [0, 2.1, 4.2]) {
@@ -3986,7 +3993,7 @@ window.RetroSFX = (() => {
           ctx.fillRect(Math.round(X + Math.cos(a + k) * 4), Math.round(Y - 9 + Math.sin(a + k) * 1.6), 1, 1);
         }
       }
-      if (p.barT === undefined || T - p.barT > 4 || p.down === 'dead') continue;
+      if (p.barT === undefined || T - p.barT > 4 || p.down === 'dead') return;
       const f = clamp((p.hp ?? 0) / maxHp(p), 0, 1), w = 12, by = Y - 14;
       ctx.fillStyle = '#181428'; ctx.fillRect(X - w / 2 - 1, by - 1, w + 2, 4);
       ctx.fillStyle = '#5a1018'; ctx.fillRect(X - w / 2, by, w, 2);
@@ -4590,7 +4597,7 @@ window.RetroSFX = (() => {
     if (SC !== CITY || state.mode !== 'play') return;
     const P = LOCK.t || CLOCK.t;                                  // (HH-CARGUN: a locked car too)
     if (!P) return;
-    const X = Math.round(P.x - CX), Y = Math.round(P.y - CY);
+    const q = scrPt(P.x, P.y), X = Math.round(q.x), Y = Math.round(q.y);   // HH-CAMTURN: on the real screen
     if (X < 0 || X > VW || Y < 0 || Y > VH) {                     // past the screen's edge: a red arrow points the way
       const a = Math.atan2(X - VW / 2, -(Y - VH / 2));
       const ex = Math.round(clamp(VW / 2 + Math.sin(a) * 300, WIDE ? 74 : 8, VW - (WIDE ? 88 : 8))), ey = Math.round(clamp(VH / 2 - Math.cos(a) * 300, 34, VH - (WIDE ? 40 : 8)));   // (wide touch view: clear of the stick and buttons)
@@ -4696,7 +4703,7 @@ window.RetroSFX = (() => {
         thr = (GP.rt > 0.05 ? GP.rt : 0) - (GP.lt > 0.05 ? GP.lt : 0);
         steer = joy.src === 'pad' && Math.abs(joy.x) > 0.15 ? clamp(joy.x * 1.25, -1, 1) : 0;
       } else if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) {
-        const want = Math.atan2(joy.x, -joy.y), diff = angDiff(c.a, want), mag = Math.hypot(joy.x, joy.y);
+        const want = Math.atan2(joy.x, -joy.y) + viewA(), diff = angDiff(c.a, want), mag = Math.hypot(joy.x, joy.y);
         if (Math.abs(diff) < 2.2) { thr = mag; steer = clamp(diff * 2.5, -1, 1); } else { thr = -mag; steer = clamp(-diff, -1, 1); }
       }
       drive(c, thr, steer, keys.has('fire') && !GUNS[player.weapon], dt);   // (with a gun out, fire shoots: carGun)
@@ -4721,6 +4728,7 @@ window.RetroSFX = (() => {
     unstick(player);
     let dx = (rt ? 1 : 0) - (lf ? 1 : 0), dy = (dn ? 1 : 0) - (up ? 1 : 0);
     if (joy.active && Math.hypot(joy.x, joy.y) > 0.2) { dx = joy.x; dy = joy.y; }
+    if (dx || dy) [dx, dy] = turnVec(dx, dy);                      // HH-CAMTURN: up is the top of the screen, however it's turned
     player.moving = !!(dx || dy);
     const wasDeep = player.water === 2;
     player.water = depthAt(player.x, player.y);
@@ -5071,7 +5079,10 @@ window.RetroSFX = (() => {
   // ===================================================================
   // update
   // ===================================================================
-  function onScreen(x, y, m = 0) { return x > cam.x - m && x < cam.x + VW + m && y > cam.y - m && y < cam.y + VH + m; }
+  function onScreen(x, y, m = 0) {                              // HH-CAMTURN: a turned view also shows the corners round the screen
+    const w = TURN.on ? TURN.vw : VW, h = TURN.on ? TURN.vh : VH, [ex, ey] = turnPad(w, h);
+    return x > cam.x - ex - m && x < cam.x + w + ex + m && y > cam.y - ey - m && y < cam.y + h + ey + m;
+  }
 
   function update(dt) {
     T += dt;
@@ -5410,7 +5421,7 @@ window.RetroSFX = (() => {
   // ===================================================================
   function updateAudio(dt) {
     const lx = cam.x + VW / 2, ly = cam.y + VH / 2;
-    SFX.setListener(lx, ly);
+    SFX.setListener(lx, ly, viewA());
     if (LOOPS.shower) {                                            // a running shower nearby
       const q = showersHere().filter((o) => SHOWER_ON.has(o.id)).sort((a, b) => dist(a.stand[0], a.stand[1], lx, ly) - dist(b.stand[0], b.stand[1], lx, ly))[0];
       LOOPS.shower.set(q && dist(q.stand[0], q.stand[1], lx, ly) < 220 ? { gain: 1, x: q.stand[0], y: q.stand[1] } : { gain: 0 });
@@ -5506,6 +5517,56 @@ window.RetroSFX = (() => {
     CX = fx + Math.round(sx); CY = fy + Math.round(sy);
     camFX = wx ? cam.x - fx : 0; camFY = wx ? cam.y - fy : 0;
   }
+  // ---- HH-CAMTURN (1.7): the camera can turn (a swipe on the right of the screen: HH-CAMSWIPE). Only the city turns: rooms,
+  // the map and the HUD stay as they are. turnBegin() widens the view (VW, VH) to the box the turned screen covers, so every
+  // "is it on screen" test draws enough, and turns the canvas round the middle of the screen; turnEnd() puts both back before
+  // the world layer is shown. All the art is top-down, so it turns with the ground; labels over people (health bars, speech,
+  // floating text, markers) stay upright (upright()), and things that point at the screen's edge use the real screen
+  // (scrPt(), flat()). Walking and the touch stick turn to match (turnVec): up is always the top of the screen.
+  // North up draws exactly as before. A zoom (CAMV.z) can later widen or shrink the same box.
+  function viewA() { return SC === CITY && state && state.mode !== 'title' ? CAMV.a : 0; }
+  /** A direction on the screen (x right, y down) as a direction in the world. */
+  function turnVec(x, y) { const a = viewA(); if (!a) return [x, y]; const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+  /** How much more than w x h (each side) a turned view shows. */
+  function turnPad(w, h) {
+    const a = viewA(); if (!a) return [0, 0];
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    return [Math.ceil((w * c + h * s - w) / 2) + 2, Math.ceil((w * s + h * c - h) / 2) + 2];
+  }
+  function turnBegin() {
+    TURN.k = false;
+    const a = viewA();
+    if (!a || TURN.on) return;
+    const w = VW, h = VH, [ex, ey] = turnPad(w, h);
+    Object.assign(TURN, { on: true, k: true, a, vw: w, vh: h, cx: CX, cy: CY, px: CX + camFX + w / 2, py: CY + camFY + h / 2 });
+    ctx.save();
+    ctx.translate(w / 2, h / 2); ctx.rotate(-a); ctx.translate(-w / 2 - ex - camFX, -h / 2 - ey - camFY);   // (the camera's fraction too)
+    CX -= ex; CY -= ey; VW = w + 2 * ex; VH = h + 2 * ey; camFX = camFY = 0;
+  }
+  function turnEnd() {
+    if (!TURN.on) return;
+    TURN.on = false; ctx.restore();
+    VW = TURN.vw; VH = TURN.vh; CX = TURN.cx; CY = TURN.cy;
+  }
+  /** Where world point (x, y) is on the real screen this frame. */
+  function scrPt(x, y) {
+    if (!TURN.k) return { x: x - CX, y: y - CY };
+    const c = Math.cos(TURN.a), s = Math.sin(TURN.a), dx = x - TURN.px, dy = y - TURN.py;
+    return { x: TURN.vw / 2 + dx * c + dy * s, y: TURN.vh / 2 - dx * s + dy * c };
+  }
+  /** fn's drawing stays upright round (x, y) (world-pass coordinates) on a turned view. */
+  function upright(x, y, fn) {
+    if (!TURN.on) return fn();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(TURN.a); ctx.translate(-x, -y);
+    try { return fn(); } finally { ctx.restore(); }
+  }
+  /** fn runs on the real, unturned screen (its own VW, VH, CX, CY) in the middle of a turned world pass. */
+  function flat(fn) {
+    if (!TURN.on) return fn();
+    const w = VW, h = VH, cx = CX, cy = CY;
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0); VW = TURN.vw; VH = TURN.vh; CX = TURN.cx; CY = TURN.cy;
+    try { return fn(); } finally { VW = w; VH = h; CX = cx; CY = cy; ctx.restore(); }
+  }
   function layoutWorld() {                                       // keep the world layer exactly over the game canvas
     const r = canvas.getBoundingClientRect(), P = canvas.offsetParent;
     if (!P || !r.width || !r.height) return false;
@@ -5568,6 +5629,7 @@ window.RetroSFX = (() => {
   }
 
   function render() {
+    turnEnd(); TURN.k = false;                                     // HH-CAMTURN: (closes a turn an error left open)
     const sx = shake > 0 ? rnd(-2, 2) * shake * 4 : 0, sy = shake > 0 ? rnd(-2, 2) * shake * 4 : 0;
     camPx(sx, sy);
     if (SC !== CITY) { renderInterior(); drawTransition(); return; }
@@ -5575,6 +5637,7 @@ window.RetroSFX = (() => {
     CX = clamp(CX, 0, WW - VW); CY = clamp(CY, 0, WH - VH);
     if (CX !== cx0) camFX = 0;
     if (CY !== cy0) camFY = 0;
+    turnBegin();                                                   // HH-CAMTURN: the city drawn turned, if it is
     ctx.fillStyle = '#1a2a18'; ctx.fillRect(0, 0, VW, VH);
     prefetchChunks();
     drawChunks('g');
@@ -5682,23 +5745,25 @@ window.RetroSFX = (() => {
     // phone ring + markers above everything in-world
     for (const g of [tgt, mtg]) if (g) {
       const ar = IMG.icon_arrow;
-      const X = Math.round(g.x - CX - ar.width / 2), Y = Math.round(g.y - CY - 22 + Math.sin(T * 5) * 2);
-      ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
-      ctx.drawImage(ar, X, Y);
+      upright(g.x - CX, g.y - CY, () => {                         // HH-CAMTURN: upright on a turned view
+        const X = Math.round(g.x - CX - ar.width / 2), Y = Math.round(g.y - CY - 22 + Math.sin(T * 5) * 2);
+        ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
+        ctx.drawImage(ar, X, Y);
+      });
       // pointer when the target is off screen: on a small ring round the player, so the HUD and touch pad never cover it
-      const ox = g.x - CX, oy = g.y - CY;
-      if (ox < 0 || ox > VW || oy < 0 || oy > VH) {
-        const px = player.x - CX, py = player.y - CY, a = Math.atan2(ox - px, -(oy - py));
+      const sp = scrPt(g.x, g.y), pp = scrPt(player.x, player.y), ox = sp.x, oy = sp.y;   // HH-CAMTURN: on the real screen
+      if (flat(() => ox < 0 || ox > VW || oy < 0 || oy > VH)) flat(() => {
+        const px = pp.x, py = pp.y, a = Math.atan2(ox - px, -(oy - py));
         const r = (player.car ? 30 : 22) + Math.sin(T * 5) * 1.5;
         const mx0 = WIDE ? 74 : 30, mx1 = WIDE ? 88 : 30;                     // clear of the stick / face buttons / phone
         const ex = clamp(px + Math.sin(a) * r, mx0, VW - mx1), ey = clamp(py - Math.cos(a) * r, 44, Math.min(VH - 40, PAGER_TOP - 8));
         ctx.save(); ctx.translate(Math.round(ex), Math.round(ey)); ctx.rotate(Math.round((a - Math.PI) / (TAU / 16)) * (TAU / 16));
         ctx.drawImage(ar, -Math.floor(ar.width / 2), -Math.floor(ar.height / 2)); ctx.restore();
-      }
+      });
     }
     for (const t of texts) {
       if (t.t > 1.2 && ((t.t * 10) | 0) % 2) continue;
-      drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12));
+      upright(t.x - CX, t.y - CY, () => drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12)));   // HH-CAMTURN
     }
     drawLockOn();                                                   // lock-on brackets (they move with the world)
     drawHUD();
@@ -6254,7 +6319,7 @@ window.RetroSFX = (() => {
     const menuBot = top + rowsH + (L.length > nVis ? 12 : 0);
     MENU_BOT = nVis ? menuBot : 0;
     // speech bubbles
-    if (world) for (const b of speech) {
+    if (world) for (const b of speech) upright(Math.round(b.who.x - CX), Math.round(b.who.y - CY), () => {   // HH-CAMTURN: upright over the speaker
       const k = Math.min(1, b.t / 0.12), bx = Math.round(b.who.x - CX);
       let Y = Math.round(b.who.y - CY - 26 + (1 - k) * 4);
       const right = nVis && Y < menuBot + 12 && Y + 26 > top ? menuLeft - 3 : VW - 2;   // keep left of the menu
@@ -6263,12 +6328,12 @@ window.RetroSFX = (() => {
       const w = Math.max(...lines.map((l) => textW('pager', l))) + 8, h = 4 + lines.length * 9;
       Y -= h - 13;
       const X = clamp(bx - Math.round(w / 2), 2, Math.max(2, right - w));
-      if (Y < -h || Y > VH) continue;
+      if (Y < -h || Y > VH) return;
       drawPanel(X, Y, w, h);
       ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y + h, 3, 2);         // the bubble's tail
       ctx.fillStyle = '#7884b0'; ctx.fillRect(bx, Y + h, 1, 1);
       lines.forEach((l, i) => drawText('pager', l, X + 4, Y + 2 + i * 9));
-    }
+    });
     if (world) return;
     // the menu: one row per action, right-aligned under the clock; rows slide in as they appear
     menu.rects = [];
@@ -14754,14 +14819,14 @@ window.RetroSFX = (() => {
   }
   // red plus / blue minus over someone's head when the relationship moves
   function drawRelFx() {
-    for (const f of relFx) {
+    for (const f of relFx) upright(Math.round(f.who.x - CX), Math.round(f.who.y - CY), () => {   // HH-CAMTURN: upright
       const k = f.t / 1.3, X = Math.round(f.who.x - CX), Y = Math.round(f.who.y - CY - 18 - k * 8);
       ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       ctx.fillStyle = '#181428';
       if (f.up) { ctx.fillRect(X - 1, Y - 4, 5, 9); ctx.fillRect(X - 3, Y - 2, 9, 5); ctx.fillStyle = '#f03838'; ctx.fillRect(X, Y - 3, 3, 7); ctx.fillRect(X - 2, Y - 1, 7, 3); }
       else { ctx.fillRect(X - 3, Y - 2, 9, 5); ctx.fillStyle = '#4878f8'; ctx.fillRect(X - 2, Y - 1, 7, 3); }
       ctx.globalAlpha = 1;
-    }
+    });
   }
 
   // ===================================================================
@@ -16047,6 +16112,7 @@ window.RetroSFX = (() => {
     const sky = wxSky(skyAt(clock));                            // weather (cloud, rain) dims the sky too
     if (sky.a < 0.005) return;
     const L = clamp((sky.a - LIGHTS_ON) / 0.3, 0, 1), on = (thr) => clamp((L - thr) * 6, 0, 1), HL = Math.max(on(0.05), wxHeadK());   // headlights: dark, or rain
+    if (NIGHT.width < VW || NIGHT.height < VH) { NIGHT.width = Math.max(NIGHT.width, VW); NIGHT.height = Math.max(NIGHT.height, VH); }   // HH-CAMTURN: a turned view is bigger
     nx.globalCompositeOperation = 'source-over'; nx.globalAlpha = 1;
     nx.clearRect(0, 0, VW, VH);
     nx.fillStyle = 'rgba(' + sky.c.join(',') + ',' + sky.a.toFixed(3) + ')'; nx.fillRect(0, 0, VW, VH);
@@ -16112,7 +16178,7 @@ window.RetroSFX = (() => {
     }
     nx.globalAlpha = 1; nx.globalCompositeOperation = 'source-over';
     for (const [x, y, rx, ry, c, k, add] of glows) if (!add) glowPool(nx, x, y, rx, ry, c, k, false);
-    ctx.drawImage(NIGHT, 0, 0);
+    ctx.drawImage(NIGHT, 0, 0, VW, VH, 0, 0, VW, VH);
     if (glows.length || dots.length) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       for (const [x, y, rx, ry, c, k, add] of glows) if (add) glowPool(ctx, x, y, rx, ry, c, k, true);
@@ -16139,6 +16205,7 @@ window.RetroSFX = (() => {
     drawRelFx();
     if (SC === CITY) drawBars();
     drawActionLayer('world');                                       // nearby actions: world marker + speech (the menu comes last)
+    turnEnd();                                                      // HH-CAMTURN: the HUD is never turned
     presentWorld();                                                 // all above moves with the world; the HUD below stays put
     // weapon panel (HH-DECOHUD: hidden in decor mode, like the phone)
     const decoUp = !!(DECO && DECO.open);
@@ -28609,6 +28676,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.7', date: 'DEC 14 2026', items: [
+      'TURN THE VIEW WITH A SWIPE.',
+    ] },
     { v: '1.6', date: 'DEC 13 2026', items: [
       'NO MORE RED TEXT ON DAMAGED CARS.',
       'RESPAWN AT THE HOSPITAL AFTER DYING.',
@@ -29438,6 +29508,53 @@ window.RetroSFX = (() => {
     if (!joy.active && stick.style.left) JF.reset();
   }
   update = ((f) => function () { const r = f.apply(this, arguments); try { joyFloatSync(); } catch (e) { /* layout not ready */ } return r; })(update);
+  // ---- HH-CAMSWIPE (1.7): a finger dragged sideways on an empty part of the right half of the screen turns the view (in the
+  // city, on foot or driving; see HH-CAMTURN). Drag right to turn right: what was on your right comes round to the top. A drag
+  // across the whole screen turns it half way round. A quick double tap there eases it back to north up, and so does letting
+  // go within a few degrees of north. The phone, the weapon panel, the stats row and the action rows keep their taps, and a
+  // touch that doesn't move is still a tap. The left side (stick, steering slider) is untouched.
+  const CAMSW = { id: null, x: 0, y: 0, a0: 0, on: false, lastT: 0, lx: 0, ly: 0 };
+  (() => {
+    const ok = () => SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans;
+    const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
+    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
+      (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+    const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || CAMSW.id != null || !ok()) return;
+      const [gx, gy] = gameXY(e);
+      if (gx < VW / 2 || onHud(gx, gy)) return;
+      const now = performance.now();
+      if (now - CAMSW.lastT < 330 && Math.hypot(gx - CAMSW.lx, gy - CAMSW.ly) < 24) {   // double tap: back to north up
+        CAMSW.lastT = 0; if (CAMV.a) CAMV.back = true; e.stopImmediatePropagation(); return;
+      }
+      Object.assign(CAMSW, { id: e.pointerId, x: gx, y: gy, a0: CAMV.a, on: false });
+    }, true);
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== CAMSW.id) return;
+      if (!ok()) { CAMSW.id = null; CAMSW.on = false; return; }
+      const gx = gameXY(e)[0];
+      if (!CAMSW.on && Math.abs(gx - CAMSW.x) > 6) {
+        CAMSW.on = true; CAMSW.x = gx; CAMSW.a0 = CAMV.a;
+        try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+      }
+      if (!CAMSW.on) return;
+      CAMV.back = false; CAMV.a = wrapA(CAMSW.a0 + (gx - CAMSW.x) * Math.PI / VW);
+      e.stopImmediatePropagation(); e.preventDefault();
+    }, true);
+    const end = (e) => {
+      if (e.pointerId !== CAMSW.id) return;
+      const moved = CAMSW.on; CAMSW.id = null; CAMSW.on = false;
+      if (moved) { CAMSW.lastT = 0; if (Math.abs(CAMV.a) < 0.07) CAMV.back = true; e.stopImmediatePropagation(); }
+      else if (e.type === 'pointerup') { CAMSW.lastT = performance.now(); CAMSW.lx = CAMSW.x; CAMSW.ly = CAMSW.y; }
+    };
+    canvas.addEventListener('pointerup', end, true); canvas.addEventListener('pointercancel', end, true);
+  })();
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    if (CAMV.back) { CAMV.a *= Math.exp(-(dt || 0.016) * 9); if (Math.abs(CAMV.a) < 0.004) { CAMV.a = 0; CAMV.back = false; } }
+    return r;
+  })(update);
   window.HH_JOYFLOAT = JF;
   // ---- HH-TVDECO: the TV and the game console are decor pieces (DECOR tab), placed like the computer: on a table,
   // desk or TV stand (place: 'table'). One TV piece stands for whichever TV you have set up (SWAP TV changes the model
