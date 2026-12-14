@@ -88,6 +88,66 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 @media (orientation: landscape) { html.hh-mobile body.touchui, html.hh-mobile body.touchui main { touch-action: none; } }
 @media (orientation: landscape) { html.hh-mobile:has(body.touchui) { touch-action: none; } }
 </style>
+<script>/* HH-TAPFIT: tap areas the same size for a finger on every screen. The game's tap targets are measured in game
+   pixels, and a game pixel is smaller on a smaller phone, so the same button was a smaller target there. Now a touch
+   that just misses a target (within about half a fingertip, worked out from the screen's own size) goes to the nearest
+   one, and a touch that lands on a target is never moved. The touch pad: a touch in the gaps or cut corners of the
+   button clusters goes to the nearest button, and PAUSE / MAP take touches a little above and below them.
+   The game part (HH_TAPFIT.snap) is set near the end of the game code; this listener runs before every other. */
+(function () {
+  var shiftBy = {}, padBy = {};
+  function setXY(e, x, y) {
+    try { Object.defineProperty(e, 'clientX', { value: x, configurable: true }); Object.defineProperty(e, 'clientY', { value: y, configurable: true }); } catch (err) { /* left as it was */ }
+  }
+  function nearBtn(box, x, y) {                                   /* the nearest showing button in a pad cluster, within reach */
+    var bs = box.querySelectorAll('button'), best = null, bd = 1e9;
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (b.hidden) continue;
+      var cs = getComputedStyle(b);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none') continue;
+      var r = b.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom), d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return bd <= 14 ? best : null;
+  }
+  function fire(b, type, e) {
+    var o = { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: type === 'pointerdown' ? 1 : 0 };
+    try { b.dispatchEvent(new PointerEvent(type, o)); } catch (err) { /* old browser: no forwarding */ }
+  }
+  function on(e) {
+    if (e.pointerType === 'mouse' || !e.isTrusted) return;          /* a mouse is exact; our own forwarded events pass */
+    var id = e.pointerId, t = e.target;
+    if (e.type === 'pointerdown') {
+      delete shiftBy[id]; delete padBy[id];
+      if (t && t.classList && (t.classList.contains('btns') || t.classList.contains('sys'))) {   /* the pad's gaps */
+        var b = nearBtn(t, e.clientX, e.clientY);
+        if (b) { padBy[id] = b; e.stopPropagation(); if (e.cancelable) e.preventDefault(); fire(b, 'pointerdown', e); }
+        return;
+      }
+      var F = window.HH_TAPFIT, d = null;
+      try { d = F && F.snap ? F.snap(e) : null; } catch (err) { d = null; }
+      if (d && (d[0] || d[1])) shiftBy[id] = d;
+    }
+    if (padBy[id]) {
+      if (e.type === 'pointerup' || e.type === 'pointercancel') { var pb = padBy[id]; delete padBy[id]; fire(pb, e.type, e); }
+      e.stopPropagation();
+      return;
+    }
+    var s = shiftBy[id];
+    if (s) setXY(e, e.clientX + s[0], e.clientY + s[1]);
+    if (e.type === 'pointerup' || e.type === 'pointercancel') delete shiftBy[id];
+  }
+  var ts = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
+  for (var i = 0; i < ts.length; i++) window.addEventListener(ts[i], on, true);
+})();</script>
+<style>/* HH-TAPFIT: PAUSE / MAP on a sideways phone take touches a little above and below them (the pills look the same) */
+@media (orientation: landscape) {
+  body.touchui .pad .sys::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--p) * -4); bottom: calc(var(--p) * -4); z-index: -1; }
+}
+</style>
 <title>Retro Hustle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -28237,6 +28297,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.5D', date: 'DEC 13 2026', items: [
+      'TAP AREAS NOW SCALE WITH YOUR SCREEN: BUTTONS, TABS AND THE STATUS SCREEN ARE EASIER TO HIT ON EVERY PHONE.',
+    ] },
     { v: '1.5C', date: 'DEC 13 2026', items: [
       'SWIPE TO STEER ON TOUCH SCREENS: IN A CAR THE LEFT AND RIGHT BUTTONS ARE GONE. TOUCH THE BOTTOM LEFT OF THE SCREEN AND A SLIDER APPEARS UNDER YOUR THUMB. SLIDE LEFT OR RIGHT TO STEER, FURTHER FOR A SHARPER TURN, AND LET GO TO STRAIGHTEN UP. KEYS AND CONTROLLERS STEER AS BEFORE.',
       'NO MORE ZOOMING ON PHONES: TAPPING THE STICK, THE STEERING SLIDER OR THE BUTTONS QUICKLY NO LONGER ZOOMS THE SCREEN IN, AND TWO FINGERS ON THE GAME NO LONGER PINCH-ZOOM IT.',
@@ -31790,6 +31853,76 @@ window.RetroSFX = (() => {
   } catch (e) { SWSTEER.digital = true; }
   window.HH_SWIPESTEER = SWSTEER;
   // ==== end HH-SWIPESTEER ====
+  // ==== HH-TAPFIT: finger-sized tap areas on every screen (the listener is at the top of the page) ====
+  // A touch that misses every target of the screen that takes it, but lands within the finger margin of one, is moved
+  // into the nearest one. The margin is worked out in screen pixels from the canvas's size on the page each time, so a
+  // target is at least TAPFIT.MIN screen px across (and gets at least TAPFIT.EDGE px around it) on any phone or tablet.
+  // A touch on a target is never moved. Screens not listed here (decor mode, inventory, phone, map, minigames) are left as they were.
+  const TAPFIT = { MIN: 44, EDGE: 4, MAXG: 12 };
+  /** The targets of the screen a tap goes to now, in the order the game checks them: { L: [[x, y, w, h], ...], o } (o: the narrow offset). */
+  function tapfitTargets() {
+    const R = (a, key) => (a || []).map((q) => (Array.isArray(q) ? q : q && Array.isArray(q[key || 'r']) ? q[key || 'r'] : q && q.w !== undefined ? [q.x, q.y, q.w, q.h] : null)).filter(Boolean);
+    const N = (L) => ({ L, o: (VW - BASE_W) / 2 }), W = (L) => ({ L, o: 0 });
+    if (typeof BODY !== 'undefined' && BODY && BODY.open) return W(R(BODY.rects));
+    if (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) return W(R(CARBUY.rects));
+    if (typeof HBUY !== 'undefined' && HBUY && HBUY.open) return W(R(HBUY.rects));
+    if (state.mode !== 'play') return null;
+    if (TUT.open) return W(R(TUT.rects));
+    if (state.profile) return null;
+    if (TVX.open) return W(R(TVX.rects));
+    if (TVSHOP.open) return N(R(TVSHOP.rects));
+    if (state.paused) {
+      if (SV.halt || SV.overlay || SV.help) return null;
+      const B = narrow(() => svMenuBox()), L = [];
+      for (let i = 0; i < B.rows.length; i++) { const [x, y, w, h] = B.rect(i); L.push([x, y - 1, w + 1, h + 3]); }
+      return N(L);
+    }
+    if (DECO && DECO.open) return null;
+    if (STATUS.open) return STATUS.msg || AIL.info ? null : N(R(STATUS.rects));
+    if (INV.open) return null;
+    if (ATM.open) return N(R(ATM.rects));
+    if (DL.open) return N([].concat(DL.backR ? [DL.backR] : [], R(DL.hits)));
+    if (SHOP.open) return N(R(SHOP.rects));
+    if (STORE.open) return SCR.open ? null : N(R(STORE.rects));
+    if (CAS.open) return CAS.game && CAS.game.kind === 'keno' && !CAS.rules ? null : N(R(CAS.btns));
+    if (PHONE.open || state.map) return null;
+    if (state.talk) return W(R(state.talk.rects));
+    if (overlayUp()) return null;
+    const L = [];                                                   // the HUD
+    if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
+    if (phone()) L.push(PHONE_BTN);
+    L.push(PANEL_EQ);
+    if (DECO && DECO.btn) L.push(DECO.btn);
+    return W(L.concat(R(menu.rects)));
+  }
+  /** pointerdown: [dx, dy] in page px to move this touch into the target it just missed, or null to leave it. */
+  function tapfitSnap(e) {
+    const t = e.target;
+    if (!t || !(t === canvas || (t.contains && t.contains(canvas)))) return null;   // only touches on the game picture
+    const b = canvas.getBoundingClientRect();
+    if (!b.width || !b.height) return null;
+    const kx = b.width / VW, ky = b.height / VH;                    // page px per game px, this screen, right now
+    const T = tapfitTargets();
+    if (!T || !T.L.length) return null;
+    const px = (e.clientX - b.left) / kx - T.o, py = (e.clientY - b.top) / ky;
+    const L = T.L.filter((r) => r && r.length >= 4 && r[2] > 0 && r[3] > 0 && [r[0], r[1], r[2], r[3]].every(Number.isFinite));
+    if (L.some((r) => inRect(r, px, py))) return null;              // on a target: never moved
+    let best = null, bd = 1e9;
+    for (const r of L) {
+      const sx = Math.min(TAPFIT.MAXG, Math.max(TAPFIT.EDGE / kx, (TAPFIT.MIN / kx - r[2]) / 2));
+      const sy = Math.min(TAPFIT.MAXG, Math.max(TAPFIT.EDGE / ky, (TAPFIT.MIN / ky - r[3]) / 2));
+      const dx = Math.max(r[0] - px, 0, px - (r[0] + r[2])), dy = Math.max(r[1] - py, 0, py - (r[1] + r[3]));
+      if (dx > sx || dy > sy) continue;
+      const d = Math.hypot(dx * kx, dy * ky);
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (!best) return null;
+    const m = (a, lo, w) => clamp(a, lo + Math.min(0.5, w / 2), lo + w - Math.min(0.5, w / 2));
+    const nx = m(px, best[0], best[2]), ny = m(py, best[1], best[3]);
+    return [(nx - px) * kx, (ny - py) * ky];
+  }
+  window.HH_TAPFIT = { snap: tapfitSnap, targets: tapfitTargets, cfg: TAPFIT };
+  // ==== end HH-TAPFIT ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
