@@ -32,6 +32,62 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   });
 }</script>
 <script>/* HH-LANDSCAPE: mobile = phone/tablet browser, or a touch-only screen with no mouse. */(function(){var u=navigator.userAgent||'',m=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(matchMedia('(any-pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches);if(m)document.documentElement.classList.add('hh-mobile');window.HH_MOBILE=!!m;})();</script>
+<script>/* HH-NOZOOM: fast taps never zoom the page on a phone. Phones read two quick taps as "double-tap to zoom" (and a
+   quick tap then hold-and-drag as one-finger zoom), and iPhones zoom to fit whatever small thing was tapped: the stick
+   or a button. The controls already say "no zooming" in CSS (touch-action), but iPhone Safari doesn't always honour
+   that (in a frame or over the fixed overlay), and stopping a pointer event doesn't stop a zoom. So the touch events
+   themselves are cancelled here: every touch on the on-screen controls, a second touch that lands within a moment of
+   the last one anywhere on the game, any two-finger touch on the game, and the iPhone pinch gesture. The game reads
+   pointer events, which still arrive, so every tap and drag still works. Text boxes, links and lists that scroll on
+   their own are left alone. */
+(function () {
+  var GAP = 450, lastEnd = 0;
+  var R = document.documentElement;
+  function landscape() { try { return matchMedia('(orientation: landscape)').matches; } catch (e) { return true; } }
+  function skip(t) {                                  /* leave these alone: typing, links, real scrolling lists */
+    for (var n = t; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+      var tag = n.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'A' || tag === 'LABEL' || n.isContentEditable) return true;
+      try {
+        var s = getComputedStyle(n);
+        if (/(auto|scroll)/.test(s.overflowY + ' ' + s.overflowX) && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) return true;
+      } catch (e) { /* no style: not a scroller */ }
+    }
+    return false;
+  }
+  function onPad(t) { return !!(t && t.closest && t.closest('.pad')); }
+  function inGame(t) {
+    if (!t || t.nodeType !== 1) t = t && t.parentElement;
+    if (!t || skip(t)) return false;
+    if (t.closest && t.closest('.pad, .stage')) return true;
+    var b = document.body;                            /* the full-screen game on a sideways phone: the whole page is the game */
+    return !!(b && b.classList.contains('touchui') && R.classList.contains('hh-mobile') && landscape());
+  }
+  function cancel(e) { if (e.cancelable) e.preventDefault(); }
+  window.addEventListener('touchstart', function (e) {
+    var t = e.target;
+    if (!inGame(t)) return;
+    if (onPad(t) || e.touches.length > 1 || Date.now() - lastEnd < GAP) cancel(e);
+  }, { capture: true, passive: false });
+  window.addEventListener('touchend', function (e) {
+    if (!inGame(e.target)) return;
+    var now = Date.now();
+    if (now - lastEnd < GAP) cancel(e);
+    lastEnd = now;
+  }, { capture: true, passive: false });
+  window.addEventListener('touchmove', function (e) { if (e.touches.length > 1 && inGame(e.target)) cancel(e); }, { capture: true, passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ty) {      /* iPhone Safari's own pinch events */
+    window.addEventListener(ty, function (e) { if (inGame(e.target) || document.body.classList.contains('touchui')) cancel(e); }, { capture: true, passive: false });
+  });
+  window.addEventListener('dblclick', function (e) { if (inGame(e.target)) cancel(e); }, { capture: true, passive: false });
+  window.HH_NOZOOM = { gap: GAP };
+})();</script>
+<style>/* HH-NOZOOM: no browser gestures on the game while it fills a sideways phone (pinch, double-tap, the long-press
+   bubble); lists that scroll on their own still scroll. */
+.pad *, body.touchui .stage { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+@media (orientation: landscape) { html.hh-mobile body.touchui, html.hh-mobile body.touchui main { touch-action: none; } }
+@media (orientation: landscape) { html.hh-mobile:has(body.touchui) { touch-action: none; } }
+</style>
 <title>Retro Hustle</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -200,6 +256,21 @@ body.touchui.incar .btns #btn-swap { right: calc(var(--p) * 19); }
 body.touchui.incar .btns #btn-horn { right: calc(var(--p) * 43); }
 body.touchui.incar .btns #btn-lock { right: calc(var(--p) * 67); }
 </style>
+<style>/* HH-SWIPESTEER: in a car the LEFT / RIGHT buttons give way to a floating steering slider. Touch anywhere in the
+   steering area (bottom left, where the stick is on foot) and the slider jumps to the thumb; slide left or right to
+   steer (further = sharper), let go and it springs back to the middle. The old buttons stay in the page, hidden. */
+.steer .steer-track { display: none; }
+body.touchui.incar .steer button { display: none; }
+body.touchui.incar .steer { width: calc(var(--p) * 96); height: calc(var(--p) * 44); touch-action: none; }
+body.touchui.incar .steer .steer-track { display: block; position: absolute; left: 50%; top: 50%; width: calc(var(--p) * 60); height: calc(var(--p) * 8);
+  transform: translate(-50%, -50%); background: var(--fill-stick); box-shadow: 0 0 0 var(--p) #181428, inset 0 var(--p) 0 #7884b0;
+  pointer-events: none; opacity: 0.55; transition: left 0.15s ease-out, top 0.15s ease-out, opacity 0.15s; }
+body.touchui.incar .steer .steer-track.live { opacity: 1; transition: none; }
+.steer .steer-track::before { content: ''; position: absolute; left: 50%; top: calc(var(--p) * -2); width: var(--p); height: calc(var(--p) * 12);
+  margin-left: calc(var(--p) * -0.5); background: #7884b0; }
+.steer .steer-knob { transition: transform 0.15s ease-out; }
+.steer .steer-track.live .steer-knob { transition: none; }
+</style>
 
 <div id="rotate" role="alert">
   <svg viewBox="0 0 21 21" shape-rendering="crispEdges" aria-hidden="true"><path fill="#9a94b8" d="M7 2h7v1h1v15h-1v1h-7v-1h-1v-15h1zM7 4v12h7v-12z"/><path fill="#f8d048" d="M2 13h1v2h1v1h1v1h2v1h-3v-1h-1v-1h-1zM16 8h-1v-2h-1v-1h-1v-1h-2v-1h3v1h1v1h1z"/><path fill="#f8d048" d="M9 17h3v1h-3z"/></svg>
@@ -221,7 +292,8 @@ body.touchui.incar .btns #btn-lock { right: calc(var(--p) * 67); }
         <button type="button" data-btn="map" id="btn-map">Map</button>
       </div>
       <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-      <div class="steer" id="steer">
+      <div class="steer" id="steer" aria-label="Steering: touch and slide left or right">
+        <div class="steer-track" id="steer-track"><div class="knob steer-knob" id="steer-knob"></div></div>
         <button type="button" data-btn="left" id="btn-left">Left</button>
         <button type="button" data-btn="right" id="btn-right">Right</button>
       </div>
@@ -28165,6 +28237,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.5C', date: 'DEC 13 2026', items: [
+      'SWIPE TO STEER ON TOUCH SCREENS: IN A CAR THE LEFT AND RIGHT BUTTONS ARE GONE. TOUCH THE BOTTOM LEFT OF THE SCREEN AND A SLIDER APPEARS UNDER YOUR THUMB. SLIDE LEFT OR RIGHT TO STEER, FURTHER FOR A SHARPER TURN, AND LET GO TO STRAIGHTEN UP. KEYS AND CONTROLLERS STEER AS BEFORE.',
+      'NO MORE ZOOMING ON PHONES: TAPPING THE STICK, THE STEERING SLIDER OR THE BUTTONS QUICKLY NO LONGER ZOOMS THE SCREEN IN, AND TWO FINGERS ON THE GAME NO LONGER PINCH-ZOOM IT.',
+    ] },
     { v: '1.5B', date: 'DEC 13 2026', items: [
       'HOTFIX: EVERYDAY TASKS ARE EASIER TO READ.',
     ] },
@@ -31654,6 +31730,66 @@ window.RetroSFX = (() => {
     return r;
   })(drawHUD);
   // ==== end HH-USELABEL ====
+  // ==== HH-SWIPESTEER: the floating steering slider (touch screens, in a car) ====
+  // In a car the LEFT / RIGHT buttons give way to a slider. Touch anywhere in the steering area (bottom left) and the
+  // slider centres on the thumb; how far you slide sets how hard the car turns (-1 full left .. 1 full right, with a
+  // small dead zone in the middle). Slide past the end and the slider's middle follows the thumb, so turning back the
+  // other way answers at once. Let go and it springs back to the middle (steer 0). Keys and a controller are untouched,
+  // and a controller in use still wins. If drive() can't be wrapped, the slider presses the left / right keys instead.
+  const SWSTEER = { active: false, id: null, ox: 0, tx: 0, x: 0, digital: false };
+  (() => {
+    const zone = document.getElementById('steer'), track = document.getElementById('steer-track'), sk = document.getElementById('steer-knob');
+    if (!zone || !track || !sk) return;
+    const travel = () => Math.max(12, (track.offsetWidth - sk.offsetWidth) / 2) || 40;
+    const setKeys = (x) => {
+      if (!SWSTEER.digital) return;
+      if (x < -0.3) keys.add('left'); else keys.delete('left');
+      if (x > 0.3) keys.add('right'); else keys.delete('right');
+    };
+    const show = (dx) => { sk.style.transform = dx ? `translateX(${dx}px)` : ''; };
+    zone.addEventListener('pointerdown', (e) => {
+      if (SWSTEER.active) return;
+      e.preventDefault();
+      try { audio(); } catch (_) { /* sound may not be ready */ }
+      SWSTEER.active = true; SWSTEER.id = e.pointerId; SWSTEER.ox = e.clientX; SWSTEER.x = 0;
+      try { zone.setPointerCapture(e.pointerId); } catch (_) { /* fine without it */ }
+      const r = zone.getBoundingClientRect();
+      SWSTEER.tx = e.clientX - r.left;
+      track.style.left = SWSTEER.tx + 'px'; track.style.top = (e.clientY - r.top) + 'px';
+      track.classList.add('live'); show(0);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (!SWSTEER.active || e.pointerId !== SWSTEER.id) return;
+      const R = travel();
+      let d = e.clientX - SWSTEER.ox;
+      if (Math.abs(d) > R) {                                       // past the end: the slider follows the thumb
+        const over = d - Math.sign(d) * R;
+        SWSTEER.ox += over; SWSTEER.tx += over; track.style.left = SWSTEER.tx + 'px'; d = Math.sign(d) * R;
+      }
+      const v = d / R;
+      SWSTEER.x = Math.abs(v) < 0.08 ? 0 : v;
+      show(d); setKeys(SWSTEER.x);
+    });
+    const end = (e) => {
+      if (e && e.pointerId !== SWSTEER.id) return;
+      SWSTEER.active = false; SWSTEER.id = null; SWSTEER.x = 0; setKeys(0);
+      track.classList.remove('live'); track.style.left = ''; track.style.top = ''; show(0);
+    };
+    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end); zone.addEventListener('lostpointercapture', end);
+    SWSTEER.release = () => end(null);
+  })();
+  const swPadInUse = () => { try { return !!(GP.on && (joy.src === 'pad' || GP.rt > 0.05 || GP.lt > 0.05)); } catch (_) { return false; } };
+  try {
+    drive = ((f) => function (c) {
+      if (SWSTEER.active && player && c === player.car && !swPadInUse() && !document.body.classList.contains('menuup')) {
+        const a = Array.prototype.slice.call(arguments); a[2] = SWSTEER.x;   // drive(car, throttle, steer, handbrake, dt)
+        return f.apply(this, a);
+      }
+      return f.apply(this, arguments);
+    })(drive);
+  } catch (e) { SWSTEER.digital = true; }
+  window.HH_SWIPESTEER = SWSTEER;
+  // ==== end HH-SWIPESTEER ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
