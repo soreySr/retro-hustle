@@ -2364,6 +2364,15 @@ window.RetroSFX = (() => {
   for (let y = 2826; y < 2854; y++) CITY.mask.fill(2, y * CITY.w + 87, y * CITY.w + 124);   // HH-KARMA: Madame Orla's hut (ORLA), drawn in code
   for (let y = 3352; y < 3436; y++) CITY.mask.fill(2, y * CITY.w + 4560, y * CITY.w + 4800);   // HH-PRESTIGE: the Prestige Motors showroom (its doorway below)
   for (let y = 3428; y < 3436; y++) CITY.mask.fill(0, y * CITY.w + 4673, y * CITY.w + 4687);
+  // HH-LAMPWALK (1.6): a street lamp's post is a 3x3 solid patch in CITY.mask, centred on [l[2], l[3]] of each
+  // META.lamps entry. It stays solid to cars and bullets (blocked(), cellAt), but people on foot (canStand: the player,
+  // walkers, police, everyone) now walk through it instead of getting caught on it.
+  const LAMP_POST = new Set();
+  for (const l of D.city.meta.lamps || []) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const i = (l[3] + dy) * CITY.w + l[2] + dx;
+    if (CITY.mask[i] === 2) LAMP_POST.add(i);
+  }
+  const onLampPost = (x, y) => SC === CITY && LAMP_POST.has((y | 0) * CITY.w + (x | 0));
   for (const [id, it] of Object.entries(D.interiors)) {
     INTERIORS[id] = Object.assign({}, it, { kind: 'interior', oob: 2, mask: decodeRLE(it.mask, it.w * it.h), surf: decodeRLE(it.surf, it.w * it.h) });
   }
@@ -3988,7 +3997,8 @@ window.RetroSFX = (() => {
   // cars, knockbacks) uses this one test, so a body is never put somewhere walking can't leave.
   const BODY_R = 3;
   function canStand(x, y, r = BODY_R, swim = false) {
-    const d = r * 0.7, b = swim ? (px, py) => cellAt(px, py) === 2 : blocked;     // swimmers may go into water
+    const d = r * 0.7, b0 = swim ? (px, py) => cellAt(px, py) === 2 : blocked;    // swimmers may go into water
+    const b = (px, py) => b0(px, py) && !onLampPost(px, py);                            // HH-LAMPWALK: lamp posts don't stop people
     return !b(x, y) && !b(x - r, y) && !b(x + r, y) && !b(x, y - r) && !b(x, y + r) &&
       !b(x - d, y - d) && !b(x + d, y - d) && !b(x - d, y + d) && !b(x + d, y + d);
   }
@@ -4807,7 +4817,7 @@ window.RetroSFX = (() => {
   const ownedHomes = () => (HOME_DOOR ? [HOME_DOOR] : []).concat(hbuyOwnedDoors());   // HH-HOMEBUY: + bought homes
   /** Everything the map screen shows and lets you mark: the landmarks, then the player's homes (drawn on top). */
   function mapPlaces() {
-    return META.landmarks.concat(ownedHomes().map((d) => ({ id: 'home:' + d.id, door: d.id, name: 'MY HOME', x: d.out[0], y: d.out[1] - 8, own: true })));
+    return atmPlaces().concat(META.landmarks, ownedHomes().map((d) => ({ id: 'home:' + d.id, door: d.id, name: 'MY HOME', x: d.out[0], y: d.out[1] - 8, own: true })));   // HH-ATMMAP: ATMs first, under the landmark icons
   }
   /** The MY HOME map icon: a white house with a gold roof, drawn in code (no image file). (X, Y) = its centre. */
   function drawHomeIcon(X, Y) {
@@ -5024,8 +5034,8 @@ window.RetroSFX = (() => {
         c.speed = 40; c.vx = hx(c.a) * 40; c.vy = hy(c.a) * 40;
       }
     }
-    if (w >= 4 && !heli) heli = spawnHeli(P);
-    if (heli && w < 4) heli.leaving = true;
+    if (w >= 5 && !heli) heli = spawnHeli(P);              // 1.6: the helicopter only comes at 5 stars
+    if (heli && w < 5) heli.leaving = true;
     updateHeli(dt, P);
     // getting caught: only by officers actually chasing you
     // getting caught: only on foot, and only by an officer on foot (units drive up and get out to make the arrest)
@@ -6029,6 +6039,7 @@ window.RetroSFX = (() => {
     if (DECO) decoDrawWorld();                                   // HH-DECO: the furniture you placed
     drawTvWorld();                                               // the TV on its stand at home, and its glow
     gymRoom();                                                   // HH-GYM: machines and whoever is on them
+    drawAtmInside(it);                                           // HH-ATMIN: a cash machine by the way out
     for (const n of state.inside.npcs) {
       if (ANIMAL[n.kind]) {
         const im = IMG['anim_' + n.kind], w = im.width / 2;
@@ -6879,31 +6890,28 @@ window.RetroSFX = (() => {
     drawLoveStatus(cx, Y);
     // right: needs, then attributes, as labelled bars
     const bx = X + 72, bw = W - 82;
-    const bar = (label, font, v, y, icon, col) => {
+    const bar = (label, font, v, y, icon, col, vs) => {            // HH-KARMABARS: rows 13 px apart, to fit both karma bars
       if (icon) ctx.drawImage(IMG[icon], bx, y + Math.round((9 - IMG[icon].height) / 2));
       drawText('pager', label, bx + 14, y);
-      const vs = String(Math.round(v));
+      if (vs === undefined) vs = String(Math.round(v));
       drawText(font, vs, bx + bw - textW(font, vs), y);
       const x0 = bx + 14, w0 = bw - 14;
-      ctx.fillStyle = '#181428'; ctx.fillRect(x0, y + 10, w0, 4);
-      ctx.fillStyle = col; ctx.fillRect(x0 + 1, y + 11, Math.round((w0 - 2) * clamp(v, 0, 100) / 100), 2);
+      ctx.fillStyle = '#181428'; ctx.fillRect(x0, y + 9, w0, 4);
+      ctx.fillStyle = col; ctx.fillRect(x0 + 1, y + 10, Math.round((w0 - 2) * clamp(v, 0, 100) / 100), 2);
     };
-    let y = Y + 19;
-    bar('HEALTH', 'red', player.health, y, 'icon_heart', '#e84848'); y += 15;
-    bar('HUNGER', 'orange', player.hunger, y, 'icon_hunger', '#f09030'); y += 15;
-    bar('HYGIENE', 'aqua', player.hygiene, y, 'icon_hygiene', '#40c8e0'); y += 15;
-    bar('SLEEP', 'violet', player.sleep, y, 'icon_sleep', '#a070e8'); y += 17;
+    let y = Y + 18;
+    bar('HEALTH', 'red', player.health, y, 'icon_heart', '#e84848'); y += 13;
+    bar('HUNGER', 'orange', player.hunger, y, 'icon_hunger', '#f09030'); y += 13;
+    bar('HYGIENE', 'aqua', player.hygiene, y, 'icon_hygiene', '#40c8e0'); y += 13;
+    bar('SLEEP', 'violet', player.sleep, y, 'icon_sleep', '#a070e8'); y += 15;
     ctx.fillStyle = '#5a6090'; ctx.fillRect(bx, y - 3, bw, 1);
-    bar('STRENGTH', 'gold', STATS.str, y, null, '#e0b030'); y += 15;
-    bar('INTELLIGENCE', 'blue', STATS.int, y, null, '#4c8cf0'); y += 15;
-    bar('CHARISMA', 'green', STATS.cha, y, null, '#40c060'); y += 15;
-    {                                                                // HH-REPSCALE: REPUTATION, -100..100: half full at 0
-      const v = repValue(), font = v > 0 ? 'green' : v < 0 ? 'red' : 'gold', vs = String(v), x0 = bx + 14, w0 = bw - 14;
-      drawText('pager', crimRepLabel(bw - 18 - textW(font, vs)), bx + 14, y);
-      drawText(font, vs, bx + bw - textW(font, vs), y);
-      ctx.fillStyle = '#181428'; ctx.fillRect(x0, y + 10, w0, 4);
-      ctx.fillStyle = v > 0 ? '#40c060' : v < 0 ? '#d83c3c' : '#e0b030'; ctx.fillRect(x0 + 1, y + 11, Math.round((w0 - 2) * (v + 100) / 200), 2);
-      ctx.fillStyle = '#f0ece0'; ctx.fillRect(x0 + (w0 >> 1), y + 9, 1, 6);   // the middle (0)
+    bar('STRENGTH', 'gold', STATS.str, y, null, '#e0b030'); y += 13;
+    bar('INTELLIGENCE', 'blue', STATS.int, y, null, '#4c8cf0'); y += 13;
+    bar('CHARISMA', 'green', STATS.cha, y, null, '#40c060'); y += 13;
+    {                                                                // HH-KARMABARS: GOOD and BAD KARMA (HH-REP), 0..100, fill slowly
+      const R = repRec();
+      bar('GOOD KARMA', 'green', R.g, y, null, '#78e070', String(kmGood())); y += 13;
+      bar('BAD KARMA', 'red', R.b, y, null, '#d83c3c', String(kmBad()));
     }
   }
 
@@ -8087,8 +8095,40 @@ window.RetroSFX = (() => {
   }
   /** The phone icon on the HUD (bottom left) once you own one; tap it (or C) to bring the phone up. */
   const PHONE_BTN = [4, 126, 16, 26];
+  /** HH-NOTCH: on a sideways phone the phone icon keeps clear of a notch or camera cut-out on the left edge. It reads the
+   *  phone's own safe area (env(safe-area-inset-left), 0 where there is none) and sits just past it. Inside a page frame
+   *  that gets no safe area but fills a long (2:1 or longer) screen turned notch-left, it allows 48 CSS px. Game px. */
+  const NOTCH = { x: 4, at: -1e9, probe: null };
+  function notchLeft() {
+    const now = performance.now();
+    if (now - NOTCH.at < 1000) return NOTCH.x;                    // look again once a second (and after a turn / resize)
+    let x = 4;
+    try {
+      let p = NOTCH.probe;
+      if (!p) {
+        p = NOTCH.probe = document.createElement('div');
+        p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px)';
+        document.body.appendChild(p);
+      }
+      let inset = parseFloat(getComputedStyle(p).paddingLeft) || 0;
+      if (!inset && window.top !== window) {                      // framed: the frame may still reach under the notch
+        const sw = screen.width || 0, sh = screen.height || 0, lo = Math.max(sw, sh), sh2 = Math.min(sw, sh);
+        const o = (screen.orientation && screen.orientation.type) || '', flip = o ? o === 'landscape-secondary' : window.orientation === -90;
+        if (sh2 > 0 && lo / sh2 >= 2 && innerWidth >= lo - 8 && !flip) inset = 48;
+      }
+      const c = canvas.getBoundingClientRect();
+      if (!c.height) return 4;                                    // not laid out yet: ask again next frame
+      if (inset > 0) x = Math.max(4, Math.ceil(Math.max(0, inset - c.left) * VH / c.height) + 2);
+    } catch (e) { x = 4; }
+    NOTCH.x = x; NOTCH.at = now;
+    return x;
+  }
+  { const again = () => { NOTCH.at = -1e9; };
+    window.addEventListener('resize', again); window.addEventListener('hh-input', again);
+    window.addEventListener('orientationchange', () => { again(); setTimeout(again, 200); }); }
   function drawPhoneButton() {
     PHONE_BTN[1] = WIDE ? 46 : 126;                             // wide touch view: under the fuel gauge, clear of the stick
+    PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
     const [x, y, w, h] = PHONE_BTN;
@@ -8314,7 +8354,8 @@ window.RetroSFX = (() => {
     return HOTWIRE[carTier(c)].label;
   }
   /** Red row (as with locked doors): this car needs a tool the player doesn't carry. */
-  const carRowRed = (c) => needsBreakIn(c) && !(HW && HW.c === c) && !!HOTWIRE[carTier(c)].item && gearTier() < carTier(c);
+  // HH-STEALRED: STEAL CAR (someone at the wheel, thrown out) is red too, like the other crimes (HOLD UP THE STORE...)
+  const carRowRed = (c) => c.driver === 'npc' || (needsBreakIn(c) && !(HW && HW.c === c) && !!HOTWIRE[carTier(c)].item && gearTier() < carTier(c));
   /** The car row's run: get in, or start (or stop) breaking in. */
   function carRowRun(c) {
     if (!needsBreakIn(c)) { if (HW) hotwireStop(); return enterCar(c); }
@@ -9898,7 +9939,10 @@ window.RetroSFX = (() => {
   function tapCasino(gx, gy) {
     const r = CAS.btns.find((q) => inRect(q.r, gx, gy));
     if (r) { r.fn(); SFX.play('atm_key'); return; }
-    if (gx < CAS_BOX[0] + 16 && gx >= CAS_BOX[0] - 2 && gy < CAS_BOX[1] + 14) { closeCasino(); return; }   // HH-CLOSEL: the X, top left
+    if (gx < CAS_BOX[0] + 16 && gx >= CAS_BOX[0] - 2 && gy < CAS_BOX[1] + 14) {   // HH-CLOSEL: the X, top left
+      if (CAS.rules) { CAS.rules = false; SFX.play('menu_move'); return; }   // HH-RULESX: on the rules page the X goes back to the same game
+      closeCasino(); return;
+    }
     if (CAS.game.kind === 'keno' && !CAS.rules) { const c = KENO.cells(CAS_BOX[0] + 4, CAS_BOX[1] + 18).find((q) => inRect(q, gx, gy)); if (c) { CAS.kb = false; kenoToggle(CAS.st, c[4]); } }
   }
   function drawCasino() {
@@ -10864,7 +10908,7 @@ window.RetroSFX = (() => {
   // ATMs: deposit cash into your bank account or take it out. The bank balance is kept (localStorage hh_bank);
   // cash in your pocket is what being busted or wasted costs you.
   // ===================================================================
-  const ATM_DOORS = ['bank', 'mall', 'transit', 'fuel', 'hotel', 'hospital', 'uni', 'cityhall', 'store', 'gas', 'diner'];
+  const ATM_DOORS = ['bank', 'mall', 'transit', 'fuel', 'hotel', 'hospital', 'uni', 'cityhall', 'store', 'gas', 'diner', 'stadium'];   // HH-ATMIN: + the ballpark
   let ATMS = [];
   function placeAtms() {                                      // one beside each of those doors, against the wall
     ATMS = [];
@@ -10876,6 +10920,7 @@ window.RetroSFX = (() => {
         if (s && !ATMS.some((a) => dist(a.x, a.y, s.x, s.y) < 20)) { ATMS.push({ x: Math.round(s.x), y: Math.round(s.y), door: id }); break; }
       }
     }
+    try { if (!MARK) loadMark(); } catch (e) { /* HH-ATMMAP: an ATM marked last time (loadMark ran before the ATMs were placed) */ }
   }
   const loadBank = () => { try { return Math.max(0, +localStorage.getItem('hh_bank') || 0); } catch (e) { return 0; } };
   // Bank account: bankBalance() reads it; bankAdd(n, what) puts n in (takes it out when n < 0; returns false, changing
@@ -11020,6 +11065,60 @@ window.RetroSFX = (() => {
     return ATMS.filter((a) => Math.abs(a.x - px) < 24 && Math.abs(a.y - py) < 24)
       .map((a) => ({ id: 'atm' + a.door, label: 'USE ATM', x: a.x, y: a.y, r: 16, pri: 5, mark: 7, run: openAtm }));
   });
+  // HH-ATMIN: a cash machine inside these places too, against the front wall beside the way out (worked out from the
+  // room's floor the first time you're in, so it never stands in a wall, a shelf or the doorway).
+  const ATM_INSIDE = ['fuel', 'casino', 'mall', 'hotel', 'transit', 'grocery', 'bar', 'arcade', 'cinema', 'hospital'];
+  const ATM_IN_SPOT = {};
+  function atmInSpot(it) {
+    if (!it || !ATM_INSIDE.includes(it.id) || !it.exit || !it.mask) return null;
+    if (it.id in ATM_IN_SPOT) return ATM_IN_SPOT[it.id];
+    const ex = it.exit, cx = (ex.x0 + ex.x1) >> 1, W = it.w;
+    const free = (x, y) => x >= 0 && y >= 0 && x < W && y < it.h && it.mask[y * W + x] < 2;
+    const rowFree = (x, y) => { for (let k = -6; k < 6; k++) if (!free(x + k, y)) return false; return true; };
+    const nearBrowse = (x, y) => (it.browse || []).some((b) => Math.hypot(Math.max(b[0] - x, 0, x - (b[0] + b[2])), Math.max(b[1] - y, 0, y - (b[1] + b[3]))) < 10);
+    let s = null;
+    for (const dx of [-30, 30, -38, 38, -46, 46, -24, 24]) {
+      const x = cx + dx;
+      let y = ex.y0 - 1;
+      while (y > 24 && !rowFree(x, y)) y--;                   // the first clear row above the front wall
+      let ok = y > 24;
+      for (let yy = y - 20; ok && yy <= y; yy++) ok = rowFree(x, yy);
+      if (ok && !nearBrowse(x, y - 6)) { s = { x, y: y - 6 }; break; }
+    }
+    return (ATM_IN_SPOT[it.id] = s);
+  }
+  function drawAtmInside(it) {
+    const s = atmInSpot(it), im = IMG.icon_atm;
+    if (!s || !im) return;
+    const X = Math.round(s.x - CX - im.width / 2), Y = Math.round(s.y - CY - im.height / 2);
+    ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(im), X + 1, Y + 2); ctx.globalAlpha = 1;
+    ctx.drawImage(im, X, Y);
+    if (((T * 1.5) | 0) % 2) { ctx.fillStyle = '#c8fcff'; ctx.fillRect(X + 3, Y + 7, 2, 1); }      // the screen glints
+  }
+  addActionSource((px, py) => {
+    if (SC === CITY || !state.inside || player.car) return [];
+    const s = atmInSpot(state.inside.it);
+    if (!s || Math.abs(s.x - px) > 24 || Math.abs(s.y - py) > 24) return [];
+    return [{ id: 'atmin' + state.inside.it.id, label: 'USE ATM', x: s.x, y: s.y, r: 16, pri: 5, mark: 7, run: openAtm }];
+  });
+  // HH-ATMMAP: ATMs are map places, so a tap (or E / A on the crosshair) marks one and shows its name, like any landmark.
+  // Each one outside a door is its own place; a building with one only inside gets a place at its door.
+  IMG.mm_atm = (() => {                                        // the same small green cash pip the map always drew
+    const c = document.createElement('canvas'); c.width = 7; c.height = 7;
+    const g = c.getContext('2d');
+    g.fillStyle = '#181428'; g.fillRect(1, 1, 5, 5); g.fillStyle = '#48d080'; g.fillRect(2, 2, 3, 3);
+    return c;
+  })();
+  function atmPlaces() {
+    const out = ATMS.map((a) => ({ id: 'atm:' + a.door, name: 'ATM ' + atmPlace(a), x: a.x, y: a.y, icon: 'mm_atm', atm: true }));
+    const outside = new Set(ATMS.map((a) => DOOR_BY[a.door] && DOOR_BY[a.door].interior));
+    for (const id of ATM_INSIDE) {
+      if (outside.has(id)) continue;
+      const d = DOORS.find((q) => q.interior === id);
+      if (d) out.push({ id: 'atmin:' + d.id, door: d.id, name: 'ATM IN ' + (d.name || 'HERE'), x: d.out[0], y: d.out[1] - 4, icon: 'mm_atm', atm: true });
+    }
+    return out;
+  }
 
   // people on the street and on the beach: talk
   addActionSource((px, py) => {
@@ -13329,28 +13428,32 @@ window.RetroSFX = (() => {
     });
   }
   // forcing a locked door (crowbar / lock pick kit / dynamite by the door's level): breakIn() and HH-DOORS below
+  // HH-DOORREACH: KNOCK / BUZZ and the break-in rows show only right at the door: within DOOR_REACH px of the middle
+  // of the door's outer edge (the side toward d.out, so doors that face up are measured from their top edge too)
+  const DOOR_REACH = 12;
+  const doorFace = (d) => [Math.max(d.x0, Math.min(d.x1, d.out[0])), Math.max(d.y0, Math.min(d.y1, d.out[1]))];
   addActionSource((px, py) => {
     if (SC !== CITY) return [];
     const out = [];
     for (const id of Object.keys(HOMES)) {
       const d = DOOR_BY[id], h = HOMES[id];
       if (!LOCKABLE.has(d.interior) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
-      const x = d.out[0], y = d.out[1] - 6;
+      const [x, y] = doorFace(d);                               // HH-DOORREACH
       if (d.interior === 'apts' || d.interior === 'condo') {   // a buzzer panel: one button per flat
         const units = {};
         for (const rid of h.residents) (units[NPC_BY[rid].home.unit] ||= []).push(NPC_BY[rid]);
         for (const [unit, ns] of Object.entries(units)) {                 // one button per flat (flatmates share it)
           const known = ns.filter((n) => soc(n).met).map(firstName);
-          out.push({ id: 'buzz' + unit, label: 'BUZZ ' + unit + (known.length ? ' (' + known.join(' + ') + ')' : ''), x, y, r: 22, pri: 2, mark: 6,
+          out.push({ id: 'buzz' + unit, label: 'BUZZ ' + unit + (known.length ? ' (' + known.join(' + ') + ')' : ''), x, y, r: DOOR_REACH, pri: 2, mark: 6,
             run: () => knock(d, ns.map((n) => n.id)) });
         }
-      } else if (!openDoors.has(id)) out.push({ id: 'knock' + id, label: 'KNOCK ON DOOR', x, y, r: 22, pri: 2, mark: 6, run: () => knock(d, h.residents) });
+      } else if (!openDoors.has(id)) out.push({ id: 'knock' + id, label: 'KNOCK ON DOOR', x, y, r: DOOR_REACH, pri: 2, mark: 6, run: () => knock(d, h.residents) });
       if (homeDoorLocked(d) && !(DR.dyn && DR.dyn.d === d)) out.push(...doorBreakActions(d, x, y));   // HH-DOORS
     }
     for (const id of Object.keys(HOURS)) {                            // closed businesses can be forced too
       const d = DOOR_BY[id];
       if (!d || !shopLocked(d) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
-      if (!(DR.dyn && DR.dyn.d === d)) out.push(...doorBreakActions(d, d.out[0], d.out[1] - 6));   // HH-DOORS
+      if (!(DR.dyn && DR.dyn.d === d)) out.push(...doorBreakActions(d, ...doorFace(d)));   // HH-DOORS
     }
     return out;
   });
@@ -13429,7 +13532,7 @@ window.RetroSFX = (() => {
   }
   /** Street doors: homes and closed businesses (see the source above). */
   function doorBreakActions(d, x, y) {
-    return forceActions(d.id, doorLevel(d), x, y, 22, (how) => forceDoor(d, how));
+    return forceActions(d.id, doorLevel(d), x, y, DOOR_REACH, (how) => forceDoor(d, how));   // HH-DOORREACH
   }
   function forceDoor(d, how) {
     if (how === 'dynamite') { plantDynamite({ kind: 'door', d, x: d.out[0], y: (d.y0 + d.y1) / 2, scene: 'city' }); return; }
@@ -14980,7 +15083,7 @@ window.RetroSFX = (() => {
     const P = mapProj(M);
     let best = null, bd = r;
     for (const L of mapPlaces()) {
-      const [X, Y] = P.at(L.x, L.y), d = Math.max(Math.abs(X - sx), Math.abs(Y - sy));
+      const [X, Y] = P.at(L.x, L.y), d = Math.max(Math.abs(X - sx), Math.abs(Y - sy)) + (L.atm ? 3 : 0);   // HH-ATMMAP
       if (d < bd) { bd = d; best = L; }
     }
     return best;
@@ -15030,18 +15133,14 @@ window.RetroSFX = (() => {
       ctx.strokeStyle = ((T * 3) | 0) % 2 ? 'rgba(255,90,80,0.9)' : 'rgba(200,30,30,0.7)';
       ctx.beginPath(); ctx.arc(hx_, hy_, h.r / z, 0, TAU); ctx.stroke();
     }
-    for (const a of ATMS) {                                      // ATMs: small green cash pips (the BANK app can mark the nearest)
-      const [X, Y] = at(a.x, a.y);
-      if (!inView(X, Y, 0)) continue;
-      ctx.fillStyle = '#181428'; ctx.fillRect(X - 2, Y - 2, 5, 5); ctx.fillStyle = '#48d080'; ctx.fillRect(X - 1, Y - 1, 3, 3);
-    }
+    // (HH-ATMMAP: the ATMs' green pips are map places now, drawn first in the loop below)
     // landmarks; the one nearest the crosshair gets its name shown
     let hover = null, hd = 7;
     for (const L of mapPlaces()) {
       const [X, Y] = at(L.x, L.y);
       if (!inView(X, Y, -4)) continue;
       if (L.own) drawHomeIcon(X, Y); else ctx.drawImage(IMG[L.icon], X - 3, Y - 3);
-      const d = Math.max(Math.abs(X - cx), Math.abs(Y - cy));
+      const d = Math.max(Math.abs(X - cx), Math.abs(Y - cy)) + (L.atm ? 3 : 0);   // HH-ATMMAP
       if (INPUT === 'touch') { if (M.hl && L.id === M.hl.id) hover = L; }   // HH-MAPTOUCH: touch: the place you tapped
       else if (d < hd) { hd = d; hover = L; }
     }
@@ -15095,7 +15194,7 @@ window.RetroSFX = (() => {
     if (INPUT === 'touch') return;                                 // HH-MAPNOHINT
     drawPanel(0, VH - mapBot(), VW, mapBot());
     const mk = hover ? (MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : MARK ? 'CLEAR' : '';
-    const hint = ctl('SPACE ZOOM', 'FIRE ZOOM  DRAG', 'X ZOOM') + (mk ? (INPUT === 'touch' ? '  TAP ICON TO ' + (hover && MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : ctl('  E ', '', '  A ') + mk) : INPUT === 'touch' ? '  TAP ICON TO MARK' : '') + ctl('  M CLOSE', '  X CLOSE', '  B CLOSE');
+    const hint = ctl('SPACE ZOOM', 'FIRE ZOOM  DRAG', 'X ZOOM') + (mk ? (INPUT === 'touch' ? '  TAP ICON TO ' + (hover && MARK && MARK.id === hover.id ? 'UNMARK' : 'MARK') : ctl('  E ', '', '  A ') + mk) : INPUT === 'touch' ? '  TAP ICON TO MARK' : '') + ctl('  Q PLACES', '', '  Y PLACES') + ctl('  M CLOSE', '  X CLOSE', '  B CLOSE');   // HH-MAPLIST
     drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - mapBot() + 3);
   }
 
@@ -16091,15 +16190,18 @@ window.RetroSFX = (() => {
     PAGER_TOP = VH;
     let pagerTop = padUp ? VH - pyB - 1 : VH;                     // (HH-PADMAP wide touch view: the notices sit low, between the stick and the face buttons)
     const noteR = padUp ? pxR - 4 : 0;                           // (and end left of the face buttons)
-    if (state.pager) {
+    if (state.pager && !talkqHold()) {                             // (HH-TALKQ: hidden in a conversation)
       const full = state.pager, n = Math.min(full.length, state.pagerShown | 0), ww = VW - px0 - pxR;
       const lines = wrap(full.slice(0, n), ww - 12);
       const allLines = wrap(full, ww - 12);
       const h = 6 + allLines.length * 9;
-      drawPanel(px0, VH - pyB - h - 3, ww, h);
-      lines.forEach((ln, i) => drawText('pager', ln, px0 + 5, VH - pyB - h + 1 + i * 9));
-      pagerTop = Math.min(pagerTop, VH - pyB - h - 3);
-      PAGER_TOP = VH - pyB - h - 3;
+      const pk = promptK(), L = Math.round(px0 / pk), B = Math.floor((VH - pyB - 3) / pk);   // HH-HALFUI: half size, same corner
+      ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
+      drawPanel(L, B - h, ww, h);
+      lines.forEach((ln, i) => drawText('pager', ln, L + 5, B - h + 4 + i * 9));
+      ctx.restore();
+      pagerTop = Math.min(pagerTop, (B - h) * pk);
+      PAGER_TOP = (B - h) * pk;
     }
     if (DECO) pagerTop = decoHudSlot(pagerTop);                     // HH-DECO: the house button sits above the pager
     pagerTop = drawPadCarHints(pagerTop);                         // HH-PADMAP: a controller in a car: RT GAS  LT BRAKE  X ...
@@ -18241,6 +18343,26 @@ window.RetroSFX = (() => {
   ];
   const SUS_HEARD = ['HELLO? WHO\'S BACK THERE?', 'IS SOMEONE BACK THERE?', 'HEY, WHO\'S IN THERE?'];
   const SUS_CALL = ['THAT\'S IT, I\'M CALLING THE POLICE.', 'I\'M CALLING THE COPS!', 'HELLO, POLICE? WE HAVE A SNOOPER.'];
+  // HH-STATIONCOPS: in the police station the people who notice you are officers (or visitors), so the lines are about
+  // the station, never customers or a shop, and nobody there "calls the cops": officers radio it in, visitors call an officer.
+  const STATION_SUS = {
+    cop: [['CAN I HELP YOU?', 'HEY. WHERE DO YOU THINK YOU\'RE GOING?', 'THE FRONT DESK IS BACK THAT WAY.', 'ARE YOU HERE WITH SOMEONE?'],
+      ['OFFICERS ONLY BACK HERE.', 'NO VISITORS PAST THE LOBBY.', 'YOU NEED AN ESCORT BACK HERE.', 'BACK TO THE LOBBY, PLEASE.'],
+      ['LAST WARNING. BACK TO THE LOBBY. NOW.', 'I WON\'T SAY IT AGAIN. OUT.', 'ONE MORE STEP AND YOU\'RE IN CUFFS.']],
+    visitor: [['UM, ARE YOU ALLOWED BACK THERE?', 'I DON\'T THINK YOU CAN GO BACK THERE.'],
+      ['THAT\'S FOR OFFICERS ONLY.', 'YOU SHOULD GET OUT OF THERE.'],
+      ['SERIOUSLY, GET OUT OF THERE.', 'YOU\'RE GOING TO GET ARRESTED.']],
+  };
+  const STATION_HEARD = ['WHO\'S BACK THERE?', 'HELLO? WHO LET YOU BACK HERE?', 'HEY, IS SOMEONE IN THERE?'];
+  const STATION_CALL = {                                         // when they report you: snooping (HH-SUS) or forcing a door
+    cop: ['ALL UNITS, INTRUDER IN THE STATION!', 'DISPATCH, I NEED BACKUP INSIDE!', 'WE\'VE GOT A TRESPASSER IN THE BUILDING!'],
+    visitor: ['OFFICER! SOMEBODY\'S SNOOPING BACK THERE!', 'HEY, OFFICER! LOOK WHO\'S BACK THERE!'] };
+  const STATION_HELP = {                                         // a fight or shots in the station (HH-HOLDUP / HH-INDOORPUNCH)
+    cop: ['OFFICER NEEDS ASSISTANCE!', 'ALL UNITS, WE NEED BACKUP IN HERE!', 'DISPATCH, TROUBLE INSIDE THE STATION!'],
+    visitor: ['OFFICER! HELP! OVER HERE!', 'OFFICERS! DO SOMETHING!', 'HELP! ARREST THIS PERSON!'] };
+  const atStation = (ins) => !!(ins && ins.it && ins.it.id === 'police');
+  const stationCop = (o) => !!(o && (o.cop || (o.who && o.who.job && o.who.job.place === 'police')));
+  const stationLine = (set, o) => pick(set[stationCop(o) ? 'cop' : 'visitor']);
   const SUSM = { ins: null, marks: [], mem: new WeakMap(), seen: 0, calls: 0 };   // marks: { who, k: '?' | '!', t }
   /** The off-limits zone (x, y) is in, in this interior, if any. */
   function susZone(it, x, y) {
@@ -18282,7 +18404,8 @@ window.RetroSFX = (() => {
     taskDone('snoop');
     if (Math.random() < p) { susCall(o, ins); return; }
     const tier = Math.min(2, m.n - 1);
-    say(o, heard && tier === 0 ? pick(SUS_HEARD) : tier === 1 && Math.random() < 0.6 ? 'YOU CAN\'T BE ' + z[4] + '.' : pick(SUS_LINES[tier]), 2.4);
+    const st = atStation(ins), lines = st ? STATION_SUS[stationCop(o) ? 'cop' : 'visitor'] : SUS_LINES;   // HH-STATIONCOPS
+    say(o, heard && tier === 0 ? pick(st ? STATION_HEARD : SUS_HEARD) : tier === 1 && Math.random() < 0.6 ? 'YOU CAN\'T BE ' + z[4] + '.' : pick(lines[tier]), 2.4);
     susMark(o, '?', SUS_Q_SECS);
     SFX.play('talk', { x: o.x, y: o.y });
   }
@@ -18290,9 +18413,9 @@ window.RetroSFX = (() => {
   function susCall(o, ins) {
     const wait = rnd(1.8, 2.8);
     ins.susCall = true;
-    say(o, pick(SUS_CALL), 2.6);
+    say(o, atStation(ins) ? stationLine(STATION_CALL, o) : pick(SUS_CALL), 2.6);          // HH-STATIONCOPS: officers radio it in
     susMark(o, '!', wait);
-    SFX.play('phone_tap', { x: o.x, y: o.y });
+    SFX.play(atStation(ins) && stationCop(o) ? 'radio' : 'phone_tap', { x: o.x, y: o.y });
     later(wait, () => {
       ins.susCall = false;
       if (o.knocked || state.mode !== 'play') return;                         // knocked out before they got through
@@ -18796,7 +18919,7 @@ window.RetroSFX = (() => {
       const g = OPG[op.id];
       if (g && g.state !== 'down') continue;
       if (DR.dyn && DR.dyn.d === d) continue;
-      out.push(...doorBreakActions(d, d.out[0], d.out[1] - 6));
+      out.push(...doorBreakActions(d, ...doorFace(d)));              // HH-DOORREACH
     }
     return out;
   });
@@ -19409,7 +19532,7 @@ window.RetroSFX = (() => {
         if (alt) hdCall(ins, alt, rnd(1.5, 3), pick(HD_CALL));
         return;
       }
-      if (who && state.inside === ins && line) say(who, line, 2.4);
+      if (who && state.inside === ins && line) say(who, atStation(ins) ? stationLine(STATION_HELP, who) : line, 2.4);   // HH-STATIONCOPS
       hdReport(ins);
     });
   }
@@ -19532,6 +19655,51 @@ window.RetroSFX = (() => {
     for (const f of HDFX) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.9; f.vy *= 0.9; }
     for (let i = HDFX.length - 1; i >= 0; i--) if (HDFX[i].t >= HDFX[i].life) HDFX.splice(i, 1);
   }
+  // HH-INDOORPUNCH: fists indoors (the gang houses have opPunch): the same timing, reach and damage as punch() outside.
+  //  - Fists only knock people out: 100 health (officers their indoor 70 / 120); out cold for 4 to 6 s, then back up.
+  //  - Someone who saw it may call the police (1 star, as outside; never in your own home). Hitting an officer adds a star
+  //    (at most once in 6 s); an officer punched out stays down like one who was shot.
+  //  - Karma and hearts as outside (punch +1 bad, an officer +3 bad; -15 heart). Not your partner or date, patients, pets.
+  const HD_OUCH = ['OW!', 'HEY!', 'WHAT THE...?!', 'ARE YOU CRAZY?!', 'BACK OFF!', 'WHAT IS WRONG WITH YOU?!'];
+  const HD_PUNCH_CALL = ['I\'M CALLING THE COPS!', 'POLICE? SOMEONE\'S ATTACKING PEOPLE!', 'SOMEBODY CALL 911!', 'HELLO, POLICE? HURRY!'];
+  function hdPunch(ins) {
+    if (player.punchT > 0) return;
+    player.punchT = 0.32;
+    const a = player.a, fx = player.x + hx(a) * 7, fy = player.y + hy(a) * 7;
+    let hit = null, bd = 8;
+    for (const n of ins.npcs) { if (!hdUp(n) || n.love || n.patient) continue; const d = dist(n.x, n.y, fx, fy); if (d < bd) { bd = d; hit = n; } }
+    if (!hit) { SFX.play('punch', { x: player.x, y: player.y }); return; }
+    SFX.play('body_hit', { x: hit.x, y: hit.y });
+    if (hit.hdHp == null) hit.hdHp = hit.cop ? (hit.swat ? 120 : 70) : 100;
+    hit.hdHp -= rnd(18, 28); hit.hurtT = T;
+    if (hit.who && T - (hit.relT || -99) > 5 && typeof changeRel === 'function') { hit.relT = T; changeRel(hit.who, -15, hit); }
+    const K = window.HH_KARMA;
+    if (K && typeof K.karma === 'function' && T - (hit.hdKarmaT || -99) > 4) { hit.hdKarmaT = T; K.karma(hit.cop ? 'cop' : 'punch'); }
+    if (hit.cop) {
+      if (T - (state.copHitT || -99) >= 6) { state.copHitT = T; policeCalled(Math.min(5, Math.max(1, (state.wanted || 0) + 1)), ins.door.out[0], ins.door.out[1]); }
+      if (hit.hdHp <= 0) {
+        hit.knocked = true; hit.raid = 'down'; hit.a0 = a; hit.a = a;
+        if (typeof policeState === 'function') { const S = policeState(ins); S.room = S.room.filter((q) => q !== hit); }
+        floatText('KNOCKED OUT', hit.x - 20, hit.y - 14, 'gold');
+      }
+      return;
+    }
+    if (hit.hdHp <= 0) {
+      if (hit.hdA0 == null) hit.hdA0 = hit.a0;
+      hit.knocked = true; hit.hdOutT = T + rnd(4, 6); hit.a0 = a; hit.a = a; hit.hdGun = false;
+      floatText('KNOCKED OUT', hit.x - 20, hit.y - 14, 'gold');
+    } else {
+      const sx = hit.x + hx(a) * 2.5, sy = hit.y + hy(a) * 2.5;
+      if (canStand(sx, sy)) { hit.x = sx; hit.y = sy; }                 // flinch
+      hit.a = angTo(hit.x, hit.y, player.x, player.y);
+      if (T - (hit.hdSayT || -99) > 2) { hit.hdSayT = T; say(hit, pick(HD_OUCH), 1.6); }
+    }
+    if (hdHome(ins)) return;
+    const seen = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && !(q.hdWitT > T) && dist(q.x, q.y, fx, fy) < 100 && lineOfSight(q.x, q.y, fx, fy));
+    seen.forEach((q) => { q.hdWitT = T + 20; });
+    const others = seen.filter((q) => q !== hit), caller = others.length ? pick(others) : seen[0];
+    if (caller && Math.random() < 0.75) hdCall(ins, caller, caller === hit ? rnd(4.5, 6.5) : rnd(1.6, 3.2), pick(HD_PUNCH_CALL));
+  }
   // ---- the demands
   function hdTalk(ins, n) {
     const hd = hdState(ins);
@@ -19606,6 +19774,10 @@ window.RetroSFX = (() => {
       const G = GUNS[W];
       if (G && G.auto) { if (keys.has('fire') && !talkFire && player.fireT <= 0) hdShoot(ins); }
       else if (G && pressed.has('fire') && player.fireT <= 0) hdShoot(ins);
+      else if (!G && pressed.has('fire') && !eatEquipped()) hdPunch(ins);   // HH-INDOORPUNCH: fists (or food in hand) as outside
+    }
+    for (const n of ins.npcs) if (n.hdOutT && n.knocked && T >= n.hdOutT) {          // HH-INDOORPUNCH: punched out, back up
+      n.knocked = false; n.hdOutT = 0; n.hdHp = null; if (n.hdA0 != null) n.a0 = n.hdA0; n.a = angTo(n.x, n.y, player.x, player.y);
     }
     for (const n of ins.npcs) {                                     // an armed clerk behind the counter
       if (!n.hdGun || n.knocked) continue;
@@ -19634,6 +19806,68 @@ window.RetroSFX = (() => {
     hdUpdateInterior(dt);
     const ins = state.inside;
     if (ins && !opHere()) hdTick(ins, dt);
+  };
+  // ===================================================================
+  // HH-STATIONCOPS: a busier police station. On top of the named officers on shift, more officers (unnamed, like the
+  // ones on patrol) work inside each time you walk in: some sit at the desks (the offices, the captain's office, the
+  // break room) and some walk from room to room (offices, hallway, cells, lobby, break room), stopping a moment at
+  // each spot. Fewer at night. They are officers indoors (cop: true): they notice you where you shouldn't be (HH-SUS,
+  // station lines above), stop to watch you, and hitting one adds a star (HH-INDOORPUNCH). Not saved.
+  // ===================================================================
+  const STC_SEATS = [[32, 38], [88, 38], [144, 38], [32, 76], [88, 76], [144, 76], [229, 56], [247, 56], [269, 196], [281, 196]];   // chairs facing a desk
+  const STC_STOPS = [[60, 48], [180, 48], [22, 86], [150, 86], [230, 76], [98, 118], [190, 118], [290, 118], [48, 152], [190, 185], [262, 160], [300, 215]];
+  function stcFill(ins) {
+    ins.stc = true;
+    const h = ((typeof clock === 'number' ? clock : 12) % 24 + 24) % 24, day = h >= 6 && h < 18;
+    const taken = (x, y) => ins.npcs.some((o) => dist(o.x, o.y, x, y) < 8) || dist(player.x, player.y, x, y) < 12;
+    const add = (x, y, a, more) => ins.npcs.push(Object.assign({ kind: 'cop', cop: true, look: lookFor('cop'), x, y, a, a0: a, turnT: rnd(2, 6), callT: 99,
+      inside: ins, slot: -1 }, more));
+    const seats = STC_SEATS.filter((s) => !taken(s[0], s[1]));
+    for (let k = Math.min(seats.length, day ? 4 + (Math.random() < 0.5) : 2 + (Math.random() < 0.5)); k > 0; k--) {
+      const s = seats.splice((Math.random() * seats.length) | 0, 1)[0];
+      add(s[0], s[1], 0, { sit: true, stc: { sit: true, a: 0 } });               // at a desk, facing it
+    }
+    const stops = STC_STOPS.filter((p) => canStand(p[0], p[1]) && !taken(p[0], p[1]));
+    for (let k = Math.min(stops.length, day ? 3 : 2); k > 0; k--) {
+      const p = stops.splice((Math.random() * stops.length) | 0, 1)[0], a = rnd(-2.4, 2.4);   // (never facing up: that reads as staff, isStaff)
+      add(p[0], p[1], a, { speed: rnd(18, 23), step: 0, stc: { at: p, go: null, wait: rnd(1, 6), t: 0 } });
+    }
+  }
+  function stcTick(ins, dt) {
+    if (!ins.stc) stcFill(ins);
+    for (const o of ins.npcs) {
+      const S = o.stc;
+      if (!S) continue;
+      if (o.knocked) {                                               // punched out or shot: on the floor
+        if (o.state !== 'down') { o.sit = false; o.moving = false; o.state = 'down'; o.down = 'out'; o.downA = o.a0; }
+        continue;
+      }
+      if (o.raid) continue;
+      const watching = (o.susA || 0) > 0 || SUSM.marks.some((m) => m.who === o) || !!(state.talk && state.talk.who === o) || speech.some((b) => b.who === o);
+      if (S.sit) { if (!watching) o.a = S.a; continue; }             // back to the paperwork once you're out of trouble
+      if (watching || state.mode !== 'play') { o.moving = false; continue; }   // stops to watch you (or to talk)
+      if (!S.go) {                                                   // a moment here, then on to another spot
+        o.moving = false;
+        if ((S.wait -= dt) > 0) continue;
+        const next = STC_STOPS.filter((p) => p !== S.at && dist(p[0], p[1], o.x, o.y) > 30 && !ins.npcs.some((q) => q !== o && q.stc && (q.stc.go === p || (!q.stc.go && q.stc.at === p))));
+        if (next.length) { S.go = pick(next); S.t = 0; o.nav = null; } else S.wait = rnd(2, 4);
+        continue;
+      }
+      S.t += dt;
+      if (dist(o.x, o.y, S.go[0], S.go[1]) < 3 || S.t > 40 || (o.nav && o.nav.fails > 8)) {   // there (or no way through: pick another)
+        S.at = S.go; S.go = null; S.wait = rnd(2, 7); o.nav = null; o.moving = false;
+        o.a = o.a0 = rnd(-2.4, 2.4); o.turnT = rnd(2, 6);
+        continue;
+      }
+      o.moving = !!seek(o, S.go[0], S.go[1], o.speed, dt, true);    // gives way to you, finds a way round
+      if (o.moving) o.step = (o.step || 0) + o.speed * dt;
+    }
+  }
+  const stcUpdateInterior = updateInterior;
+  updateInterior = function (dt) {
+    stcUpdateInterior(dt);
+    const ins = state.inside;
+    if (ins && atStation(ins)) stcTick(ins, dt);
   };
   // leaving: a holdup nobody reported gets reported by the staff once you're out the door
   const hdUpdateSpeech = updateSpeech;
@@ -19734,8 +19968,8 @@ window.RetroSFX = (() => {
     }
     for (const f of HDFX) { ctx.fillStyle = f.col; const s = f.big ? 3 : f.t < f.life / 2 ? 2 : 1; ctx.fillRect(Math.round(f.x - CX - s / 2), Math.round(f.y - CY - s / 2), s, s); }
     for (const n of ins.npcs) {
-      if (!n.cop || n.knocked || n.hdHp == null || T - (n.hurtT || -99) > 6) continue;
-      const X = Math.round(n.x - CX), Y = Math.round(n.y - CY), max = n.swat ? 120 : 70;
+      if (n.knocked || n.hdHp == null || T - (n.hurtT || -99) > 6) continue;           // HH-INDOORPUNCH: anyone you're hurting
+      const X = Math.round(n.x - CX), Y = Math.round(n.y - CY), max = n.cop ? (n.swat ? 120 : 70) : 100;
       ctx.fillStyle = '#181428'; ctx.fillRect(X - 7, Y - 12, 14, 3);
       ctx.fillStyle = '#e04040'; ctx.fillRect(X - 6, Y - 11, Math.max(0, Math.round(12 * n.hdHp / max)), 1);
     }
@@ -20148,8 +20382,8 @@ window.RetroSFX = (() => {
     ['drive', 'GO FOR A DRIVE', 'DRIVE A CAR AROUND TOWN FOR A WHILE.', false, () => TK.drive >= 3000, () => [Math.floor(TK.drive / 30), 100]],
     ['horn', 'HONK THE HORN', () => ctl('PRESS H', 'TAP HORN', 'PRESS B') + ' WHILE YOU DRIVE.'],
     ['wanted', 'GET A WANTED STAR', 'DO A CRIME WHERE SOMEONE SEES IT. THEY CALL THE COPS.', true, () => state.wanted >= 1],
-    ['rep', 'GET A BAD REPUTATION', 'DO A FEW CRIMES. YOUR REPUTATION ON THE STATUS SCREEN SLOWLY DROPS.', true, () => repValue() <= -1],
-    ['repgood', 'EARN A GOOD REPUTATION', 'BE GOOD TO PEOPLE: KIND WORDS, GIFTS AND SPARE CHANGE SLOWLY RAISE YOUR REPUTATION.', false, () => repValue() >= 5, () => [Math.max(0, Math.min(5, repValue())), 5]],
+    ['rep', 'EARN BAD KARMA', 'DO A FEW CRIMES. THE BAD KARMA BAR ON THE STATUS SCREEN SLOWLY FILLS.', true, () => crimRep() >= 1],
+    ['repgood', 'EARN GOOD KARMA', 'BE GOOD TO PEOPLE: KIND WORDS, GIFTS AND SPARE CHANGE SLOWLY FILL YOUR GOOD KARMA.', false, () => kmGood() >= 5, () => [Math.min(5, kmGood()), 5]],
     ['lose', 'LOSE THE COPS', 'WITH STARS UP, GET FAR AWAY AND OUT OF SIGHT UNTIL THEY GIVE UP.', true],
     ['raided', 'COPS COME IN AFTER YOU', 'RUN INTO A BUILDING WHILE THE COPS CHASE YOU. THEY FOLLOW YOU INSIDE.', true],
     ['hidein', 'HIDE INDOORS FROM THE COPS', 'WITH STARS UP, SLIP INTO A BUILDING WHERE NO COP SEES YOU AND WAIT IT OUT.', true],
@@ -20255,7 +20489,7 @@ window.RetroSFX = (() => {
     ['deadshift', 'PLAY DEAD SHIFT', 'BUY DEAD SHIFT IN THE CONSOLE\'S STORE (BANK MONEY) AND START IT.'],
     ['round5', 'DEAD SHIFT: REACH ROUND 5', 'HOLD THE WAREHOUSE: FIX THE BOARDS AND BUY GUNS FROM THE GUN BOX.', false, () => (HTV.best.deadshift || 0) >= 5],
     ['stars3', 'REACH 3 WANTED STARS', 'KEEP CAUSING TROUBLE WHILE THE COPS ARE AFTER YOU.', true, () => state.wanted >= 3],
-    ['repknown', 'BECOME A KNOWN CRIMINAL', 'GET YOUR REPUTATION DOWN TO -30. DEALERS STOP ASKING QUESTIONS AND GIVE BETTER PRICES.', true,
+    ['repknown', 'BECOME A KNOWN CRIMINAL', 'GET YOUR BAD KARMA UP TO 30. DEALERS STOP ASKING QUESTIONS AND GIVE BETTER PRICES.', true,
       () => crimRep() >= 30, () => [Math.min(30, crimRep()), 30]],
     // people and love
     ['close', 'BECOME CLOSE FRIENDS', 'GET SOMEONE\'S HEART TO 80. THEN YOU CAN ASK THEM OUT.', false, () => anySoc((s) => s.rel >= 80)],
@@ -20281,14 +20515,14 @@ window.RetroSFX = (() => {
     ['opin', 'GET PAST A DOOR GUARD', 'TELL THE GUARD WHO SENT YOU AND THE WORD, AND ANSWER WHAT ELSE THEY ASK.', true],
     ['opbreak', 'BREAK INTO A DRUG DEN', 'TAKE THE GUARD DOWN AND FORCE THE DOOR. THE CREW INSIDE WILL SHOOT ON SIGHT.', true],
     ['opstash', 'STEAL A DRUG STASH', 'FIND THE STASH INSIDE A TRAP HOUSE OR WAREHOUSE AND TAKE IT.', true],
-    ['opking', 'MEET A KINGPIN', 'FIND THE BOSS IN THEIR BACK ROOM AND TALK. YOUR REPUTATION DECIDES THE REST.', true],
+    ['opking', 'MEET A KINGPIN', 'FIND THE BOSS IN THEIR BACK ROOM AND TALK. YOUR BAD KARMA DECIDES THE REST.', true],
     ['optake', 'TAKE OVER A DRUG DEN', 'MAKE A KINGPIN GIVE UP THEIR PLACE, OR CLEAR IT OUT. IT JOINS YOUR BUSINESSES.', true],
-    ['repfeared', 'BECOME FEARED', 'GET YOUR REPUTATION DOWN TO -50. SOME MUGGERS BACK OFF WHEN THEY SEE WHO YOU ARE.', true,
+    ['repfeared', 'BECOME FEARED', 'GET YOUR BAD KARMA UP TO 50. SOME MUGGERS BACK OFF WHEN THEY SEE WHO YOU ARE.', true,
       () => crimRep() >= 50, () => [Math.min(50, crimRep()), 50]],
     // HH-ID: the cops identify your car and your face
     ['carid', 'GET A STOLEN CAR REPORTED', 'BREAK THE LAW IN A STOLEN CAR. THE COPS LEARN THE CAR AND HUNT FOR IT.', true],
     ['carditch', 'DITCH A HOT CAR', 'WHEN THE COPS KNOW YOUR CAR, GET OUT OF IT AND LOSE THEM ON FOOT.', true],
-    ['faceid', 'GET YOUR FACE SEEN', 'BREAK THE LAW ON FOOT WITH NO MASK. A FACE ICON SHOWS UNDER THE STARS.', true],
+    ['faceid', 'GET YOUR FACE SEEN', 'GET TO 3 STARS ON FOOT WITH NO MASK. A FACE ICON SHOWS UNDER THE STARS.', true],
     ['recog', 'GET RECOGNIZED BY A COP', 'WHILE THEY KNOW YOUR FACE, WALK RIGHT PAST AN OFFICER WITH NO MASK.', true],
     ['faceclear', 'LET THE COPS FORGET YOU', 'ONCE YOUR FACE IS KNOWN, STAY AWAY FROM COPS UNTIL THE FACE ICON GOES.'],
     ['maskcrime', 'BREAK THE LAW IN A MASK', 'WEAR A SKI MASK IN THE FACE SLOT. THE COPS GET CALLED BUT NEVER SEE YOUR FACE.', true],
@@ -20311,7 +20545,7 @@ window.RetroSFX = (() => {
   const TASK_BY = Object.fromEntries(TASK_LIST.map((q) => [q.id, q]));
   const taskResolved = (q) => !!(TK.done[q.id] || TK.skip[q.id]);
   // HH-TASKSTYLE: which tasks are on the list. Nothing locked shows: the list only ever grows, with what fits how you
-  // play. Your style is what you've finished (good vs bad tasks) and your reputation (HH-REPSCALE):
+  // play. Your style is what you've finished (good vs bad tasks) and your karma lean, good minus bad (HH-KARMABARS):
   //   - no bad task done and a reputation above -5: no bad tasks at all;
   //   - bad tasks done, no good ones and a reputation under 5: no good tasks (only bad and neutral);
   //   - otherwise both, and the TASK_OPEN unfinished places are shared out by weight: neutral gets 4 at first,
@@ -20794,8 +21028,8 @@ window.RetroSFX = (() => {
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
     { t: 'TROUBLE', hi: () => [VW - 3 - 48 - 1, 13, 50, 10], b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
       ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'FIRE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. LOCK AIMS.', 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
-      'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME LOWERS YOUR REPUTATION (ON STATUS).',
-      'CAR OR FACE ICON: THE COPS KNOW IT.'] },
+      'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME ADDS BAD KARMA (ON STATUS).',
+      'CAR, FACE OR SHIRT ICON: THE COPS KNOW IT.'] },
     { t: 'SAVING', b: () => ['IT SAVES BY ITSELF EVERY 5 MINUTES, AFTER A TASK OR JOB, IN YOUR HOMES AND WHEN YOU CLOSE IT.',
       ctl('ESC OR P PAUSES.', 'PAUSE (ABOVE THE STICK) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
       'MANAGE SAVE BACKS UP YOUR GAME TO A FILE YOU CAN LOAD LATER, OR STARTS OVER.'] },
@@ -20884,7 +21118,9 @@ window.RetroSFX = (() => {
   window.HH_TASKS = { TASK_LIST, TK: () => TK, taskDone, taskView, taskRows, taskStyle, taskSkip, openTut, TUT, STATUS, TASK_SKIPS, skipsLeft };
 
   // ===================================================================
-  // HH-KARMA: hidden good and bad karma, and Madame Orla, the fortune teller who can read it.
+  // HH-KARMA: good and bad karma, and Madame Orla, the fortune teller who can read it.
+  // (1.6, HH-KARMABARS in HH-REP: the status screen now shows karma as two slow bars. This ledger still counts
+  // deeds and is saved, and Orla now reads the bars, so her numbers match the status screen.)
   // Good deeds add to KARMA_REC.good and bad deeds to KARMA_REC.bad (the KARMA table says how much). Nothing on screen
   // shows karma: the only way to see it is a paid reading ($25 cash) at Madame Orla's hut in the woods on the west
   // outskirts (WILLOW CREEK, just west of the ring road). The hut is open from 12 AM to 1 AM only (ORLA.open/close)
@@ -21118,17 +21354,22 @@ window.RetroSFX = (() => {
       'TWO ROADS IN THE GLASS, ONE LIT AND ONE DARK. YOU HAVE WALKED A LITTLE WAY DOWN BOTH.',
       'I SEE A HELPING HAND AND A CLENCHED FIST, AND BOTH ARE YOURS. WHICH WILL YOU OFFER NEXT?'],
   };
+  /** HH-KARMABARS: the two bars from the status screen (HH-REP), whole numbers; the ledger if they're missing. */
+  function orlaBars() {
+    try { const K = window.HH_REP && typeof window.HH_REP.karma === 'function' ? window.HH_REP.karma() : null; if (K) return [K.good, K.bad]; } catch (e) { /* no bars */ }
+    return [KARMA_REC.good, KARMA_REC.bad];
+  }
   function orlaFortuneKind() {
-    const g = KARMA_REC.good, b = KARMA_REC.bad;
+    const [g, b] = orlaBars();
     if (g + b === 0) return 'blank';
-    if (g >= 3 && g >= b * 2) return 'good';
-    if (b >= 3 && b >= g * 2) return 'bad';
+    if (g >= 1 && g >= b * 2) return 'good';
+    if (b >= 1 && b >= g * 2) return 'bad';
     return 'mixed';
   }
   function openOrla() {
     const w = ORLA.who;
     const t = { n: { name: ORLA.name, pan: true }, who: w, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(),
-      fort: { show: 0, t0: T, good: KARMA_REC.good, bad: KARMA_REC.bad } };
+      fort: { show: 0, t0: T, good: orlaBars()[0], bad: orlaBars()[1] } };
     state.talk = t;
     player.a = angTo(player.x, player.y, w.x, w.y);
     speech = speech.filter((b) => b.who !== w);
@@ -21139,7 +21380,7 @@ window.RetroSFX = (() => {
   function orlaRoot(t) {
     return [
       ['READ MY FORTUNE. ($' + ORLA.price + ')', () => orlaRead(t)],
-      ['WHAT IS KARMA?', () => { say2(t, 'EVERY KINDNESS AND EVERY CRUELTY LEAVES A MARK ON YOU. YOU CANNOT SEE THE MARKS. I CAN.'); t.opts = orlaRoot(t); return false; }],
+      ['WHAT IS KARMA?', () => { say2(t, 'EVERY KINDNESS AND EVERY CRUELTY LEAVES A MARK ON YOU. YOU SEE THE MARKS. I SEE WHERE THEY LEAD.'); t.opts = orlaRoot(t); return false; }],
       ['WHO ARE YOU?', () => { say2(t, 'MY GRANDMOTHER READ THE GLASS FOR SAILORS ON THE WHARF. NOW I READ IT FOR WHOEVER FINDS THIS HUT. FEW DO.'); t.opts = orlaRoot(t); return false; }],
       ['WHY ONLY ONE HOUR?', () => { say2(t, 'BETWEEN MIDNIGHT AND ONE THE VEIL IS THIN AND THE GLASS IS CLEAR. THE REST OF THE DAY IS MINE.'); t.opts = orlaRoot(t); return false; }],
       ['GOODBYE.', () => goodbye(t)],
@@ -21151,7 +21392,7 @@ window.RetroSFX = (() => {
     floatText('-$' + ORLA.price, player.x, player.y - 12, 'red');
     SFX.play('cash');
     ORLA.readDay = day; KARMA_REC.reads++; saveKarma();
-    t.fort = { show: 1, t0: T, good: KARMA_REC.good, bad: KARMA_REC.bad, kind: orlaFortuneKind() };
+    t.fort = { show: 1, t0: T, good: orlaBars()[0], bad: orlaBars()[1], kind: orlaFortuneKind() };
     taskDone('fortune');
     say2(t, 'HUSH NOW. GIVE ME YOUR HAND... THE MIST IN THE GLASS IS STIRRING...');
     t.opts = [['...', () => { t.fort.show = 2; t.fort.t0 = T; say2(t, pick(ORLA_FORTUNES[t.fort.kind])); t.opts = [['AND WHAT ABOUT MY KARMA?', () => orlaKarma(t)]]; return false; }]];
@@ -22176,81 +22417,87 @@ window.RetroSFX = (() => {
   // was tipped off about you skips the vetting questions; from FEARED (50) a mugger may recognize you and back off.
   // Tasks (red): rep, repknown, repfeared. window.HH_REP for tests and other blocks.
   // ===================================================================
-  // HH-REPSCALE: REPUTATION, one signed score from -100 (the worst) to 100 (the best), 0 to start. Crimes (REP_GAIN,
-  // the hooks below) push it down; good deeds (HH-KARMA's good acts: spare change, kind words, gifts, dates, covering
-  // for someone) push it up, and being mean, rude to a panhandler or standing up a date push it down a little
-  // (REP_BAD_KARMA). Both ways it moves slowly (HH-REPSLOW, below). The record: hh_rep v3 { f: exact score, pts: the
-  // whole part (toward 0), dg / gg: today's bad / good totals }. A v1/v2 save (criminal rep 0..100) becomes -that.
-  // crimRep() is still the CRIMINAL side, 0..100 (= how far below 0 you are): dealers, muggers, the kingpins' guards
-  // and the red tasks read it as before. repValue() is the signed score. crimRepRank() names the score's level.
+  // HH-KARMABARS (1.6): REPUTATION is gone. KARMA takes its place on the status screen as two bars that only ever fill:
+  // GOOD KARMA (green) and BAD KARMA (red), each 0 to 100, both 0 to start. Crimes (REP_GAIN, the hooks below) and
+  // unkindness (REP_BAD_KARMA: a mean remark, being rude to a panhandler, standing up a date) fill BAD KARMA; good
+  // deeds (HH-KARMA's good acts: spare change, kind words, gifts, dates, an honest job, covering for someone) fill
+  // GOOD KARMA. One never empties the other. Both fill very slowly (HH-REPSLOW, below). The record: hh_rep v4
+  // { g, b: the exact bars, gg / dg: today's good / bad totals }. An older save carries over once: a v3 reputation
+  // above 0 becomes good karma and below 0 bad karma (a v1/v2 criminal rep is bad karma), and each bar starts at
+  // least where HH-KARMA's hidden ledger (KARMA_REC) would have put it, up to 40.
+  // The old names still work for every block that reads them: crimRep() is BAD KARMA (dealers, muggers, the kingpins'
+  // guards and the red tasks read it as before), repValue() is good minus bad (HH-TASKSTYLE's lean), crimRepRank()
+  // names how bad (NOBODY .. PUBLIC ENEMY), and kmGood() / kmBad() are the two bars (whole numbers).
   function repRec() {
     if (!repRec.r) {
-      let f = 0, dg = null, gg = null;
+      let g = 0, b = 0, dg = null, gg = null, old = true;
       try {
         const s = JSON.parse(localStorage.getItem('hh_rep') || 'null');
         if (s && typeof s === 'object') {
-          if (s.v === 3) { f = +s.f || 0; dg = s.dg; gg = s.gg; }
-          else { f = -(typeof s.f === 'number' ? s.f : +s.pts || 0); dg = s.dg; }   // the old criminal rep, as a bad reputation
+          if (s.v === 4) { g = +s.g || 0; b = +s.b || 0; dg = s.dg; gg = s.gg; old = false; }
+          else if (s.v === 3) { const f = +s.f || 0; g = Math.max(0, f); b = Math.max(0, -f); dg = s.dg; gg = s.gg; }
+          else { b = Math.max(0, typeof s.f === 'number' ? s.f : +s.pts || 0); dg = s.dg; }   // the old criminal rep
         }
-      } catch (e) { f = 0; }
-      f = Math.max(-100, Math.min(100, f));
-      repRec.r = { v: 3, f, pts: Math.trunc(f + (f < 0 ? -1e-9 : 1e-9)), dg: dg || { day: -1, n: 0 }, gg: gg || { day: -1, n: 0 } };
+      } catch (e) { g = 0; b = 0; }
+      if (old) {                                                           // the hidden ledger, at the same pace as REPSLOW
+        try { g = Math.max(g, Math.min(40, (+KARMA_REC.good || 0) * 0.25)); b = Math.max(b, Math.min(40, (+KARMA_REC.bad || 0) * 0.15)); } catch (e) { /* no ledger */ }
+      }
+      const c = (v) => Math.max(0, Math.min(100, +v || 0));
+      repRec.r = { v: 4, g: c(g), b: c(b), dg: dg && typeof dg === 'object' ? dg : { day: -1, n: 0 }, gg: gg && typeof gg === 'object' ? gg : { day: -1, n: 0 } };
+      if (old) repSaveRec();
     }
     return repRec.r;
   }
-  /** Your reputation, -100 to 100. */
-  function repValue() { return repRec().pts; }
-  /** The criminal side of it, 0 to 100 (0 for anyone at or above 0). */
-  function crimRep() { return Math.max(0, -repRec().pts); }
+  function repSaveRec() { try { localStorage.setItem('hh_rep', JSON.stringify(repRec.r)); } catch (e) { /* private mode */ } }
+  const kmWhole = (v) => Math.floor((+v || 0) + 1e-9);
+  /** GOOD KARMA, 0 to 100 (whole). */
+  function kmGood() { return kmWhole(repRec().g); }
+  /** BAD KARMA, 0 to 100 (whole). */
+  function kmBad() { return kmWhole(repRec().b); }
+  /** Which way you lean, -100 to 100: good minus bad (what REPUTATION used to be). */
+  function repValue() { return kmGood() - kmBad(); }
+  /** The criminal side, 0 to 100: your BAD KARMA. */
+  function crimRep() { return kmBad(); }
   function crimRepRanks() {
-    return crimRepRanks.R || (crimRepRanks.R = [[-100, 'PUBLIC ENEMY'], [-75, 'NOTORIOUS'], [-50, 'FEARED'], [-30, 'KNOWN'], [-15, 'SMALL-TIME'], [-5, 'PETTY CROOK'],
-      [0, 'UNKNOWN'], [5, 'DECENT'], [15, 'LIKED'], [30, 'RESPECTED'], [50, 'ADMIRED'], [75, 'BELOVED'], [100, 'HERO']]);
+    return crimRepRanks.R || (crimRepRanks.R = [[0, 'NOBODY'], [5, 'PETTY CROOK'], [15, 'SMALL-TIME'], [30, 'KNOWN'], [50, 'FEARED'], [75, 'NOTORIOUS'], [100, 'PUBLIC ENEMY']]);
   }
-  /** The level for a score (default: yours): { tier: -6..6, name, min }. 0 is UNKNOWN (-4 to 4). */
+  /** How bad (default: your BAD KARMA): { tier: 0..6, name, min }. */
   function crimRepRank(pts) {
-    const R = crimRepRanks(), v = pts === undefined ? repValue() : +pts || 0;
-    let i = 6;
-    if (v >= 5) while (i + 1 < R.length && v >= R[i + 1][0]) i++;
-    else if (v <= -5) while (i - 1 >= 0 && v <= R[i - 1][0]) i--;
-    return { tier: i - 6, name: R[i][1], min: R[i][0] };
+    const R = crimRepRanks(), v = pts === undefined ? kmBad() : +pts || 0;
+    let i = 0;
+    while (i + 1 < R.length && v >= R[i + 1][0]) i++;
+    return { tier: i, name: R[i][1], min: R[i][0] };
   }
-  /** The status bar's label, the longest that fits in w px: REPUTATION: LIKED, REP: LIKED, REPUTATION. */
-  function crimRepLabel(w) {
-    const nm = crimRepRank().name;
-    for (const s of ['REPUTATION: ' + nm, 'REP: ' + nm]) if (textW('pager', s) <= w) return s;
-    return 'REPUTATION';
-  }
-  // HH-REPSLOW: reputation moves slowly, over many deeds and many days. Every move is scaled right down (REP_SCALE),
-  // grows harder the further from 0 you already are in that direction, and past REP_DAY_SOFT points one way in one
-  // game day only a quarter of it counts. The record keeps the exact score (f); the score you see is its whole part.
-  function repMove(g, why, dir) {
-    const r = repRec(), before = r.pts, key = dir > 0 ? 'gg' : 'dg';
-    g *= Math.max(0.25, 1 - Math.max(0, dir * r.f) / 140);                  // the further out, the slower
-    if (r[key].day !== day) r[key] = { day, n: 0 };
-    const free = Math.max(0, REP_DAY_SOFT - r[key].n), full = Math.min(g, free);
-    g = full + (g - full) * 0.25;                                            // a spree in one day: diminishing returns
-    r[key].n += g;
-    r.f = Math.max(-100, Math.min(100, r.f + dir * g));
-    r.pts = Math.trunc(r.f + (r.f < 0 ? -1e-9 : 1e-9));
-    try { localStorage.setItem('hh_rep', JSON.stringify(r)); } catch (e) { /* private mode */ }
-    const d = r.pts - before;
+  // HH-REPSLOW: karma fills slowly, over many deeds and many days. Every move is scaled right down (REP_SCALE /
+  // REP_GOOD_SCALE), grows harder the fuller that bar already is, and past REP_DAY_SOFT points one way in one game
+  // day only a quarter of it counts. The record keeps the exact bars; the numbers you see are their whole parts.
+  function repMove(n, why, dir) {
+    const r = repRec(), key = dir > 0 ? 'g' : 'b', dk = dir > 0 ? 'gg' : 'dg', before = kmWhole(r[key]);
+    n *= Math.max(0.25, 1 - r[key] / 140);                                 // the fuller, the slower
+    if (r[dk].day !== day) r[dk] = { day, n: 0 };
+    const free = Math.max(0, REP_DAY_SOFT - r[dk].n), full = Math.min(n, free);
+    n = full + (n - full) * 0.25;                                           // a spree in one day: diminishing returns
+    r[dk].n += n;
+    r[key] = Math.min(100, r[key] + n);
+    repSaveRec();
+    const d = kmWhole(r[key]) - before;
     if (!d) return 0;
     const L = crimRepAdd.log || (crimRepAdd.log = []);
-    L.push([why || '?', d, r.pts]); if (L.length > 60) L.shift();
-    REPX.pend += d; REPX.flushT = Math.max(REPX.flushT, 0.35);
+    L.push([why || '?', key, d, kmWhole(r[key])]); if (L.length > 60) L.shift();
+    REPX.pend[key] += d; REPX.flushT = Math.max(REPX.flushT, 0.35);
     return d;
   }
-  /** A bad deed worth n (REP_GAIN): your reputation goes down. A negative n undoes some (it goes up). Returns the move. */
+  /** A bad deed worth n (REP_GAIN): BAD KARMA fills a little. A negative n takes some back. Returns the whole-number move. */
   function crimRepAdd(n, why) {
     n = +n || 0;
     try { if (!n || state.mode === 'title') return 0; } catch (e) { return 0; }
     if (n > 0) return repMove(n * REP_SCALE, why, -1);
-    const r = repRec(), before = r.pts;                                     // taking back: straight up, no slowing
-    r.f = Math.min(100, r.f - n * REP_SCALE); r.pts = Math.trunc(r.f + (r.f < 0 ? -1e-9 : 1e-9));
-    try { localStorage.setItem('hh_rep', JSON.stringify(r)); } catch (e) { /* private mode */ }
-    return r.pts - before;
+    const r = repRec(), before = kmWhole(r.b);                               // taking back: straight down, no slowing
+    r.b = Math.max(0, r.b + n * REP_SCALE);
+    repSaveRec();
+    return kmWhole(r.b) - before;
   }
-  /** A good deed worth n: your reputation goes up. */
+  /** A good deed worth n: GOOD KARMA fills a little. */
   function repGood(n, why) {
     n = +n || 0;
     try { if (n <= 0 || state.mode === 'title') return 0; } catch (e) { return 0; }
@@ -22264,7 +22511,7 @@ window.RetroSFX = (() => {
   const REP_SCALE = 0.15, REP_GOOD_SCALE = 0.25, REP_DAY_SOFT = 3;       // HH-REPSLOW (good deeds are rarer, so they count a little more)
   const REP_BAD_KARMA = { mean: 1, panrude: 2, standup: 2 };              // HH-REPSCALE: unkind, not criminal
   const REP_TRUST = 30, REP_FEAR = 50;                                     // KNOWN: dealers skip questions; FEARED: muggers think twice
-  const REPX = { pend: 0, flushT: 0, rank: -1, seen: false, gap: {} };                  // a pending '+N REP' and the last rank shown
+  const REPX = { pend: { g: 0, b: 0 }, flushT: 0, gap: {} };                  // HH-KARMABARS: karma gained, waiting to float up
   /** True at most once per `gap` seconds for this kind of act (per person when `who` is given). */
   function repOnce(key, who, gap) {
     const m = who && typeof who === 'object' ? (who._rep || (who._rep = {})) : REPX.gap;
@@ -22273,19 +22520,16 @@ window.RetroSFX = (() => {
     return true;
   }
   const repPlay = () => state.mode === 'play';
-  // ---- the '+N REP' over your head, and the rank coming up (polled with the tasks, every frame)
+  // ---- '+1 GOOD KARMA' / '+1 BAD KARMA' over your head when a bar reaches its next whole number (polled with the tasks)
   function tickRep(dt) {
-    if (REPX.rank === -1 && !REPX.seen) { REPX.seen = true; REPX.rank = crimRepRank().tier; }
-    if (REPX.flushT > 0 && (REPX.flushT -= dt) <= 0 && REPX.pend !== 0) {
-      const s = (REPX.pend > 0 ? '+' : '') + REPX.pend + ' REP', P = player.car || player;
-      floatText(s, P.x - textW('red', s) / 2, P.y - 30, REPX.pend > 0 ? 'green' : 'red');
-      REPX.pend = 0;
-    }
-    const rk = crimRepRank();
-    if (rk.tier !== REPX.rank && REPX.pend === 0 && (!state.notice || state.notice.t < 1.2)) {
-      const out = Math.abs(rk.tier) > Math.abs(REPX.rank) || Math.sign(rk.tier) !== Math.sign(REPX.rank);   // a new level further out: say so
-      REPX.rank = rk.tier;
-      if (out && rk.tier !== 0) { notice('REPUTATION: ' + rk.name); SFX.play('pager'); }
+    if (!(REPX.flushT > 0) || (REPX.flushT -= dt) > 0) return;
+    const P = player.car || player;
+    let y = P.y - 30;
+    for (const [k, nm, font] of [['g', 'GOOD KARMA', 'green'], ['b', 'BAD KARMA', 'red']]) {
+      if (!(REPX.pend[k] > 0)) continue;
+      const s = '+' + REPX.pend[k] + ' ' + nm;
+      floatText(s, P.x - textW(font, s) / 2, y, font);
+      REPX.pend[k] = 0; y -= 10;
     }
   }
   tickTasks = taskHook(tickTasks, null, (s, a) => { if (player && state.mode !== 'title') tickRep(a[0] || 0); });
@@ -22376,6 +22620,15 @@ window.RetroSFX = (() => {
     }
     return repOpenMug(p);
   };
+  const REP_HOLDUP = { holdup: 5, holdupcash: 2 };                         // HH-KARMABARS: a shop holdup (HH-HOLDUP's HH_KARMA.add)
+  if (window.HH_KARMA && typeof window.HH_KARMA.add === 'function') {
+    const kmAdd0 = window.HH_KARMA.add;
+    window.HH_KARMA.add = function (k, why) {
+      const r = kmAdd0.apply(this, arguments);
+      try { if (repPlay() && REP_HOLDUP[why]) crimRepAdd(REP_HOLDUP[why], why); } catch (e) { /* never break a deed */ }
+      return r;
+    };
+  }
   karma = ((f) => function (id) {                                       // HH-REPSCALE: good deeds raise it, unkindness lowers it
     const r = f.apply(this, arguments);
     try {
@@ -22396,7 +22649,7 @@ window.RetroSFX = (() => {
       return r;
     });
   })(loadAll);
-  window.HH_REP = { value: repValue, good: repGood, get: crimRep, rank: crimRepRank, ranks: crimRepRanks, add: crimRepAdd, GAIN: REP_GAIN, TRUST: REP_TRUST, FEAR: REP_FEAR,
+  window.HH_REP = { karma: () => ({ good: kmGood(), bad: kmBad(), g: repRec().g, b: repRec().b }), goodKarma: kmGood, badKarma: kmBad, value: repValue, good: repGood, get: crimRep, rank: crimRepRank, ranks: crimRepRanks, add: crimRepAdd, GAIN: REP_GAIN, TRUST: REP_TRUST, FEAR: REP_FEAR,
     get log() { return crimRepAdd.log || []; }, mugChance: repMugChance, REPX };
 
   // ===================================================================
@@ -25282,14 +25535,19 @@ window.RetroSFX = (() => {
   // A crime seen while you're in (or stealing) a stolen car gets that car reported: a car icon shows under the
   // stars, the heat zone rides along with that car while you're in it (you can't lose them in it), and cops
   // spot it from further away. Get out and you can lose them on foot as usual.
-  // A crime seen while you're on foot with your face showing gets your face known: a face icon shows left of the
-  // car icon, the search lasts longer and cools off slower. Once the stars are gone your face (and the car) stays
+  // HH-IDWEAR: a crime seen while you're on foot gets your clothes known first (top and pants, mask or not): a shirt
+  // icon shows left of the face icon. It sticks to those clothes: change out of both and it goes grey (you don't
+  // match), but put either back on before the cops forget them and it's back on you. Your face comes later: only a
+  // crime (or a close look) at ID_FACE_STARS stars or more, with your face showing, gets your face known: a face icon
+  // shows left of the car icon, the search lasts longer and cools off slower. Once the stars are gone your face (and the car) stays
   // remembered for a while: an officer who gets a good look at you may recognize you and start it all again.
   // Staying away from cops runs the memory down; a mask in the face slot hides your face (see face-mask.md).
   // window.HH_ID = { state, faceKnown, carKnown, masked, flagFace, flagCar, clear } for tests.
   // ===================================================================
   const ID_FACE_MEM = 240, ID_CAR_MEM = 180;               // seconds the cops remember you once the stars are gone
-  const ID = { face: null, car: null, stealing: null, snap: null, seeF: 0, seeC: 0, rollT: 0, q: [], pend: null, ditch: false };
+  const ID_WEAR_MEM = 180, ID_FACE_STARS = 3;              // HH-IDWEAR: clothes are remembered 3 minutes; faces need 3 stars
+  const ID = { face: null, car: null, stealing: null, snap: null, seeF: 0, seeC: 0, rollT: 0, q: [], pend: null, ditch: false,
+    wear: {}, wearOn: false, wearFlash: 0 };                // wear: { 'top:<id>' / 'bottom:<id>': seconds left }
   function idMasked() {
     try {
       if (typeof faceHidden === 'function') return !!faceHidden();
@@ -25305,6 +25563,18 @@ window.RetroSFX = (() => {
   const idCarOk = (c) => !!c && !c.dead && !c.gone && !(c.burn > 0);
   const idStolen = (c) => !!c && (c.idStolen || c === ID.stealing);
   function idSay(text) { ID.q = ID.q.filter((t) => t !== text); ID.q.push(text); }
+  // ---- HH-IDWEAR: the clothes they know. Wearing either known piece (top or pants) is enough to match.
+  const idWearKeys = () => ['top:' + outfit.top, 'bottom:' + outfit.bottom];
+  const idWearAny = () => Object.keys(ID.wear).length > 0;
+  const idWearOn = () => idWearKeys().some((k) => ID.wear[k] > 0);
+  const idWearHot = (cat, id) => ID.wear[cat + ':' + id] > 0;
+  function idFlagWear(w) {
+    const keys = w ? ['top:' + w.top, 'bottom:' + w.bottom] : idWearKeys(), fresh = keys.some((k) => !(ID.wear[k] > 0));
+    for (const k of keys) ID.wear[k] = ID_WEAR_MEM;
+    if (!fresh) return;
+    idSay('YOUR CLOTHES HAVE BEEN IDENTIFIED');
+    if (idWearOn()) { ID.wearFlash = 2.5; ID.wearOn = true; }
+  }
   function idFlagFace(stars) {
     const fresh = !ID.face;
     ID.face = { mem: ID_FACE_MEM, stars: Math.max(stars || 1, (ID.face && ID.face.stars) || 1), flash: fresh ? 2.5 : (ID.face.flash || 0) };
@@ -25320,19 +25590,20 @@ window.RetroSFX = (() => {
   /** What a witness (or a cop) saw just now: the car you're in or stealing, and whether your face showed. */
   function idSnapNow() {
     const c = ID.stealing || player.car, foot = !player.car || !!ID.stealing, m = idMasked();
-    return { car: c && idStolen(c) ? c : null, face: foot && !m, masked: foot && m };
+    return { car: c && idStolen(c) ? c : null, face: foot && !m, masked: foot && m, wear: foot ? { top: outfit.top, bottom: outfit.bottom } : null };
   }
   function idApply(snap, stars) {
     if (!snap) return;
     if (snap.masked) taskDone('maskcrime');
-    if (snap.face) idFlagFace(stars);
+    if (snap.wear) idFlagWear(snap.wear);                    // HH-IDWEAR: clothes first
+    if (snap.face && (stars || 0) >= ID_FACE_STARS) idFlagFace(stars);   // the face only once it's serious
     if (snap.car) idFlagCar(snap.car);
   }
   const idInHotCar = () => !!(ID.car && player.car && ID.car.c === player.car && idCarOk(player.car));
   /** updatePolice: extra seconds the heat zone lingers once you're out of it. */
-  const idLinger = (w) => (ID.face ? 6 + 3 * w : 0);
+  const idLinger = (w) => (ID.face ? 6 + 3 * w : idWearOn() ? 3 + 2 * w : 0);
   /** updatePolice: how fast (px/s) the search area shrinks when they've lost sight of you. */
-  const idCool = () => (ID.face ? 1.5 : 3);
+  const idCool = () => (ID.face ? 1.5 : idWearOn() ? 2.2 : 3);
   /** updatePolice, while wanted: the heat rides with a reported car, cops spot it from further off, and a good
    * look at you or at a stolen car gets them identified mid-chase. Returns whether you're seen. */
   function idTick(dt, P, seen) {
@@ -25346,7 +25617,8 @@ window.RetroSFX = (() => {
     }
     // a close look at your face (on foot, no mask) or at the stolen car you're in
     let faceLook = false, carLook = false;
-    if (!player.car && !ID.face && !idMasked()) {
+    const needFace = !ID.face && !idMasked() && w >= ID_FACE_STARS, needWear = !idWearOn();   // HH-IDWEAR
+    if (!player.car && (needFace || needWear)) {
       for (const p of peds) if (p.cop && p.state !== 'down' && dist(p.x, p.y, player.x, player.y) < 60 && lineOfSight(p.x, p.y, player.x, player.y)) { faceLook = true; break; }
       if (!faceLook) for (const u of cars) if (isCopUnit(u) && dist(u.x, u.y, player.x, player.y) < 45 && lineOfSight(u.x, u.y, player.x, player.y)) { faceLook = true; break; }
     }
@@ -25356,9 +25628,10 @@ window.RetroSFX = (() => {
     }
     ID.seeF = faceLook ? ID.seeF + dt : 0;
     ID.seeC = carLook ? ID.seeC + dt : 0;
-    if (ID.seeF > 1) { ID.seeF = 0; idFlagFace(w); }
+    if (ID.seeF > 1) { ID.seeF = 0; if (needWear) idFlagWear(null); if (needFace) idFlagFace(w); }
     if (ID.seeC > 1.5) { ID.seeC = 0; idFlagCar(player.car); }
     if (ID.face) ID.face.mem = ID_FACE_MEM;
+    for (const k of idWearKeys()) if (ID.wear[k] > 0) ID.wear[k] = ID_WEAR_MEM;   // chased in them: they stay fresh
     return seen;
   }
   /** Is any officer (on foot or in a unit) within r of (x, y)? */
@@ -25371,6 +25644,7 @@ window.RetroSFX = (() => {
   function idUpdate(dt) {
     if (ID.face && ID.face.flash > 0) ID.face.flash -= dt;
     if (ID.car && ID.car.flash > 0) ID.car.flash -= dt;
+    if (ID.wearFlash > 0) ID.wearFlash -= dt;
     if (ID.q.length && (!state.notice || state.notice.t < 1.4)) notice(ID.q.shift());
     if (state.mode !== 'play') return;
     if (ID.pend) {                                            // a loaded save: find the reported car again
@@ -25382,6 +25656,17 @@ window.RetroSFX = (() => {
       else if (ID.pend.t <= 0) ID.pend = null;
     }
     if (ID.car && (!idCarOk(ID.car.c) || ID.car.c.kind !== ID.car.kind)) ID.car = null;   // wrecked, burned or gone
+    if (state.wanted === 0 && idWearAny()) {                  // HH-IDWEAR: they forget clothes anywhere, unless you're in them near a cop
+      const worn = idWearKeys(), near = idCopNear(player.x, player.y, 200);
+      for (const k of Object.keys(ID.wear)) {
+        if (near && worn.includes(k)) continue;
+        ID.wear[k] -= dt;
+        if (!(ID.wear[k] > 0)) delete ID.wear[k];
+      }
+      if (!idWearAny()) { ID.wearOn = false; idSay('THE COPS FORGOT YOUR CLOTHES'); }
+    }
+    const wOn = idWearOn();                                   // changed out of them, or back into them
+    if (wOn !== ID.wearOn) { ID.wearOn = wOn; if (idWearAny()) idSay(wOn ? 'THE COPS KNOW THESE CLOTHES' : 'YOUR CLOTHES NO LONGER MATCH'); }
     if (SC !== CITY || state.wanted > 0) return;
     const P = target();
     // remembered: they forget only while no cop is about
@@ -25397,10 +25682,13 @@ window.RetroSFX = (() => {
     ID.rollT -= dt;
     if (ID.rollT > 0) return;
     ID.rollT = 1;
-    if (ID.face && !player.car && !idMasked() && !state.inside) {
+    const fc = !!ID.face && !idMasked(), wr = idWearOn();     // HH-IDWEAR: the clothes give you away too
+    if ((fc || wr) && !player.car && !state.inside) {
       for (const p of peds) {
         if (!p.cop || p.state === 'down' || dist(p.x, p.y, player.x, player.y) > 70 || !lineOfSight(p.x, p.y, player.x, player.y)) continue;
-        if (Math.random() < 0.3) { idRecognized(p, ID.face.stars >= 3 ? 2 : 1, 'HEY! I KNOW THAT FACE!'); return; }
+        const r = Math.random();
+        if (fc && r < 0.3) { idRecognized(p, ID.face.stars >= 3 ? 2 : 1, 'HEY! I KNOW THAT FACE!'); return; }
+        if (wr && r < (fc ? 0.44 : 0.2)) { idRecognized(p, 1, 'HEY! YOU MATCH THE DESCRIPTION!'); return; }
         break;
       }
     }
@@ -25435,19 +25723,25 @@ window.RetroSFX = (() => {
   policeCalled = taskHook(policeCalled, null, (s, a) => {
     const [stars, x, y] = a;
     const call = calls.find((c) => c.t <= 0 && c.x === x && c.y === y && c.idSnap);
-    idApply(call ? call.idSnap : idSnapNow(), stars);
+    idApply(call ? call.idSnap : idSnapNow(), Math.max(stars || 0, state.wanted));
     if (call) call.idSnap = null;
   });
-  copSaw = taskHook(copSaw, null, (s, a) => { idApply(ID.snap || idSnapNow(), a[0]); });
+  copSaw = taskHook(copSaw, null, (s, a) => { idApply(ID.snap || idSnapNow(), Math.max(a[0] || 0, state.wanted)); });
   copAttacked = taskHook(copAttacked, null, () => { if (state.mode === 'play') idApply(idSnapNow(), state.wanted); });
   // losing them in a reported car you've left behind
   loseCops = taskHook(loseCops, () => !!(ID.car && player.car !== ID.car.c), (away) => { if (away) taskDone('carditch'); });
   // busted or wasted: a clean slate
-  respawn = taskHook(respawn, null, () => { ID.face = null; ID.car = null; ID.q = []; ID.seeF = ID.seeC = 0; });
+  respawn = taskHook(respawn, null, () => { ID.face = null; ID.car = null; ID.wear = {}; ID.wearOn = false; ID.q = []; ID.seeF = ID.seeC = 0; });
+  // HH-IDWEAR: putting on clothes the cops still know, in a shop or the wardrobe, says so
+  const idWearWarn = (s, a) => {
+    const r = a[0];
+    if (r && !STORE.steal && r.kind === 'wear' && (r.cat === 'top' || r.cat === 'bottom') && s !== r.id && outfit[r.cat] === r.id && idWearHot(r.cat, r.id)) storeMsg('THE COPS KNOW THAT ONE!', 2.5);
+  };
+  buyRow = taskHook(buyRow, (r) => (r && r.cat ? outfit[r.cat] : null), idWearWarn);   // (not when stealing: the alarm line wins)
   updatePolice = taskHook(updatePolice, null, (s, a) => idUpdate(a[0] || 0));
-  // ---- the icons under the stars, left of the clock: face, then car
+  // ---- the icons under the stars, left of the clock: shirt, face, then car
   function idDrawIcons() {
-    if (!ID.face && !ID.car) return;
+    if (!ID.face && !ID.car && !idWearAny()) return;
     const ct = clockText();
     let x = VW - 3 - textW('white', ct) - 3;
     const live = state.wanted > 0, blink = (f) => f > 0 && ((T * 8) | 0) % 2;
@@ -25473,6 +25767,17 @@ window.RetroSFX = (() => {
         px('#202020', x + 2, y + 3, 1, 1); px('#202020', x + 4, y + 3, 1, 1); px('#803030', x + 2, y + 5, 3, 1);
         if (m) px('#303030', x + 1, y + 2, 5, 3);             // masked: they can't see it now
       }
+      x -= 3;
+    }
+    if (idWearAny()) {                                        // HH-IDWEAR: a little shirt: 9 x 7, grey while you're not in those clothes
+      x -= 9;
+      const y = 23, on = idWearOn(), hide = on && blink(ID.wearFlash);
+      if (!hide) {
+        const body = !on ? '#707070' : live ? '#e04040' : '#c89838', dark = !on ? '#404040' : live ? '#801818' : '#6a5020';
+        px(body, x, y, 3, 1); px(dark, x + 3, y, 3, 1); px(body, x + 6, y, 3, 1);
+        px(body, x, y + 1, 9, 2);
+        px(body, x + 2, y + 3, 5, 3); px(dark, x + 2, y + 6, 5, 1);
+      }
     }
   }
   // (HH-IDLAYER: drawn inside drawHUD before the menus, like the wanted stars, so the status screen covers it)
@@ -25481,10 +25786,16 @@ window.RetroSFX = (() => {
     save: () => ({
       face: ID.face ? { mem: Math.round(ID.face.mem), stars: ID.face.stars } : null,
       car: ID.car && idCarOk(ID.car.c) ? { kind: ID.car.kind, x: Math.round(ID.car.c.x), y: Math.round(ID.car.c.y), inCar: player.car === ID.car.c, mem: Math.round(ID.car.mem) } : null,
+      wear: idWearAny() ? Object.fromEntries(Object.entries(ID.wear).map(([k, v]) => [k, Math.round(v)])) : null,
     }),
     load: (d) => {
-      ID.face = null; ID.car = null; ID.pend = null;
+      ID.face = null; ID.car = null; ID.pend = null; ID.wear = {}; ID.wearOn = false;
       if (!d || typeof d !== 'object') return;
+      if (d.wear && typeof d.wear === 'object') for (const [k, v] of Object.entries(d.wear)) {
+        const [cat, wid] = String(k).split(':');
+        if ((cat === 'top' || cat === 'bottom') && WCAT[cat].items.some((i) => i.id === wid) && Number.isFinite(+v) && +v > 0) ID.wear[k] = Math.min(ID_WEAR_MEM, +v);
+      }
+      ID.wearOn = idWearOn();
       const f = d.face, c = d.car;
       if (f && Number.isFinite(+f.mem) && +f.mem > 0) ID.face = { mem: Math.min(ID_FACE_MEM, +f.mem), stars: clamp(+f.stars || 1, 1, 5), flash: 0 };
       if (c && typeof c.kind === 'string' && Number.isFinite(+c.mem) && +c.mem > 0)
@@ -25494,7 +25805,8 @@ window.RetroSFX = (() => {
   window.HH_ID = {
     state: () => ({ face: ID.face ? { mem: ID.face.mem, stars: ID.face.stars } : null, car: ID.car ? { kind: ID.car.kind, mem: ID.car.mem, c: ID.car.c } : null, pend: ID.pend }),
     faceKnown: () => !!ID.face, carKnown: () => !!ID.car, masked: idMasked, inHotCar: idInHotCar,
-    flagFace: (s) => idFlagFace(s || 1), flagCar: (c) => idFlagCar(c || player.car), clear: () => { ID.face = null; ID.car = null; ID.pend = null; },
+    flagFace: (s) => idFlagFace(s || 1), flagCar: (c) => idFlagCar(c || player.car), clear: () => { ID.face = null; ID.car = null; ID.pend = null; ID.wear = {}; ID.wearOn = false; },
+    wearKnown: idWearAny, wearOn: idWearOn, wear: () => Object.assign({}, ID.wear), flagWear: (w) => idFlagWear(w || null),
   };
 
   // ===================================================================
@@ -28297,6 +28609,29 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.6', date: 'DEC 13 2026', items: [
+      'NO MORE RED TEXT ON DAMAGED CARS.',
+      'RESPAWN AT THE HOSPITAL AFTER DYING.',
+      'PLACES LIST ON THE MAP.',
+      'PEOPLE TELL YOU TO GET LOST IN A CHASE.',
+      'PHONE BUTTON CLEARS THE NOTCH.',
+      'CLOSING CASINO RULES KEEPS YOUR GAME.',
+      'COPS CAN KNOW YOU BY YOUR CLOTHES.',
+      'GOOD AND BAD KARMA REPLACE REPUTATION.',
+      'PROMPTS WAIT UNTIL YOU FINISH TALKING.',
+      'THE HELICOPTER ONLY COMES AT MAX STARS.',
+      'COPS SHOUT AT YOU IN A CHASE.',
+      'SMALLER PROMPTS AND PAGER MESSAGES.',
+      'WALK RIGHT PAST LAMP POSTS.',
+      'CAR FIRE WARNING IN THE PROMPTS.',
+      'KNOCK OR BREAK IN RIGHT AT THE DOOR.',
+      'STEAL CAR SHOWS IN RED.',
+      'PUNCH PEOPLE INSIDE BUILDINGS.',
+      'MORE OFFICERS IN THE POLICE STATION.',
+      'NEW LINES FOR SUSPICIOUS OFFICERS.',
+      'MARK ATMS ON THE MAP.',
+      'MORE ATMS, SOME INSIDE.',
+    ] },
     { v: '1.5D', date: 'DEC 13 2026', items: [
       'TAP AREAS NOW SCALE WITH YOUR SCREEN: BUTTONS, TABS AND THE STATUS SCREEN ARE EASIER TO HIT ON EVERY PHONE.',
     ] },
@@ -28627,17 +28962,28 @@ window.RetroSFX = (() => {
     if (SC !== CITY && DR.trespass && !PQ.some((p) => p.key === 'tres' && p.len === Infinity))
       pqPush({ key: 'tres', text: 'YOU ARE TRESPASSING', len: Infinity, tab: 'trespass', front: true, hold: () => SC !== CITY && DR.trespass });
   }
+  // ---- HH-HALFUI (1.6): prompts and pager messages are drawn at about half size. Like HH-HIRES draws sprites, each
+  // font / box pixel stays a block of whole canvas pixels (2 at PIXEL SCALE 4X or 2X, 2 at 3X = two thirds size), so
+  // the text stays as sharp as before. At 1X there are no spare pixels, so they keep their old size.
+  const HALFUI = { size: 0.5 };
+  function promptK() { const c = Math.max(1, Math.round(RS * HALFUI.size)); return Math.min(1, c / RS); }
   /** Draw the prompts section from `bottom` up; returns the new top. Called from drawHUD. */
   function pqDraw(bottom) {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (PQS.last || now)) / 1000));
     PQS.last = now;
     try { pqCollect(); } catch (e) { /* never break the HUD */ }
+    if (talkqHold()) { PQS.talk = true; return bottom; }               // HH-TALKQ: in a conversation they wait (clocks stopped)
+    if (PQS.talk) { PQS.talk = false; for (const p of PQ) if (p.t > 0 && p.t < p.len) p.t = 0; }   // it ended: they slide in again, full time
     const run = state.mode === 'play' && !TUT.open;
-    const hb = typeof DECO !== 'undefined' && DECO && DECO.btn && !DECO.open ? DECO.btn : null;   // the house button sits at the right edge too:
-    if (hb && !(WIDE && INPUT === 'touch')) bottom = Math.min(bottom, hb[1] - 1);   // above it, or (touch, short of room) beside it
-    const topY = Math.max(NOTE_TOP, MENU_BOT ? MENU_BOT + 2 : 0);   // under the clock and the action menu
+    const hb0 = typeof DECO !== 'undefined' && DECO && DECO.btn && !DECO.open ? DECO.btn : null;   // the house button sits at the right edge too:
+    if (hb0 && !(WIDE && INPUT === 'touch')) bottom = Math.min(bottom, hb0[1] - 1);   // above it, or (touch, short of room) beside it
+    const pk = promptK(), VWk = VW / pk, NTk = NOTE_TOP / pk;          // HH-HALFUI: laid out and drawn in prompt pixels (pk game px each)
+    const hb = hb0 ? hb0.map((v) => v / pk) : null;
+    const topY = Math.max(NOTE_TOP, MENU_BOT ? MENU_BOT + 2 : 0) / pk;   // under the clock and the action menu
     MENU_BOT = 0;                                                  // (set again by the next frame's menu)
-    let shown = 0, yb = bottom, full = false;
+    let shown = 0, yb = Math.floor((bottom - 4) / pk) + 4, full = false;   // (the first one still sits 4 game px up)
+    ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
+    try {
     for (let i = 0; i < PQ.length; i++) {
       const p = PQ[i];
       if (p.len === Infinity && p.hold && !p.hold()) p.len = Math.max(p.t, PQ_IN) + PQ_OUT;   // a held prompt lets go
@@ -28646,24 +28992,48 @@ window.RetroSFX = (() => {
       p.tw = p.tab ? PQ_TW[p.tab] || 10 : 6;
       const rows = pqRows(p), h = 6 + rows.length * 9;
       const target = yb;
-      if (target - h - 4 < (shown ? topY : NOTE_TOP)) { full = true; continue; }   // (the first one always shows, menu or not)                      // no room left under the clock: it waits too
+      if (target - h - 4 < (shown ? topY : NTk)) { full = true; continue; }   // (the first one always shows, menu or not)                      // no room left under the clock: it waits too
       p.yb = p.yb == null || p.t === 0 ? target : p.yb + (target - p.yb) * Math.min(1, dt * 12);
       if (Math.abs(p.yb - target) < 0.5) p.yb = target;
       if (run) p.t += dt;
       const k = clamp(Math.min(p.t / PQ_IN, (p.len - p.t) / PQ_OUT), 0, 1), e = k * k * (3 - 2 * k);
       const w = Math.max(...rows.map(([f, s]) => textW(f, s))) + p.tw + 6;
-      const Y = Math.round(p.yb) - h - 4, r = hb && Y < hb[1] + hb[3] && Y + h > hb[1] ? VW - hb[0] + 1 : 0;
-      const X = Math.round(VW + 2 - (w + 6) * e) - Math.round(r * e);
+      const Y = Math.round(p.yb) - h - 4, r = hb && Y < hb[1] + hb[3] && Y + h > hb[1] ? Math.ceil(VWk - hb[0]) + 1 : 0;
+      const X = Math.round(VWk + 2 - (w + 2 + 4 / pk) * e) - Math.round(r * e);   // (HH-HALFUI: still 4 game px from the edge)
       drawPanel(X, Y, w, h);
       if (p.tab && PQ_TAB[p.tab]) PQ_TAB[p.tab](X, Y, h, p);
       rows.forEach(([f, s], j) => drawText(f, s, X + p.tw, Y + 4 + j * 9));
       yb = Math.min(target, p.yb) - h - 2; shown++;                 // (the next one sits above where this one is now)
     }
-    return yb;
+    } finally { ctx.restore(); }
+    return shown ? yb * pk : bottom;                               // (back in game px)
   }
   svDrawInd = function () { };                                      // SAVING... / SAVED: in the prompts section now
   drawTaskToast = function () { };                                  // TASK DONE!: likewise (pqCollect takes the TOASTS)
   window.HH_PROMPTS = { PQ, PQS, push: pqPush, MAX: PQ_MAX };
+  // ---- HH-TALKQ (1.6): while you're in a conversation (a person, a phone call, a dealer, Orla...) prompts wait.
+  // The prompts section keeps collecting but draws nothing and its clocks stop (pqDraw); when the talk ends they slide
+  // in with their full time. Pager messages that come in are held and shown one by one afterwards; one already up hides
+  // and keeps its time, then types out again. Not held: the conversation's own lines and replies, floating text in
+  // the world, and the WRECKED / ARRESTED banners (dying or a bust ends the hold, since the mode leaves 'play').
+  const TALKQ = { pager: [], held: false };
+  function talkqHold() { return !!state.talk && state.mode === 'play'; }
+  pager = ((f) => function () {
+    if (talkqHold()) { TALKQ.pager.push(Array.from(arguments)); return; }
+    return f.apply(this, arguments);
+  })(pager);
+  tickTimers = ((f) => function () {
+    const hold = talkqHold() && !!state.pager, pT = state.pagerT, pS = state.pagerShown;
+    const r = f.apply(this, arguments);
+    if (hold) { state.pagerT = pT; state.pagerShown = pS; TALKQ.held = true; }
+    else if (!talkqHold()) {
+      if (TALKQ.held && state.pager) state.pagerShown = 0;          // the held one types out again
+      TALKQ.held = false;
+      if (!state.pager && TALKQ.pager.length && state.mode === 'play') pager.apply(null, TALKQ.pager.shift());
+    }
+    return r;
+  })(tickTimers);
+  window.HH_TALKQ = { TALKQ, hold: talkqHold };
   window.HH_MENUS = { openStore, openTvShop, openAtm, openShop, openInventory, openStatus, openPhone, openCasino, openMap, dlOpenBuy, DEALERS };   // HH-CLOSEL (tests)
   // ===================================================================
   // ---- HH-BGPAUSE: the game is put in the background or loses focus (home swipe, app switch, another window):
@@ -28744,6 +29114,21 @@ window.RetroSFX = (() => {
     return r;
   })(respawn);
   window.HH_BUSTOUT = { BUST_DOOR, bust: () => bust(), die: () => die() };
+  // ---- HH-HOSPOUT (1.6): after dying you come round outside the hospital's front door (hospital2: the walkway under
+  // the blue awning, not the ambulance bay), facing the street. Everything else about dying (fee, banner) is unchanged.
+  const HOSP_DOOR = DOORS.find((d) => d.id === 'hospital2') || DOORS.find((d) => d.interior === 'hospital');
+  let hospOut = false;
+  die = ((f) => function () { hospOut = true; return f.apply(this, arguments); })(die);
+  bust = ((f) => function () { hospOut = false; return f.apply(this, arguments); })(bust);
+  respawn = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (hospOut && HOSP_DOOR) {
+      player.x = HOSP_DOOR.out[0]; player.y = HOSP_DOOR.out[1]; player.a = HOSP_DOOR.out[2]; player.moving = false;
+      state.justLeft = HOSP_DOOR; snapCamera();
+    }
+    hospOut = false;
+    return r;
+  })(respawn);
   // ---- HH-COUNTERS: counters out of the way. Each shop counter now meets a side wall at one end, so the staff lane
   // behind it opens only at the other end (you can still walk in on purpose), and the BEHIND THE COUNTER zone
   // (HH-SUS) covers just that lane, not open floor beside it. Summit Sports' counter runs along the left wall instead
@@ -30238,8 +30623,7 @@ window.RetroSFX = (() => {
     bodyApply(c);
     if (c !== player.car) return;
     const P = BODY_PARTS.find((q) => q[0] === id), st = bodyState(now);
-    notice(P[1] + ' ' + (st === 'WORN' ? 'DAMAGED' : st) + ': ' + P[3]);
-    floatText(P[1] + '!', c.x - 14, c.y - 18, 'red');
+    notice(P[1] + ' ' + (st === 'WORN' ? 'DAMAGED' : st) + ': ' + P[3]);   // 1.6: the prompt only, no red text over the car
   }
   moveCar = ((f) => function (c) {
     if (c !== player.car) return f.apply(this, arguments);
@@ -31923,6 +32307,278 @@ window.RetroSFX = (() => {
   }
   window.HH_TAPFIT = { snap: tapfitSnap, targets: tapfitTargets, cfg: TAPFIT };
   // ==== end HH-TAPFIT ====
+  // ==== HH-MAPLIST: a PLACES list on the map screen ====
+  // The PLACES button in the map's title bar (Q / Tab on keys, Y on a controller) opens a list of every place the map
+  // shows: your homes first, then A to Z, each with its map icon and its area (the marked place in gold). Pick one (tap
+  // it, or up / down and E / A) and the list closes, the map centres on that place, its name shows and gold rings pulse
+  // round it (a white ring stays on it while the map is open). A drag or the mouse wheel scrolls the list; left / right
+  // page; Q / Esc / M / B, a tap outside the list or the PLACES button again close it back to the map. On touch the rows
+  // are about a fingertip high on any screen, and the button and rows are HH-TAPFIT targets.
+  const PL = { rects: [], box: null, rep: 0, repK: 0 };
+  const plBtnRect = () => { const x = 17 + textW('gold', 'MAP') + 5; return [x, 0, textW('gold', 'PLACES') + 10, MAP_TOP]; };   // after the title
+  function plList() {
+    const seen = new Set(), own = [], rest = [];
+    for (const L of mapPlaces()) {
+      if (!L || !L.name || seen.has(L.id)) continue;
+      seen.add(L.id);
+      (L.own ? own : rest).push(L);
+    }
+    rest.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return own.concat(rest);
+  }
+  function plGeom() {
+    const top = MAP_TOP + 2, bot = VH - mapBot() - 2, bx = 4, bw = VW - 8, by = top, bh = bot - top;
+    let ky = 2;
+    try { const b = canvas.getBoundingClientRect(); if (b.height) ky = b.height / VH; } catch (e) { /* keep 2 */ }
+    const rh = INPUT === 'touch' ? clamp(Math.ceil(40 / ky), 13, 22) : 11;   // touch: ~40 screen px a row
+    const ly = by + 15, lh = bh - 15 - 3;
+    return { bx, by, bw, bh, rh, ly, lh, vis: Math.max(1, Math.floor(lh / rh)) };
+  }
+  const plMax = (M, G) => Math.max(0, M.pl.list.length * G.rh - G.lh);
+  function plShow(M, G) {                                         // scroll so the picked row is in full view
+    const P = M.pl;
+    if (P.sel * G.rh < P.sy) P.sy = P.sel * G.rh;
+    if ((P.sel + 1) * G.rh > P.sy + G.lh) P.sy = (P.sel + 1) * G.rh - G.lh;
+    P.sy = clamp(P.sy, 0, plMax(M, G));
+  }
+  function plOpen(M) {
+    const list = plList(), k = MARK ? list.findIndex((l) => l.id === MARK.id) : -1;
+    M.hm = null;
+    M.pl = { list, sel: Math.max(0, k), sy: 0 };
+    plShow(M, plGeom());
+    PL.repK = 0; PL.rep = 0;
+    SFX.play('menu_move');
+  }
+  function plClose(M) { if (M && M.pl) { M.pl = null; SFX.play('map_close'); } }
+  function plGo(M, L) {
+    M.pl = null; M.hm = null;
+    M.x = clamp(L.x, 0, CITY.w); M.y = clamp(L.y, 0, CITY.h);
+    if (!(M.zz && M.zz <= MAP_Z[0])) { M.z = 0; M.zz = null; }   // the near map (or nearer, if pinched closer)
+    M.hl = L; M.found = { id: L.id, t: 0 };
+    SFX.play('pickup_item');
+  }
+  function plUpdate(M, dt) {
+    const P = M.pl, n = P.list.length, G = plGeom();
+    if (pressed.has('swap') || pressed.has('pause') || pressed.has('map') || pressed.has('back')) { plClose(M); return; }
+    if (!n) return;
+    const held = keys.has('up') || (joy.src === 'pad' && joy.y < -0.5) ? -1 : keys.has('down') || (joy.src === 'pad' && joy.y > 0.5) ? 1 : 0;
+    let step = 0;
+    if (held !== PL.repK) { PL.repK = held; PL.rep = 0; step = held; }
+    else if (held) { PL.rep += dt; if (PL.rep > 0.38) { PL.rep = 0.38 - 0.09; step = held; } }
+    if (!step) step = pressed.has('up') ? -1 : pressed.has('down') ? 1 : 0;
+    const page = pressed.has('left') ? -1 : pressed.has('right') ? 1 : 0;
+    const was = P.sel;
+    if (step) P.sel = (P.sel + step + n) % n;
+    if (page) P.sel = clamp(P.sel + page * G.vis, 0, n - 1);
+    if (P.sel !== was) { SFX.play('menu_move'); plShow(M, G); }
+    if (pressed.has('act')) plGo(M, P.list[P.sel]);
+  }
+  function plDrawIcon(L, X, Y) {
+    if (L.own) drawHomeIcon(X, Y);
+    else if (IMG[L.icon]) ctx.drawImage(IMG[L.icon], X - 3, Y - 3);
+  }
+  function plDrawFound(M) {                                       // the place picked from the list: rings round it
+    const F = M.found;
+    if (!F || M.pl || M.hm) return;
+    const L = mapPlaces().find((l) => l.id === F.id);
+    if (!L) return;
+    const [X, Y] = mapProj(M).at(L.x, L.y);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, MAP_TOP, VW, VH - MAP_TOP - mapBot()); ctx.clip();
+    ctx.lineWidth = 1;
+    if (F.t < 3) for (const o of [0, 0.5]) {                     // two rings growing out of it, for 3 seconds
+      const k = ((F.t + o) % 1), r = 5 + k * 13;
+      ctx.strokeStyle = 'rgba(248,208,56,' + (1 - k).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(X + 0.5, Y + 0.5, r, 0, TAU); ctx.stroke();
+    }
+    ctx.strokeStyle = '#181428'; ctx.beginPath(); ctx.arc(X + 0.5, Y + 0.5, 7.5, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = F.t < 3 && ((F.t * 6) | 0) % 2 ? '#f8d038' : '#ffffff'; ctx.beginPath(); ctx.arc(X + 0.5, Y + 0.5, 6.5, 0, TAU); ctx.stroke();
+    plDrawIcon(L, X, Y);                                          // the icon on top of the ring
+    ctx.restore();
+  }
+  function plDraw(M) {
+    const G = plGeom(), P = M.pl, list = P.list, n = list.length, touch = INPUT === 'touch';
+    P.sy = clamp(P.sy, 0, plMax(M, G));
+    ctx.fillStyle = 'rgba(10,12,30,0.55)'; ctx.fillRect(0, MAP_TOP, VW, VH - MAP_TOP - mapBot());   // the map dims behind
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(G.bx + 1, G.by + 1, G.bw - 2, G.bh - 2);
+    drawPanel(G.bx, G.by, G.bw, G.bh);
+    PL.box = [G.bx, G.by, G.bw, G.bh];
+    drawText('gold', 'PLACES', G.bx + 6, G.by + 4);
+    const cnt = n + (n === 1 ? ' PLACE' : ' PLACES');
+    drawText('pager', cnt, G.bx + G.bw - 7 - textW('pager', cnt), G.by + 4);
+    const bar = n * G.rh > G.lh, rw = G.bw - 6 - (bar ? 4 : 0);
+    ctx.save(); ctx.beginPath(); ctx.rect(G.bx + 2, G.ly, G.bw - 4, G.lh); ctx.clip();
+    const i0 = Math.max(0, Math.floor(P.sy / G.rh)), i1 = Math.min(n - 1, Math.floor((P.sy + G.lh) / G.rh));
+    for (let i = i0; i <= i1; i++) {
+      const L = list[i], y = Math.round(G.ly + i * G.rh - P.sy), x = G.bx + 3;
+      const on = !touch && i === P.sel, marked = MARK && MARK.id === L.id;
+      ctx.fillStyle = on ? '#3a3a78' : i % 2 ? '#22203e' : '#1c1a34';
+      ctx.fillRect(x, y, rw, G.rh - 1);
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, y, 2, G.rh - 1); }
+      plDrawIcon(L, x + 8, y + ((G.rh - 1) >> 1));
+      const ty = y + ((G.rh - 7) >> 1), name = L.name;
+      drawText(marked ? 'gold' : 'white', name, x + 15, ty);
+      const area = districtAt(L.x, L.y + 8), aw = area ? textW('pager', area) : 0;
+      if (area && x + 15 + textW('white', name) + 10 + aw <= x + rw - 4) drawText('pager', area, x + rw - 4 - aw, ty);
+      const top = Math.max(y, G.ly), bot = Math.min(y + G.rh, G.ly + G.lh);
+      if (bot - top >= 4) PL.rects.push({ i, r: [x, top, rw, bot - top] });
+    }
+    ctx.restore();
+    if (bar) {                                                    // the scroll bar
+      const tx = G.bx + G.bw - 6, th = Math.max(8, Math.round(G.lh * G.lh / (n * G.rh)));
+      const ty = G.ly + Math.round((G.lh - th) * (P.sy / Math.max(1, plMax(M, G))));
+      ctx.fillStyle = '#16142a'; ctx.fillRect(tx, G.ly, 3, G.lh);
+      ctx.fillStyle = '#7884b0'; ctx.fillRect(tx, ty, 3, th);
+    }
+    if (touch || !mapBot()) return;
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(0, VH - mapBot(), VW, mapBot());
+    drawPanel(0, VH - mapBot(), VW, mapBot());                    // the hint bar, for the list
+    const hint = ctl('UP DOWN PICK  E GO  Q BACK', '', 'UP DOWN PICK  A GO  B BACK');
+    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - mapBot() + 3);
+  }
+  function plDrawBtn(M) {
+    const [x, y, w, h] = plBtnRect();
+    ctx.fillStyle = '#181428'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = M.pl ? '#5a4a18' : '#3a3a78'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    drawText('gold', 'PLACES', x + 5, 4);
+  }
+  // touch / mouse: the button opens and closes the list; with it open a tap picks a row, a tap outside it closes it
+  tapMap = ((f) => function (gx, gy) {
+    const M = state.map;
+    if (M && gy < MAP_TOP && inRect(plBtnRect(), gx, gy)) { if (M.pl) plClose(M); else plOpen(M); return; }
+    if (M && M.pl && gy >= MAP_TOP) {
+      const hit = PL.rects.find((h) => inRect(h.r, gx, gy));
+      if (hit) { M.pl.sel = hit.i; plGo(M, M.pl.list[hit.i]); return; }
+      if (!(PL.box && inRect(PL.box, gx, gy))) plClose(M);
+      return;
+    }
+    return f.apply(this, arguments);
+  })(tapMap);
+  // a drag on the open list scrolls it (the map behind stays put)
+  dragMove = ((f) => function (gx, gy) {
+    const D = DRAG, M = state.map;
+    if (D && D.kind === 'map' && M && M.pl) {
+      if (Math.hypot(gx - D.x, gy - D.y) > (D.slop || 4)) D.moved = true;
+      if (D.plSy === undefined) D.plSy = M.pl.sy;
+      if (D.moved) M.pl.sy = clamp(D.plSy + (D.y - gy), 0, plMax(M, plGeom()));
+      return;
+    }
+    return f.apply(this, arguments);
+  })(dragMove);
+  canvas.addEventListener('wheel', (e) => {
+    const M = state.map;
+    if (!M || !M.pl || !e.deltaY) return;
+    const G = plGeom();
+    M.pl.sy = clamp(M.pl.sy + Math.sign(e.deltaY) * G.rh * 2, 0, plMax(M, G));
+    e.preventDefault();
+  }, { passive: false });
+  // keys / pad: Q / Tab / Y opens it; while it's up the map waits
+  updateMap = ((f) => function (dt) {
+    const M = state.map;
+    if (M && M.found) M.found.t += dt;
+    if (M && M.pl) { M.t += dt; plUpdate(M, dt); return; }
+    if (M && !M.hm && pressed.has('swap')) { plOpen(M); return; }
+    return f.apply(this, arguments);
+  })(updateMap);
+  drawMap = ((f) => function () {
+    const r = f.apply(this, arguments);
+    const M = state.map;
+    PL.rects = []; PL.box = null;
+    if (!M) return r;
+    plDrawFound(M);
+    if (M.pl) plDraw(M);
+    plDrawBtn(M);
+    return r;
+  })(drawMap);
+  // HH-TAPFIT: on the map the title bar's X, the PLACES button and the list's rows are finger targets too
+  tapfitTargets = ((f) => function () {
+    const r = f.apply(this, arguments), M = state.map;
+    if (r || !M || state.mode !== 'play' || state.paused || state.profile || PHONE.open || INV.open || STATUS.open || STORE.open || CAS.open || (DECO && DECO.open)) return r;
+    const L = [[0, 0, 16, MAP_TOP], plBtnRect()];
+    if (M.pl) for (const h of PL.rects) L.push(h.r);
+    return { L, o: 0 };
+  })(tapfitTargets);
+  window.HH_TAPFIT.targets = tapfitTargets;
+  window.HH_MAPLIST = { PL, open: plOpen, close: plClose, go: plGo, list: plList, geom: plGeom, btn: plBtnRect };
+  // ==== end HH-MAPLIST ====
+  // ==== HH-CHASETALK: talk to someone while the police are chasing you and they tell you to get away ====
+  // "Chased" = wanted and the cops are on you right now: outside, an officer saw you in the last CHASE_SEEN seconds or a
+  // chasing officer / pursuing unit is close; inside, the police know you're in here (policeState(ins).knows).
+  // Wanted but hidden (stars blinking, nobody close) keeps the old talk. Police officers, phone calls, panhandlers,
+  // muggers and dealers keep their own talk.
+  const CHASE_SEEN = 10;
+  function chaseOn() {
+    if (state.mode !== 'play' || !(state.wanted > 0)) return false;
+    const ins = state.inside;
+    if (ins) return !!(ins.police && ins.police.knows);
+    if (T - (state.lastSeen ?? -99) < CHASE_SEEN) return true;
+    for (const p of peds) if (p.cop && p.state === 'chase' && dist(p.x, p.y, player.x, player.y) < 260) return true;
+    for (const c of cars) if (c.unit && c.pursuit && !c.gone && !c.dead && dist(c.x, c.y, player.x, player.y) < 320) return true;
+    return false;
+  }
+  const CHASE_LINES = {
+    street: ['GET AWAY FROM ME! THE COPS ARE COMING!', 'KEEP RUNNING, DON\'T STOP HERE!', 'I DIDN\'T SEE ANYTHING. JUST GO!',
+      'DON\'T DRAG ME INTO THIS!', 'ARE THOSE SIRENS FOR YOU? GET LOST!', 'I\'M NOT HIDING YOU. KEEP MOVING!'],
+    staff: ['NOT IN HERE! TAKE IT OUTSIDE!', 'I CAN\'T HELP YOU WITH THE COPS ON YOU. GO!', 'GET OUT BEFORE YOU WRECK THE PLACE!'],
+    thug: ['YOU BROUGHT THE HEAT TO OUR BLOCK? BEAT IT!', 'KEEP THOSE COPS OFF OUR CORNER. MOVE!'],
+    friend: ['GO! I\'LL SAY I NEVER SAW YOU.', 'ARE YOU CRAZY? RUN! CALL ME WHEN IT\'S SAFE.', 'THEY\'RE RIGHT BEHIND YOU! GET OUT OF HERE!'],
+    work: ['NOT IN HERE! I\'M WORKING. TAKE IT OUTSIDE!', 'SORRY, I CAN\'T SERVE YOU WITH THE COPS ON YOU. GO!'],
+    sunny: ['WHOA, ARE THOSE SIRENS FOR YOU? GO, GO, GO!', 'I CAN\'T TALK RIGHT NOW. YOU SHOULD REALLY RUN!'],
+    grumpy: ['NOT A CHANCE. I\'M NOT GOING DOWN WITH YOU.', 'BEAT IT BEFORE THE COPS THINK I\'M WITH YOU.'],
+    shy: ['P-PLEASE GO AWAY. THE POLICE ARE COMING!', 'I... I DON\'T WANT ANY TROUBLE. PLEASE LEAVE.'],
+    smooth: ['WALK AWAY, FRIEND. YOU\'RE BAD FOR MY IMAGE RIGHT NOW.', 'WITH THAT HEAT ON YOU? I DON\'T KNOW YOU. KEEP MOVING.'],
+    nerdy: ['THE ODDS OF YOU GETTING CAUGHT HERE ARE VERY HIGH. LEAVE!', 'I CALCULATE A 99% CHANCE THIS ENDS BADLY. GO AWAY!'],
+    tough: ['YOU BROUGHT THE COPS TO ME? GET LOST. NOW.', 'MOVE IT. I\'M NOT TAKING YOUR HEAT.'],
+    gentle: ['OH DEAR, THE POLICE ARE AFTER YOU! PLEASE, JUST GO.', 'DEAR, NOW IS NOT THE TIME. GET SOMEWHERE SAFE.'],
+    wild: ['HAHA, YOU\'RE IN DEEP! RUN, DUDE, RUN!', 'WHOA, COPS?! DON\'T DRAG ME INTO THIS. GO!'],
+    proper: ['I WILL NOT BE SEEN WITH A FUGITIVE. GOOD DAY.', 'KINDLY TAKE YOUR TROUBLES ELSEWHERE. AT ONCE.'],
+    dreamy: ['WHOA... THOSE SIRENS ARE SO LOUD. YOU SHOULD, LIKE, GO.', 'BAD VIBES. THE COPS ARE COMING. FLOAT AWAY, FRIEND.'],
+  };
+  const chaseCopJob = (n) => !!(n && n.job && /POLICE|OFFICER|SHERIFF/.test(n.job.title || ''));
+  // strangers on the street and indoors (talkTo): a get-away line in place of the usual one
+  lineFor = ((f) => function (kind, staff) {
+    if (kind === 'cop' || !chaseOn()) return f.apply(this, arguments);
+    return pick(staff ? CHASE_LINES.staff : kind === 'thug' ? CHASE_LINES.thug : CHASE_LINES.street);
+  })(lineFor);
+  // named people (openTalk): one line, by friendship / work / personality, and the conversation ends there
+  function chaseTalkLine(n, t) {
+    const rel = soc(n).rel;
+    if (rel >= 70) return pick(CHASE_LINES.friend);
+    if (t.busy || (onShift(n) && rel < 60)) return pick(CHASE_LINES.work);
+    return pick(CHASE_LINES[n.personality] || CHASE_LINES.street);
+  }
+  openTalk = ((f) => function (n, who) {
+    const r = f.apply(this, arguments), t = state.talk;
+    if (!t || t.n !== n || t.phone || t.pan || t.mug || (LOVE.date && LOVE.date.npc === n.id) || (who && (who.dealFollow || who.cop || who.raid)) || chaseCopJob(n) || !chaseOn()) return r;
+    say2(t, chaseTalkLine(n, t));
+    t.opts = []; t.end = 1.8; t.chase = true;
+    return r;
+  })(openTalk);
+  window.HH_CHASETALK = { on: chaseOn, LINES: CHASE_LINES, line: chaseTalkLine, SEEN: CHASE_SEEN };
+  // ==== end HH-CHASETALK ====
+  // ==== HH-COPSHOUT: officers chasing you outside shout the lines they use bursting into a building (RAID_LINES) ====
+  // Now and then, never a stream: one look a second, a 30% chance when an officer on foot (police or SWAT) who sees
+  // you is close and on screen; after a line everyone waits 8 to 14 s, and that officer at least 20 s.
+  // Quiet while you're talking to someone (as prompts are, HH-TALKQ), indoors (the raid has its own lines) and
+  // outside play (menus, busted, dead).
+  const COPSHOUT = { t: 0, gap: 0, CHECK: 1, CHANCE: 0.3, GAP: [8, 14], OWN: 20, RANGE: 170 };
+  function copShoutTick(dt) {
+    if (COPSHOUT.gap > 0) COPSHOUT.gap -= dt;
+    if ((COPSHOUT.t -= dt) > 0) return;
+    COPSHOUT.t = COPSHOUT.CHECK;
+    if (COPSHOUT.gap > 0 || state.mode !== 'play' || !(state.wanted > 0) || state.inside || state.talk) return;
+    const px = player.car ? player.car.x : player.x, py = player.car ? player.car.y : player.y;
+    const can = peds.filter((p) => p.cop && (p.state === 'chase' || p.state === 'gun') && !p.boarding && !(p.dizzyT > 0)
+      && T - (p.sawT ?? -99) < 5 && T - (p.shoutT ?? -99) > COPSHOUT.OWN && dist(p.x, p.y, px, py) < COPSHOUT.RANGE
+      && onScreen(p.x, p.y, -4) && !speech.some((b) => b.who === p));
+    if (!can.length || Math.random() >= COPSHOUT.CHANCE) return;
+    const o = can[(Math.random() * can.length) | 0];
+    o.shoutT = T;
+    say(o, pick(RAID_LINES[o.swat ? 'swat' : 'cop']), 2.4);
+    COPSHOUT.gap = rnd(COPSHOUT.GAP[0], COPSHOUT.GAP[1]);
+  }
+  updateSpeech = ((f) => (dt) => { f(dt); copShoutTick(dt); })(updateSpeech);   // runs every frame
+  window.HH_COPSHOUT = COPSHOUT;
+  // ==== end HH-COPSHOUT ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
