@@ -796,6 +796,46 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   }
 })();
 </script>
+<script>/* HH-USEDCARS data: HARBOR USED CARS, the used car dealership in the empty building on the plaza north of Main Street (building 3951-4087, 1185-1334; the plaza is its lot), added to GAME_DATA */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors || D.interiors.usedcars || !D.interiors.gas || !D.assets.int_gas) return;
+  D.assets.int_usedcars = D.assets.int_gas;   // the old gas station's room, its shelves swapped for a sofa when it loads (ucRoom, HH-USEDCARS)
+  function ucMask(rle) {                       // the gas station's floor plan with the shelves gone and the sofa and table solid
+    const W = 256, H = 144, b = atob(rle), m = new Uint8Array(W * H);
+    for (let p = 0, i = 0; p < b.length;) { const v = b.charCodeAt(p++); let L = 0, s = 0, c; do { c = b.charCodeAt(p++); L += (c & 127) << s; s += 7; } while (c & 128); m.fill(v, i, i + L); i += L; }
+    const box = (x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) m.fill(v, y * W + x0, y * W + x1 + 1); };
+    box(57, 58, 94, 92, 0); box(81, 57, 93, 85, 2); box(63, 65, 73, 78, 2);
+    let o = '';
+    for (let i = 0; i < m.length;) { const v = m[i]; let j = i; while (j < m.length && m[j] === v) j++; let L = j - i; o += String.fromCharCode(v); do { const c = L & 127; L >>= 7; o += String.fromCharCode(L ? c | 128 : c); } while (L); i = j; }
+    return btoa(o);
+  }
+  D.interiors.usedcars = { id: 'usedcars', name: 'HARBOR USED CARS', w: 256, h: 144,
+    npcs: [{ kind: 'suit', x: 26, y: 32, a: 3.14159 }, { kind: 'farmer', x: 196, y: 120, a: -1.5708 }],
+    locked: [], dark: [], ambience: 'store', radio: { x: 112, y: 12 }, exit: { x0: 40, y0: 137, x1: 56, y1: 144 }, spawn: [48, 126, 0],
+    chairs: [], tables: [], img: 'int_usedcars', mask: ucMask(D.interiors.gas.mask), surf: D.interiors.gas.surf };
+  D.city.meta.doors.push({ id: 'usedcars', name: 'HARBOR USED CARS', interior: 'usedcars', x0: 4012, y0: 1327, x1: 4028, y1: 1335, out: [4020, 1347, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'usedcars', name: 'HARBOR USED CARS', x: 4020, y: 1260, icon: 'mm_garage' });
+  const P = D.people;
+  if (P && P.places && !P.places.usedcars) {
+    P.places.usedcars = { name: 'HARBOR USED CARS', door: 'usedcars', interior: 'usedcars', spot: [4020, 1347] };
+    P.npcs.push({ job: { place: 'usedcars', title: 'CAR SALESMAN', start: 9, end: 19, post: 0 }, beach: null, id: 'lou', name: 'LOU KOWALSKI',
+      gender: 'M', heritage: 'AMERICAN', age: 52, look: { skin: 'light', hair: 'short_brown', top: 'polo_yellow', bottom: 'slacks_grey', shoes: 'dress' },
+      personality: 'sunny', interest: 'FISHING', places: ['usedcars', 'diner', 'bar'], home: { door: 'condo', unit: 'UNIT 6C' },
+      car: { body: 'pickup', rgb: [122, 74, 20], desc: 'BROWN PICKUP' }, inv: ['BUSINESS CARD', 'AIR FRESHENER'], out: 8, back: 20,
+      lines: { greet: { lo: 'HEY THERE! EVERY CAR ON THE LOT RUNS. I CHECKED.', mid: 'BACK AGAIN? I GOT A NEW ONE IN THIS MORNING.', hi: 'MY FAVOURITE CUSTOMER! FOR YOU, A SPECIAL PRICE.' },
+        bye: { lo: 'TELL YOUR FRIENDS ABOUT LOU!', mid: 'KEEP HER OUT OF THE POTHOLES.', hi: 'COME BY ANYTIME, PAL.' },
+        small: 'TRADED A VAN FOR A BOAT LAST WEEK. STILL CAN\'T SELL THE BOAT.', hang: 'YOU\'LL FIND ME AT {place}, TALKING CARS.',
+        knock: { in: 'DOOR\'S OPEN. WATCH THE DOG.', busy: 'I\'M ON THE PHONE. LATER.', away: 'NOT BUYING ANYTHING TODAY.' } },
+      talk: { intro: 'A GOOD USED CAR IS JUST A NEW CAR THAT ALREADY HAD ITS BAD LUCK.', replies: [
+        { say: 'THAT\'S ONE WAY TO SEE IT.', ans: 'IT\'S THE ONLY WAY, FRIEND. THE ONLY WAY.', rel: 6 },
+        { say: 'DO THEY REALLY ALL RUN?', ans: 'EVERY ONE. SOME JUST NEED A LITTLE ENCOURAGEMENT.', rel: 2 },
+        { say: 'YOUR CARS ARE JUNK.', ans: 'JUNK THAT GETS YOU HOME. GOOD LUCK WALKING.', rel: -5 }] } });
+    if (P.carRects) P.carRects.lou = (P.carRects.tomas || Object.values(P.carRects)[0]).slice();
+    if (P.homes && P.homes.condo && !P.homes.condo.residents.includes('lou')) { P.homes.condo.residents.push('lou'); P.homes.condo.vacant = (P.homes.condo.vacant || []).filter((u) => u !== 'UNIT 6C'); }
+  }
+})();
+</script>
 <script>
 /*
  * RetroSFX: the sound engine for Retro Hustle.
@@ -2365,6 +2405,7 @@ window.RetroSFX = (() => {
   for (let y = 2826; y < 2854; y++) CITY.mask.fill(2, y * CITY.w + 87, y * CITY.w + 124);   // HH-KARMA: Madame Orla's hut (ORLA), drawn in code
   for (let y = 3352; y < 3436; y++) CITY.mask.fill(2, y * CITY.w + 4560, y * CITY.w + 4800);   // HH-PRESTIGE: the Prestige Motors showroom (its doorway below)
   for (let y = 3428; y < 3436; y++) CITY.mask.fill(0, y * CITY.w + 4673, y * CITY.w + 4687);
+  for (let y = 1327; y < 1335; y++) CITY.mask.fill(0, y * CITY.w + 4013, y * CITY.w + 4027);   // HH-USEDCARS: the Harbor Used Cars doorway
   // HH-LAMPWALK (1.6): a street lamp's post is a 3x3 solid patch in CITY.mask, centred on [l[2], l[3]] of each
   // META.lamps entry. It stays solid to cars and bullets (blocked(), cellAt), but people on foot (canStand: the player,
   // walkers, police, everyone) now walk through it instead of getting caught on it.
@@ -2957,7 +2998,8 @@ window.RetroSFX = (() => {
   }
   let cam = { x: 0, y: 0 };
   // HH-CAMTURN (1.7): CAMV.a is the way the top of the screen faces, clockwise from north (0: north up, as before). CAMV.z is
-  // kept for the zoom that comes next (1: as now). back: easing back to north up. TURN: this frame's turned drawing (turnBegin).
+  // the zoom (1: as before; 1.2 shows a fifth more each way: HH-DRIVELOOK zooms out with a car's speed). back: easing back to
+  // north up. TURN: this frame's turned (or zoomed) drawing (turnBegin).
   const CAMV = { a: 0, z: 1, back: false };
   const TURN = { on: false, k: false, a: 0, vw: 0, vh: 0, cx: 0, cy: 0, px: 0, py: 0 };
   let T = 0;
@@ -2977,7 +3019,7 @@ window.RetroSFX = (() => {
       canSwim: true, water: 0, swimStep: 0, inv: newInventory(), bank: loadBank(),
       sleep: 100, act: null, injured: false, sick: false, fridge: newFridge() };
     cam.x = (META.cityRect[0] + META.cityRect[2]) / 2 - VW / 2; cam.y = META.cityRect[3] - 480 - VH / 2;
-    CAMV.a = 0; CAMV.back = false;                                // HH-CAMTURN: a new game starts north up
+    CAMV.a = 0; CAMV.back = false; CAMV.z = 1;                    // HH-CAMTURN: a new game starts north up (HH-DRIVELOOK: and unzoomed)
     cars = []; peds = []; bullets = []; fx = []; parts = []; texts = [];
     DECALS.clear();
     for (const p of META.parked) spawnCar(p.kind, p.x, p.y, p.a, null);
@@ -3745,7 +3787,14 @@ window.RetroSFX = (() => {
           if (d < m && d > 0.01 && (!hit || m - d > hit.o)) hit = { nx: dx / d, ny: dy / d, o: m - d };
         }
         if (!hit) continue;
-        const ma = a.dead || (a.driver === null && a !== player.car) ? 2 : 1, mb = b.dead || (b.driver === null && b !== player.car) ? 2 : 1;
+        let ma = a.dead || (a.driver === null && a !== player.car) ? 2 : 1, mb = b.dead || (b.driver === null && b !== player.car) ? 2 : 1;
+        // HH-CONDOPARK: a car its owner has parked isn't shoved along the kerb, or up onto the sidewalk, by other
+        // drivers rubbing past it or pulling in beside it (it was, and parked cars ended up across front doors).
+        // You can still push it with your car.
+        if (a !== player.car && b !== player.car) {
+          if (a.owner && a.driver === null && !a.dead && b.driver) ma = 1e6;
+          if (b.owner && b.driver === null && !b.dead && a.driver) mb = 1e6;
+        }
         const sa = mb / (ma + mb), sb = ma / (ma + mb);
         const ax = a.x - hit.nx * hit.o * sa, ay = a.y - hit.ny * hit.o * sa;
         const bx = b.x + hit.nx * hit.o * sb, by = b.y + hit.ny * hit.o * sb;
@@ -5266,9 +5315,10 @@ window.RetroSFX = (() => {
       state.attractA += dt * 0.12;
       tx = (META.cityRect[0] + META.cityRect[2]) / 2 + Math.cos(state.attractA) * 170 - VW / 2; ty = META.cityRect[3] - 480 + Math.sin(state.attractA * 1.3) * 120 - VH / 2;
     } else {
-      const lead = player.car ? 0.45 : 0;
-      tx = player.x + (player.car ? player.car.vx * lead : 0) - VW / 2;
-      ty = player.y + (player.car ? player.car.vy * lead : 0) - VH / 2;
+      const la = lookAhead(dt, 5), dl = driveLook(dt, 5);        // HH-LOOKAHEAD on foot, HH-DRIVELOOK in a car (each fades in the other)
+      cam.x += la[2] + dl[2]; cam.y += la[3] + dl[3];               // (the leads themselves move the camera straight away)
+      tx = player.x + la[0] + dl[0] - VW / 2;
+      ty = player.y + la[1] + dl[1] - VH / 2;
     }
     const ck = 1 - Math.exp(-dt * 5);                            // the same glide at any frame rate
     cam.x += (tx - cam.x) * ck;
@@ -5296,9 +5346,67 @@ window.RetroSFX = (() => {
   // ===================================================================
   // buildings: doors, interiors, districts
   // ===================================================================
-  function clampCam() {
-    cam.x = WW <= VW ? (WW - VW) / 2 : clamp(cam.x, 0, WW - VW);
-    cam.y = WH <= VH ? (WH - VH) / 2 : clamp(cam.y, 0, WH - VH);
+  // HH-LOOKAHEAD (1.7.1): on foot the camera looks ahead the way you walk, so you see more of what's coming, and settles back
+  // on you soon after you stop. The lead is a share of the screen measured on the screen as it's turned (HH-CAMTURN): wider
+  // across, shorter up and down. k is the camera's glide rate: the walker's speed / k is added so the glide doesn't trail
+  // behind. Returns [x, y, dx, dy]: dx, dy is how far the lead moved this frame, added to the camera at once (not glided), so
+  // it settles back as fast as the lead does. In a car the camera keeps its own lead (0.45 s of the car's speed) and this fades.
+  const LOOK = { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, sc: null, share: 0.2 };
+  function lookAhead(dt, k) {
+    const L = LOOK, jump = L.sc !== SC || Math.abs(player.x - L.px) > 24 || Math.abs(player.y - L.py) > 24;
+    const ox = L.x, oy = L.y;
+    if (jump) { L.x = L.y = L.vx = L.vy = 0; }                                        // a door, a respawn: start centred
+    else if (dt > 0) {
+      const kv = 1 - Math.exp(-dt * 12);                                             // the walker's speed, smoothed
+      L.vx += ((player.x - L.px) / dt - L.vx) * kv; L.vy += ((player.y - L.py) / dt - L.vy) * kv;
+    }
+    L.px = player.x; L.py = player.y; L.sc = SC;
+    const v = Math.hypot(L.vx, L.vy), go = !player.car && player.moving && v > 10;
+    let gx = 0, gy = 0;
+    if (go) {
+      const a = viewA(), c = Math.cos(a), s = Math.sin(a), ux = L.vx / v, uy = L.vy / v;
+      const sx = (ux * c + uy * s) * VW * L.share, sy = (-ux * s + uy * c) * VH * L.share;   // on the (turned) screen
+      gx = sx * c - sy * s; gy = sx * s + sy * c;                                       // back to the world
+    }
+    const kl = 1 - Math.exp(-dt * (go ? 2 : 9));                                       // ease out ahead; settle back fast
+    L.x += (gx - L.x) * kl; L.y += (gy - L.y) * kl;
+    const vk = player.car ? 0 : 1 / k;
+    return [L.x + L.vx * vk, L.y + L.vy * vk, jump ? 0 : L.x - ox, jump ? 0 : L.y - oy];
+  }
+  // HH-DRIVELOOK (1.7.1): in a car the camera leads the way you're going: ahead going forward, behind in reverse, further the
+  // faster you go (at full speed a quarter of the screen ahead, a fifth behind), measured on the screen as it's turned. The
+  // lead eases out as you speed up, slides slowly back to the car as you slow down, and is right on the car once it stops.
+  // The view zooms out with speed too (CAMV.z up to 1.2) and slowly back in as you slow. Like lookAhead it returns
+  // [x, y, dx, dy]: the car's speed / k is added so the glide doesn't trail behind, and dx, dy (the lead's own move) go to
+  // the camera at once. On foot the lead fades and the zoom eases back to 1; a door or a jump resets both.
+  const DRIVE = { x: 0, y: 0, px: 0, py: 0, sc: null, ahead: 0.25, behind: 0.2, zMax: 1.2, ref: 120, refRev: 48 };
+  function driveLook(dt, k) {
+    const D = DRIVE, c = player.car, jump = D.sc !== SC || Math.abs(player.x - D.px) > 48 || Math.abs(player.y - D.py) > 48;
+    const ox = D.x, oy = D.y;
+    D.px = player.x; D.py = player.y; D.sc = SC;
+    if (jump) { D.x = D.y = 0; CAMV.z = 1; return [0, 0, 0, 0]; }
+    const vx = c ? c.vx || 0 : 0, vy = c ? c.vy || 0 : 0, v = Math.hypot(vx, vy), still = !c || v <= 2, rev = !still && c.speed < -1;
+    const s = still ? 0 : clamp(v / (rev ? D.refRev : D.ref), 0, 1);                   // how fast, 0..1 (reverse is slower)
+    let gx = 0, gy = 0;
+    if (s > 0) {
+      const a = viewA(), co = Math.cos(a), si = Math.sin(a), ux = vx / v, uy = vy / v, sh = (rev ? D.behind : D.ahead) * s * CAMV.z;
+      const sx = (ux * co + uy * si) * VW * sh, sy = (-ux * si + uy * co) * VH * sh;   // on the (turned) screen
+      gx = sx * co - sy * si; gy = sx * si + sy * co;                                     // back to the world
+    }
+    const out = gx * gx + gy * gy > D.x * D.x + D.y * D.y;
+    const kl = 1 - Math.exp(-dt * (out ? 1.6 : still ? 2.5 : 1));                      // out as you speed up; slowly back
+    D.x += (gx - D.x) * kl; D.y += (gy - D.y) * kl;
+    if (still && Math.hypot(D.x, D.y) < 0.3) D.x = D.y = 0;                           // stopped: right on the car
+    const zt = still ? 1 : 1 + (D.zMax - 1) * clamp(v / D.ref, 0, 1);                  // zoom out with speed
+    CAMV.z += (zt - CAMV.z) * (1 - Math.exp(-dt * (zt > CAMV.z ? 0.7 : 0.9)));
+    if (zt === 1 && CAMV.z - 1 < 0.002) CAMV.z = 1;                                    // back to the crisp, unscaled view
+    const vk = c ? 1 / k : 0;
+    return [D.x + vx * vk, D.y + vy * vk, D.x - ox, D.y - oy];
+  }
+  function clampCam() {                                          // (HH-DRIVELOOK: a zoomed-out view stays inside the world too)
+    const z = viewZ(), w = VW * z, h = VH * z;
+    cam.x = WW <= w ? (WW - VW) / 2 : clamp(cam.x + VW / 2, w / 2, WW - w / 2) - VW / 2;
+    cam.y = WH <= h ? (WH - VH) / 2 : clamp(cam.y + VH / 2, h / 2, WH - h / 2) - VH / 2;
   }
   function snapCamera() { cam.x = player.x - VW / 2; cam.y = player.y - VH / 2; clampCam(); }
   // HH-LOCKONCE: a locked door (or room) speaks up once as you reach it; stand there and it stays quiet. Step away
@@ -5404,9 +5512,10 @@ window.RetroSFX = (() => {
     if (ins.armed && player.x >= ex.x0 && player.x <= ex.x1 && player.y >= ex.y0) { exitInterior(); return; }
     for (const t of texts) { t.t += dt; t.y -= 12 * dt; }
     texts = texts.filter((t) => t.t < 1.6);
-    const ck = 1 - Math.exp(-dt * 6);
-    cam.x += (player.x - VW / 2 - cam.x) * ck;
-    cam.y += (player.y - VH / 2 - cam.y) * ck;
+    const ck = 1 - Math.exp(-dt * 6), la = lookAhead(dt, 6);      // HH-LOOKAHEAD (rooms too; a small room stays centred)
+    cam.x += la[2]; cam.y += la[3];
+    cam.x += (player.x + la[0] - VW / 2 - cam.x) * ck;
+    cam.y += (player.y + la[1] - VH / 2 - cam.y) * ck;
     clampCam();
   }
   function updateDistrict() {
@@ -5523,24 +5632,26 @@ window.RetroSFX = (() => {
   // the world layer is shown. All the art is top-down, so it turns with the ground; labels over people (health bars, speech,
   // floating text, markers) stay upright (upright()), and things that point at the screen's edge use the real screen
   // (scrPt(), flat()). Walking and the touch stick turn to match (turnVec): up is always the top of the screen.
-  // North up draws exactly as before. A zoom (CAMV.z) can later widen or shrink the same box.
+  // North up draws exactly as before. HH-DRIVELOOK: a zoom (CAMV.z > 1, only in a car) widens the same box and scales the
+  // canvas down by it round the middle of the screen; labels kept upright keep their size too (upright()).
   function viewA() { return SC === CITY && state && state.mode !== 'title' ? CAMV.a : 0; }
+  function viewZ() { return SC === CITY && state && state.mode !== 'title' ? CAMV.z : 1; }
   /** A direction on the screen (x right, y down) as a direction in the world. */
   function turnVec(x, y) { const a = viewA(); if (!a) return [x, y]; const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
   /** How much more than w x h (each side) a turned view shows. */
   function turnPad(w, h) {
-    const a = viewA(); if (!a) return [0, 0];
+    const a = viewA(), z = viewZ(); if (!a && z === 1) return [0, 0];
     const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-    return [Math.ceil((w * c + h * s - w) / 2) + 2, Math.ceil((w * s + h * c - h) / 2) + 2];
+    return [Math.ceil(((w * c + h * s) * z - w) / 2) + 2, Math.ceil(((w * s + h * c) * z - h) / 2) + 2];
   }
   function turnBegin() {
     TURN.k = false;
-    const a = viewA();
-    if (!a || TURN.on) return;
+    const a = viewA(), z = viewZ();
+    if ((!a && z === 1) || TURN.on) return;
     const w = VW, h = VH, [ex, ey] = turnPad(w, h);
-    Object.assign(TURN, { on: true, k: true, a, vw: w, vh: h, cx: CX, cy: CY, px: CX + camFX + w / 2, py: CY + camFY + h / 2 });
+    Object.assign(TURN, { on: true, k: true, a, z, vw: w, vh: h, cx: CX, cy: CY, px: CX + camFX + w / 2, py: CY + camFY + h / 2 });
     ctx.save();
-    ctx.translate(w / 2, h / 2); ctx.rotate(-a); ctx.translate(-w / 2 - ex - camFX, -h / 2 - ey - camFY);   // (the camera's fraction too)
+    ctx.translate(w / 2, h / 2); ctx.scale(1 / z, 1 / z); ctx.rotate(-a); ctx.translate(-w / 2 - ex - camFX, -h / 2 - ey - camFY);   // (the camera's fraction too)
     CX -= ex; CY -= ey; VW = w + 2 * ex; VH = h + 2 * ey; camFX = camFY = 0;
   }
   function turnEnd() {
@@ -5551,13 +5662,13 @@ window.RetroSFX = (() => {
   /** Where world point (x, y) is on the real screen this frame. */
   function scrPt(x, y) {
     if (!TURN.k) return { x: x - CX, y: y - CY };
-    const c = Math.cos(TURN.a), s = Math.sin(TURN.a), dx = x - TURN.px, dy = y - TURN.py;
-    return { x: TURN.vw / 2 + dx * c + dy * s, y: TURN.vh / 2 - dx * s + dy * c };
+    const c = Math.cos(TURN.a), s = Math.sin(TURN.a), dx = x - TURN.px, dy = y - TURN.py, z = TURN.z || 1;
+    return { x: TURN.vw / 2 + (dx * c + dy * s) / z, y: TURN.vh / 2 + (-dx * s + dy * c) / z };
   }
-  /** fn's drawing stays upright round (x, y) (world-pass coordinates) on a turned view. */
+  /** fn's drawing stays upright (and its own size on a zoomed view) round (x, y) (world-pass coordinates) on a turned view. */
   function upright(x, y, fn) {
     if (!TURN.on) return fn();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(TURN.a); ctx.translate(-x, -y);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(TURN.a); if (TURN.z !== 1) ctx.scale(TURN.z, TURN.z); ctx.translate(-x, -y);
     try { return fn(); } finally { ctx.restore(); }
   }
   /** fn runs on the real, unturned screen (its own VW, VH, CX, CY) in the middle of a turned world pass. */
@@ -6271,10 +6382,23 @@ window.RetroSFX = (() => {
     return lines.length ? lines : [''];
   }
   const ROW_LAYOUT = new Map();
-  /** A row's lines, width and height: one line when the label fits, else as few lines as it needs, evened out. */
+  // HH-SMALLTALK (1.7.1): speech bubbles, the action rows and conversations are drawn at the prompts' size (HH-HALFUI:
+  // half at PIXEL SCALE 4X / 2X, two thirds at 3X, unchanged at 1X), each font pixel still whole canvas pixels, so sharp.
+  // Rows you tap keep their old height on a touch screen (the label sits in the middle), so they stay as easy to hit.
+  /** A row's size in game px from its size in prompt px (wk x hk). */
+  function rowFit(wk, hk) {
+    const pk = promptK(), tch = INPUT === 'touch' && pk < 1;
+    return { w: Math.max(tch ? 32 : 0, Math.ceil(wk * pk)), h: Math.max(tch ? ROW_H : 0, Math.ceil(hk * pk)) };
+  }
+  /** A row's lines, width and height: one line when the label fits, else as few lines as it needs, evened out.
+   *  w / h are game px; wk / hk the same row in prompt px (HH-SMALLTALK). */
   function rowLayout(a) {
-    if (a.icon) return { lines: null, w: 32, h: ROW_H };
-    const font = rowFont(a), max = rowTextMax(), key = font + '|' + max + '|' + FONT_LOCK + '|' + a.label;
+    if (a.icon) return { lines: null, wk: 32, hk: ROW_H, ...rowFit(32, ROW_H) };
+    const R0 = rowLayoutK(a);
+    return { lines: R0.lines, wk: R0.wk, hk: R0.hk, ...rowFit(R0.wk, R0.hk) };
+  }
+  function rowLayoutK(a) {
+    const font = rowFont(a), max = Math.round(rowTextMax() / promptK()), key = font + '|' + max + '|' + FONT_LOCK + '|' + a.label;
     let R = ROW_LAYOUT.get(key);
     if (R) return R;
     let lines = rowBreak(font, a.label, max);
@@ -6283,7 +6407,7 @@ window.RetroSFX = (() => {
       while (lo < hi) { const m = (lo + hi) >> 1; if (rowBreak(font, a.label, m).length <= lines.length) hi = m; else lo = m + 1; }
       lines = rowBreak(font, a.label, lo);
     }
-    R = { lines, w: Math.max(...lines.map((l) => textW(font, l))) + 22, h: ROW_H + (lines.length - 1) * ROW_LH };
+    R = { lines, wk: Math.max(...lines.map((l) => textW(font, l))) + 22, hk: ROW_H + (lines.length - 1) * ROW_LH };
     if (ROW_LAYOUT.size > 500) ROW_LAYOUT.clear();
     ROW_LAYOUT.set(key, R);
     return R;
@@ -6321,49 +6445,57 @@ window.RetroSFX = (() => {
     // speech bubbles
     if (world) for (const b of speech) upright(Math.round(b.who.x - CX), Math.round(b.who.y - CY), () => {   // HH-CAMTURN: upright over the speaker
       const k = Math.min(1, b.t / 0.12), bx = Math.round(b.who.x - CX);
-      let Y = Math.round(b.who.y - CY - 26 + (1 - k) * 4);
+      const Yb = Math.round(b.who.y - CY - 13 + (1 - k) * 4), Y = Yb - 13;   // the bubble's bottom (game px)
       const right = nVis && Y < menuBot + 12 && Y + 26 > top ? menuLeft - 3 : VW - 2;   // keep left of the menu
+      const pk = promptK(), rk = right / pk, bxk = Math.round(bx / pk), Bk = Math.round(Yb / pk);   // HH-SMALLTALK: prompt px
       let lines = [b.s];
-      if (textW('pager', b.s) + 8 > right - 2) lines = wrap(b.s, Math.max(60, right - 12));   // too wide: two lines
-      const w = Math.max(...lines.map((l) => textW('pager', l))) + 8, h = 4 + lines.length * 9;
-      Y -= h - 13;
-      const X = clamp(bx - Math.round(w / 2), 2, Math.max(2, right - w));
-      if (Y < -h || Y > VH) return;
-      drawPanel(X, Y, w, h);
-      ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y + h, 3, 2);         // the bubble's tail
-      ctx.fillStyle = '#7884b0'; ctx.fillRect(bx, Y + h, 1, 1);
-      lines.forEach((l, i) => drawText('pager', l, X + 4, Y + 2 + i * 9));
+      if (textW('pager', b.s) + 8 > rk - 2) lines = wrap(b.s, Math.max(60, rk - 12));   // too wide: two lines
+      const w = Math.max(...lines.map((l) => textW('pager', l))) + 8, h = 4 + lines.length * 9, Yk = Bk - h;
+      const X = clamp(bxk - Math.round(w / 2), Math.round(2 / pk), Math.max(Math.round(2 / pk), Math.floor(rk - w)));
+      if (Yb < 0 || Yk * pk > VH) return;
+      ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
+      drawPanel(X, Yk, w, h);
+      ctx.fillStyle = '#181428'; ctx.fillRect(bxk - 1, Yk + h, 3, 2);       // the bubble's tail
+      ctx.fillStyle = '#7884b0'; ctx.fillRect(bxk, Yk + h, 1, 1);
+      lines.forEach((l, i) => drawText('pager', l, X + 4, Yk + 2 + i * 9));
+      ctx.restore();
     });
     if (world) return;
     // the menu: one row per action, right-aligned under the clock; rows slide in as they appear
     menu.rects = [];
     if (!L.length) return;
-    const touch = INPUT === 'touch';
+    const touch = INPUT === 'touch', pk = promptK();
     let y = top;
+    ctx.save(); if (pk !== 1) ctx.scale(pk, pk);                 // HH-SMALLTALK: rows drawn in prompt px, tap boxes in game px
+    try {
     for (let i = menu.top; i < menu.top + nVis; i++) {
       const a = L[i], isSel = a.id === menu.sel, ok = a.can ? a.can() === true : true;
       const R = rowLayout(a), w = R.w, h = R.h, el = T - (menu.seen.get(a.id) ?? T);   // HH-ROWWRAP: a long label takes 2+ lines
       const k = clamp(el / 0.18, 0, 1), e = k * k * (3 - 2 * k);
       const X = Math.round(VW - 3 - w + (1 - e) * (w + 6));
-      drawPanel(X, y, w, h);
-      if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(X + 0.5, y + 0.5, w - 1, h - 1); }
+      const Xk = Math.round(X / pk), yk = Math.round(y / pk), wk = Math.round(w / pk), hk = Math.round(h / pk);
+      drawPanel(Xk, yk, wk, hk);
+      if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(Xk + 0.5, yk + 0.5, wk - 1, hk - 1); }
       // key chip: E on the selected row (keyboard), its number on the others; centred on a row of more than one line
-      const chip = isSel && !touch ? ctl('E', '', 'A') : String(i + 1), cf = isSel ? 'gold' : 'white', cy = y + Math.round((h - ROW_H) / 2);
-      ctx.fillStyle = '#181428'; ctx.fillRect(X + 3, cy + 2, 13, 10);
-      ctx.fillStyle = isSel ? '#f8d038' : '#5a6090'; ctx.fillRect(X + 3, cy + 2, 13, 1); ctx.fillRect(X + 3, cy + 11, 13, 1);
-      ctx.fillRect(X + 3, cy + 2, 1, 10); ctx.fillRect(X + 15, cy + 2, 1, 10);
-      drawText(cf, chip, X + 4 + Math.round((12 - textW(cf, chip)) / 2), cy + 2);
-      if (a.icon) drawRowIcon(a.icon, X + 18, y + 2); else R.lines.forEach((ln, j) => drawText(rowFont(a), ln, X + 18, y + 2 + j * ROW_LH));
-      if (!ok && !a.red) { ctx.fillStyle = 'rgba(20,22,44,0.55)'; ctx.fillRect(X + 16, y + 2, w - 18, h - 4); }
+      const chip = isSel && !touch ? ctl('E', '', 'A') : String(i + 1), cf = isSel ? 'gold' : 'white', cy = yk + Math.round((hk - ROW_H) / 2);
+      const ty = yk + Math.round((hk - R.hk) / 2);                 // (the label in the middle of a taller touch row)
+      ctx.fillStyle = '#181428'; ctx.fillRect(Xk + 3, cy + 2, 13, 10);
+      ctx.fillStyle = isSel ? '#f8d038' : '#5a6090'; ctx.fillRect(Xk + 3, cy + 2, 13, 1); ctx.fillRect(Xk + 3, cy + 11, 13, 1);
+      ctx.fillRect(Xk + 3, cy + 2, 1, 10); ctx.fillRect(Xk + 15, cy + 2, 1, 10);
+      drawText(cf, chip, Xk + 4 + Math.round((12 - textW(cf, chip)) / 2), cy + 2);
+      if (a.icon) drawRowIcon(a.icon, Xk + 18, ty + 2); else R.lines.forEach((ln, j) => drawText(rowFont(a), ln, Xk + 18, ty + 2 + j * ROW_LH));
+      if (!ok && !a.red) { ctx.fillStyle = 'rgba(20,22,44,0.55)'; ctx.fillRect(Xk + 16, yk + 2, wk - 18, hk - 4); }
       menu.rects.push({ x: X, y, w, h, id: a.id });
       y += h + 1;
     }
     if (L.length > nVis) {                                       // more than fit: a small row saying how many, R steps through
       const s = (menu.top + 1) + '-' + (menu.top + nVis) + ' OF ' + L.length + ctl('  R MORE', '  TAP', '  D-PAD MORE');
-      const w = textW('pager', s) + 8, X = VW - 3 - w;
-      drawPanel(X, y, w, 11); drawText('pager', s, X + 4, y + 1);
-      menu.rects.push({ x: X, y, w, h: 11, more: true });
+      const wk = textW('pager', s) + 8, w = Math.ceil(wk * pk), h = touch ? 11 : Math.ceil(11 * pk), X = VW - 3 - w;
+      const Xk = Math.round(X / pk), yk = Math.round(y / pk), hk = Math.round(h / pk);
+      drawPanel(Xk, yk, wk, hk); drawText('pager', s, Xk + 4, yk + 1 + Math.round((hk - 11) / 2));
+      menu.rects.push({ x: X, y, w, h, more: true });
     }
+    } finally { ctx.restore(); }
   }
 
   // ---- action sources ----
@@ -11416,7 +11548,16 @@ window.RetroSFX = (() => {
     if (!r || Math.abs(r.d - 21) > 3) return false;
     const e = RE[r.e], gap = (n) => (DEAD_END[n] ? 70 : isEdge(n) ? 0 : 46);
     if (r.s < gap(e.a) || r.s > e.len - gap(e.b)) return false;
-    return !DRIVEWAYS.some((p) => Math.abs(p[0] - x) < 46 && Math.abs(p[1] - y) < 46 && dist(p[0], p[1], x, y) < 46);
+    if (DRIVEWAYS.some((p) => Math.abs(p[0] - x) < 46 && Math.abs(p[1] - y) < 46 && dist(p[0], p[1], x, y) < 46)) return false;
+    return !curbDoors().some((p) => Math.abs(p[0] - x) < 34 && Math.abs(p[1] - y) < 34);   // HH-CONDOPARK: never across a front door
+  }
+  let CURB_DOORS = null;
+  /** HH-CONDOPARK: the city's front doors that open right at the kerb (a car parked there would block the way in). */
+  function curbDoors() {
+    if (CURB_DOORS) return CURB_DOORS;
+    CURB_DOORS = [];
+    for (const d of Object.values(DOOR_BY)) if (d && d.out) { const r = nearestRoad(d.out[0], d.out[1]); if (r && r.d < 34) CURB_DOORS.push(d.out); }
+    return CURB_DOORS;
   }
   function isCurb(P) {
     if (!P) return false;
@@ -11427,14 +11568,25 @@ window.RetroSFX = (() => {
   // Two cars parked straight across the street from each other leave one lane for two-way traffic, so a space
   // directly opposite a parked car counts as taken too (spaces then fall staggered along the two kerbs).
   const across = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 2;
-  const curbFree = (x, y, self, a) => !cars.some((o) => o !== self && !o.gone && Math.abs(o.x - x) < 54 && Math.abs(o.y - y) < 54 &&
-    (dist(o.x, o.y, x, y) < 28 || (a != null && !o.driver && dist(o.x, o.y, x, y) < 52 && across(o.a, a))));
+  // HH-CONDOPARK: a space facing a is taken by any car whose body would touch a car parked there, lengths counted
+  // with a small gap (it used to be only a car within 28 px of its middle, so cars parked 34 px apart overlapped and
+  // shoved each other along the kerb). Spaces now sit CURB_STEP apart. self: the car parking (null: a car of 18 x 8).
+  const CURB_STEP = 40;
+  const curbFree = (x, y, self, a) => !cars.some((o) => {
+    if (o === self || o.gone || Math.abs(o.x - x) > 64 || Math.abs(o.y - y) > 64) return false;
+    const d = dist(o.x, o.y, x, y);
+    if (a == null) return d < 28;
+    if (!o.driver && d < 52 && across(o.a, a)) return true;
+    const dx = o.x - x, dy = o.y - y, al = Math.abs(dx * hx(a) + dy * hy(a)), ac = Math.abs(dx * Math.cos(a) + dy * Math.sin(a));
+    const par = Math.abs(Math.sin(o.a - a)) < 0.5, ol = o.hl || 16, ow = o.hw || 8, sl = (self && self.hl) || 18, sw = (self && self.hw) || 8;
+    return al < (par ? ol : ow) + sl + 3 && ac < (par ? ow : ol) + sw + 1;
+  });
   /** P if it's free (or not a kerb spot at all), else the nearest free kerb space along the same street (null if none). */
   function freeCurb(P, self) {
     if (!P || !isCurb(P) || curbFree(P[0], P[1], self, P[2])) return P;
     const r = nearestRoad(P[0], P[1]);
     for (let k = 1; k <= 6; k++) for (const sg of [1, -1]) {
-      const x = P[0] + r.tx * 34 * k * sg, y = P[1] + r.ty * 34 * k * sg;
+      const x = P[0] + r.tx * CURB_STEP * k * sg, y = P[1] + r.ty * CURB_STEP * k * sg;
       if (curbOk(x, y) && curbFootClear(x, y, P[2]) && curbFree(x, y, self, P[2])) return [x, y, P[2]];
     }
     return null;
@@ -11443,19 +11595,24 @@ window.RetroSFX = (() => {
   function curbSlots(door, need) {
     let S = CURB_SLOTS.get(door.id);
     if (S) return S;
+    // HH-CONDOPARK (1.7.1): spaces are worked out on the city map. Asked while you were indoors (the game starts in
+    // your home), every kerb looked like a wall, the building kept no spaces at all, and all 38 Harbor View Condos
+    // residents parked on the one spot by the door, on top of each other.
+    if (SC !== CITY) { const was = SC; useScene(CITY); try { return curbSlots(door, need); } finally { useScene(was); } }
     const [ox, oy] = door.out, cand = [];
     ROAD_SAMPLES.forEach((Q, k) => {
       for (const q of Q) for (const side of [1, -1]) for (const o of [0, 20]) {
         const nx = -q.ty * side, ny = q.tx * side, x = q.x + nx * 21 + q.tx * o, y = q.y + ny * 21 + q.ty * o, d = dist(x, y, ox, oy);
-        if (d < 480) cand.push([x, y, Math.atan2(q.tx * side, -q.ty * side), d]);
+        if (d < (need <= 3 ? 160 : 480)) cand.push([x, y, Math.atan2(q.tx * side, -q.ty * side), d]);   // a house: its own street
       }
     });
     cand.sort((a, b) => a[3] - b[3]);
     S = [];
+    const reach = kerbReach();
     for (const c of cand) {
       if (S.length >= need) break;
-      if ([...S, ...CURB_TAKEN].some((t) => dist(t[0], t[1], c[0], c[1]) < (across(t[2], c[2]) ? 52 : 34))) continue;
-      if (!curbOk(c[0], c[1]) || !curbFootClear(c[0], c[1], c[2]) || !(c[3] < 260 || lineClear(ox, oy, c[0], c[1]))) continue;   // close by, people just walk round a lamp post
+      if ([...S, ...CURB_TAKEN].some((t) => dist(t[0], t[1], c[0], c[1]) < (across(t[2], c[2]) ? 52 : CURB_STEP))) continue;
+      if (!curbOk(c[0], c[1]) || !curbFootClear(c[0], c[1], c[2]) || !kerbWalkRoom(c[0], c[1], c[2]) || !(c[3] < 260 ? reach(ox, oy, c[0], c[1], c[3]) : lineClear(ox, oy, c[0], c[1]))) continue;
       S.push([c[0], c[1], c[2]]);
     }
     for (const t of S) CURB_TAKEN.push(t);
@@ -12599,22 +12756,53 @@ window.RetroSFX = (() => {
         budget -= run(budget) + 1;
       }
     }
+    // HH-POCKETS: is this spot joined to the rest of the walkable town, or a pocket fenced in on every side (a side yard
+    // between two houses shut at both ends)? A flood over the grid from it: past FQ.length cells it's open town.
+    // Worked out once per pocket and kept (the fences don't move).
+    const LINKED = new Uint8Array(N), FQ = new Int32Array(1600), FS = new Uint32Array(N);
+    let fgen = 0;
+    function linked(x, y) {
+      const s = open(x, y);
+      if (s < 0) return false;
+      if (LINKED[s]) return LINKED[s] === 1;
+      fgen++;
+      let h = 0, n = 0;
+      FQ[n++] = s; FS[s] = fgen;
+      while (h < n && n < FQ.length) {
+        const u = FQ[h++];
+        for (let d = 0; d < 8 && n < FQ.length; d++) {
+          if (!step(u, DX[d], DY[d])) continue;
+          const v = u + DY[d] * GW + DX[d];
+          if (FS[v] === fgen) continue;
+          FS[v] = fgen; FQ[n++] = v;
+        }
+      }
+      const ok = n >= FQ.length;
+      for (let k = 0; k < n; k++) LINKED[FQ[k]] = ok ? 1 : 2;
+      return ok;
+    }
     /** For tests and tools: work a route out now. */
     function routeNow(from, to) { const j = request(from, to); while (!j.done) tick(1e6); return j.pts; }
     const roadAt = (x, y) => { const i = cellOf(x, y); return ROAD[i] && ROAD[i] < 4 && SF[(y | 0) * W + (x | 0)] === ASPHALT ? ROAD[i] : 0; };
     const costAt = (x, y) => cost(cellOf(x, y));
     const pathy = (x, y) => { const c = costAt(x, y); return c > 0 && c <= 3 && !roadAt(x, y); };    // sidewalk, path, plaza
-    return { request, tick, routeNow, roadAt, costAt, pathy, stats: () => ({ lastExpand, cached: CACHE.size, queued: Q.length }) };
+    return { request, tick, routeNow, roadAt, costAt, pathy, linked, stats: () => ({ lastExpand, cached: CACHE.size, queued: Q.length }) };
   })();
 
   // ---- schedules: a seeded plan per person per day (absolute game hours = day * 24 + clock)
   function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const ITIN = new Map();
-  function trip(from, to) {
-    const dd = dist(from.spot[0], from.spot[1], to.spot[0], to.spot[1]);
-    const mode = dd > 700 && from.park && to.park ? 'drive' : 'walk';
-    return { from, to, mode, tt: Math.max(0.12, dd / (mode === 'drive' ? 2400 : 900)) };
+  // HH-NIGHTOWL (1.7.1): a walk that would set off or end late at night (9:30 PM to 5:30 AM) goes by car when both
+  // ends have parking, or else by a ride ('ride': a lift or a cab, so no body on the street), so the sidewalks stay
+  // quiet after dark. t: absolute game hours the trip sets off (arriveBy: the time it must arrive by). Long trips
+  // always drove; a few steps (under 120 px) stay a walk.
+  const lateTrip = (t) => { const h = ((t % 24) + 24) % 24; return h >= 21.5 || h < 5.5; };
+  function trip(from, to, t, arriveBy) {
+    const dd = dist(from.spot[0], from.spot[1], to.spot[0], to.spot[1]), walkT = dd / 900;
+    const late = t !== undefined && dd > 120 && (lateTrip(t) || lateTrip(arriveBy ? t - walkT : t + walkT));
+    const mode = from.park && to.park && (dd > 700 || late) ? 'drive' : late ? 'ride' : 'walk';
+    return { from, to, mode, tt: Math.max(0.12, mode === 'walk' ? walkT : dd / 2400) };
   }
   const jobLoc = (n) => placeLoc(n.job.place);
   function itinerary(n, d) {
@@ -12622,11 +12810,11 @@ window.RetroSFX = (() => {
     if (ITIN.has(key)) return ITIN.get(key);
     const R = seeded(hashStr(n.id) ^ Math.imul(d + 7, 2654435761)), rr = (a, b) => a + (b - a) * R();
     const home = homeLoc(n), segs = [];
-    const go = (from, to, t) => { const tr = trip(from, to); segs.push({ kind: 'travel', mode: tr.mode, from, to, t0: t, t1: t + tr.tt }); return { t: t + tr.tt, mode: tr.mode }; };
+    const go = (from, to, t, tr = trip(from, to, t)) => { segs.push({ kind: 'travel', mode: tr.mode, from, to, t0: t, t1: t + tr.tt }); return { t: t + tr.tt, mode: tr.mode }; };
     let t, back = d * 24 + n.back + rr(-0.6, 0.6);
     if (n.job) {                                               // commute, work the shift, maybe somewhere nice after, home
-      const W = jobLoc(n), t0 = d * 24 + n.job.start, t1 = d * 24 + n.job.end, tr = trip(home, W);
-      let r = go(home, W, t0 - tr.tt);
+      const W = jobLoc(n), t0 = d * 24 + n.job.start, t1 = d * 24 + n.job.end, tr = trip(home, W, t0, true);
+      let r = go(home, W, t0 - tr.tt, tr);
       segs.push({ kind: 'at', loc: W, via: r.mode, work: true, t0, t1 });
       t = t1;
       let at = W;
@@ -12637,12 +12825,12 @@ window.RetroSFX = (() => {
         const stay = Math.min(2.5, back - t - 0.6);
         segs.push({ kind: 'at', loc: P, via: r.mode, t0: t, t1: t + stay }); t += stay; at = P;
       }
-      t = go(at, home, Math.max(t, back - trip(at, home).tt)).t;
+      t = go(at, home, Math.max(t, back - trip(at, home, back, true).tt)).t;
     } else {
       const out = d * 24 + n.out + rr(-0.6, 0.6);
       const favs = n.places.slice().sort(() => R() - 0.5), stops = favs.slice(0, back - out > 8 && favs.length > 1 ? 2 : 1);
       const legs = [home, ...stops.map(placeLoc), home];
-      const trips = legs.slice(1).map((to, i) => trip(legs[i], to));
+      const trips = legs.slice(1).map((to, i) => (i === legs.length - 2 ? trip(legs[i], to, back, true) : trip(legs[i], to, out)));
       const stay = Math.max(0.6, (back - out - trips.reduce((s, q) => s + q.tt, 0)) / stops.length);
       t = out;
       trips.forEach((tr, i) => {
@@ -12715,8 +12903,62 @@ window.RetroSFX = (() => {
     c.dest = loc; c.driver = 'npc'; c.cruise = rnd(40, 50);
     planRoute(c);
   }
+  /** HH-CONDOPARK: the nearest free kerb space on any street within 360 px of where they're going (null if none). */
+  function nearCurb(loc, c) {
+    const [ox, oy] = loc.spot || loc.park, cand = [];
+    ROAD_SAMPLES.forEach((Q) => {
+      for (const q of Q) for (const side of [1, -1]) for (const o of [0, 20]) {
+        const nx = -q.ty * side, ny = q.tx * side, x = q.x + nx * 21 + q.tx * o, y = q.y + ny * 21 + q.ty * o, d = dist(x, y, ox, oy);
+        if (d < 360) cand.push([x, y, Math.atan2(q.tx * side, -q.ty * side), d]);
+      }
+    });
+    cand.sort((a, b) => a[3] - b[3]);
+    const reach = kerbReach();
+    for (const k of cand) if (curbOk(k[0], k[1]) && curbFootClear(k[0], k[1], k[2]) && kerbWalkRoom(k[0], k[1], k[2]) && curbFree(k[0], k[1], c, k[2]) && (k[3] < 260 ? reach(ox, oy, k[0], k[1], k[3]) : lineClear(ox, oy, k[0], k[1]))) return [k[0], k[1], k[2]];
+    return null;
+  }
+  /** HH-CONDOPARK: room left on the sidewalk beside a kerb space for someone on foot to walk past the parked car
+   * (by the condos a corner of the building juts out to the kerb, and a car there closed the sidewalk off). */
+  function kerbWalkRoom(x, y, a) {
+    const nx = Math.cos(a), ny = Math.sin(a), tx = hx(a), ty = hy(a);
+    for (let l = -22; l <= 22; l += 4) if (![11, 12, 13, 14].some((w) => canStand(x + nx * w + tx * l, y + ny * w + ty * l))) return false;
+    return true;
+  }
+  /** HH-CONDOPARK: a kerb space someone can walk to from the door: in a straight line, or a short way round (a tree,
+   * a hydrant), not round the back of the block (a house's spare space was put behind a fence on the next street).
+   * Up to 12 walking routes are looked up per call. */
+  function kerbReach() {
+    let looks = 0;
+    return (ox, oy, x, y, d) => {
+      if (lineClear(ox, oy, x, y)) return true;
+      if (looks++ >= 12) return false;
+      try {
+        const r = WALKNAV.routeNow([ox, oy], [x, y]);
+        if (!r || r.length < 2) return false;
+        let L = 0; for (let i = 1; i < r.length; i++) L += dist(r[i - 1][0], r[i - 1][1], r[i][0], r[i][1]);
+        return L <= d * 1.4 + 30 && dist(r[r.length - 1][0], r[r.length - 1][1], x, y) < 12;
+      } catch (e) { return false; }
+    };
+  }
   function parkCar(c) {                                        // arrived: pull in to the kerb and get out
-    const n = c.who, loc = c.dest, P = freeCurb(loc.park, c) || loc.park;      // (the next free kerb space if theirs is taken)
+    const n = c.who, loc = c.dest, P0 = freeCurb(loc.park, c) || nearCurb(loc, c), P = P0 || loc.park;   // (the next free kerb space if theirs is taken)
+    if (!P0 && n) {
+      // HH-CONDOPARK: every kerb space nearby is full. They get out by their own space and the car is put away, as if
+      // in the building's garage, until a space frees up (it comes back when they next drive). In view it drives
+      // off down the street (someone else at the wheel) instead of vanishing; out of view it just goes.
+      if (n.carEnt === c) n.carEnt = null;
+      c.who = null; c.owner = null; c.dest = null; c.svc = false;
+      let moved = false;
+      if (onScreen(c.x, c.y, 20) && c.nodes && c.nodes.length >= 2) {
+        try { c.nodes = c.nodes.slice(-2); c.driver = 'npc'; c.cruise = rnd(40, 50); planRoute(c); moved = !!c.route; } catch (e) { moved = false; }
+      }
+      if (!moved) { c.gone = 1; c.driver = null; c.route = null; }
+      const rx = Math.cos(P[2]), ry = Math.sin(P[2]);
+      let px = P[0] - rx * 14, py = P[1] - ry * 14;
+      if (!canStand(px, py)) { px = P[0] + rx * 14; py = P[1] + ry * 14; }
+      goTo(namedPed(n, px, py, P[2]), loc);
+      return;
+    }
     c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0;
     c.driver = null; c.route = null; c.dest = null; c.who = null;
     const rx = Math.cos(c.a), ry = Math.sin(c.a);
@@ -12821,6 +13063,9 @@ window.RetroSFX = (() => {
         arrive(p);
         return;
       }
+      // HH-NIGHTOWL: late at night, someone who has spent 8 s within a few steps of the door they're heading for (a
+      // crowd of parked cars in the way, say) just goes in, rather than milling about outside half the night.
+      if (G.loc.door && !G.then && footLevel() < 0.36 && dist(p.x, p.y, G.loc.spot[0], G.loc.spot[1]) < 70 && (G.nearT = (G.nearT || 0) + dt) > 8) { arrive(p); return; }
       const sp = WALKNAV.roadAt(p.x, p.y) ? p.speed * 1.6 : p.speed;        // a brisk walk across the road
       if (seek(p, q[0], q[1], sp, dt, true)) p.step += sp * dt;   // walks round whatever is in the way (you too)
       if (p.nav && p.nav.fails >= 12) {                        // truly no way through: skip this point, or give up on it
@@ -12910,9 +13155,19 @@ window.RetroSFX = (() => {
   let ambientT = 0;
   /** How busy the streets are (0-1) by the hour: full from 9 AM to 7 PM, thinning through the evening, a few night owls 1-5 AM. */
   const CROWD = [[0, 0.35], [1, 0.2], [5, 0.2], [7, 0.55], [9, 1], [19, 1], [21, 0.7], [23, 0.45], [24, 0.35]];
-  function crowdLevel(h = clock) {
-    for (let i = 1; i < CROWD.length; i++) if (h <= CROWD[i][0]) { const [a, va] = CROWD[i - 1], [b, vb] = CROWD[i]; return va + (vb - va) * (h - a) / (b - a); }
-    return CROWD[0][1];
+  function crowdLevel(h = clock, C = CROWD) {
+    for (let i = 1; i < C.length; i++) if (h <= C[i][0]) { const [a, va] = C[i - 1], [b, vb] = C[i]; return va + (vb - va) * (h - a) / (b - a); }
+    return C[0][1];
+  }
+  // HH-NIGHTOWL (1.7.1): people on foot thin out much faster than cars. Full until 7 PM, about half by 9 PM, a
+  // handful by 11 PM, and from midnight to 5 AM hardly anyone (now and then one night owl heading home).
+  const FOOT_CROWD = [[0, 0.03], [1, 0.015], [4.5, 0.015], [5.5, 0.15], [7, 0.55], [9, 1], [19, 1], [20, 0.8], [21, 0.55], [22, 0.33], [23, 0.12], [24, 0.03]];
+  const footLevel = (h = clock) => crowdLevel(h, FOOT_CROWD);
+  /** A wanted number of walkers that can be a fraction: the part after the point is a chance, decided afresh every
+   *  ten game minutes (so a quiet street stays quiet for a while rather than flickering). */
+  function footWant(x) {
+    const k = Math.floor(x), frac = x - k;
+    return k + (frac > 0 && seeded(hashStr('owl') ^ Math.floor(nowH() * 6))() < frac ? 1 : 0);
   }
   function ambient(f, A) {
     if (state.mode === 'title' && T < 1) return;
@@ -12927,10 +13182,12 @@ window.RetroSFX = (() => {
       if (onScreen(e.x, e.y, 0)) seen++;
     }
     // a few always in view: when fewer than 3 are on screen, top up past the usual numbers. At night the streets
-    // empty out (crowdLevel): fewer walkers and drivers, and no top-up beyond one person in view.
-    const L = crowdLevel(), busy = L > 0.6;
+    // empty out (crowdLevel for cars; footLevel, much steeper, for people on foot): fewer drivers, and late at night
+    // no top-up and hardly any walkers at all.
+    const L = crowdLevel(), busy = L > 0.6, LF = footLevel(), lateFoot = LF < 0.36;      // HH-NIGHTOWL: on foot goes by footLevel
     const boost = busy ? (seen < 3 ? 3 : 0) : (seen < 1 ? 1 : 0);
-    const wantWalk = Math.max(1, Math.round((inTown ? 7 : 3) * L * wxWalkMul())) + boost, wantDrive = Math.max(1, Math.round((inTown ? 5 : 3) * L)) + (busy && boost ? 1 : 0);
+    const wantWalk = lateFoot ? footWant((inTown ? 7 : 3) * LF * wxWalkMul()) : Math.max(1, Math.round((inTown ? 7 : 3) * LF * wxWalkMul())) + (LF > 0.6 ? boost : 0),
+      wantDrive = Math.max(1, Math.round((inTown ? 5 : 3) * L)) + (busy && boost ? 1 : 0);
     if (walkers >= wantWalk && drivers >= wantDrive) return;
     ambientT = boost ? 0.4 : 0.8;
     const drive = drivers < wantDrive && (walkers >= wantWalk || Math.random() < 0.5);
@@ -12938,6 +13195,7 @@ window.RetroSFX = (() => {
     const hour = clock, pool = NPCS.filter((n) => {
       if (n.ent || n.ov || !available(n) || (!drive && wxStaysIn(n))) return false;   // (some wait out the rain indoors)
       const st = statusOf(n, A);
+      if (!drive && lateFoot && (st.kind === 'home' || (st.kind === 'at' && st.work))) return false;   // HH-NIGHTOWL: late on foot, only someone already out (officers patrol by car)
       if (st.kind === 'at' && st.work) return isCop(n) || drivesNow(n, st);
       if (st.kind === 'home' && (hour < 6.5 || hour > 23)) return false;
       return true;
@@ -12956,8 +13214,8 @@ window.RetroSFX = (() => {
       return;
     }
     // where they're headed: one of their places, work, or home
-    const options = [...n.places.map(placeLoc), homeLoc(n)];
-    if (n.job && !cop) options.push(jobLoc(n));
+    const options = !drive && lateFoot ? [homeLoc(n)] : [...n.places.map(placeLoc), homeLoc(n)];   // HH-NIGHTOWL: late on foot, they're heading home
+    if (n.job && !cop && !(!drive && lateFoot)) options.push(jobLoc(n));
     let dest = pick(options);
     if (drive && !dest.park) dest = options.find((o) => o.park) || dest;
     if (drive && dest.park) {
@@ -12993,6 +13251,7 @@ window.RetroSFX = (() => {
       else if (!WALKNAV.pathy(x, y)) continue;                   // out in the open: only where there's a path to walk
       if (onScreen(x, y, 8) || !canStand(x, y) || dist(x, y, f.x, f.y) > 260) continue;
       if (WALKNAV.roadAt(x, y) || WALKNAV.costAt(x, y) > 8) continue;
+      if (!WALKNAV.linked(x, y)) continue;                     // HH-POCKETS: not in a fenced-in side yard
       // try their destinations nearest-in-direction first; take the first whose way passes through view
       const byDir = options.slice().sort((p_, q_) => {
         const ang = (o) => Math.abs(angDiff(angTo(x, y, o.spot[0], o.spot[1]), angTo(x, y, f.x, f.y)));
@@ -13061,6 +13320,7 @@ window.RetroSFX = (() => {
       driveTo(c, st.to);
       return;
     }
+    if (st.mode === 'ride') return;                           // HH-NIGHTOWL: getting a lift late at night: not on the street
     // walking between places
     if (!st.route) st.route = walkRoute(st.from.spot, st.to.spot);
     const at = polyAt(st.route, fr);
@@ -13068,6 +13328,7 @@ window.RetroSFX = (() => {
     const leaving = fr < 0.06 && st.from.door && onScreen(st.from.spot[0], st.from.spot[1], 0);
     if (!leaving && onScreen(at.x, at.y, 10)) return;
     if (!canStand(at.x, at.y) || WALKNAV.roadAt(at.x, at.y) === 1) return;
+    if (!WALKNAV.linked(at.x, at.y)) return;                   // HH-POCKETS: a straight line can pass a fenced-in yard
     const p = namedPed(n, at.x, at.y);
     goTo(p, st.to, [[at.x, at.y], ...st.route.slice(at.i)]);
   }
@@ -14429,10 +14690,12 @@ window.RetroSFX = (() => {
   // touch scrolling for the replies: t.scroll is in pixels (TALK_RH a row). A drag moves the list with the finger, a flick
   // coasts, and at rest it settles on a whole row. The selection stays inside the rows on view, so A / Enter never picks a hidden one.
   const TALK_RH = 12;
-  const talkMaxScroll = (t) => Math.max(0, t.opts.length - TALK_ROWS) * TALK_RH;
+  // HH-SMALLTALK (1.7.1): a reply row in game px: prompt size, but its old height on a touch screen (easy to tap)
+  const talkRH = () => INPUT === 'touch' ? TALK_RH : Math.round(TALK_RH * promptK());
+  const talkMaxScroll = (t) => Math.max(0, t.opts.length - TALK_ROWS) * talkRH();
   function talkKeepSelInView(t) {
-    const rows = Math.min(t.opts.length, TALK_ROWS);
-    const first = Math.ceil(t.scroll / TALK_RH - 0.01), last = Math.floor((t.scroll + rows * TALK_RH) / TALK_RH + 0.01) - 1;
+    const rows = Math.min(t.opts.length, TALK_ROWS), RH = talkRH();
+    const first = Math.ceil(t.scroll / RH - 0.01), last = Math.floor((t.scroll + rows * RH) / RH + 0.01) - 1;
     t.sel = clamp(clamp(t.sel, first, Math.max(first, last)), 0, Math.max(0, t.opts.length - 1));
   }
   function talkDrag(D, gy) {
@@ -14454,7 +14717,7 @@ window.RetroSFX = (() => {
       t.scroll = clamp(t.scroll, 0, max);
       talkKeepSelInView(t);
     } else {
-      const goal = Math.round(t.scroll / TALK_RH) * TALK_RH, d = goal - t.scroll;
+      const goal = Math.round(t.scroll / talkRH()) * talkRH(), d = goal - t.scroll;
       t.scroll = Math.abs(d) < 0.5 ? goal : t.scroll + d * Math.min(1, dt * 14);
     }
   }
@@ -14468,44 +14731,51 @@ window.RetroSFX = (() => {
   function drawTalk() {
     const t = state.talk;
     if (!t) return;
-    const n = t.n, bh = 44, by = VH - bh - 3;
+    // HH-SMALLTALK (1.7.1): drawn at the prompts' size (prompt px, pk game px each), the box still 3 game px off the bottom
+    const n = t.n, pk = promptK(), bh = 44, Bk = Math.floor((VH - 3) / pk), byk = Bk - bh, by = byk * pk;
+    const Lk = Math.round(3 / pk), Wk = Math.floor((VW - 3) / pk) - Lk;
     // the reply options, stacked above the box on the right
     t.rects = [];
+    ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
+    try {
     if (!t.end && t.shown >= t.text.length) {
       // up to TALK_ROWS replies show at once; the window follows the selection (arrows mark more above / below)
-      const N = t.opts.length, rows = Math.min(N, TALK_ROWS), RH = TALK_RH, max = talkMaxScroll(t);
+      const N = t.opts.length, rows = Math.min(N, TALK_ROWS), RH = talkRH(), max = talkMaxScroll(t);   // (game px)
       t.scroll = clamp(clamp(t.scroll || 0, (t.sel - rows + 1) * RH, t.sel * RH), 0, max);   // keys / pad: the window follows the selection
       t.top = Math.round(t.scroll / RH);
-      const top = by - 3 - rows * RH, bot = top + rows * RH;
+      const top = by - 3 - rows * RH, bot = top + rows * RH, hk = Math.round(RH / pk), tk = Math.round(top / pk);
       const tri = (x, y0, up) => { ctx.fillStyle = '#f8d038'; for (let k = 0; k < 3; k++) ctx.fillRect(x - k, up ? y0 + k : y0 + 2 - k, 1 + k * 2, 1); };
-      ctx.save(); ctx.beginPath(); ctx.rect(0, top, VW, rows * RH); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, tk, Math.ceil(VW / pk), rows * hk); ctx.clip();
       for (let i = Math.floor(t.scroll / RH); i < Math.min(N, Math.ceil((t.scroll + rows * RH) / RH)); i++) {
         const label = t.opts[i][0], y = Math.round(top + i * RH - t.scroll);
-        const w = textW('pager', label) + 18, x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
-        drawPanel(x, y, w, 12);
-        if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 11); }
-        if (i < 9) drawText(isSel ? 'gold' : 'white', String(i + 1), x + 3, y + 1);
-        drawText('pager', label, x + 12, y + 1);
+        const wk = textW('pager', label) + 18, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
+        const xk = Math.round(x / pk), yk = Math.round(y / pk), ty = yk + Math.round((hk - 12) / 2);   // (a taller touch row: label in the middle)
+        drawPanel(xk, yk, wk, hk);
+        if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(xk + 0.5, yk + 0.5, wk - 1, hk - 1); }
+        if (i < 9) drawText(isSel ? 'gold' : 'white', String(i + 1), xk + 3, ty + 1);
+        drawText('pager', label, xk + 12, ty + 1);
         const y0 = Math.max(y, top), y1 = Math.min(y + RH, bot);
-        if (y1 - y0 >= 4) t.rects.push({ x, y: y0, w, h: y1 - y0, i });           // a sliver at the edge isn't a target
+        if (y1 - y0 >= Math.min(4, RH / 2)) t.rects.push({ x, y: y0, w, h: y1 - y0, i });   // a sliver at the edge isn't a target
       }
       ctx.restore();
-      if (t.scroll > 0.5) tri(VW - 8, top - 5, true);                              // more above
-      if (t.scroll < max - 0.5) tri(VW - 8, by - 3, false);                        // more below (drawn under the list's last row)
+      const ak = Math.round((VW - 3) / pk) - 5;
+      if (t.scroll > 0.5) tri(ak, tk - 5, true);                                    // more above
+      if (t.scroll < max - 0.5) tri(ak, Math.round(bot / pk), false);               // more below (in the gap over the box)
     }
     // the speech box: their name on a tab, what they say typed out
-    drawPanel(3, by, VW - 6, bh);
+    drawPanel(Lk, byk, Wk, bh);
     const nm = n.name + (t.phone ? ' (PHONE)' : ''), s = n.pan || t.mug ? null : soc(n);   // (panhandlers have no relationship meter)
-    drawPanel(6, by - 9, textW('white', nm) + 10, 12); drawText('white', nm, 11, by - 8);
-    const lines = wrap(t.text.slice(0, Math.floor(t.shown)), VW - 22), all = wrap(t.text, VW - 22);
-    lines.slice(0, 4).forEach((ln, i) => drawText('pager', ln, 10, by + 5 + i * 9));
+    drawPanel(Lk + 3, byk - 9, textW('white', nm) + 10, 12); drawText('white', nm, Lk + 8, byk - 8);
+    const lines = wrap(t.text.slice(0, Math.floor(t.shown)), Wk - 16), all = wrap(t.text, Wk - 16);
+    lines.slice(0, 4).forEach((ln, i) => drawText('pager', ln, Lk + 7, byk + 5 + i * 9));
     // a tiny relationship meter in the corner of the box
-    const mx = VW - 50, my = by + bh - 8;
+    const mx = Lk + Wk - 47, my = byk + bh - 8;
     if (s) {
       ctx.fillStyle = '#181428'; ctx.fillRect(mx - 1, my - 1, 42, 5);
       ctx.fillStyle = s.rel < 40 ? '#4070f8' : s.rel < 60 ? '#a8a8c0' : '#f04848'; ctx.fillRect(mx, my, Math.round(40 * s.rel / 100), 3);
     }
-    if (t.shown >= t.text.length && (t.end || all.length > 4) && ((T * 3) | 0) % 2) { ctx.fillStyle = '#f8d038'; ctx.fillRect(VW - 12, by + bh - 7, 3, 3); }
+    if (t.shown >= t.text.length && (t.end || all.length > 4) && ((T * 3) | 0) % 2) { ctx.fillStyle = '#f8d038'; ctx.fillRect(Lk + Wk - 9, byk + bh - 7, 3, 3); }
+    } finally { ctx.restore(); }
   }
 
   // ---- panhandlers: now and then, in daylight on foot, someone having a hard time walks up and asks for a little money.
@@ -22087,6 +22357,8 @@ window.RetroSFX = (() => {
     { id: 'beachE', at: ['snack'], style: 'none', rows: [[3333, 4999, 5, 22, 0, Math.PI]], aisle: [[3317, 5036], [3317, 4955], [3452, 4955]], anchor: [3317, 5048] },
     { id: 'prestige', at: ['prestige'], style: 'city', pave: [[4548, 3446, 4812, 3692], [4812, 3500, 4836, 3536]],   // HH-PRESTIGE: the dealership lot (a gap in the top row by the door)
       rows: [[4562, 3468, 5, 22, 0, 0], [4710, 3468, 5, 22, 0, 0], [4562, 3566, 11, 22, 0, Math.PI]], aisle: [[4836, 3518], [4556, 3518]], anchor: [4848, 3518] },
+    { id: 'usedcars', at: ['usedcars'], style: 'city', pave: [[3900, 1100, 4140, 1185], [3900, 1185, 3951, 1345], [4088, 1185, 4140, 1345], [3900, 1345, 4140, 1420], [4140, 1394, 4156, 1418]],   // HH-USEDCARS: the plaza (spaces either side of the door)
+      rows: [[3912, 1367, 4, 22, 0, 0], [4062, 1367, 4, 22, 0, 0]], aisle: [[4156, 1404], [3906, 1404]], anchor: [4168, 1404] },
     { id: 'bait', at: ['bait'], style: 'gravel', d: 40, pave: [[1066, 730, 1110, 772]], rows: [[1077, 751, 2, 22, 0, 0]] },   // no road reaches the lake: yours alone
   ];
   const LOTS = [], LOTS_AT = {}, LOT_PICK = new Map(), LOT_OLD = {};
@@ -28676,6 +28948,17 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.7.1', date: 'DEC 14 2026', items: [
+      'THE VIEW LOOKS AHEAD AS YOU WALK.',
+      'SMALLER SPEECH BUBBLES AND TALK TEXT.',
+      'TAP ABOVE YOUR STATS TO OPEN THEM.',
+      'THE VIEW LEADS AND WIDENS AS YOU DRIVE.',
+      'PEOPLE WALK AROUND CARS ON THE SIDEWALK.',
+      'QUIETER STREETS LATE AT NIGHT.',
+      'NO MORE WALKERS STUCK IN FENCED SIDE YARDS.',
+      'CONDO CARS NO LONGER PILE UP.',
+      'USED CAR LOT GETS ITS OWN BUILDING.',
+    ] },
     { v: '1.7', date: 'DEC 14 2026', items: [
       'TURN THE VIEW WITH A SWIPE.',
     ] },
@@ -29943,8 +30226,9 @@ window.RetroSFX = (() => {
   if (!nookPaint()) { const iv = setInterval(() => { if (nookPaint()) clearInterval(iv); }, 250); }
   window.HH_FRIDGENOOK = { NOOK, paint: nookPaint };
   // ===================================================================
-  // HH-DEALER: buying cars. Two dealerships stand in town, each a salesman by his sign: HARBOR USED CARS (near the
-  // warehouse) sells cheap used cars, PRESTIGE MOTORS (by the mall) sells off-road, sports and exotic cars.
+  // HH-DEALER: buying cars. Two dealerships stand in town: HARBOR USED CARS (on the plaza north of Main Street,
+  // HH-USEDCARS) sells cheap used cars, PRESTIGE MOTORS (across from the hospital, HH-PRESTIGE) sells off-road, sports
+  // and exotic cars. Each has its own building, with the salesman inside (the street salesman below no longer shows).
   // TALK TO THE SALESMAN: you say you want to buy a car, he answers, then the car menu opens. Left / Right (or the
   // arrows) go through the cars, each with its name and price; BUY pays (cash at a lot, the bank card if the cash is
   // short) and the car is delivered to a driveway (when you own more than one house, you pick which one first).
@@ -31905,8 +32189,8 @@ window.RetroSFX = (() => {
   // customer lot below it (LOT_DEFS 'prestige': named drivers park there) and a display pad by the street with the
   // stock out front. The room, the door and the salesman (CHET LANGFORD, CAR SALESMAN, 9-19, in a suit) come from the
   // HH-PRESTIGE data script. Inside, BUY A CAR by Chet opens the PRESTIGE MOTORS car menu (HH-DEALER); the old street
-  // salesman for this lot is gone (carbuySpot gives no spot for it). HARBOR USED CARS keeps its street salesman, now
-  // drawn as an ordinary townsperson in a suit (carbuyDrawMan). The roof sign is drawn each frame (pmSign).
+  // salesman for this lot is gone (carbuySpot gives no spot for it). HARBOR USED CARS has its own building
+  // now too (HH-USEDCARS), so no street salesman shows (carbuyDrawMan). The roof sign is drawn each frame (pmSign).
   const PM_LOT = CARBUY_LOTS.find((L) => L.id === 'prestige'), PM_B = [4560, 3352, 4800, 3436];
   const PM_STOCK = [['exotic_red', 4580, 3646, 2.75], ['sports', 4622, 3646, 3.53], ['sports_orange', 4664, 3646, 2.75], ['suv_grey', 4706, 3646, 3.53],
     ['pickup', 4748, 3646, 2.75], ['exotic_red', 4790, 3646, 3.53], ['sports', 4584, 3566, Math.PI], ['suv_grey', 4628, 3566, Math.PI], ['sports_orange', 4738, 3566, Math.PI], ['pickup', 4782, 3566, Math.PI]];
@@ -31969,7 +32253,7 @@ window.RetroSFX = (() => {
     ctx.fillStyle = '#e8c048'; ctx.fillRect(bx + 1, Y - 6, w - 2, 1); ctx.fillRect(bx + 1, Y + 4, w - 2, 1);
     drawText('pager', t, bx + 6, Y - 3);
   }
-  // the street salesman: gone for Prestige (it has a showroom); Harbor Used Cars keeps one, an ordinary person in a suit
+  // the street salesman: gone for Prestige (it has a showroom); Harbor Used Cars's went too (HH-USEDCARS)
   const pmSpot0 = carbuySpot;
   carbuySpot = function (L) { return L === PM_LOT ? null : pmSpot0(L); };
   carbuyDrawMan = function (L) {
@@ -32025,6 +32309,113 @@ window.RetroSFX = (() => {
   enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'prestige') taskDone('prestige'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
   window.HH_PRESTIGE = { LOT: PM_LOT, B: PM_B, STOCK: PM_STOCK, man: pmMan, talk: pmTalk, door: () => DOOR_BY.prestige };
   // ==== end HH-PRESTIGE ====
+  // ==== HH-USEDCARS ====
+  // HARBOR USED CARS has its own building now: the empty flat-roofed block on the paved plaza north of Main Street
+  // (building 3951-4087 x 1185-1334, already solid in CITY.mask; its doorway is cut in the line by `const INTERIORS`).
+  // The plaza is its lot (LOT_DEFS 'usedcars'): customer spaces out front either side of the door, where named drivers
+  // park, and the cars for sale on display pads along both sides and the back (UC_STOCK). The room (the old gas
+  // station's office and service bay, the shelves swapped for a sofa and a coffee table), the door and the salesman
+  // (LOU KOWALSKI, CAR SALESMAN, 9-19) come from the HH-USEDCARS data script. Inside, BUY A CAR by Lou opens the
+  // HARBOR USED CARS car menu (HH-DEALER), as at Prestige Motors; the street salesman is gone (carbuySpot gives no spot
+  // for this lot either). The roof sign is drawn each frame (ucSign).
+  const UC_LOT = CARBUY_LOTS.find((L) => L.id === 'used'), UC_B = [3951, 1185, 4088, 1335];
+  const UC_PADS = [[3904, 1104, 4136, 1180], [3903, 1190, 3948, 1330], [4092, 1190, 4137, 1330]];
+  const UC_STOCK = [['hatch_green', 3924, 1142, Math.PI], ['sedan_white', 3956, 1142, Math.PI], ['sedan_teal', 3988, 1142, Math.PI], ['sedan_purple', 4020, 1142, Math.PI],
+    ['sedan_red', 4052, 1142, Math.PI], ['van', 4084, 1142, Math.PI], ['pickup', 4116, 1142, Math.PI],
+    ['sedan_teal', 3926, 1210, -1.97], ['pickup', 3926, 1244, -1.97], ['hatch_green', 3926, 1278, -1.97], ['sedan_red', 3926, 1312, -1.97],
+    ['van', 4114, 1210, 1.97], ['sedan_white', 4114, 1244, 1.97], ['sedan_purple', 4114, 1278, 1.97], ['hatch_green', 4114, 1312, 1.97]];
+  for (const [kind, x, y, a] of UC_STOCK) if (CAR_KINDS[kind]) META.parked.push({ kind, x, y, a });
+  function ucChunk(key, e) {
+    if (key !== 'g6_1' && key !== 'g6_2') return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'), ox = 3840, oy = key === 'g6_1' ? 640 : 1280, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      g.drawImage(e.img, 0, 0);
+      const [x0, y0, x1, y1] = UC_B, w = x1 - x0;
+      for (const [a, b, c, d] of UC_PADS) {                                                           // the display pads
+        F(a, b, c - a, d - b, '#5a3a14'); F(a + 2, b + 2, c - a - 4, d - b - 4, '#c8bca8');
+        for (let x = a + 2; x < c - 2; x += 14) F(x, b + 2, 1, d - b - 4, '#b8ac98');
+        for (let y = b + 2; y < d - 2; y += 14) F(a + 2, y, c - a - 4, 1, '#b8ac98');
+      }
+      F(x0 - 6, y1, w + 12, 10, '#b0a8a0'); F(x0 - 6, y1 + 9, w + 12, 1, '#8a8480');                 // the front walk
+      F(x1, y0 + 6, 7, y1 - y0 - 6, 'rgba(0,0,0,0.28)');                                              // the shadow
+      F(x0, y1 - 13, w, 13, '#181428');                                                               // the shop front
+      for (let x = x0 + 2; x < x1 - 4; x += 12) { const ww = Math.min(10, x1 - 2 - x); F(x, y1 - 12, ww, 11, '#88c0d8'); F(x, y1 - 12, ww, 2, '#c8e8f0'); if (ww > 7) F(x + 6, y1 - 9, 2, 5, 'rgba(255,255,255,0.35)'); }
+      for (let x = x0, i = 0; x < x1; x += 8, i++) F(x, y1 - 19, Math.min(8, x1 - x), 6, i % 2 ? '#f0e0c0' : '#7a4a14');   // the striped awning
+      F(x0, y1 - 13, w, 1, '#3a2410');
+      F(4012, y1 - 13, 16, 13, '#181428'); F(4013, y1 - 12, 14, 12, '#7a5a3a'); F(4019, y1 - 12, 1, 12, '#181428'); F(4017, y1 - 7, 1, 3, '#e8c048'); F(4021, y1 - 7, 1, 3, '#e8c048');
+      // pennant bunting along the street side of the lot
+      F(3902, 1418, 236, 1, '#303040');
+      const pc = ['#c83838', '#f0d048', '#3a5ab8', '#f0ece0'];
+      for (let i = 0, x = 3904; x < 4134; x += 6, i++) { g.fillStyle = pc[i % 4]; g.beginPath(); g.moveTo(x - ox, 1419 - oy); g.lineTo(x + 4 - ox, 1419 - oy); g.lineTo(x + 2 - ox, 1423 - oy); g.fill(); }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); ucChunk(key, e); })(sportsChunk);
+  function ucRoom() {                                              // the office: the shop shelves become floor, then a sofa and a coffee table
+    const im = IMG.int_usedcars; if (!im || !im.width) return;
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const g = cv.getContext('2d'), F = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); };
+    g.drawImage(im, 0, 0);
+    g.drawImage(im, 57, 43, 38, 16, 57, 59, 38, 16); g.drawImage(im, 57, 27, 38, 20, 57, 75, 38, 20);   // floor tiles over the shelves
+    const OL = '#181020', SH = '#505058', DK = '#603020', MD = '#784028';
+    F(81, 87, 93, 88, SH); F(80, 56, 93, 86, OL); F(81, 57, 92, 85, MD); F(89, 57, 92, 85, DK); F(89, 57, 89, 85, OL);   // the sofa, facing the room
+    F(81, 57, 88, 60, DK); F(81, 82, 88, 85, DK); F(81, 61, 88, 61, OL); F(81, 81, 88, 81, OL);
+    for (const y of [62, 72]) { F(81, y, 88, y + 7, '#985838'); F(82, y + 1, 84, y + 1, '#b87850'); F(81, y + 8, 88, y + 8, DK); }
+    F(63, 80, 75, 81, SH); F(62, 64, 74, 79, OL); F(63, 65, 73, 78, '#b08860'); F(63, 78, 73, 78, '#906038');   // the coffee table and a car magazine
+    F(65, 67, 70, 73, '#f0f0e8'); F(66, 68, 69, 70, '#d03028'); F(66, 72, 69, 72, '#202840');
+    IMG.int_usedcars = cv;
+  }
+  loadAll = ((f) => function () { return f.apply(this, arguments).then((r) => { try { ucRoom(); } catch (e) { /* the plain room */ } return r; }); })(loadAll);
+  function ucSign() {
+    const cx = 4020, cy = 1250, X = Math.round(cx - CX), Y = Math.round(cy - CY);
+    if (X < -90 || X > VW + 90 || Y < -30 || Y > VH + 30) return;
+    const t = UC_LOT ? UC_LOT.name : 'HARBOR USED CARS', w = textW('pager', t) + 12, bx = X - (w >> 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 2, Y - 6, w + 2, 15);
+    ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y - 8, w + 2, 15);
+    ctx.fillStyle = '#7a4a14'; ctx.fillRect(bx, Y - 7, w, 13);
+    ctx.fillStyle = '#f0d048'; ctx.fillRect(bx + 1, Y - 6, w - 2, 1); ctx.fillRect(bx + 1, Y + 4, w - 2, 1);
+    drawText('pager', t, bx + 6, Y - 3);
+  }
+  const ucSpot0 = carbuySpot;
+  carbuySpot = function (L) { return L === UC_LOT ? null : ucSpot0(L); };
+  drawDoorArrows = ((f) => function () {
+    try { if (state.mode !== 'title' && SC === CITY && !state.inside) ucSign(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDoorArrows);
+  // inside: BUY A CAR by the salesman
+  const ucMan = () => {
+    const ins = state.inside;
+    if (SC === CITY || !ins || ins.it.id !== 'usedcars') return null;
+    return ins.npcs.find((q) => q.who && q.who.id === 'lou' && q.state !== 'down' && !(q.roomWalk && q.roomWalk.out)) || null;
+  };
+  function ucTalk() {
+    const o = ucMan();
+    if (!o || !UC_LOT || CARBUY.open || T - CARBUY.busy < 3) return;
+    CARBUY.busy = T;
+    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    later(1.0, () => {
+      const m = ucMan();
+      if (m) say(m, pick(UC_LOT.greet), 2.6);
+      later(1.5, () => {
+        CARBUY.busy = -99;
+        if (state.mode === 'play' && ucMan()) carbuyOpen({ src: 'lot', lot: UC_LOT });
+      });
+    });
+  }
+  addActionSource((px, py) => {
+    if (state.mode !== 'play' || player.act) return [];
+    const o = ucMan();
+    if (!o || dist(px, py, o.x, o.y) > 46) return [];
+    return [{ id: 'carbuy_used', label: 'BUY A CAR', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: ucTalk }];
+  });
+  carbuyDeliver = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const m = r && ucMan(); if (m) say(m, pick(CARBUY_THANKS), 2.4); } catch (e) { /* no thanks */ }
+    return r;
+  })(carbuyDeliver);
+  window.HH_USEDCARS = { LOT: UC_LOT, B: UC_B, STOCK: UC_STOCK, man: ucMan, talk: ucTalk, door: () => DOOR_BY.usedcars, chunk: ucChunk, room: ucRoom };
+  // ==== end HH-USEDCARS ====
   // ==== HH-PETDOG: walk up to a dog (Gull Point Beach) and pet it ====
   // The dog stops, wags (a happy bark), its owner says something; once a day per dog the owner warms to you a little.
   const PET_LINES = ['AWW, HE LIKES YOU!', 'SHE NEVER LETS STRANGERS DO THAT.', 'CAREFUL, HE\'LL WANT THAT ALL DAY.', 'GOOD DOG! SAY THANK YOU.',
@@ -32272,6 +32663,160 @@ window.RetroSFX = (() => {
   updateBeach = ((f) => function (dt) { f.apply(this, arguments); walkSafety(); })(updateBeach);
   window.HH_WALK = { WALKNAV, insideCar, walkerCarHit, walkSafety, carBox };
   // ==== end HH-WALKFIX ====
+  // ==== HH-WALKAROUND (1.7.1): people on foot step round a car parked over their sidewalk, then back onto it ====
+  // Sidewalk routes (WALKNAV, the town paths) don't know about cars. A car parked in a driveway long enough to reach
+  // the sidewalk can sit right on a turning point of someone's route; they could never reach that point, so they
+  // walked in circles beside the car. Now, a few times a second, anyone walking a route looks a little way along it:
+  // if a car sits on it, the points under the car are swapped for the first clear spot on the route past the car.
+  // They head for that spot, round the car (off the roadway when there's room, through the street when there isn't),
+  // and carry on along their sidewalk from there. Routes are never changed for good: a person's own copy is edited.
+  const WALKAROUND = { LOOK: 34, PAST: 150, STEP: 2, EVERY: 0.2, MARGIN: 2 };
+  /** The car (if any) a person standing at (x, y) would be inside, with `pad` px round it (o's own car not counted). */
+  function waCarAt(o, x, y, pad) {
+    const ign = walkerIgnores(o);
+    for (const c of cars) if (!c.gone && c !== ign && Math.abs(c.x - x) < 40 && Math.abs(c.y - y) < 40 && carBox(c, x, y, pad)) return c;
+    return null;
+  }
+  /** pts: the route, i: the point they're walking to. Returns a new list with the stretch under a car replaced by the
+   * first clear spot past it, and the index to walk to, or null if nothing is in the way (or no clear spot is near). */
+  function waReroute(o, pts, i) {
+    if (!pts || i < 1 || i >= pts.length) return null;
+    const S = WALKAROUND.STEP;
+    let px = o.x, py = o.y, run = 0, k = i, hitK = -1, free = null, freeK = -1;
+    for (; k < pts.length; k++) {
+      const qx = pts[k][0], qy = pts[k][1], L = dist(px, py, qx, qy);
+      for (let s = L ? Math.min(S, L) : 0; ; s = Math.min(s + S, L)) {
+        const x = px + (qx - px) * (L ? s / L : 1), y = py + (qy - py) * (L ? s / L : 1), r = run + s;
+        if (hitK < 0) {
+          if (r > WALKAROUND.LOOK) return null;                  // nothing in the way just ahead
+          if (waCarAt(o, x, y, CAR_PAD)) hitK = k;
+        } else {
+          if (r > WALKAROUND.LOOK + WALKAROUND.PAST) return null;      // a long row of cars: leave it to the usual detours
+          if (!waCarAt(o, x, y, CAR_PAD + WALKAROUND.MARGIN) && canStand(x, y, BODY_R, !!o.canSwim)) { free = [x, y]; freeK = k; break; }
+        }
+        if (s >= L) break;
+      }
+      if (free) break;
+      run += L; px = qx; py = qy;
+    }
+    if (!free) return null;
+    // keep the points before the car, then the clear spot, then the rest of the route after it
+    const out = pts.slice(0, hitK).concat([free]);
+    const rest = pts.slice(freeK);
+    if (rest.length && dist(rest[0][0], rest[0][1], free[0], free[1]) < 1) rest.shift();
+    if (!rest.length) return null;                               // the end of the route is under the car: nothing to gain
+    WA_PTS.add(free);
+    return { pts: out.concat(rest), i: Math.min(i, hitK), free };
+  }
+  const WA_PTS = new WeakSet();                                 // the clear spots put into routes (their own copies)
+  /** Plan the way round straight away (not after rubbing against the car first), once per clear spot. Later
+   * hold-ups on the way are left to seek()'s usual stall handling (sidestep, search again). */
+  function waPlan(o, free) {
+    if (free.planned) return;
+    free.planned = true;
+    if (walkLineClear(o, o.x, o.y, free[0], free[1])) return;
+    const path = detourPath(o.x, o.y, free[0], free[1], !!o.canSwim);
+    if (path && path.length) o.nav = { tx: free[0], ty: free[1], path, aim: null, best: 1e9, t: 0, fails: 0, k: 0 };
+  }
+  function walkAround(p, dt) {
+    if (SC !== CITY || !cars.length || p.state !== 'walk' || p.beach || p.ems) return;
+    if ((p.waT = (p.waT || 0) - dt) > 0) return;
+    p.waT = WALKAROUND.EVERY * (0.75 + Math.random() * 0.5);
+    let near = false;                                            // only worth a look with a parked car close by
+    for (const c of cars) if (!c.gone && Math.abs(c.x - p.x) < 70 && Math.abs(c.y - p.y) < 70) { near = true; break; }
+    if (!near) return;
+    if (p.who) {                                                 // a named person on a walk (their own copy of the route)
+      const G = p.goal;
+      if (!G || G.kind !== 'walk' || G.job || !G.pts) return;
+      const tg = G.pts[G.i];
+      if (WA_PTS.has(tg)) { waPlan(p, tg); return; }             // already on the way round
+      const R = waReroute(p, G.pts, G.i);
+      if (!R) return;
+      G.pts = R.pts; G.i = R.i;
+      if (WA_PTS.has(G.pts[G.i])) waPlan(p, G.pts[G.i]);
+      return;
+    }
+    if (!p.path || p.path.length < 2 || p.idx == null) return;   // everyone else: their back-and-forth path
+    const n = p.path.length, fwd = p.dir >= 0;
+    const view = fwd ? p.path.slice() : p.path.slice().reverse(), at = fwd ? p.idx : n - 1 - p.idx;
+    if (WA_PTS.has(view[at])) { waPlan(p, view[at]); return; }
+    const R = waReroute(p, view, at);
+    if (!R) return;
+    const m = R.pts.length;
+    p.path = fwd ? R.pts : R.pts.slice().reverse();              // their own copy: the shared town path stays as it was
+    p.idx = fwd ? R.i : m - 1 - R.i;
+    if (WA_PTS.has(R.pts[R.i])) waPlan(p, R.pts[R.i]);
+  }
+  updatePed = ((f) => function (p, dt) {
+    try { walkAround(p, dt); } catch (e) { /* never break the walk */ }
+    return f.apply(this, arguments);
+  })(updatePed);
+  window.HH_WALKAROUND = { WALKAROUND, waReroute };
+  // ==== end HH-WALKAROUND ====
+  // ==== HH-KERBSTEP (1.7.1): people on foot keep to the inside of the sidewalk past cars parked at the kerb ====
+  // A car at the kerb reaches a few px over the edge of the sidewalk, where some routes run (along the front of
+  // Harbor View Condos the sidewalk is narrow and the route runs right by the kerb). With residents now parked
+  // along the street (HH-CONDOPARK), people walking there met a row of cars on their route. A few times a second,
+  // anyone walking with a parked car close by looks along the next stretch of their route; where it passes under a
+  // parked car lined up with it, a point is put in, straight across from that spot, on clear sidewalk a few px further from the car.
+  // Only their own copy of the route changes. WALKAROUND still handles a car across the sidewalk (a driveway).
+  const KERBSTEP = { LOOK: 140, STEP: 4, SIDE: 16, EVERY: 0.25 };
+  function ksCar(o, x, y, pad) {                                  // a parked car (nobody at the wheel) at (x, y)
+    const c = waCarAt(o, x, y, pad);
+    return c && !c.driver ? c : null;
+  }
+  /** pts: their route, i: the point they're walking to. A new list with points put in round kerb cars, or null. */
+  function ksReroute(o, pts, i) {
+    if (!pts || i < 1 || i >= pts.length) return null;
+    const out = pts.slice(0, i), S = KERBSTEP.STEP;
+    let px = o.x, py = o.y, run = 0, added = 0, k = i;
+    for (; k < pts.length && run < KERBSTEP.LOOK; k++) {
+      const q = pts[k], L = dist(px, py, q[0], q[1]), tx = L ? (q[0] - px) / L : 0, ty = L ? (q[1] - py) / L : 0;
+      let skip = 0;
+      for (let s = S; s < L - 2; s += S) {
+        if (s < skip) continue;
+        const x = px + tx * s, y = py + ty * s, c = ksCar(o, x, y, CAR_PAD);
+        if (!c || Math.abs(hx(c.a) * tx + hy(c.a) * ty) < 0.8) continue;   // only a car lined up with the route (at the kerb)
+        const side = ((x - c.x) * -ty + (y - c.y) * tx) >= 0 ? 1 : -1;     // the side of the route away from the car
+        let spot = null;
+        for (let d = 2; d <= KERBSTEP.SIDE && !spot; d += 2) {
+          const ax = x - ty * d * side, ay = y + tx * d * side;
+          if (!ksCar(o, ax, ay, CAR_PAD + 1.5) && canStand(ax, ay, BODY_R, !!o.canSwim) && WALKNAV.roadAt(ax, ay) !== 1) spot = [ax, ay];
+        }
+        if (!spot) return added ? out.concat(pts.slice(k)) : null;   // no room on this side: leave it to WALKAROUND
+        out.push(spot); added++; skip = s + 10;
+      }
+      out.push(q); run += L; px = q[0]; py = q[1];
+    }
+    return added ? out.concat(pts.slice(k)) : null;
+  }
+  function kerbStep(p, dt) {
+    if (SC !== CITY || !cars.length || p.state !== 'walk' || p.beach || p.ems) return;
+    if ((p.ksT = (p.ksT || 0) - dt) > 0) return;
+    p.ksT = KERBSTEP.EVERY * (0.75 + Math.random() * 0.5);
+    let near = false;
+    for (const c of cars) if (!c.gone && !c.driver && Math.abs(c.x - p.x) < 70 && Math.abs(c.y - p.y) < 70) { near = true; break; }
+    if (!near) return;
+    if (p.who) {
+      const G = p.goal;
+      if (!G || G.kind !== 'walk' || G.job || !G.pts || WA_PTS.has(G.pts[G.i])) return;
+      const R = ksReroute(p, G.pts, G.i);
+      if (R) G.pts = R;
+      return;
+    }
+    if (!p.path || p.path.length < 2 || p.idx == null) return;
+    const n = p.path.length, fwd = p.dir >= 0, view = fwd ? p.path.slice() : p.path.slice().reverse(), at = fwd ? p.idx : n - 1 - p.idx;
+    if (WA_PTS.has(view[at])) return;
+    const R = ksReroute(p, view, at);
+    if (!R) return;
+    p.path = fwd ? R : R.slice().reverse();                      // their own copy: the shared town path stays as it was
+    p.idx = fwd ? at : R.length - 1 - at;
+  }
+  updatePed = ((f) => function (p, dt) {
+    try { kerbStep(p, dt); } catch (e) { /* never break the walk */ }
+    return f.apply(this, arguments);
+  })(updatePed);
+  // ==== end HH-KERBSTEP ====
   // ==== HH-HWQUIET: a real hit (punch, bullet, car, blast) interrupts hotwiring; hunger or sickness slowly draining health doesn't ====
   hurtPlayer = ((f) => function () {
     const before = player.health + player.armor, r = f.apply(this, arguments);
@@ -32424,6 +32969,52 @@ window.RetroSFX = (() => {
   }
   window.HH_TAPFIT = { snap: tapfitSnap, targets: tapfitTargets, cfg: TAPFIT };
   // ==== end HH-TAPFIT ====
+  // ==== HH-TOPTAP (1.7.1): the stats row's tap area reaches the top edge of the screen ====
+  // A touch above the game picture (the strip some phones and browsers leave between the picture's top and the screen's
+  // top edge), straight above the stats row, opens the status screen like a tap on the row: it is handed to the game as a
+  // tap on the row's top line. The picture's own top rows were already part of the row. Only while the HUD takes taps
+  // (HH-TAPFIT's HUD list holds the row), only touches (a mouse is exact), and only on the page behind the game, never on
+  // a pad button or anything else on top. The phone button, weapon panel and other HUD taps are unchanged.
+  const TOPTAP = { ids: new Map() };
+  /** Page px on the stats row's top line for a touch at (cx, cy) off the picture above it, or null. */
+  function topTapAt(cx, cy) {
+    const bar = STATUS.bar, b = canvas.getBoundingClientRect();
+    if (!bar || !b.width || !b.height) return null;
+    const T = tapfitTargets();
+    if (!T || T.L.indexOf(bar) < 0) return null;                 // another screen is up: the HUD isn't taking taps
+    const kx = b.width / VW, ky = b.height / VH, gx = (cx - b.left) / kx, gy = (cy - b.top) / ky;
+    const sx = Math.min(TAPFIT.MAXG, Math.max(TAPFIT.EDGE / kx, (TAPFIT.MIN / kx - bar[2]) / 2));   // HH-TAPFIT's side margin
+    if (gy >= bar[1] + bar[3] || gx < bar[0] - sx || gx >= bar[0] + bar[2] + sx) return null;
+    const nx = clamp(gx, bar[0] + 0.5, bar[0] + bar[2] - 0.5), ny = clamp(gy, bar[1] + 0.5, bar[1] + bar[3] - 0.5);
+    return [b.left + nx * kx, b.top + ny * ky];
+  }
+  (() => {
+    const fwd = (type, e, p) => {
+      try {
+        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType,
+          isPrimary: e.isPrimary, clientX: p[0], clientY: p[1], button: 0, buttons: type === 'pointerdown' ? 1 : 0 }));
+      } catch (er) { /* old browser: nothing handed on */ }
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || e.pointerType === 'mouse') return;
+      const t = e.target;
+      if (!t || t === canvas || !(t.contains && t.contains(canvas))) return;   // only the page behind the game
+      let p = null;
+      try { p = topTapAt(e.clientX, e.clientY); } catch (er) { p = null; }
+      if (!p) return;
+      e.stopPropagation(); if (e.cancelable) e.preventDefault();
+      TOPTAP.ids.set(e.pointerId, p);
+      fwd('pointerdown', e, p);
+    }, true);
+    const up = (e) => {
+      if (!e.isTrusted || !TOPTAP.ids.has(e.pointerId)) return;
+      const p = TOPTAP.ids.get(e.pointerId); TOPTAP.ids.delete(e.pointerId);
+      e.stopPropagation(); fwd(e.type, e, p);
+    };
+    window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  })();
+  window.HH_TOPTAP = { at: topTapAt, TOPTAP };
+  // ==== end HH-TOPTAP ====
   // ==== HH-MAPLIST: a PLACES list on the map screen ====
   // The PLACES button in the map's title bar (Q / Tab on keys, Y on a controller) opens a list of every place the map
   // shows: your homes first, then A to Z, each with its map icon and its area (the marked place in gold). Pick one (tap
