@@ -3001,6 +3001,19 @@ window.RetroSFX = (() => {
   // the zoom (1: as before; 1.2 shows a fifth more each way: HH-DRIVELOOK zooms out with a car's speed). back: easing back to
   // north up. TURN: this frame's turned (or zoomed) drawing (turnBegin).
   const CAMV = { a: 0, z: 1, back: false };
+  // HH-CAMFOLLOW (1.8): pause menu > SETTINGS > PLAYER CAM and VEHICLE CAM, each ACTIVE or PASSIVE (the default: the view only
+  // turns when you turn it, as before). ACTIVE on foot: walking to the side of the screen steers the view round after you
+  // (straight up keeps it still, walking back toward the bottom doesn't spin it). ACTIVE in a car: the view turns with the car
+  // as you steer, so the top of the screen follows the nose (forward or in reverse; HH-DRIVELOOK's lead is unchanged).
+  // A swipe still turns the view by hand in both modes; ACTIVE waits a moment after one before it follows again.
+  // ix, iy: this frame's walking direction in the world; mv: 1 walked / 2 drove this frame (set in updatePlayer).
+  const CAMF = { walk: 'passive', car: 'passive', ix: 0, iy: 0, mv: 0, hold: 0, walkRate: 1.2, carRate: 2.4, wait: 1.5 };
+  try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; if (o.camWalk === 'active') CAMF.walk = 'active'; if (o.camCar === 'active') CAMF.car = 'active'; } catch (e) { /* defaults */ }
+  function setCamFollow(k, v) {
+    if (k !== 'walk' && k !== 'car') return;
+    CAMF[k] = v === 'active' ? 'active' : 'passive';
+    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o[k === 'walk' ? 'camWalk' : 'camCar'] = CAMF[k]; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
   const TURN = { on: false, k: false, a: 0, vw: 0, vh: 0, cx: 0, cy: 0, px: 0, py: 0 };
   let T = 0;
 
@@ -4756,6 +4769,7 @@ window.RetroSFX = (() => {
         if (Math.abs(diff) < 2.2) { thr = mag; steer = clamp(diff * 2.5, -1, 1); } else { thr = -mag; steer = clamp(-diff, -1, 1); }
       }
       drive(c, thr, steer, keys.has('fire') && !GUNS[player.weapon], dt);   // (with a gun out, fire shoots: carGun)
+      CAMF.mv = 2;                                               // HH-CAMFOLLOW: drove this frame
       player.x = c.x; player.y = c.y; player.a = c.a;
       carGun(c, dt);                                             // HH-CARGUN: shooting from the car, lock-on to cars
       if (pressed.has('horn')) { SFX.play('horn', { x: c.x, y: c.y }); scare(c.x + hx(c.a) * 20, c.y + hy(c.a) * 20, 40); }
@@ -4778,6 +4792,7 @@ window.RetroSFX = (() => {
     let dx = (rt ? 1 : 0) - (lf ? 1 : 0), dy = (dn ? 1 : 0) - (up ? 1 : 0);
     if (joy.active && Math.hypot(joy.x, joy.y) > 0.2) { dx = joy.x; dy = joy.y; }
     if (dx || dy) [dx, dy] = turnVec(dx, dy);                      // HH-CAMTURN: up is the top of the screen, however it's turned
+    if (dx || dy) { CAMF.ix = dx; CAMF.iy = dy; CAMF.mv = 1; }     // HH-CAMFOLLOW: the way you're walking, in the world
     player.moving = !!(dx || dy);
     const wasDeep = player.water === 2;
     player.water = depthAt(player.x, player.y);
@@ -5807,7 +5822,7 @@ window.RetroSFX = (() => {
     drawSwimmers();
     drawBeachExtras();
     drawAnimals();
-    if (!player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack(); drawPlayer(); drawLoveHands(); }
+    if (!player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
     drawShowers();                                                  // the beach showers (water over the people)
     drawLayersAbove();                                              // HH-LAYERS: building tops over the ground things, then anyone up on a roof
     drawDoorsCity();                                                // HH-DOORS: blown doors, a charge counting down (HH-LAYERS: on the building's wall, so after the roofs)
@@ -6060,7 +6075,7 @@ window.RetroSFX = (() => {
     for (const c of cars) if (onLayer(c, L)) drawCar(c);
     for (const p of peds) if (p.state === 'down' && onLayer(p, L)) drawPed(p);
     for (const p of peds) if (p.state !== 'down' && onLayer(p, L)) drawPed(p);
-    if (!player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack(); drawPlayer(); drawLoveHands(); }
+    if (!player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
   }
   /** Called by render() once the ground layer is drawn: building tops, then each higher layer's things. */
   function drawLayersAbove() {
@@ -6229,7 +6244,7 @@ window.RetroSFX = (() => {
     }
     if (it.id === 'casino') casinoFloor('under');                 // dealers and the other players at the tables
     drawDrops();
-    drawWornPack(); drawPlayer(); drawLoveHands(); drawWashDrops();
+    drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); drawWashDrops();   // HH-PACKBACK
     // tables (it.tables, from interiors.find_tables) are drawn again over the people, so whoever stands or sits
     // at one is behind its top; collision is unchanged (the mask still blocks them)
     if (it.tables) for (const r of it.tables) ctx.drawImage(IMG[it.img], r[0], r[1], r[2], r[3], r[0] - CX, r[1] - CY, r[2], r[3]);
@@ -6473,7 +6488,10 @@ window.RetroSFX = (() => {
       const R = rowLayout(a), w = R.w, h = R.h, el = T - (menu.seen.get(a.id) ?? T);   // HH-ROWWRAP: a long label takes 2+ lines
       const k = clamp(el / 0.18, 0, 1), e = k * k * (3 - 2 * k);
       const X = Math.round(VW - 3 - w + (1 - e) * (w + 6));
-      const Xk = Math.round(X / pk), yk = Math.round(y / pk), wk = Math.round(w / pk), hk = Math.round(h / pk);
+      // HH-SNUGROWS (1.8): on a touch screen the box fits the label (as with keys / pad); the tap area around it keeps its old
+      // size (right-aligned, the box in its middle), so rows are no harder to hit
+      const tw = Math.round(w / pk), th = Math.round(h / pk), wk = touch ? Math.min(tw, R.wk) : tw, hk = touch ? Math.min(th, R.hk) : th;
+      const Xk = Math.round(X / pk) + tw - wk, yk = Math.round(y / pk) + Math.round((th - hk) / 2);
       drawPanel(Xk, yk, wk, hk);
       if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(Xk + 0.5, yk + 0.5, wk - 1, hk - 1); }
       // key chip: E on the selected row (keyboard), its number on the others; centred on a row of more than one line
@@ -6491,7 +6509,7 @@ window.RetroSFX = (() => {
     if (L.length > nVis) {                                       // more than fit: a small row saying how many, R steps through
       const s = (menu.top + 1) + '-' + (menu.top + nVis) + ' OF ' + L.length + ctl('  R MORE', '  TAP', '  D-PAD MORE');
       const wk = textW('pager', s) + 8, w = Math.ceil(wk * pk), h = touch ? 11 : Math.ceil(11 * pk), X = VW - 3 - w;
-      const Xk = Math.round(X / pk), yk = Math.round(y / pk), hk = Math.round(h / pk);
+      const Xk = Math.round(X / pk), th = Math.round(h / pk), hk = touch ? Math.min(th, 11) : th, yk = Math.round(y / pk) + Math.round((th - hk) / 2);   // HH-SNUGROWS
       drawPanel(Xk, yk, wk, hk); drawText('pager', s, Xk + 4, yk + 1 + Math.round((hk - 11) / 2));
       menu.rects.push({ x: X, y, w, h, more: true });
     }
@@ -7472,25 +7490,41 @@ window.RetroSFX = (() => {
       drawPanel(X, Y, w, 12); drawText('white', t.text, X + 4, Y + 3);
     }
   }
-  /** The backpack worn on the player's back (behind the shoulders, turning with them). */
-  const PACK_SPR = {};
-  function drawWornPack() {
+  /** HH-PACKBACK (1.8): the backpack worn on the player's back, drawn OVER the player (so a walking arm swinging back
+   * goes under it), with two thin shoulder straps either side of the head. It's laid out on the player's own 18 px
+   * frame (WS; PACK_PAD rows spare above and below), so it turns and sits with the sprite: top edge on the back of
+   * the torso (frame row 12), straps on frame columns 6 and 11, rows 10-11. Sizes (inside the outline; each a step under the
+   * old ones): small 4x3, medium 6x3, large 6x4, hiking 8x5. Shown standing, walking, wading and sitting; not swimming, in a car, down,
+   * or during other actions (shower, sleep, workout). drawWornPack('shadow') before drawPlayer(), drawWornPack() after. */
+  const PACK_SPR = {}, PACK_PAD = 4;
+  function drawWornPack(pass) {
     const id = inv() && inv().pack;
-    if (!id || player.car || player.water === 2 || state.mode === 'dead' || player.downT > 0 || player.act) return;
-    const it = ITEMS[id], k = it.pack / 2;                     // 1, 2, 3
+    if (!id || player.car || player.water === 2 || state.mode === 'dead' || player.downT > 0) return;
+    if (player.act && player.act.kind !== 'sit') return;
+    if (player.hurtT > 0 && ((T * 16) | 0) % 2) return;        // blinks with the player when hurt
+    const it = ITEMS[id];
+    if (!it || !it.pack) return;
     let cv = PACK_SPR[id];
     if (!cv) {
-      const w = 4 + k, h = 2 + k;
-      cv = document.createElement('canvas'); cv.width = w + 2; cv.height = h + 2;
+      const k = clamp(Math.round(it.pack / 2), 1, 4) - 1, w = [4, 6, 6, 8][k], h = [3, 3, 4, 5][k];   // inside the outline
+      const W = w + 2, H = h + 2, x0 = (WS - W) >> 1, y0 = 12 + PACK_PAD;
+      cv = document.createElement('canvas'); cv.width = WS; cv.height = WS + PACK_PAD * 2;
       const g2 = cv.getContext('2d');
-      g2.fillStyle = '#181428'; g2.fillRect(0, 1, w + 2, h); g2.fillRect(1, 0, w, h + 2);
-      g2.fillStyle = it.col[0]; g2.fillRect(1, 1, w, h);
-      g2.fillStyle = it.col[1]; g2.fillRect(1, h, w, 1); g2.fillRect(1, 1 + Math.floor(h / 2), w, 1);
-      g2.fillStyle = 'rgba(255,255,255,0.35)'; g2.fillRect(1, 1, w, 1);
+      g2.fillStyle = it.col[1];                                // straps over the shoulders, into the top of the pack
+      g2.fillRect(6, 10 + PACK_PAD, 1, 2); g2.fillRect(11, 10 + PACK_PAD, 1, 2);
+      g2.fillStyle = '#181428'; g2.fillRect(x0, y0 + 1, W, H - 2); g2.fillRect(x0 + 1, y0, W - 2, H);
+      g2.fillStyle = it.col[0]; g2.fillRect(x0 + 1, y0 + 1, w, h);
+      g2.fillStyle = it.col[1]; g2.fillRect(x0 + 1, y0 + h, w, 1);
+      if (h >= 4) g2.fillRect(x0 + 1, y0 + 1 + Math.floor(h / 2), w, 1);
+      g2.fillStyle = 'rgba(255,255,255,0.35)'; g2.fillRect(x0 + 1, y0 + 1, w, 1);
       PACK_SPR[id] = cv;
     }
-    const back = 3 + k * 0.8;
-    drawRot(cv, 0, 0, cv.width, cv.height, player.x - hx(player.a) * back, player.y - hy(player.a) * back, player.a, [1, 1], 16);
+    if (pass === 'shadow') {                                   // its shadow goes under the player, like the player's own
+      ctx.save(); ctx.globalAlpha = 0.4;
+      drawRot(silhouette(cv), 0, 0, cv.width, cv.height, player.x + 1, player.y + 2, player.a, null, 16);
+      ctx.restore(); return;
+    }
+    drawRot(cv, 0, 0, cv.width, cv.height, player.x, player.y, player.a, null, 16);
   }
 
   // ===================================================================
@@ -14750,8 +14784,9 @@ window.RetroSFX = (() => {
         const label = t.opts[i][0], y = Math.round(top + i * RH - t.scroll);
         const wk = textW('pager', label) + 18, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
         const xk = Math.round(x / pk), yk = Math.round(y / pk), ty = yk + Math.round((hk - 12) / 2);   // (a taller touch row: label in the middle)
-        drawPanel(xk, yk, wk, hk);
-        if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(xk + 0.5, yk + 0.5, wk - 1, hk - 1); }
+        const vk = Math.min(hk, 12), vy = yk + Math.round((hk - vk) / 2);   // HH-SNUGROWS (1.8): the box fits the reply, the tap row keeps its height
+        drawPanel(xk, vy, wk, vk);
+        if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(xk + 0.5, vy + 0.5, wk - 1, vk - 1); }
         if (i < 9) drawText(isSel ? 'gold' : 'white', String(i + 1), xk + 3, ty + 1);
         drawText('pager', label, xk + 12, ty + 1);
         const y0 = Math.max(y, top), y1 = Math.min(y + RH, bot);
@@ -25686,7 +25721,9 @@ window.RetroSFX = (() => {
 
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, CODE, RESET)
   function svMenuRows() {
-    if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)], ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];   // HH-HIRES
+    if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
+      ['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')],   // HH-CAMFOLLOW
+      ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
     if (SV.menu === 'manage') return [['BACK UP TO A FILE', () => svBackupFile()], ['LOAD A BACKUP FILE', () => svPickFile()],
       ['COPY SAVE CODE', () => { try { svOpenOverlay('copy', svBackupText()); } catch (e) { svSay('THE CODE COULDN\'T BE MADE.', 'red'); } }],
       ['PASTE A SAVE CODE', () => svOpenOverlay('paste')], ['RESET SAVE', () => { SV.conf = { kind: 'reset' }; SV.menu = 'confirm'; SV.sel = 0; }],
@@ -25705,6 +25742,12 @@ window.RetroSFX = (() => {
     const i = RS_OPTS.indexOf(RS), n = RS_OPTS[(i + d + RS_OPTS.length) % RS_OPTS.length];
     setRenderScale(n); SFX.play('menu_move');
   }
+  /** HH-CAMFOLLOW: PLAYER CAM / VEHICLE CAM flip between ACTIVE and PASSIVE (a tap, ENTER, or left / right on the row). */
+  function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
+  // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
+  const SV_HELP = ['HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
+    'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
+    'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.'];
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
   function svResume() { SV.help = false; state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
   function svSay(t, f) { SV.msg = { t, f: f || 'white', at: performance.now() }; }
@@ -25720,8 +25763,9 @@ window.RetroSFX = (() => {
       if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
       return;
     }
-    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.help = true; SV.sel = 0; SFX.play('phone_tap'); return; }
+    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < SV_HELP.length ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
     if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
+    if (SV.menu === 'settings' && (SV.sel === 1 || SV.sel === 2) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 1 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause')) {
@@ -25757,15 +25801,15 @@ window.RetroSFX = (() => {
       ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       const f = label.startsWith('YES, RESET') ? 'red' : on ? 'gold' : 'white';
-      if (SV.menu === 'settings' && i === 0) {                     // HH-SCALEHELP: a little ? box at the left; the label fits in beside it
-        ctx.fillStyle = SV.help ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
+      if (SV.menu === 'settings' && i < SV_HELP.length) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
+        ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
         drawText('gold', '?', rx + 5, ry + 3);
         drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + 3);
       } else drawText(f, label, rx + (rw - textW(f, label)) / 2, ry + 3);
     });
     if (SV.menu === 'settings' && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
-      const lines = svWrapText('HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.', W - 30, 'pager', 4);
-      const [rx, ry, rw, rh] = B.rect(0), hx_ = rx, hy_ = ry + rh + 1, hw = rw, hh = lines.length * 9 + 7;
+      const hr = SV_HELP[SV.hrow || 0] ? SV.hrow || 0 : 0, lines = svWrapText(SV_HELP[hr], W - 30, 'pager', 4);   // HH-CAMFOLLOW: that row's help
+      const [rx, ry, rw, rh] = B.rect(hr), hx_ = rx, hy_ = ry + rh + 1, hw = rw, hh = lines.length * 9 + 7;
       ctx.fillStyle = '#100e24'; ctx.fillRect(hx_, hy_, hw, hh);
       ctx.fillStyle = '#f8d038'; ctx.fillRect(hx_, hy_, hw, 1); ctx.fillRect(hx_, hy_ + hh - 1, hw, 1); ctx.fillRect(hx_, hy_, 1, hh); ctx.fillRect(hx_ + hw - 1, hy_, 1, hh);
       ctx.fillRect(rx + 6, hy_ - 1, 3, 1);                          // a little tick pointing up at the ?
@@ -25795,8 +25839,10 @@ window.RetroSFX = (() => {
     const B = svMenuBox();
     if (SV.help) { SV.help = false; SFX.play('menu_move'); return; }  // HH-SCALEHELP: a tap anywhere closes the hint
     if (SV.menu === 'settings') {
-      const [x, y, , h] = B.rect(0);
-      if (gx >= x && gx <= x + 14 && gy >= y - 1 && gy <= y + h + 1) { SV.sel = 0; SV.help = true; SFX.play('phone_tap'); return; }
+      for (let i = 0; i < SV_HELP.length; i++) {                   // (HH-CAMFOLLOW: each row's ? box)
+        const [x, y, , h] = B.rect(i);
+        if (gx >= x && gx <= x + 14 && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SV.hrow = i; SV.help = true; SFX.play('phone_tap'); return; }
+      }
     }
     for (let i = 0; i < B.rows.length; i++) {
       const [x, y, w, h] = B.rect(i);
@@ -28948,6 +28994,11 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.8', date: 'DEC 15 2026', items: [
+      'SNUGGER BOXES AROUND ACTIONS AND REPLIES.',
+      'ACTIVE AND PASSIVE CAMERA MODES.',
+      'SMALLER BACKPACKS WITH SHOULDER STRAPS.',
+    ] },
     { v: '1.7.1', date: 'DEC 14 2026', items: [
       'THE VIEW LOOKS AHEAD AS YOU WALK.',
       'SMALLER SPEECH BUBBLES AND TALK TEXT.',
@@ -29836,6 +29887,28 @@ window.RetroSFX = (() => {
   update = ((f) => function (dt) {
     const r = f.apply(this, arguments);
     if (CAMV.back) { CAMV.a *= Math.exp(-(dt || 0.016) * 9); if (Math.abs(CAMV.a) < 0.004) { CAMV.a = 0; CAMV.back = false; } }
+    return r;
+  })(update);
+  // HH-CAMFOLLOW (1.8): ACTIVE cameras (see CAMF). Only in the city while you play; never while a swipe holds the view, while
+  // it eases back to north, or for a moment after a swipe.
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments), m = CAMF.mv;
+    CAMF.mv = 0; dt = dt || 0.016;
+    if (CAMSW.on) { CAMF.hold = CAMF.wait; return r; }
+    if (CAMF.hold > 0) { CAMF.hold -= dt; return r; }
+    if (!m || CAMV.back || SC !== CITY || !state || state.mode !== 'play' || state.paused) return r;
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (m === 1 && CAMF.walk === 'active' && !player.car) {
+      const n = Math.hypot(CAMF.ix, CAMF.iy);
+      if (n < 0.05) return r;
+      const d = angDiff(CAMV.a, Math.atan2(CAMF.ix, -CAMF.iy)), ad = Math.abs(d);
+      const w = ad <= 1.75 ? 1 : ad >= 2.18 ? 0 : (2.18 - ad) / 0.43;        // walking back toward the bottom: no spin
+      CAMV.a = wrap(CAMV.a + CAMF.walkRate * Math.sin(d) * w * Math.min(1, n * 1.2) * dt);
+    } else if (m === 2 && CAMF.car === 'active' && player.car) {
+      const c = player.car, v = Math.hypot(c.vx || 0, c.vy || 0);
+      if (v <= 2 || !Number.isFinite(c.a)) return r;                          // standing still: the view stays put
+      CAMV.a = wrap(CAMV.a + angDiff(CAMV.a, c.a) * (1 - Math.exp(-dt * CAMF.carRate * Math.min(1, v / 40))));
+    }
     return r;
   })(update);
   window.HH_JOYFLOAT = JF;
