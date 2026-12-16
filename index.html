@@ -2561,19 +2561,20 @@ window.RetroSFX = (() => {
   // ---- gamepads (Xbox layout, the browser's standard mapping). Polled every frame by update().
   // A use, B back (closes any screen; in the world: horn in a car, else the next action), X fire,
   // Y weapon, LB next action, RB inventory, View (Select) status, Menu pause, L3 horn, R3 lock on, left stick move.
+  // HH-PADCAM (1.8.2): right stick left / right turns the view in the city (GP.rx; the turn itself is in the HH-PADCAM update).
   // HH-PADMAP: the D-pad doesn't walk. In the world: left phone, right map, up / down pick an action (2+ rows).
   // In a car RT is the gas and LT the brake / reverse (analog, GP.rt / GP.lt); on foot the triggers do nothing.
   // HH-PADPICK: in the world, with 2 or more action rows showing, D-pad up / down step the highlighted row instead of walking.
   // On screens the stick and D-pad step like arrow keys (held = repeat); in the world and on the map the stick is analog.
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
-  const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0 };
+  const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
   const overlayUp = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open));   // HH-DECO: decor mode
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const q of pads || []) if (q && q.connected) { gp = q; break; }
-    if (!gp) { if (GP.on) { for (const k of GP.held) keys.delete(k); GP.held.clear(); if (joy.src === 'pad') { joy.active = false; joy.src = null; joy.x = joy.y = 0; } GP.on = false; } return; }
+    if (!gp) { GP.rx = 0; if (GP.on) { for (const k of GP.held) keys.delete(k); GP.held.clear(); if (joy.src === 'pad') { joy.active = false; joy.src = null; joy.x = joy.y = 0; } GP.on = false; } return; }
     GP.on = true;
     const b = gp.buttons, down = (i) => !!b[i] && (b[i].pressed || b[i].value > 0.5);
     const want = new Set(), over = overlayUp(), analog = !over || !!state.map;
@@ -2594,11 +2595,15 @@ window.RetroSFX = (() => {
       if (analog && (ax || ay)) { joy.active = true; joy.src = 'pad'; joy.x = ax; joy.y = ay; }
       else if (joy.src === 'pad') { joy.active = false; joy.src = null; joy.x = joy.y = 0; }
     }
+    {                                                            // HH-PADCAM: the right stick's left / right, in the world only
+      const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;          // past a dead zone, and only when the push is mostly sideways
+      GP.rx = !over && Math.abs(rx) > 0.24 && Math.abs(rx) >= Math.abs(ry) * 0.6 ? rx : 0;
+    }
     if (!analog) {                                               // screens: the stick steps like the D-pad
       if (ay < -0.5) want.add('up'); else if (ay > 0.5) want.add('down');
       if (ax < -0.5) want.add('left'); else if (ax > 0.5) want.add('right');
     }
-    if (want.size || ax || ay || GP.rt > 0.1 || GP.lt > 0.1) { if (INPUT !== 'pad') setInput('pad'); audio(); }
+    if (want.size || ax || ay || GP.rx || GP.rt > 0.1 || GP.lt > 0.1) { if (INPUT !== 'pad') setInput('pad'); audio(); }
     for (const k of want) {
       if (!GP.held.has(k)) { pressed.add(k); keys.add(k); GP.rep[k] = 0; continue; }
       if ((over && !state.map && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) || k === 'pickup' || k === 'pickdn') {   // held: repeat
@@ -2998,7 +3003,7 @@ window.RetroSFX = (() => {
   }
   let cam = { x: 0, y: 0 };
   // HH-CAMTURN (1.7): CAMV.a is the way the top of the screen faces, clockwise from north (0: north up, as before). CAMV.z is
-  // the zoom (1: as before; 1.2 shows a fifth more each way: HH-DRIVELOOK zooms out with a car's speed). back: easing back to
+  // the zoom (1: as before; 1.3 shows 30% more each way: HH-DRIVELOOK zooms out with a car's speed). back: easing back to
   // north up. TURN: this frame's turned (or zoomed) drawing (turnBegin).
   const CAMV = { a: 0, z: 1, back: false };
   // HH-CAMFOLLOW (1.8): pause menu > SETTINGS > PLAYER CAM and VEHICLE CAM, each ACTIVE or PASSIVE (the default: the view only
@@ -3007,8 +3012,16 @@ window.RetroSFX = (() => {
   // as you steer, so the top of the screen follows the nose (forward or in reverse; HH-DRIVELOOK's lead is unchanged).
   // A swipe still turns the view by hand in both modes; ACTIVE waits a moment after one before it follows again.
   // ix, iy: this frame's walking direction in the world; mv: 1 walked / 2 drove this frame (set in updatePlayer).
-  const CAMF = { walk: 'passive', car: 'passive', ix: 0, iy: 0, mv: 0, hold: 0, walkRate: 1.2, carRate: 2.4, wait: 1.5 };
-  try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; if (o.camWalk === 'active') CAMF.walk = 'active'; if (o.camCar === 'active') CAMF.car = 'active'; } catch (e) { /* defaults */ }
+  // HH-CAMCTRL (1.8.2, user): ctrl is SETTINGS > CAMERA CONTROL. ON (the default) as above. OFF: the view can't be turned (no
+  // swipe, no right stick), ACTIVE cameras rest and the PLAYER CAM / VEHICLE CAM rows are hidden, so the view stays north up.
+  // The zoom and the look-ahead / driving lead (HH-LOOKAHEAD, HH-DRIVELOOK) work as before either way.
+  const CAMF = { walk: 'passive', car: 'passive', ctrl: true, ix: 0, iy: 0, mv: 0, hold: 0, walkRate: 1.2, carRate: 2.4, wait: 1.5 };
+  try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; if (o.camWalk === 'active') CAMF.walk = 'active'; if (o.camCar === 'active') CAMF.car = 'active'; if (o.camCtrl === 'off') CAMF.ctrl = false; } catch (e) { /* defaults */ }
+  function setCamCtrl(on) {                                      // HH-CAMCTRL: off puts the view straight back to north up
+    CAMF.ctrl = !!on;
+    if (!CAMF.ctrl) { CAMV.a = 0; CAMV.back = false; CAMF.hold = 0; }
+    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.camCtrl = CAMF.ctrl ? 'on' : 'off'; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
   function setCamFollow(k, v) {
     if (k !== 'walk' && k !== 'car') return;
     CAMF[k] = v === 'active' ? 'active' : 'passive';
@@ -3457,13 +3470,23 @@ window.RetroSFX = (() => {
     for (const p of carPoints(c, x, y, a)) if (blocked(p[0], p[1])) return true;
     return false;
   }
+  // HH-FIREPQ (1.8.2, user): YOUR CAR IS ON FIRE. GET OUT! goes in the prompts section at the right edge (HH-PROMPTS) in
+  // place of the pager box at the bottom left, where it typed out and could be cut short. It goes in front of the queue,
+  // shows whole at once, stays while you're still in the burning car (4 s at least) and clears when you're wrecked.
+  function carFireNote(c) {
+    const p = pqPush({ key: 'carfire', text: 'YOUR CAR IS ON FIRE. GET OUT!', tab: 'fire', front: true, len: Infinity,
+      rows: (q) => ['YOUR CAR IS ON FIRE.', 'GET OUT!'].flatMap((s) => twrap('white', s, pqMaxT() - q.tw - 6)).map((s) => ['white', s]),   // (a line each)
+      hold: () => { if (state.mode === 'dead') { p.len = 0; return true; }   // (wrecked: it goes at once)
+        return p.t < 4 || (player.car === c && !c.dead); } });
+    SFX.play('pager');
+  }
   function damageCar(c, d, byPlayer) {
     if (c.dead || c.burn > 0) return;
     c.health -= d;
     if (c.health <= 0) {
       c.health = 0; c.burn = 4; c.blamePlayer = byPlayer;
       scare(c.x, c.y, 70);                                     // flames under the hood: people nearby get away from it
-      if (c === player.car) pager('YOUR CAR IS ON FIRE. GET OUT!', 4);
+      if (c === player.car) carFireNote(c);                    // HH-FIREPQ: in the prompts section, the whole message
       else if (c.driver === 'npc' || c.driver === 'cop') { ejectDriver(c, false); c.driver = null; c.siren = false; }
     }
   }
@@ -3860,7 +3883,7 @@ window.RetroSFX = (() => {
    * knocks them over for a moment and a bullet makes them flinch. Returns true if it put them on the ground. */
   function harm(p, dmg, how, fromX, fromY, byPlayer, ang) {
     if (p.down === 'dead') return true;
-    if (byPlayer) { p.blameT = T; p.barT = T; }
+    if (byPlayer) { kmMark(p); p.blameT = T; p.barT = T; if (p.who) hurtRel(p.who, p, kmFoe(p)); }   // HH-HURTREL
     p.blame = byPlayer || T - (p.blameT ?? -99) < 15;              // the player's kill: their blow, or soon after they hurt them
     if (how === 'shot') { bleed(p.x, p.y, ang ?? Math.atan2(p.y - fromY, p.x - fromX)); SFX.play('bullet_flesh', { x: p.x, y: p.y }); }
     if (p.down === 'injured') { if (how !== 'punch') died(p); return true; }      // a punch can't hurt the injured further
@@ -3883,7 +3906,7 @@ window.RetroSFX = (() => {
     for (const p of peds) {
       if (p.cop || p === except || p.ems || p.state === 'down' || p.state === 'fight' || p.state === 'gun' || p.dizzyT > 0) continue;
       if (dist(p.x, p.y, x, y) >= r) continue;
-      if (gun && gunOf(p) && Math.random() < 0.35) { startGunfight(p); continue; }
+      if (gun && gunOf(p) && Math.random() < 0.35) { p._kmProv = true; startGunfight(p); continue; }   // HH-KARMAFOE: you started it
       p.state = 'flee'; p.timer = rnd(3, 5); p.threat = { x, y };
     }
   }
@@ -4648,11 +4671,11 @@ window.RetroSFX = (() => {
   /** The city's marker, part 1 (drawn with the world, so it moves with it): brackets and health strip on the target. */
   function drawLockOn() {
     const C = CLOCK.t;                                            // HH-CARGUN: a locked car: bigger brackets, its health
-    if (SC === CITY && state.mode === 'play' && C) { const X = Math.round(C.x - CX), Y = Math.round(C.y - CY); if (X >= 0 && X <= VW && Y >= 0 && Y <= VH) drawLockMark(CLOCK, X, Y, (C.health ?? 1) / (C.maxHp || 100), 1.35); }
+    if (SC === CITY && state.mode === 'play' && C) { const X = Math.round(C.x - CX), Y = Math.round(C.y - CY); if (X >= 0 && X <= VW && Y >= 0 && Y <= VH) upright(X, Y, () => drawLockMark(CLOCK, X, Y, (C.health ?? 1) / (C.maxHp || 100), 1.35)); }   // HH-UPRIGHT
     const P = LOCK.t;
     if (SC !== CITY || state.mode !== 'play' || !P) return;
     const X = Math.round(P.x - CX), Y = Math.round(P.y - CY);
-    if (X >= 0 && X <= VW && Y >= 0 && Y <= VH) drawLockMark(LOCK, X, Y, (P.hp ?? maxHp(P)) / maxHp(P));
+    if (X >= 0 && X <= VW && Y >= 0 && Y <= VH) upright(X, Y, () => drawLockMark(LOCK, X, Y, (P.hp ?? maxHp(P)) / maxHp(P)));   // HH-UPRIGHT: health bar under
   }
   /** Part 2 (drawn over the HUD): an arrow on the screen's edge when the target is off it, their name under the weapon
    * panel, and a hint while a fight is on and nothing is locked. */
@@ -5394,10 +5417,11 @@ window.RetroSFX = (() => {
   // HH-DRIVELOOK (1.7.1): in a car the camera leads the way you're going: ahead going forward, behind in reverse, further the
   // faster you go (at full speed a quarter of the screen ahead, a fifth behind), measured on the screen as it's turned. The
   // lead eases out as you speed up, slides slowly back to the car as you slow down, and is right on the car once it stops.
-  // The view zooms out with speed too (CAMV.z up to 1.2) and slowly back in as you slow. Like lookAhead it returns
+  // The view zooms out with speed too (CAMV.z up to 1.3; HH-DRIVEZOOM 1.8.2: was 1.2, zooms out 50% further) and slowly
+  // back in as you slow. Like lookAhead it returns
   // [x, y, dx, dy]: the car's speed / k is added so the glide doesn't trail behind, and dx, dy (the lead's own move) go to
   // the camera at once. On foot the lead fades and the zoom eases back to 1; a door or a jump resets both.
-  const DRIVE = { x: 0, y: 0, px: 0, py: 0, sc: null, ahead: 0.25, behind: 0.2, zMax: 1.2, ref: 120, refRev: 48 };
+  const DRIVE = { x: 0, y: 0, px: 0, py: 0, sc: null, ahead: 0.25, behind: 0.2, zMax: 1.3, ref: 120, refRev: 48 };
   function driveLook(dt, k) {
     const D = DRIVE, c = player.car, jump = D.sc !== SC || Math.abs(player.x - D.px) > 48 || Math.abs(player.y - D.py) > 48;
     const ox = D.x, oy = D.y;
@@ -5696,6 +5720,16 @@ window.RetroSFX = (() => {
     ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0); VW = TURN.vw; VH = TURN.vh; CX = TURN.cx; CY = TURN.cy;
     try { return fn(); } finally { VW = w; VH = h; CX = cx; CY = cy; ctx.restore(); }
   }
+  // ---- HH-UPRIGHT (1.8.2, user): prompts and messages in the city (break-in prompts and their bar, speech, floating
+  // text, the dynamite countdown, job timers and arrows, signs) read the right way up whatever way the camera faces.
+  /** fn draws a label anchored at world point (wx, wy) as on an unturned screen. On a turned (or zoomed) view it runs on the
+   *  real screen (flat) with CX, CY set so (wx - CX, wy - CY) is where that point is on the screen: the label reads upright,
+   *  keeps its size, and its own edge checks use the real screen. North up draws exactly as before. */
+  function atScr(wx, wy, fn) {
+    if (!TURN.on) return fn();
+    const q = scrPt(wx, wy);
+    return flat(() => { CX = wx - q.x; CY = wy - q.y; return fn(); });
+  }
   function layoutWorld() {                                       // keep the world layer exactly over the game canvas
     const r = canvas.getBoundingClientRect(), P = canvas.offsetParent;
     if (!P || !r.width || !r.height) return false;
@@ -5861,9 +5895,11 @@ window.RetroSFX = (() => {
     }
     for (const c of [...calls, ...emsCalls]) {                    // witnesses on the phone (police or ambulance)
       if (((T * 4) | 0) % 2) continue;
-      const X = Math.round(c.who.x - CX), Y = Math.round(c.who.y - CY - (c.who.hl ? c.who.hl + 6 : 14));
-      ctx.fillStyle = '#181428'; ctx.fillRect(X - 2, Y - 1, 5, 9);
-      ctx.fillStyle = '#f84838'; ctx.fillRect(X - 1, Y, 3, 5); ctx.fillRect(X - 1, Y + 6, 3, 1);
+      upright(Math.round(c.who.x - CX), Math.round(c.who.y - CY), () => {   // HH-UPRIGHT: over their head on the screen
+        const X = Math.round(c.who.x - CX), Y = Math.round(c.who.y - CY - (c.who.hl ? c.who.hl + 6 : 14));
+        ctx.fillStyle = '#181428'; ctx.fillRect(X - 2, Y - 1, 5, 9);
+        ctx.fillStyle = '#f84838'; ctx.fillRect(X - 1, Y, 3, 5); ctx.fillRect(X - 1, Y + 6, 3, 1);
+      });
     }
     drawKits('canopy');                                             // beach umbrellas over the people under them
     drawCanopies(CX, CY);                                           // gas station canopies (see-through while you're under one)
@@ -5881,10 +5917,12 @@ window.RetroSFX = (() => {
         ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
         ctx.drawImage(ar, X, Y);
       });
-      // pointer when the target is off screen: on a small ring round the player, so the HUD and touch pad never cover it
-      const sp = scrPt(g.x, g.y), pp = scrPt(player.x, player.y), ox = sp.x, oy = sp.y;   // HH-CAMTURN: on the real screen
+      // pointer when the target is off screen: on a small ring round the camera's resting point, so the HUD and touch pad
+      // never cover it. HH-ARROWHOLD (1.8.2): the ring is centred where you stand when the camera isn't leading (the
+      // middle of the screen), not on you, so it holds still while the camera looks ahead, leads the car or zooms.
+      const sp = scrPt(g.x, g.y), ox = sp.x, oy = sp.y;            // HH-CAMTURN: on the real screen
       if (flat(() => ox < 0 || ox > VW || oy < 0 || oy > VH)) flat(() => {
-        const px = pp.x, py = pp.y, a = Math.atan2(ox - px, -(oy - py));
+        const pp = arrowHome(), px = pp.x, py = pp.y, a = Math.atan2(ox - px, -(oy - py));
         const r = (player.car ? 30 : 22) + Math.sin(T * 5) * 1.5;
         const mx0 = WIDE ? 74 : 30, mx1 = WIDE ? 88 : 30;                     // clear of the stick / face buttons / phone
         const ex = clamp(px + Math.sin(a) * r, mx0, VW - mx1), ey = clamp(py - Math.cos(a) * r, 44, Math.min(VH - 40, PAGER_TOP - 8));
@@ -5894,7 +5932,7 @@ window.RetroSFX = (() => {
     }
     for (const t of texts) {
       if (t.t > 1.2 && ((t.t * 10) | 0) % 2) continue;
-      upright(t.x - CX, t.y - CY, () => drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12)));   // HH-CAMTURN
+      atScr(t.x, t.y + 12 * t.t, () => drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12)));   // HH-UPRIGHT: rises up the real screen
     }
     drawLockOn();                                                   // lock-on brackets (they move with the world)
     drawHUD();
@@ -5902,6 +5940,18 @@ window.RetroSFX = (() => {
     drawTransition();
   }
 
+  // HH-ARROWHOLD (1.8.2): where the off-screen guide arrow's ring sits on the real screen. The camera rests with you in the
+  // middle of the screen and its leads (HH-LOOKAHEAD, HH-DRIVELOOK) only move the view, so the ring stays in the middle
+  // through them, a zoom and a turn. Only where the world's edge holds the camera back (you're nearer the edge than the
+  // middle of the screen) does the ring move off the middle, by just that much, so it stays round you there.
+  function arrowHome() {
+    const z = viewZ(), a = viewA(), w = VW * z, h = VH * z;         // (call inside flat(): VW, VH are the real screen)
+    const lx = player.x + LOOK.x + DRIVE.x, ly = player.y + LOOK.y + DRIVE.y;    // where the camera would centre
+    const hx = (WW <= w ? WW / 2 : clamp(lx, w / 2, WW - w / 2)) - lx;            // how far the edge holds it back
+    const hy = (WH <= h ? WH / 2 : clamp(ly, h / 2, WH - h / 2)) - ly;
+    const c = Math.cos(a), s = Math.sin(a);
+    return { x: VW / 2 - (hx * c + hy * s) / z, y: VH / 2 - (-hx * s + hy * c) / z };
+  }
   // small blinking arrows on the ground outside every enterable door, pointing in
   const DOOR_ARROW = (() => {
     const rows = ['....k....', '...kyk...', '..kyyyk..', '.kyyyyyk.', 'kkkyyykkk', '..kyyyk..', '..kyyyk..', '..kkkkk..'];
@@ -6456,14 +6506,18 @@ window.RetroSFX = (() => {
       }
     }
     // where the menu will sit, so speech bubbles stay clear of it
-    const L = menu.list, nVis = menuFit(L, menu.top);              // HH-PADSKIN: fewer over the touch buttons
-    let menuLeft = VW, rowsH = 0;
-    for (let i = menu.top; i < menu.top + nVis; i++) { const R = rowLayout(L[i]); menuLeft = Math.min(menuLeft, VW - 3 - R.w); rowsH += R.h + 1; }
+    const L = menu.list;
+    const [nVis, menuLeft, rowsH] = flat(() => {                  // HH-UPRIGHT: measured on the real screen, as the menu is drawn
+      const n = menuFit(L, menu.top);                              // HH-PADSKIN: fewer over the touch buttons
+      let ml = VW, rh = 0;
+      for (let i = menu.top; i < menu.top + n; i++) { const R = rowLayout(L[i]); ml = Math.min(ml, VW - 3 - R.w); rh += R.h + 1; }
+      return [n, ml, rh];
+    });
     const top = MENU_TOP;                                       // (HH-PROMPTS: the name card moved to the prompts section)
     const menuBot = top + rowsH + (L.length > nVis ? 12 : 0);
     MENU_BOT = nVis ? menuBot : 0;
     // speech bubbles
-    if (world) for (const b of speech) upright(Math.round(b.who.x - CX), Math.round(b.who.y - CY), () => {   // HH-CAMTURN: upright over the speaker
+    if (world) for (const b of speech) atScr(b.who.x, b.who.y, () => {   // HH-UPRIGHT: upright over the speaker, kept on the real screen
       const k = Math.min(1, b.t / 0.12), bx = Math.round(b.who.x - CX);
       const Yb = Math.round(b.who.y - CY - 13 + (1 - k) * 4), Y = Yb - 13;   // the bubble's bottom (game px)
       const right = nVis && Y < menuBot + 12 && Y + 26 > top ? menuLeft - 3 : VW - 2;   // keep left of the menu
@@ -8039,6 +8093,7 @@ window.RetroSFX = (() => {
     const s = soc(n), late = clock >= 23 || clock < 6, r = Math.random();
     if (n.dead) return { kind: 'dead', text: 'THE NUMBER YOU HAVE DIALED IS NO LONGER IN SERVICE.' };
     if (inHospital(n)) return { kind: 'none', text: 'NO ANSWER. STRAIGHT TO VOICEMAIL.' };
+    if (hurtFresh(n)) return { kind: 'grumble', text: firstName(n) + ': DON\'T CALL ME. STAY AWAY FROM ME OR I CALL THE COPS.' };   // HH-HURTREL
     if (s.rel < 25) return { kind: 'declined', text: firstName(n) + ' DECLINED THE CALL.' };
     if (late) {
       if (s.rel >= 80) return { kind: 'answer', hi: 'MMH... IT\'S LATE, BUT FOR YOU? WHAT\'S UP?' };
@@ -8656,6 +8711,7 @@ window.RetroSFX = (() => {
     }
     if (!HW) return;
     const c = HW.c, H = HOTWIRE[HW.tier], k = clamp(HW.t / HW.dur, 0, 1);
+    atScr(c.x, c.y, () => {                                         // HH-UPRIGHT: over the car, the right way up
     const W = 34, X = Math.round(c.x - CX - W / 2), Y = Math.round(c.y - CY - Math.max(c.hw, c.hl) - 14);
     const dots = '...'.slice(0, 1 + (((T * 3) | 0) % 3)), lab = H.doing + dots;
     drawText('white', lab, Math.round(c.x - CX - textW('white', H.doing + '...') / 2), Y - 9);
@@ -8663,6 +8719,7 @@ window.RetroSFX = (() => {
     ctx.fillStyle = '#3a3450'; ctx.fillRect(X, Y, W, 4);
     ctx.fillStyle = HW.noticed ? '#e05050' : HW.tier === 3 ? '#b070f0' : HW.tier === 2 ? '#f0a030' : '#60d060';
     ctx.fillRect(X, Y, Math.round(W * k), 4);
+    });
   }
   // the gear: two items (icons drawn here, 11 x 8 like the shop atlas pictures)
   function hwIcon(rows, pal) {
@@ -11516,6 +11573,58 @@ window.RetroSFX = (() => {
     const at = who || (n.ent && !n.ent.inside ? n.ent : null);
     if (at) relFx.push({ who: at, up: d > 0, t: 0 });
   }
+  // ---- HH-HURTREL (1.8.2, user): people you attack. The first blow of an attack (none in the in-game hour before)
+  // costs an extra 35 relationship on top of the usual drop for each hit, and for 2 in-game days after the last
+  // blow they warn you off when you try to talk to them: get away or they call the cops. Keep trying (a third try,
+  // each within 2 in-game hours of the one before) and they do call (1 star); named officers arrest you instead.
+  // HH-KARMAFOE's foes (criminals, and anyone already fighting or shooting at you when you first hit them) started
+  // it: no extra drop and no warning, only the usual drop for each hit.
+  const HURT_DROP = 35, HURT_NEW_H = 1, HURT_WARN_H = 48, HURT_TRY_H = 2;
+  /** The player just hurt named person n (`at`: their body, for the blue minus). */
+  function hurtRel(n, at, foe) {
+    if (!n || !NPCS.includes(n) || n.dead || foe) return;
+    const s = soc(n), h = nowH(), H = s.hurt;
+    if (!H || h - H.h > HURT_NEW_H) changeRel(n, -HURT_DROP, at);
+    s.hurt = { h, w: H ? H.w : 0, wh: H ? H.wh : -1e9 };
+    saveSocial();
+  }
+  const hurtFresh = (n) => { const H = soc(n).hurt; return !!(H && nowH() - H.h <= HURT_WARN_H); };
+  const HURT_WARN = [
+    ['GET AWAY FROM ME OR I\'M CALLING THE COPS!', 'DON\'T COME NEAR ME! BACK OFF OR I CALL THE POLICE!', 'AFTER WHAT YOU DID? GET LOST BEFORE I CALL THE COPS!'],
+    ['I MEAN IT! ONE MORE TIME AND I CALL THE COPS!', 'LAST WARNING. LEAVE ME ALONE OR I CALL THE POLICE.', 'I\'M NOT KIDDING. GO AWAY OR I\'M CALLING 911.'],
+  ];
+  const HURT_CALL = ['THAT\'S IT, I\'M CALLING THE COPS!', 'I WARNED YOU! I\'M CALLING THE POLICE!', 'HELLO, POLICE? THE PERSON WHO ATTACKED ME IS BACK!'];
+  const HURT_COP_WARN = [
+    ['BACK OFF. YOU\'RE LUCKY I DON\'T HAUL YOU IN.', 'STEP AWAY FROM ME. NOW.'],
+    ['LAST WARNING. ONE MORE WORD AND YOU\'RE IN CUFFS.', 'KEEP PUSHING AND YOU\'RE UNDER ARREST.'],
+  ];
+  const HURT_COP_CALL = ['THAT\'S IT. YOU\'RE UNDER ARREST!', 'ALL RIGHT, YOU\'RE COMING WITH ME!'];
+  /** openTalk: someone you attacked lately warns you off (and calls the cops on the third try). True if it did. */
+  function hurtTalk(t) {
+    const n = t.n, s = soc(n), H = s.hurt, h = nowH();
+    if (!H || t.phone || t.date || h - H.h > HURT_WARN_H) return false;
+    const w = h - H.wh <= HURT_TRY_H ? H.w : 0;                 // warnings in a row (they forget after a pause)
+    H.w = w + 1; H.wh = h; saveSocial();
+    t.opts = []; t.end = 2.2;
+    const cop = isCop(n);
+    if (w < 2) { say2(t, pick((cop ? HURT_COP_WARN : HURT_WARN)[w])); return true; }
+    say2(t, pick(cop ? HURT_COP_CALL : HURT_CALL));
+    hurtReport(t.who, cop);
+    return true;
+  }
+  /** They call it in: on the street like any witness (a cop arrests on sight); indoors the call goes out from the door. */
+  function hurtReport(p, cop) {
+    const ins = state.inside;
+    if (SC === CITY && !ins && p && p.state !== undefined) {
+      if (cop) { copSaw(1, player.x, player.y, p); return; }
+      if (!calls.some((c) => c.who === p)) calls.push({ who: p, stars: 1, x: player.x, y: player.y, t: rnd(2.5, 4) });
+      p.witT = T + 20;
+      p.state = 'flee'; p.timer = rnd(5, 8); p.threat = { x: player.x, y: player.y };
+      return;
+    }
+    if (ins && ins.door) later(rnd(2, 3.5), () => { if (!p || !p.knocked) policeCalled(1, ins.door.out[0], ins.door.out[1]); });
+  }
+  window.HH_HURTREL = { hurtRel, hurtTalk, hurtFresh, soc };
 
   // ---- looks and cars
   const NPC_LOOK = {};
@@ -14061,7 +14170,7 @@ window.RetroSFX = (() => {
     for (const n of state.inside.npcs) {
       if (ANIMAL[n.kind] || n.patient) continue;
       const d = dist(n.x, n.y, x, y);
-      if (d < 40) { n.knocked = true; n.a0 = angTo(x, y, n.x, n.y); n.a = n.a0; if (n.who) changeRel(n.who, -30, n); }
+      if (d < 40) { n.knocked = true; n.a0 = angTo(x, y, n.x, n.y); n.a = n.a0; if (n.who) { changeRel(n.who, -30, n); hurtRel(n.who, n, false); } }
       else if (d < 160) say(n, pick(BLAST_SCREAM), 2);
     }
     hurtByBlast(x, y);
@@ -14158,9 +14267,11 @@ window.RetroSFX = (() => {
     ctx.fillStyle = '#c8b890'; ctx.fillRect(X, Y - 5, 1, 2);
     if (((T * 12) | 0) % 2) { ctx.fillStyle = '#f8d038'; ctx.fillRect(X - 1, Y - 7, 3, 2); }
     const n = String(fuseShown(DR.dyn.t)), pulse = DR.dyn.t % 1 > 0.75;
-    const w = textW('red', n) + 6;
-    drawPanel(X + 5, Y - 14, w, 13);
-    drawText(pulse ? 'gold' : 'red', n, X + 8, Y - 12);
+    atScr(x, y, () => {                                             // HH-UPRIGHT: the countdown reads the right way up
+      const X = Math.round(x - CX), Y = Math.round(y - CY), w = textW('red', n) + 6;
+      drawPanel(X + 5, Y - 14, w, 13);
+      drawText(pulse ? 'gold' : 'red', n, X + 8, Y - 12);
+    });
   }
   /** City: blown doors (a scorched hole where the door was) and a charge counting down. */
   function drawDoorsCity() {
@@ -14316,6 +14427,27 @@ window.RetroSFX = (() => {
     if (victim) return victim === p;
     return (kind === 'shots' || kind === 'weapon') && dist(p.x, p.y, player.x, player.y) < 220;
   }
+  // ---- HH-KARMAFOE (1.8.2, user): no bad karma for fighting criminals and enemies. A foe is a mugger, a street
+  // dealer, a rival crew's thug, a drug house guard (and the crew and kingpin inside, in HH-OPS' opDown), or anyone
+  // who was already fighting or shooting at you when you first hit them (not a bystander who drew because you were
+  // shooting, p._kmProv). Police are never foes. Only karma changes: witnesses still call the police as before.
+  function kmFoeKind(p) { return !!(p && !p.cop && !p.swat && (p.mugger || p.dealer || p.njRival || p.opGuard || p.kind === 'thug')); }
+  const kmAtYou = (p) => !!(p && !p.cop && !p._kmProv && p.state !== 'down' && (p.state === 'fight' || p.state === 'gun' || mugHostile(p)));
+  /** The player's first blow on someone: were they already coming at you? (kept for the rest of the fight) */
+  function kmMark(p) { if (p && p._kmFoe === undefined && !p.cop) p._kmFoe = !!(kmFoeKind(p) || kmAtYou(p)); }
+  function kmFoe(p) {
+    if (!p || p.cop || p.swat) return false;
+    if (kmFoeKind(p)) return true;
+    return p._kmFoe !== undefined ? p._kmFoe : kmAtYou(p);
+  }
+  /** No bad karma for this crime(): the one hurt is a foe, or the shots / the gun out are aimed at a foe coming at you. */
+  function kmExcuse(kind, victim) {
+    try {
+      if (victim) return kmFoe(victim);
+      if (kind !== 'shots' && kind !== 'weapon') return false;
+      return peds.some((p) => kmFoe(p) && kmAtYou(p) && dist(p.x, p.y, player.x, player.y) < 220);
+    } catch (e) { return false; }
+  }
   function tickMug(dt) {
     const p = MUG.p;
     if (!p) {
@@ -14456,6 +14588,7 @@ window.RetroSFX = (() => {
     who.a = angTo(who.x, who.y, player.x, player.y);
     player.a = angTo(player.x, player.y, who.x, who.y);
     SFX.play('talk', { x: who.x, y: who.y });
+    if (hurtTalk(t)) return;                                       // HH-HURTREL: you attacked them lately
     if (s.rel < 15) { say2(t, coldGreet(n) + ' I\'M NOT TALKING TO YOU.'); t.opts = [['SORRY ABOUT BEFORE.', () => apologize(t)], ['GOODBYE.', () => goodbye(t)]]; return; }
     t.busy = onShift(n) && s.rel < 60;                          // working: friendly but brief, unless you're close
     if (t.busy) say2(t, pick(WORK_GREET[n.personality] || WORK_GREET.sunny) + (first ? ' I\'M ' + introName(n) + '.' : ''));
@@ -17857,6 +17990,11 @@ window.RetroSFX = (() => {
     wxPeople(dt);
   }
   // ---- rain over the view: three tiled streak layers (sparse to dense), fading in as it gets heavier
+  // HH-RAINSCREEN (1.8.2, user): the streaks belong to the screen, not the ground. They used to scroll with the camera
+  // (offset by CX, CY), so walking or driving at their speed froze them, and on a turned view they were drawn unturned
+  // but scrolled by the turned camera, so they slid sideways or up. Now they fall straight down the real screen at the same
+  // speed and slant whatever the camera does (moving, leading, zooming, shaking or turned). The world layer's sub-pixel
+  // slide (camFX, camFY) is taken back out so they hold still on the screen too. Splashes stay on the ground.
   const WX_TILE = 96;
   let wxTiles = null;
   function wxMakeTiles() {
@@ -17880,17 +18018,20 @@ window.RetroSFX = (() => {
     const step = clamp(T - wxSplT, 0, 0.1); wxSplT = T;
     const dim = 1 - 0.45 * clamp(skyAt(clock).a / 0.6, 0, 1);      // drops catch less light after dark
     if (r > 0.005) {
-      ctx.save();
-      wxTiles.forEach((L, i) => {
-        const k = clamp((r - i * 0.28) / 0.3, 0, 1);
-        if (k <= 0) return;
-        if (!L.pat) L.pat = ctx.createPattern(L.cv, 'repeat');
-        const sp = 150 + i * 45, ox = ((T * sp * 0.3 - CX + i * 37) % WX_TILE + WX_TILE) % WX_TILE, oy = ((T * sp - CY + i * 53) % WX_TILE + WX_TILE) % WX_TILE;
-        ctx.globalAlpha = k * (0.55 + 0.15 * i) * dim;
-        ctx.setTransform(RS, 0, 0, RS, (Math.round(ox) - WX_TILE) * RS, (Math.round(oy) - WX_TILE) * RS);
-        ctx.fillStyle = L.pat; ctx.fillRect(0, 0, VW + WX_TILE, VH + WX_TILE);
+      flat(() => {                                                // HH-RAINSCREEN: on the real screen, whatever the camera does
+        ctx.save();
+        const fx = Math.round(camFX * RS), fy = Math.round(camFY * RS);   // (undo the world layer's sub-pixel slide)
+        wxTiles.forEach((L, i) => {
+          const k = clamp((r - i * 0.28) / 0.3, 0, 1);
+          if (k <= 0) return;
+          if (!L.pat) L.pat = ctx.createPattern(L.cv, 'repeat');
+          const sp = 150 + i * 45, ox = ((T * sp * 0.3 + i * 37) % WX_TILE + WX_TILE) % WX_TILE, oy = ((T * sp + i * 53) % WX_TILE + WX_TILE) % WX_TILE;
+          ctx.globalAlpha = k * (0.55 + 0.15 * i) * dim;
+          ctx.setTransform(RS, 0, 0, RS, (Math.round(ox) - WX_TILE) * RS + fx, (Math.round(oy) - WX_TILE) * RS + fy);
+          ctx.fillStyle = L.pat; ctx.fillRect(-1, -1, VW + WX_TILE + 2, VH + WX_TILE + 2);
+        });
+        ctx.restore();
       });
-      ctx.restore();
       // splashes: new ones where drops land on screen, more as it pours
       wxAcc += r * r * 110 * (VW * VH / 38400) * step + r * 25 * step;
       while (wxAcc >= 1 && wxSpl.length < 140) {
@@ -19384,7 +19525,7 @@ window.RetroSFX = (() => {
   function opDown(op, R, m, how, fromX, fromY) {
     m.state = 'down'; m.down = how; m.hp = 0; m.mark = null; m.punchAnim = 0;
     m.downA = Math.atan2(m.y - fromY, m.x - fromX) + Math.PI / 2 + rnd(-0.4, 0.4);
-    if (how === 'dead') { opKarma(m.king ? -8 : -4, 'opkill'); opRepAdd(m.king ? 8 : 2, m.king ? 'opking' : 'opkill'); }
+    // (HH-KARMAFOE: no bad karma for killing the crew or the kingpin; they're criminals shooting at you)
     if (m.king) { R.kingDown = true; notice(opMeta(op).king + (how === 'dead' ? ' IS DEAD' : ' IS OUT COLD')); }
     if (!m.king && opCleared(R) && !R.clearedSaid) {
       R.clearedSaid = true;
@@ -20008,6 +20149,7 @@ window.RetroSFX = (() => {
     }
     n.knocked = true; n.a0 = a; n.a = a; n.hdGun = false;
     if (n.who && typeof changeRel === 'function') changeRel(n.who, -60, n);
+    if (n.who) hurtRel(n.who, n, false);                                      // HH-HURTREL
     hd.shot = true; hd.fight = true;
     hdKarma(-6, 'shot');
     hdRaise(ins);
@@ -20052,6 +20194,7 @@ window.RetroSFX = (() => {
     if (hit.hdHp == null) hit.hdHp = hit.cop ? (hit.swat ? 120 : 70) : 100;
     hit.hdHp -= rnd(18, 28); hit.hurtT = T;
     if (hit.who && T - (hit.relT || -99) > 5 && typeof changeRel === 'function') { hit.relT = T; changeRel(hit.who, -15, hit); }
+    if (hit.who && !hit.cop) hurtRel(hit.who, hit, false);                 // HH-HURTREL
     const K = window.HH_KARMA;
     if (K && typeof K.karma === 'function' && T - (hit.hdKarmaT || -99) > 4) { hit.hdKarmaT = T; K.karma(hit.cop ? 'cop' : 'punch'); }
     if (hit.cop) {
@@ -21444,7 +21587,7 @@ window.RetroSFX = (() => {
       'THIS SHORT GUIDE SHOWS THE BASICS. IT TAKES A MINUTE.',
       ctl('E OR ENTER: NEXT PAGE. LEFT ARROW: BACK. ESC: SKIP THE GUIDE.', 'TAP NEXT TO TURN THE PAGE, OR SKIP TO START PLAYING.', 'A: NEXT PAGE. LEFT: BACK. B: SKIP THE GUIDE.')] },
     { t: 'MOVING AROUND', b: () => [ctl('WASD OR THE ARROW KEYS WALK. IN A CAR THEY DRIVE, AND SPACE IS THE HANDBRAKE.',
-      'DRAG THE STICK AT THE BOTTOM LEFT TO WALK. IN A CAR IT STEERS.', 'THE LEFT STICK WALKS. IN A CAR IT STEERS, RT IS THE GAS AND LT BRAKES AND REVERSES.'),
+      'DRAG THE STICK AT THE BOTTOM LEFT TO WALK. IN A CAR IT STEERS.', 'THE LEFT STICK WALKS. IN A CAR IT STEERS, RT IS THE GAS AND LT BRAKES AND REVERSES. THE RIGHT STICK TURNS THE VIEW.'),
       'WALK THROUGH A DOOR TO GO INSIDE. WALK BACK OUT OF IT TO LEAVE.',
       'YOU START AT HOME, IN YOUR OWN HOUSE ON SEABREEZE LANE.'] },
     { t: 'DOING THINGS', b: () => ['WHAT YOU CAN DO NEARBY STACKS UP ON THE RIGHT OF THE SCREEN: TALK, SIT, SLEEP, BUY, GET IN A CAR...',
@@ -21625,7 +21768,7 @@ window.RetroSFX = (() => {
     return true;
   }
   // ---- the hooks
-  crime = taskHook(crime, (kind, x, y, victim) => state.mode === 'play' && SC === CITY && !mugExcuse(kind, victim || null), (ok, a) => {
+  crime = taskHook(crime, (kind, x, y, victim) => state.mode === 'play' && SC === CITY && !mugExcuse(kind, victim || null) && !kmExcuse(kind, victim || null), (ok, a) => {
     if (!ok) return;
     const kind = a[0], victim = a[3] || null;
     if (kind === 'weapon') {                                              // only when someone's there to be scared by it
@@ -25763,6 +25906,67 @@ window.RetroSFX = (() => {
       return { kind, x, y, f, o, seed, pieces, mask, end: j + 1 };
     }
   })();
+  // ---- HH-ROADKEEP (1.8.2, user): no ground over the road
+  // When a thing comes off the map its spot is repainted with ground copied from beside it. Near a road edge some of that
+  // copy came from grass, dirt or the sidewalk and landed on the road (a bush's shadow on the road edge, a stop sign at
+  // a corner). Now a road pixel (CITY.surf asphalt, not a solid cell) only ever takes road: if its copy came from
+  // grass, dirt, the sidewalk or anything else it takes the nearest road pixel round it instead (up to ROADKEEP_R px),
+  // or stays as it was.
+  const ROADKEEP_R = 6, ROADKEEP_SURF = D.surfaces.indexOf('asphalt');
+  const ROADKEEP_OFF = (() => {
+    const o = [];
+    for (let dy = -ROADKEEP_R; dy <= ROADKEEP_R; dy++) for (let dx = -ROADKEEP_R; dx <= ROADKEEP_R; dx++) if (dx || dy) o.push([dx, dy]);
+    return o.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]));
+  })();
+  /** Thing p's new ground bd (ImageData over p.f; alpha 0 = left as it is), srcOf(k) = the map cell pixel k was copied
+   *  from (-1 if none): road pixels that took anything but road get road from round them. Returns how many it fixed. */
+  function smashRoadKeep(p, bd, srcOf) {
+    const [x0, y0, x1, y1] = p.f, w = x1 - x0, h = y1 - y0, W = CITY.w, Hh = CITY.h, SF = CITY.surf, M = CITY.mask, d = bd.data;
+    const own = new Set(p.cells);
+    const road = (i) => SF[i] === ROADKEEP_SURF && M[i] !== 2 && !own.has(i);
+    const bad = new Set();
+    for (let k = 0; k < w * h; k++) {
+      if (!d[k * 4 + 3]) continue;
+      const kx = k % w, i = (y0 + (k - kx) / w) * W + x0 + kx;
+      if (!road(i)) continue;
+      const s = srcOf(k);
+      if (s < 0 || SF[s] !== ROADKEEP_SURF) bad.add(k);
+    }
+    if (!bad.size) return 0;
+    const E = [Math.max(0, x0 - ROADKEEP_R), Math.max(0, y0 - ROADKEEP_R), Math.min(W, x1 + ROADKEEP_R), Math.min(Hh, y1 + ROADKEEP_R)];
+    let ed = null;
+    try { const cv = smashCut('g', E, smashKeys('g', E)); if (cv) ed = cv.getContext('2d').getImageData(0, 0, E[2] - E[0], E[3] - E[1]).data; } catch (err) { ed = null; }
+    const ew = E[2] - E[0];
+    for (const k of bad) {
+      const kx = k % w, ky = (k - kx) / w, X = x0 + kx, Y = y0 + ky;
+      let got = false;
+      if (ed) for (const [dx, dy] of ROADKEEP_OFF) {
+        const qx = X + dx, qy = Y + dy;
+        if (qx < E[0] || qy < E[1] || qx >= E[2] || qy >= E[3] || !road(qy * W + qx)) continue;
+        let a = null;
+        if (qx >= x0 && qy >= y0 && qx < x1 && qy < y1) {
+          const qk = (qy - y0) * w + qx - x0;
+          if (bad.has(qk)) continue;
+          if (d[qk * 4 + 3]) a = [d, qk * 4];
+        }
+        if (!a) a = [ed, ((qy - E[1]) * ew + qx - E[0]) * 4];
+        d[k * 4] = a[0][a[1]]; d[k * 4 + 1] = a[0][a[1] + 1]; d[k * 4 + 2] = a[0][a[1] + 2]; d[k * 4 + 3] = 255;
+        got = true; break;
+      }
+      if (!got) d[k * 4 + 3] = 0;                                          // (keep the road as it was)
+    }
+    return bad.size;
+  }
+  /** The same for a SMASH_DATA thing, whose new ground is canvas cv copied whole from p.src: cv fixed in place. */
+  function smashRoadKeepCv(p, cv) {
+    try {
+      const w = p.f[2] - p.f[0], h = p.f[3] - p.f[1], W = CITY.w, ddx = p.src[0] - p.f[0], ddy = p.src[1] - p.f[1];
+      const g = cv.getContext('2d'), bd = g.getImageData(0, 0, w, h);
+      const n = smashRoadKeep(p, bd, (k) => { const kx = k % w; return (p.f[1] + (k - kx) / w + ddy) * W + p.f[0] + kx + ddx; });
+      if (n) { g.clearRect(0, 0, w, h); g.putImageData(bd, 0, 0); }
+    } catch (err) { /* left as copied */ }
+    return cv;
+  }
   // ---- the map pieces
   function smashKeys(pre, r) {                                            // the names of the map pieces rectangle r touches
     const S = CHUNKS.size, out = [];
@@ -25777,6 +25981,7 @@ window.RetroSFX = (() => {
     const orig = smashCut('g', p.f, p.keysG);
     if (!orig) return null;
     const og = orig.getContext('2d'), od = og.getImageData(0, 0, w, h), bg = smashImg(w, h), bgc = bg.getContext('2d'), bd = bgc.createImageData(w, h);
+    const from = new Int32Array(w * h).fill(-1);                           // HH-ROADKEEP: the map cell each pixel came from
     for (const q of p.pieces) {
       const r = [x0 + q.r[0] + q.dx, y0 + q.r[1] + q.dy, x0 + q.r[2] + q.dx, y0 + q.r[3] + q.dy], pw = r[2] - r[0], ph = r[3] - r[1];
       const cv = smashCut('g', r, smashKeys('g', r));
@@ -25787,8 +25992,10 @@ window.RetroSFX = (() => {
         if (M[k] !== q.v) continue;
         const a = (yy * pw + xx) * 4, b = k * 4;
         bd.data[b] = sd[a]; bd.data[b + 1] = sd[a + 1]; bd.data[b + 2] = sd[a + 2]; bd.data[b + 3] = 255;
+        from[k] = (r[1] + yy) * CITY.w + r[0] + xx;
       }
     }
+    smashRoadKeep(p, bd, (k) => from[k]);                                  // HH-ROADKEEP: no ground over the road
     for (let k = 0; k < w * h; k++) if (!M[k]) od.data[k * 4 + 3] = 0;
     bgc.putImageData(bd, 0, 0);
     const ok = smashImg(w, h); ok.getContext('2d').putImageData(od, 0, 0);
@@ -25856,7 +26063,7 @@ window.RetroSFX = (() => {
           if (p.src[0] < ox || p.src[1] < oy || p.src[2] > ox + S || p.src[3] > oy + S) continue;
           const w = p.f[2] - p.f[0], h = p.f[3] - p.f[1], cv = document.createElement('canvas'); cv.width = w; cv.height = h;
           cv.getContext('2d').drawImage(e.img, p.src[0] - ox, p.src[1] - oy, w, h, 0, 0, w, h);
-          p.bg = cv;
+          p.bg = smashRoadKeepCv(p, cv);                                  // HH-ROADKEEP
         }
         smashPaint(p.keysG, p.f, p.bg, false, only);
       }
@@ -25895,11 +26102,18 @@ window.RetroSFX = (() => {
     if (SMASH_BITS.length >= SMASH_BITS_MAX) SMASH_BITS.shift();
     SMASH_BITS.push(Object.assign({ z: 0, vz: 0, t: 0, life: 30, w: 1, h: 1, ph: rnd(0, TAU) }, o));
   }
+  /** HH-HYDRANTBURST (1.8.2): one drop thrown out of a broken hydrant at (x, y) in any direction, in the shower's
+   * colours (1 x 2 px, every 4th one white); f (1 .. 0) is how strong the burst still is. */
+  function smashSpray(x, y, f) {
+    const a = rnd(0, TAU), sp = rnd(30, 80) * (0.4 + 0.6 * f);
+    smashBit({ kind: 'drop', x: x + rnd(-1, 1), y: y + rnd(-1, 1), z: 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rnd(45, 110) * (0.5 + 0.5 * f),
+      c: Math.random() < 0.25 ? 'rgba(245,252,255,0.95)' : 'rgba(160,215,255,0.9)', h: 2, life: 2 });
+  }
   /** Car c (moving at s) hits thing p: it comes off the map and flies off. False if its map pieces aren't loaded. */
   function knockProp(p, c, s) {
     let bg = null, orig = null;
     if (p.pieces) { const b = smashBuild(p); if (b) { bg = b.bg; orig = b.orig; } }
-    else { bg = smashCut('g', p.src, p.keysS); orig = bg && smashCut('g', p.f, p.keysG); }
+    else { bg = smashCut('g', p.src, p.keysS); orig = bg && smashCut('g', p.f, p.keysG); if (bg) smashRoadKeepCv(p, bg); }   // HH-ROADKEEP
     let origO = p.o ? smashCut('o', p.o, p.keysO) : null;
     if (!bg || !orig || (p.o && !origO)) return false;
     smashPaint(p.keysG, p.f, bg, false);                                 // (a SMASH_DATA2 bg is see-through where nothing changes)
@@ -25947,7 +26161,9 @@ window.RetroSFX = (() => {
       for (let i = 0; i < 6 + s / 18; i++) smashBit({ kind: 'paper', x: p.x, y: p.y, z: 3, vx: c.vx * rnd(0.2, 0.8) + rnd(-30, 30), vy: c.vy * rnd(0.2, 0.8) + rnd(-30, 30), vz: rnd(25, 50), c: pick(['#e8e8e0', '#c8c8c0', '#f0f0e8']), w: 2, h: 2, life: rnd(30, 45) });
     } else if (p.kind === 'H') {                                           // water shoots up where it stood
       SFX.play('bullet_metal', Object.assign({ vol }, at)); SFX.play('splash', Object.assign({ vol: 0.8 }, at));
-      SMASH_JETS.push({ kind: 'water', x: p.x, y: p.y, t: 0, life: rnd(11, 14), next: 2.5 });
+      // HH-HYDRANTBURST (1.8.2): water bursts out in every direction for a moment (shower-style drops), no column
+      SMASH_JETS.push({ kind: 'water', x: p.x, y: p.y, t: 0, life: rnd(2.4, 3), next: 1.3 });
+      for (let i = 0; i < 26; i++) smashSpray(p.x, p.y, 1);
       SMASH_POOLS.push({ x: p.x, y: p.y, r: 3, t: 0, jet: true });
     } else if (p.kind === 'P' || p.kind === 'S') SFX.play('bullet_metal', Object.assign({ vol: vol * 0.8 }, at));
     else if (p.kind === 'U') {
@@ -26026,9 +26242,9 @@ window.RetroSFX = (() => {
       j.t += dt;
       const left = 1 - j.t / j.life;
       if (left <= 0) continue;
-      if (j.kind === 'water') {
-        const n = Math.random() < dt * 40 ? 2 : 1;
-        for (let i = 0; i < n; i++) smashBit({ kind: 'drop', x: j.x + rnd(-1, 1), y: j.y + rnd(-1, 1), z: 2, vx: rnd(-14, 14), vy: rnd(-14, 14), vz: rnd(110, 160) * (0.45 + 0.55 * left), c: Math.random() < 0.3 ? '#f0f8ff' : '#88b8e8', life: 3 });
+      if (j.kind === 'water') {                                            // HH-HYDRANTBURST: drops out all round, thinning as it dies
+        j.acc = (j.acc || 0) + dt * 90 * (0.25 + 0.75 * left);
+        for (; j.acc >= 1; j.acc--) smashSpray(j.x, j.y, left);
         j.next -= dt;
         if (j.next <= 0 && onScreen(j.x, j.y, 20)) { j.next = rnd(2.2, 3); SFX.play('splash', { x: j.x, y: j.y, vol: 0.35 * left }); }
       } else {
@@ -26044,7 +26260,7 @@ window.RetroSFX = (() => {
     SMASH_JETS = SMASH_JETS.filter((j) => j.t < j.life);
     for (const q of SMASH_POOLS) {                                         // the hydrant's puddle spreads, then dries up
       q.t += dt;
-      if (q.jet) { q.r = Math.min(18, 3 + q.t * 1.6); if (q.t > 14) { q.jet = false; q.t = 0; } }
+      if (q.jet) { q.r = Math.min(14, 3 + q.t * 4); if (q.t > 3) { q.jet = false; q.t = 0; } }   // HH-HYDRANTBURST
     }
     SMASH_POOLS = SMASH_POOLS.filter((q) => q.jet || q.t < 25);
     for (const b of SMASH_BITS) {
@@ -26126,11 +26342,12 @@ window.RetroSFX = (() => {
     if (layer === 'air') for (const j of SMASH_JETS) {
       if (!see(j.x, j.y, 60)) continue;
       const left = 1 - j.t / j.life;
-      if (j.kind === 'water') {                                            // the column of water over the broken hydrant
-        const h = Math.round(46 * Math.pow(left, 0.4) * (0.9 + 0.1 * Math.sin(T * 30)));
-        ctx.globalAlpha = 0.55; ctx.fillStyle = '#88b8e8'; ctx.fillRect(X(j.x) - 1, Y(j.y) - h, 3, h);
-        ctx.globalAlpha = 0.85; ctx.fillStyle = '#f0f8ff'; ctx.fillRect(X(j.x), Y(j.y) - h, 1, h);
-        ctx.globalAlpha = 0.6; ctx.fillStyle = '#d8ecff'; ctx.fillRect(X(j.x) - 3, Y(j.y) - h - 1, 7, 2);
+      if (j.kind === 'water') {                                            // HH-HYDRANTBURST: a fine mist round the broken hydrant
+        const r = 4 + 8 * Math.min(1, j.t * 3);
+        ctx.globalAlpha = Math.min(1, left * 2);
+        ctx.fillStyle = 'rgba(190,230,255,0.16)';
+        ctx.beginPath(); ctx.ellipse(X(j.x), Y(j.y) - 3, r, r * 0.6, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(X(j.x), Y(j.y) - 3, r * 0.55, r * 0.35, 0, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;
       } else if (j.flash > 0) {
         ctx.globalAlpha = 0.7; ctx.fillStyle = '#fff8c0'; ctx.beginPath(); ctx.arc(X(j.x), Y(j.y) - 2, 4, 0, TAU); ctx.fill();
@@ -26607,22 +26824,16 @@ window.RetroSFX = (() => {
     return true;
   }
   const repPlay = () => state.mode === 'play';
-  // ---- '+1 GOOD KARMA' / '+1 BAD KARMA' over your head when a bar reaches its next whole number (polled with the tasks)
+  // ---- HH-KARMAQUIET (1.8.2, user): no '+1 GOOD KARMA' / '+1 BAD KARMA' over your head any more. Karma shows only on
+  // the status screen's two bars. Gains still collect in REPX.pend (and crimRepAdd.log); they are just cleared here.
   function tickRep(dt) {
     if (!(REPX.flushT > 0) || (REPX.flushT -= dt) > 0) return;
-    const P = player.car || player;
-    let y = P.y - 30;
-    for (const [k, nm, font] of [['g', 'GOOD KARMA', 'green'], ['b', 'BAD KARMA', 'red']]) {
-      if (!(REPX.pend[k] > 0)) continue;
-      const s = '+' + REPX.pend[k] + ' ' + nm;
-      floatText(s, P.x - textW(font, s) / 2, y, font);
-      REPX.pend[k] = 0; y -= 10;
-    }
+    REPX.pend.g = 0; REPX.pend.b = 0;
   }
   tickTasks = taskHook(tickTasks, null, (s, a) => { if (player && state.mode !== 'title') tickRep(a[0] || 0); });
   // ---- the hooks: street crimes through crime() (only when it really was one: in the city, not self-defence).
   // Car theft, forced doors and blasts are counted where they happen below, not by their crime() call.
-  crime = taskHook(crime, (kind, x, y, victim) => state.mode === 'play' && SC === CITY && !mugExcuse(kind, victim || null), (ok, a) => {
+  crime = taskHook(crime, (kind, x, y, victim) => state.mode === 'play' && SC === CITY && !mugExcuse(kind, victim || null) && !kmExcuse(kind, victim || null), (ok, a) => {
     if (!ok) return;
     const kind = a[0], victim = a[3] || null, g = REP_GAIN[kind];
     if (!g || kind === 'steal' || kind === 'breakin' || kind === 'blast') return;
@@ -26636,7 +26847,7 @@ window.RetroSFX = (() => {
   });
   died = taskHook(died, (p) => !!p && p.down !== 'dead', (alive, a) => {
     const p = a[0];
-    if (alive && p.down === 'dead' && p.blame && repPlay()) crimRepAdd(REP_GAIN.kill, 'kill');
+    if (alive && p.down === 'dead' && p.blame && repPlay() && !kmFoe(p)) crimRepAdd(REP_GAIN.kill, 'kill');   // HH-KARMAFOE
   });
   enterCar = taskHook(enterCar, (c) => ({ c, drv: c.driver, cop: !!(c.K && c.K.cop) }), (s) => {
     if (!s || player.car !== s.c || !repPlay()) return;
@@ -29435,7 +29646,8 @@ window.RetroSFX = (() => {
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, CODE, RESET)
   function svMenuRows() {
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
-      ['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')],   // HH-CAMFOLLOW
+      ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep()],   // HH-CAMCTRL
+      ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
     if (SV.menu === 'manage') return [['BACK UP TO A FILE', () => svBackupFile()], ['LOAD A BACKUP FILE', () => svPickFile()],
       ['COPY SAVE CODE', () => { try { svOpenOverlay('copy', svBackupText()); } catch (e) { svSay('THE CODE COULDN\'T BE MADE.', 'red'); } }],
@@ -29457,8 +29669,12 @@ window.RetroSFX = (() => {
   }
   /** HH-CAMFOLLOW: PLAYER CAM / VEHICLE CAM flip between ACTIVE and PASSIVE (a tap, ENTER, or left / right on the row). */
   function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
+  /** HH-CAMCTRL: CAMERA CONTROL flips ON / OFF (a tap, ENTER, or left / right on the row). */
+  function svCamCtrlStep() { setCamCtrl(!CAMF.ctrl); SV.help = false; SFX.play('menu_move'); }
+  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 2);         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
   const SV_HELP = ['HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
+    'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
     'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
     'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.'];
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
@@ -29476,9 +29692,10 @@ window.RetroSFX = (() => {
       if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
       return;
     }
-    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < SV_HELP.length ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
+    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < svHelpN() ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
     if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
-    if (SV.menu === 'settings' && (SV.sel === 1 || SV.sel === 2) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 1 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
+    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL
+    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 2 || SV.sel === 3) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 2 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause')) {
@@ -29514,7 +29731,7 @@ window.RetroSFX = (() => {
       ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       const f = label.startsWith('YES, RESET') ? 'red' : on ? 'gold' : 'white';
-      if (SV.menu === 'settings' && i < SV_HELP.length) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
+      if (SV.menu === 'settings' && i < svHelpN()) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
         ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
         drawText('gold', '?', rx + 5, ry + 3);
         drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + 3);
@@ -29552,7 +29769,7 @@ window.RetroSFX = (() => {
     const B = svMenuBox();
     if (SV.help) { SV.help = false; SFX.play('menu_move'); return; }  // HH-SCALEHELP: a tap anywhere closes the hint
     if (SV.menu === 'settings') {
-      for (let i = 0; i < SV_HELP.length; i++) {                   // (HH-CAMFOLLOW: each row's ? box)
+      for (let i = 0; i < svHelpN(); i++) {                        // (HH-CAMFOLLOW: each row's ? box)
         const [x, y, , h] = B.rect(i);
         if (gx >= x && gx <= x + 14 && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SV.hrow = i; SV.help = true; SFX.play('phone_tap'); return; }
       }
@@ -31397,22 +31614,24 @@ window.RetroSFX = (() => {
   }
   function drawNpcJobArrow() {
     const j = njTracked(), raceJ = NJ.list.find((q) => q.type === 'race' && q.run);
-    if (raceJ) { const s = Math.max(0, Math.ceil(raceJ.limit - (T - raceJ.run))), txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); drawText(s <= 5 ? 'red' : 'gold', txt, Math.round((VW - textW('gold', txt)) / 2), 34); }
+    if (raceJ) flat(() => { const s = Math.max(0, Math.ceil(raceJ.limit - (T - raceJ.run))), txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); drawText(s <= 5 ? 'red' : 'gold', txt, Math.round((VW - textW('gold', txt)) / 2), 34); });   // HH-UPRIGHT: top of the real screen
     if (!j || SC !== CITY) return;
     const g = njTargetXY(j), ar = njArrowImg();
     if (!g || !ar) return;
-    const X = Math.round(g.x - CX - ar.width / 2), Y = Math.round(g.y - CY - 26 + Math.sin(T * 5) * 2);
-    ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
-    ctx.drawImage(ar, X, Y);
-    const ox = g.x - CX, oy = g.y - CY;
-    if (ox < 0 || ox > VW || oy < 0 || oy > VH) {
-      const px = player.x - CX, py = player.y - CY, a = Math.atan2(ox - px, -(oy - py));
+    upright(g.x - CX, g.y - CY, () => {                             // HH-UPRIGHT: points down at the spot on a turned view too
+      const X = Math.round(g.x - CX - ar.width / 2), Y = Math.round(g.y - CY - 26 + Math.sin(T * 5) * 2);
+      ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
+      ctx.drawImage(ar, X, Y);
+    });
+    const sp = scrPt(g.x, g.y), ox = sp.x, oy = sp.y;              // HH-UPRIGHT: off the real screen, pointed at on it
+    if (flat(() => ox < 0 || ox > VW || oy < 0 || oy > VH)) flat(() => {
+      const pp = arrowHome(), px = pp.x, py = pp.y, a = Math.atan2(ox - px, -(oy - py));
       const r = (player.car ? 38 : 30) + Math.sin(T * 5) * 1.5;
       const mx0 = WIDE ? 74 : 30, mx1 = WIDE ? 88 : 30;
       const ex = clamp(px + Math.sin(a) * r, mx0, VW - mx1), ey = clamp(py - Math.cos(a) * r, 44, Math.min(VH - 40, PAGER_TOP - 8));
       ctx.save(); ctx.translate(Math.round(ex), Math.round(ey)); ctx.rotate(Math.round((a - Math.PI) / (TAU / 16)) * (TAU / 16));
       ctx.drawImage(ar, -Math.floor(ar.width / 2), -Math.floor(ar.height / 2)); ctx.restore();
-    }
+    });
   }
   drawDoorArrows = ((f) => function () { const r = f.apply(this, arguments); try { if (state.mode === 'play') drawNpcJobArrow(); } catch (e) { /* never break the frame */ } return r; })(drawDoorArrows);
   // the map shows the tracked job as the objective dot when DropRun has none
@@ -32707,6 +32926,21 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.8.2', date: 'DEC 16 2026', items: [
+      'HYDRANTS BURST INTO A SPRAY WHEN HIT.',
+      'GUIDE ARROW HOLDS STILL ON SCREEN.',
+      'KARMA SHOWS ONLY ON THE STATUS SCREEN.',
+      'NO BAD KARMA FOR FIGHTING CRIMINALS.',
+      'PEOPLE YOU ATTACK WARN YOU OFF.',
+      'PROMPTS STAY UPRIGHT WHEN THE VIEW TURNS.',
+      'TURN THE VIEW WITH THE RIGHT STICK.',
+      'THE VIEW ZOOMS OUT FURTHER IN A CAR.',
+      'CAMERA CONTROL ON OR OFF IN SETTINGS.',
+      'CAR FIRE WARNING SHOWS IN FULL.',
+      'RAIN KEEPS FALLING WHEN THE VIEW MOVES.',
+      'GRASS NO LONGER SPILLS ONTO ROADS.',
+      'SAVE AND RESTART BUTTON FOR UPDATES.',
+    ] },
     { v: '1.8.1', date: 'DEC 15 2026', items: [
       'STATION OFFICERS RESPOND TO INTRUDERS.',
       'KNOCK OVER STREET THINGS IN A CAR.',
@@ -32966,8 +33200,54 @@ window.RetroSFX = (() => {
   // ==== HH-UPDNOTE: a new version finished downloading while you play (HH-OFFLINE sets window.HH_UPDATE_READY;
   // on the title screen it reloads instead). The notices slot shows UPD_TEXT with a green tab for UPD_SHOW seconds,
   // again every UPD_EVERY seconds, until the app is restarted. ====
-  const UPD_TEXT = 'UPDATE AVAILABLE! SAVE AND RESET APP TO APPLY!', UPD_SHOW = 10, UPD_EVERY = 300;
-  const UPD = { t: 0, next: 0, seen: false };
+  // HH-UPDRESTART (1.8.2, user): the notice carries a SAVE AND RESTART? button. A tap or click anywhere on the notice
+  // saves like QUICK SAVE (same checks: not while wanted, trespassing...) and then reloads the page, which opens the new
+  // version. Keys and controllers get the same as a SAVE AND RESTART row at the end of the pause menu while an update
+  // is waiting. If the save can't be made the game says why and keeps running. (Only the GitHub Pages copy gets the
+  // notice: the Claude artifact has no offline worker, so it always opens on its newest saved version.)
+  const UPD_TEXT = 'UPDATE AVAILABLE!', UPD_BTN = 'SAVE AND RESTART?', UPD_SHOW = 20, UPD_EVERY = 300;
+  const UPD = { t: 0, next: 0, seen: false, btn: null, at: 0, going: false };
+  /** The notice is on screen right now and the HUD takes taps (UPD.btn: the notice, game px, set as it is drawn). */
+  const updLive = () => !!(window.HH_UPDATE_READY && UPD.btn && !UPD.going && performance.now() - UPD.at < 250 &&
+    state.mode === 'play' && !overlayUp() && !(typeof TVX !== 'undefined' && TVX.open) && !(typeof TVSHOP !== 'undefined' && TVSHOP.open));
+  function updSay(text, font, from) {
+    if (from === 'menu') { svSay(text, font); return; }
+    pqPush({ key: 'updmsg', len: 3.4, rows: (p) => twrap(font, text, pqMaxT() - p.tw - 6).map((s) => [font, s]) });
+  }
+  /** SAVE AND RESTART: save like QUICK SAVE, then reload into the new version. from: 'menu' (the pause menu) or the notice. */
+  function updRestart(from) {
+    if (UPD.going) return false;
+    const why = svWhyNot();
+    if (why) { updSay(why, 'red', from); SFX.play('deny'); return false; }
+    if (!svWrite('quick')) {
+      updSay(SV.ok ? 'THE SAVE DIDN\'T WORK, SO THE GAME KEEPS RUNNING.' : 'THIS BROWSER WON\'T KEEP SAVES. MAKE A BACKUP.', 'red', from);
+      SFX.play('deny'); return false;
+    }
+    SV.autoT = 0; UPD.going = true; SFX.play('phone_install');
+    const p = PQ.find((q) => q.key === 'upd');
+    if (p && p.t < p.len) p.len = Math.max(p.t, PQ_IN) + PQ_OUT;     // the notice slides away
+    updSay(from === 'menu' ? 'GAME SAVED. RESTARTING...' : 'RESTARTING...', from === 'menu' ? 'green' : 'white', from);
+    setTimeout(() => { try { location.reload(); } catch (e) { /* the page stays */ } }, 1300);   // (SAVED shows first)
+    setTimeout(() => { UPD.going = false; }, 8000);                // the page didn't reload: the button works again
+    return true;
+  }
+  window.addEventListener('pointerdown', (e) => {                 // before the game's own taps (and the camera swipe)
+    if (e.target !== canvas || !updLive()) return;
+    const [gx, gy] = gameXY(e);
+    if (!inRect(UPD.btn, gx, gy)) return;
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    audio(); updRestart('note');
+  }, true);
+  tapfitTargets = ((f) => function () {                            // HH-TAPFIT: a touch just off the notice goes to it
+    const T = f.apply(this, arguments);
+    if (T && T.L && T.L.indexOf(PANEL_EQ) >= 0 && updLive()) T.L.push(UPD.btn);
+    return T;
+  })(tapfitTargets);
+  svMenuRows = ((f) => function () {                               // the pause menu: the last row while an update waits
+    const r = f.apply(this, arguments);
+    if ((!SV.menu || SV.menu === 'main') && window.HH_UPDATE_READY) r.push(['SAVE AND RESTART', () => updRestart('menu')]);
+    return r;
+  })(svMenuRows);
   update = ((u) => function (dt) {
     u(dt);
     if (!window.HH_UPDATE_READY || state.mode !== 'play') return;
@@ -32975,7 +33255,7 @@ window.RetroSFX = (() => {
     if (UPD.t > 0) UPD.t = Math.max(0, UPD.t - dt);
     else if ((UPD.next -= dt) <= 0) { UPD.t = UPD_SHOW; UPD.next = UPD_EVERY; }
   })(update);
-  window.HH_UPDNOTE = { UPD, show: () => { window.HH_UPDATE_READY = true; } };
+  window.HH_UPDNOTE = { UPD, show: () => { window.HH_UPDATE_READY = true; }, restart: updRestart };
   // ==== end HH-UPDNOTE ====
   // ==== HH-AUTOSAVE2: the game also saves (SAVING... / SAVED, like the 5-minute autosave) right after you
   //  - finish a task (taskDone, not the quiet ones ticked off in bulk),
@@ -33038,8 +33318,17 @@ window.RetroSFX = (() => {
   }
   const PQ_TAB = {
     police: (X, Y, h) => { ctx.fillStyle = ((T * 6) | 0) % 2 ? '#f03830' : '#4070f8'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 3, 3, 5); },
-    update: (X, Y, h) => { ctx.fillStyle = ((T * 2) | 0) % 2 ? '#40d060' : '#208838'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
+    update: (X, Y, h, p) => {
+      ctx.fillStyle = ((T * 2) | 0) % 2 ? '#40d060' : '#208838'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7);
+      if (!p || !p.rows) return;
+      const bw = textW('gold', UPD_BTN) + 4, bx = X + p.tw - 2, by = Y + 11;   // HH-UPDRESTART: the button round row 2
+      ctx.fillStyle = '#3a3466'; ctx.fillRect(bx, by, bw, 11);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(bx, by, bw, 1); ctx.fillRect(bx, by + 10, bw, 1); ctx.fillRect(bx, by, 1, 11); ctx.fillRect(bx + bw - 1, by, 1, 11);
+      const pk = promptK(), w = Math.max(textW('white', UPD_TEXT), textW('gold', UPD_BTN)) + p.tw + 6;
+      UPD.btn = [X * pk, Y * pk, w * pk, h * pk]; UPD.at = performance.now();   // (the whole notice takes the tap, game px)
+    },
     kill: (X, Y, h) => { ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
+    fire: (X, Y, h) => { ctx.fillStyle = ((T * 10) | 0) % 2 ? '#f8a020' : '#f04018'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },   // HH-FIREPQ
     trespass: (X, Y, h) => { ctx.fillStyle = ((T * 3) | 0) % 2 ? '#f03830' : '#901818'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
     package: (X, Y, h) => { const y = Y + Math.round(h / 2) - 3; ctx.fillStyle = '#c08a50'; ctx.fillRect(X + 4, y, 5, 6); ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X + 6, y, 1, 6); },
     save: (X, Y, h, p) => {
@@ -33051,7 +33340,7 @@ window.RetroSFX = (() => {
     },
     task: (X, Y, h, p) => drawTaskBox(X + 4, Y + 4, 'done', p.q || p.bad),
   };
-  const PQ_TW = { police: 10, update: 10, kill: 10, trespass: 10, package: 12, save: 16, task: 14 };
+  const PQ_TW = { police: 10, update: 10, kill: 10, fire: 10, trespass: 10, package: 12, save: 16, task: 14 };
   /** Pick up whatever the game has just announced and queue it. */
   function pqCollect() {
     const n = state.notice;
@@ -33080,7 +33369,7 @@ window.RetroSFX = (() => {
     }
     if (typeof ORDU !== 'undefined' && ORDU.toast) { pqPush({ key: 'pkg', text: ORDU.toast.text, len: 4.5, tab: 'package' }); ORDU.toast = null; }
     const up = typeof UPD !== 'undefined' && UPD.t > 0;
-    if (up && !PQS.upd) pqPush({ key: 'upd', text: UPD_TEXT, len: UPD_SHOW, tab: 'update' });
+    if (up && !PQS.upd) pqPush({ key: 'upd', len: UPD_SHOW, tab: 'update', rows: () => [['white', UPD_TEXT], ['gold', UPD_BTN]] });   // HH-UPDRESTART
     PQS.upd = up;
     if (SC !== CITY && DR.trespass && !PQ.some((p) => p.key === 'tres' && p.len === Infinity))
       pqPush({ key: 'tres', text: 'YOU ARE TRESPASSING', len: Infinity, tab: 'trespass', front: true, hold: () => SC !== CITY && DR.trespass });
@@ -33568,7 +33857,7 @@ window.RetroSFX = (() => {
   // touch that doesn't move is still a tap. The left side (stick, steering slider) is untouched.
   const CAMSW = { id: null, x: 0, y: 0, a0: 0, on: false, lastT: 0, lx: 0, ly: 0 };
   (() => {
-    const ok = () => SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans;
+    const ok = () => CAMF.ctrl && SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans;   // HH-CAMCTRL: off: no swipe turning
     const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
     const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
       (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
@@ -33605,9 +33894,35 @@ window.RetroSFX = (() => {
   })();
   update = ((f) => function (dt) {
     const r = f.apply(this, arguments);
+    if (!CAMF.ctrl && (CAMV.a || CAMV.back)) { CAMV.a = 0; CAMV.back = false; }   // HH-CAMCTRL: off: always north up
     if (CAMV.back) { CAMV.a *= Math.exp(-(dt || 0.016) * 9); if (Math.abs(CAMV.a) < 0.004) { CAMV.a = 0; CAMV.back = false; } }
     return r;
   })(update);
+  // ---- HH-PADCAM (1.8.2, user): on a controller the right stick turns the view like a swipe (HH-CAMSWIPE): push right and
+  // what was on your right comes round to the top. Past a dead zone the turn speeds up gently with the push (full push: a
+  // whole turn in about 2.6 s) and eases in and out, so it never jerks. City only, while you play; screens, the map, a pause
+  // and a touch swipe come first. Letting go within a few degrees of north eases it back to north up, as a swipe does.
+  // ACTIVE cameras (HH-CAMFOLLOW) wait their usual moment after a turn. R3 (click the stick) still locks on.
+  const PADCAM = { v: 0, on: false, max: 2.4, dz: 0.24 };
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    dt = dt || 0.016;
+    if (!CAMF.ctrl || CAMSW.on || SC !== CITY || !state || state.mode !== 'play' || state.paused || state.trans || overlayUp()) { PADCAM.v = 0; PADCAM.on = false; return r; }   // (HH-CAMCTRL: off: no turning)
+    const x = GP.rx || 0;
+    let want = 0;
+    if (x) { const m = Math.min(1, Math.max(0, (Math.abs(x) - PADCAM.dz) / (1 - PADCAM.dz))); want = Math.sign(x) * PADCAM.max * (0.3 * m + 0.7 * m * m); }
+    PADCAM.v += (want - PADCAM.v) * (1 - Math.exp(-dt * (want ? 8 : 20)));
+    if (!want && Math.abs(PADCAM.v) < 0.03) PADCAM.v = 0;
+    if (PADCAM.v) {
+      PADCAM.on = true; CAMV.back = false; CAMF.hold = CAMF.wait;
+      CAMV.a = Math.atan2(Math.sin(CAMV.a + PADCAM.v * dt), Math.cos(CAMV.a + PADCAM.v * dt));
+    } else if (PADCAM.on) {                                      // let go: near north eases back to north up
+      PADCAM.on = false;
+      if (CAMV.a && Math.abs(CAMV.a) < 0.07) CAMV.back = true;
+    }
+    return r;
+  })(update);
+  window.HH_PADCAM = PADCAM;
   // HH-CAMFOLLOW (1.8): ACTIVE cameras (see CAMF). Only in the city while you play; never while a swipe holds the view, while
   // it eases back to north, or for a moment after a swipe.
   update = ((f) => function (dt) {
@@ -33615,7 +33930,7 @@ window.RetroSFX = (() => {
     CAMF.mv = 0; dt = dt || 0.016;
     if (CAMSW.on) { CAMF.hold = CAMF.wait; return r; }
     if (CAMF.hold > 0) { CAMF.hold -= dt; return r; }
-    if (!m || CAMV.back || SC !== CITY || !state || state.mode !== 'play' || state.paused) return r;
+    if (!m || !CAMF.ctrl || CAMV.back || SC !== CITY || !state || state.mode !== 'play' || state.paused) return r;   // (HH-CAMCTRL: off: they rest)
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     if (m === 1 && CAMF.walk === 'active' && !player.car) {
       const n = Math.hypot(CAMF.ix, CAMF.iy);
@@ -36038,12 +36353,15 @@ window.RetroSFX = (() => {
   function pmSign() {
     const cx = 4680, cy = 3384, X = Math.round(cx - CX), Y = Math.round(cy - CY);
     if (X < -90 || X > VW + 90 || Y < -30 || Y > VH + 30) return;
+    atScr(cx, cy, () => {                                           // HH-UPRIGHT: the sign reads the right way up
+    const X = Math.round(cx - CX), Y = Math.round(cy - CY);
     const t = PM_LOT ? PM_LOT.sign : 'PRESTIGE MOTORS', w = textW('pager', t) + 12, bx = X - (w >> 1);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 2, Y - 6, w + 2, 15);
     ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y - 8, w + 2, 15);
     ctx.fillStyle = '#1c2a5a'; ctx.fillRect(bx, Y - 7, w, 13);
     ctx.fillStyle = '#e8c048'; ctx.fillRect(bx + 1, Y - 6, w - 2, 1); ctx.fillRect(bx + 1, Y + 4, w - 2, 1);
     drawText('pager', t, bx + 6, Y - 3);
+    });
   }
   // the street salesman: gone for Prestige (it has a showroom); Harbor Used Cars's went too (HH-USEDCARS)
   const pmSpot0 = carbuySpot;
@@ -36162,12 +36480,15 @@ window.RetroSFX = (() => {
   function ucSign() {
     const cx = 4020, cy = 1250, X = Math.round(cx - CX), Y = Math.round(cy - CY);
     if (X < -90 || X > VW + 90 || Y < -30 || Y > VH + 30) return;
+    atScr(cx, cy, () => {                                           // HH-UPRIGHT: the sign reads the right way up
+    const X = Math.round(cx - CX), Y = Math.round(cy - CY);
     const t = UC_LOT ? UC_LOT.name : 'HARBOR USED CARS', w = textW('pager', t) + 12, bx = X - (w >> 1);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 2, Y - 6, w + 2, 15);
     ctx.fillStyle = '#181428'; ctx.fillRect(bx - 1, Y - 8, w + 2, 15);
     ctx.fillStyle = '#7a4a14'; ctx.fillRect(bx, Y - 7, w, 13);
     ctx.fillStyle = '#f0d048'; ctx.fillRect(bx + 1, Y - 6, w - 2, 1); ctx.fillRect(bx + 1, Y + 4, w - 2, 1);
     drawText('pager', t, bx + 6, Y - 3);
+    });
   }
   const ucSpot0 = carbuySpot;
   carbuySpot = function (L) { return L === UC_LOT ? null : ucSpot0(L); };
