@@ -32926,6 +32926,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.9', date: 'DEC 16 2026', items: [
+      'POLICE SWIM AFTER YOU.',
+    ] },
     { v: '1.8.2', date: 'DEC 16 2026', items: [
       'HYDRANTS BURST INTO A SPRAY WHEN HIT.',
       'GUIDE ARROW HOLDS STILL ON SCREEN.',
@@ -36930,6 +36933,81 @@ window.RetroSFX = (() => {
     return f.apply(this, arguments);
   })(updatePed);
   // ==== end HH-KERBSTEP ====
+  // ==== HH-COPSWIM (1.9, user): officers on foot chasing you follow you into water. They wade and swim like the
+  // beach-goers and swimmers do, slowed by the water the same way you are (wading 40/54, swimming 30/54 of their
+  // pace). In deep water they put the gun away and swim after you (no shooting from the water); in the shallows the
+  // usual chase, fight and gunfight go on. Once they're out of the chase they swim back to dry land and carry on as
+  // before. Only the police, and only while chasing you or still in the water; everyone else keeps to dry land. ====
+  const COPSWIM = { wade: 40 / 54, swim: 30 / 54 };
+  const copWet = (p) => !canStand(p.x, p.y, BODY_R, false) && canStand(p.x, p.y, BODY_R, true);   // standing in water
+  const copSwims = (p) => p && p.cop && !p.beach && !p.inside && SC === CITY;
+  function copSwimChase(p, dt) {                                  // deep water while they're after you: swim at you
+    if (p.state === 'down' || p.dizzyT > 0 || p.ems || p.boarding || depthAt(p.x, p.y) !== 2) return false;
+    if (!(state.wanted > 0) || state.mode !== 'play' || T - (p.sawT || -99) >= 5) return false;
+    if (p.state !== 'chase' && p.state !== 'gun' && p.state !== 'fight') return false;
+    if (p.unitCar && player.car) return false;                     // back to their car: the usual reboard
+    p.state = 'chase'; p.punchAnim = 0; p.kickT = 0;
+    unstick(p);
+    const tx = player.car ? player.car.x : player.x, ty = player.car ? player.car.y : player.y;
+    p.a = angTo(p.x, p.y, tx, ty);
+    if (dist(p.x, p.y, tx, ty) > 7) seek(p, tx, ty, 44, dt);
+    return true;
+  }
+  updatePed = ((f) => function (p, dt) {
+    if (copSwims(p)) {
+      try {
+        const chasing = state.wanted > 0 && (p.state === 'chase' || p.state === 'gun' || p.state === 'fight' || !!p.boarding);
+        p.canSwim = chasing || copWet(p);
+        const d = depthAt(p.x, p.y);
+        if (d === 2 && p.copDepth !== 2 && p.copDepth != null && onScreen(p.x, p.y, 20)) SFX.play('splash', { x: p.x, y: p.y });
+        if (d === 2 && p.copDepth !== 2) p.swimStep = 0;
+        p.copDepth = d;
+        if (copSwimChase(p, dt)) return;
+      } catch (e) { /* never break the chase */ }
+    }
+    return f.apply(this, arguments);
+  })(updatePed);
+  stepWalker = ((f) => function (o, dx, dy, speed, dt) {
+    if (!copSwims(o) || !o.canSwim) return f.apply(this, arguments);
+    const d = depthAt(o.x, o.y), sp = speed * (d === 2 ? COPSWIM.swim : d === 1 ? COPSWIM.wade : 1);
+    const moved = f.call(this, o, dx, dy, sp, dt);
+    if (moved && d === 2) {
+      const k = Math.floor((o.swimStep || 0) / (SWIM_PX * 4));
+      o.swimStep = (o.swimStep || 0) + sp * dt;
+      if (Math.floor(o.swimStep / (SWIM_PX * 4)) !== k && onScreen(o.x, o.y)) SFX.play('swim', { x: o.x, y: o.y });
+    }
+    return moved;
+  })(stepWalker);
+  /** How an officer looks in the water: legs under the surface when wading; swimming without a hat or the gun. */
+  function copWaterSpr(L, deep) {
+    if (!deep) return L.wade || (L.wade = composeOutfit(L.o, true));
+    if (!L.swimSpr) {
+      const o = Object.assign({}, L.o, { weapon: '' });
+      if (/cap|hat|beanie|bandana/.test(o.hair || '')) o.hair = WD.default.hair;   // nobody swims in a hat
+      L.swimSpr = composeOutfit(o);
+    }
+    return L.swimSpr;
+  }
+  drawPed = ((f) => function (p) {
+    if (!copSwims(p) || p.state === 'down' || p.sit) return f.apply(this, arguments);
+    const dep = depthAt(p.x, p.y);
+    if (!dep) return f.apply(this, arguments);
+    const L = pedLook(p);
+    if (!L || !L.o) return f.apply(this, arguments);
+    const moving = (p.state === 'walk' || p.state === 'flee' || p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && !(p.dizzyT > 0);
+    let fr;
+    if (dep === 2) fr = swimFrame(p, moving, p.swimStep || 0);
+    else {
+      const stride = (Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames;
+      const armed = L.o.weapon && ((p.state === 'chase' && dist(p.x, p.y, player.x, player.y) < 60) || (p.state === 'gun' && p.drawT <= 0));
+      fr = p.punchAnim > 0 ? (p.punchAnim > 0.2 ? POSE.punch0 : POSE.punch1)
+        : armed ? (p.kickT > 0 ? POSE.aim_kick : moving ? POSE.armed_walk0 + stride : POSE.aim) : moving ? POSE.walk0 + stride : POSE.idle;
+    }
+    drawRipples(p.x, p.y, dep === 2 ? 6 : 5, dep === 2);
+    drawRot(copWaterSpr(L, dep === 2), fr * WS, 0, WS, WS, p.x, p.y, p.a, null, 16);
+  })(drawPed);
+  window.HH_COPSWIM = { COPSWIM, copWet, copSwimChase };
+  // ==== end HH-COPSWIM ====
   // ==== HH-HWQUIET: a real hit (punch, bullet, car, blast) interrupts hotwiring; hunger or sickness slowly draining health doesn't ====
   hurtPlayer = ((f) => function () {
     const before = player.health + player.armor, r = f.apply(this, arguments);
