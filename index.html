@@ -2450,7 +2450,7 @@ window.RetroSFX = (() => {
     if (!e) {
       if (!D.assets[key]) return null;
       e = { img: new Image(), ok: false, used: 0 };
-      e.img.onload = () => { lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); e.ok = true; };
+      e.img.onload = () => { seamChunk(key, e); lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); e.ok = true; };
       e.img.src = D.assets[key];
       LAZY.set(key, e);
     }
@@ -2461,6 +2461,44 @@ window.RetroSFX = (() => {
     const now = performance.now();
     for (const [k, e] of LAZY) if (now - e.used > 15000) { e.img.src = ''; LAZY.delete(k); }
   }
+  // ==== HH-SEAMFIX (1.9.1): two dark one-pixel lines were baked into the sea pieces, running straight down the open water:
+  // where the sand of Gull Point Beach meets the wharf boardwalk (x 4309) and where the creek meets the sea at Gull Point
+  // (x 6313, with two stray bits at its foot). As a map piece loads (ground g and the 4 water frames w), each pixel of such a column is given the water of
+  // the same row 8 px to the side, when the pixels 8 px either side agree and are sea water (the sea's ripple repeats
+  // every 8 px), so the line takes the ripples round it and land, river banks and the wall are left alone. ====
+  const SEAMFIX = [[4309, 5120, 5260], [6313, 5138, 5260], [6314, 5186, 5200], [6316, 5190, 5200]];   // world x, y from, to
+  const SEAMFIX_SEA = new Set([0x3068c8, 0x88b0e8, 0x2858a8]);      // the sea's base, ripple highlight and ripple shadow
+  function seamChunk(key, e) {
+    const k = key[0];
+    if (k !== 'g' && k !== 'w') return;
+    const S = CHUNKS.size, m = /^[gw](\d+)_(\d+)$/.exec(key);
+    if (!m) return;
+    const ox = +m[1] * S, oy = +m[2] * S;
+    const hit = SEAMFIX.filter((s) => s[0] - 8 >= ox && s[0] + 8 < ox + S && s[1] < oy + S && s[2] > oy);
+    if (!hit.length) return;
+    try {
+      const W = e.img.width, H = e.img.height, frames = k === 'w' ? 4 : 1, fw = W / frames;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext('2d');
+      g.drawImage(e.img, 0, 0);
+      const id = g.getImageData(0, 0, W, H), a = id.data;
+      const rgb = (i) => (a[i] << 16) | (a[i + 1] << 8) | a[i + 2];
+      let n = 0;
+      for (const s of hit) for (let f = 0; f < frames; f++) {
+        const x = f * fw + s[0] - ox;
+        for (let y = Math.max(0, s[1] - oy); y < Math.min(H, s[2] - oy); y++) {
+          const C = (y * W + x) * 4, L = C - 32, R = C + 32, c = rgb(L);
+          if (c !== rgb(R) || !SEAMFIX_SEA.has(c) || rgb(C) === c) continue;
+          a[C] = a[L]; a[C + 1] = a[L + 1]; a[C + 2] = a[L + 2]; a[C + 3] = 255; n++;
+        }
+      }
+      if (!n) return;
+      g.putImageData(id, 0, 0);
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  // ==== end HH-SEAMFIX ====
   function loadAll() {
     return Promise.all(Object.entries(D.assets).filter(([k]) => !CHUNK_KEY.test(k)).map(([k, src]) => new Promise((res, rej) => {
       const im = new Image();
@@ -2569,7 +2607,7 @@ window.RetroSFX = (() => {
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open));   // HH-DECO: decor mode
+  const overlayUp = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -2623,7 +2661,11 @@ window.RetroSFX = (() => {
   });
   canvas.addEventListener('pointerdown', (e) => {
     audio();
-    if (state.mode === 'title') { pressed.add('act'); return; }
+    if (state.mode === 'title') {                                 // HH-LOOKS: on the character creator a tap goes to its rows
+      if (CC.open) { const r = canvas.getBoundingClientRect(); ccTap((e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH); }
+      else pressed.add('act');
+      return;
+    }
     const r = canvas.getBoundingClientRect();                     // a tap on an action-menu row runs it
     const gx = (e.clientX - r.left) / r.width * VW, gy = (e.clientY - r.top) / r.height * VH;
     if (TUT.open) { tutTap(gx, gy); return; }                    // the guide: SKIP / BACK / NEXT
@@ -5182,6 +5224,8 @@ window.RetroSFX = (() => {
     if (pressed.has('mute')) setMuted(!muted);
     if (state.mode === 'title') {
       if (SV.refit) svRefitUpdate();                             // HH-SAVE: the world-update notice comes first
+      else if (CC.open) ccUpdate(dt);                            // HH-LOOKS: the character creator of a new game
+      else if ((pressed.has('act') || pressed.has('fire') || pressed.has('pause')) && ccNeed()) { pressed.clear(); ccOpen(); }   // HH-LOOKS
       else if (pressed.has('act') || pressed.has('fire') || pressed.has('pause')) {      // (pause = a controller's Start)
         state.mode = 'play'; pressed.delete('act'); pressed.delete('fire'); pressed.delete('pause');   // HH-SAVE: the start press must not also act (it would get you out of a saved car)
         snapCamera();
@@ -6137,6 +6181,301 @@ window.RetroSFX = (() => {
     bldWarm();
     for (let L = 1; L <= TOP_LAYER; L++) { drawBuildingLayer(L); drawRaised(L); }
   }
+  // ===================================================================
+  // HH-3D (1.9.1, user): SETTINGS > 3D VIEW, off by default (saved in hh_settings as v3d). On, the city's buildings
+  // stand up as boxes, and the tree tops, bushes, lamp arms and street signs float at their own heights, drawn in
+  // perspective round the middle of the screen as if the camera hung straight above it: a point h px high is drawn
+  // at centre + (where it is - centre) * CAM / (CAM - h). That is one rule for the whole screen, so it holds with
+  // the view turned (HH-CAMTURN, TURN.px / py is the middle), zoomed (the camera rises with the zoom) or looking ahead.
+  // It is drawn "fake 3D" (no WebGL): the roofs are the flat view's own pictures, cut from the map pieces where
+  // HH-LAYERS finds a building; the walls are the roof's outline stacked from the ground up (one ring a pixel of lean),
+  // shaded by the way each wall faces (the sun is in the north-west, as the painted shadows have it), with windows on
+  // the big buildings. Each building is a whole number of FLOOR-high floors (FLOORS: fewest, most), more for a bigger
+  // building plus a little of its own; small solid things (tents, dumpsters, containers) are HLOW high. The ground's own copy of the tree
+  // tops is darkened into their shade. Play doesn't change: collision, layers and where things are stay the same.
+  // Off, render() draws exactly as before (the wrappers at the end hand straight on).
+  // Left flat: garages, body shops and Madame Orla's hut (drawn by their own code), gas station canopies, doors,
+  // and anything a car can knock over except trees, bushes, lamps and signs, which get their trunks and posts here.
+  // ===================================================================
+  const V3D = { on: false, CAM: 200, FLOOR: 8, FLOORS: [2, 5], HLOW: 8, LOWMAX: 16, HTREE: 20, HTRUNK: 15, HBUSH: 6, HSIGN: 10, NMAX: 48,
+    B: new Map(), O: new Map(), sweep: 0, C: { cx: 0, cy: 0, cam: 200 } };
+  try { if ((JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).v3d === 'on') V3D.on = true; } catch (e) { /* defaults */ }
+  function setV3d(on) {
+    V3D.on = !!on;
+    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.v3d = V3D.on ? 'on' : 'off'; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
+  /** This frame's camera: the middle of the screen in draw coordinates, and its height in world px. */
+  function v3dCam() {
+    const C = V3D.C, z = TURN.on ? TURN.z || 1 : 1;
+    C.cx = TURN.on ? TURN.px - CX : VW / 2 + camFX; C.cy = TURN.on ? TURN.py - CY : VH / 2 + camFY; C.cam = V3D.CAM * z;
+    return C;
+  }
+  /** World point (x, y) h high, in draw coordinates. */
+  function v3dAt(x, y, h) { const C = V3D.C, s = C.cam / (C.cam - h); return [C.cx + (x - CX - C.cx) * s, C.cy + (y - CY - C.cy) * s]; }
+  /** Picture cv, its top left at world (x, y), drawn h high (edges on whole canvas pixels, so neighbours meet). */
+  function v3dPut(cv, x, y, h) {
+    const C = V3D.C, s = C.cam / (C.cam - h), r = RS, ex = x - CX - C.cx, ey = y - CY - C.cy;
+    const X0 = Math.round((C.cx + ex * s) * r) / r, Y0 = Math.round((C.cy + ey * s) * r) / r;
+    const X1 = Math.round((C.cx + (ex + cv.width) * s) * r) / r, Y1 = Math.round((C.cy + (ey + cv.height) * s) * r) / r;
+    if (X1 < 0 || Y1 < 0 || X0 > VW || Y0 > VH) return;
+    ctx.drawImage(cv, X0, Y0, X1 - X0, Y1 - Y0);
+  }
+  /** A post (tree trunk, lamp or sign post) from the ground at (x, y) up to h, w px thick. */
+  function v3dPost(x, y, h, col, w) {
+    const [x0, y0] = v3dAt(x + 0.5, y + 0.5, 0), [x1, y1] = v3dAt(x + 0.5, y + 0.5, h), r = RS;
+    if (Math.max(x0, x1) < -4 || Math.max(y0, y1) < -4 || Math.min(x0, x1) > VW + 4 || Math.min(y0, y1) > VH + 4) return;
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2));
+    ctx.fillStyle = col;
+    for (let k = 0; k <= n; k++) { const t = k / n; ctx.fillRect(Math.round((x0 + (x1 - x0) * t - w / 2) * r) / r, Math.round((y0 + (y1 - y0) * t - w / 2) * r) / r, w, w); }
+  }
+  /** The parts of the map drawn by their own code, which stay flat: [x0, y0, x1, y1] each. */
+  function v3dFlatRects() {
+    const out = [[ORLA.x0 - 2, ORLA.y0 - 2, ORLA.x1 + 2, ORLA.y1 + 2]];
+    for (const q of BODY_SHOPS) out.push([q.x, q.y, q.x + q.w, q.y + q.h]);
+    for (const q of GAR.list) out.push([q.x, q.y, q.x + q.w, q.y + q.h]);
+    return out;
+  }
+  /** The whole building round world pixel (x, y) (inB: is a pixel part of a building): { w, h, a } (a: its first pixel, row by row). */
+  function v3dWhole(x, y, inB) {
+    const W = CITY.w, st = y * W + x, seen = new Set([st]), q = [st];
+    let x0 = x, y0 = y, x1 = x, y1 = y, a = st;
+    for (let k = 0; k < q.length && q.length < 400000; k++) {
+      const c = q[k], cx = c % W, cy = (c - cx) / W;
+      if (c < a) a = c; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+      for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+        const n = ny * W + nx;
+        if (!seen.has(n) && inB(nx, ny)) { seen.add(n); q.push(n); }
+      }
+    }
+    return { w: x1 - x0 + 1, h: y1 - y0 + 1, a };
+  }
+  /** A building's height in px: whole floors, more for a bigger building, and a little of its own (from where it is). */
+  function v3dHeight(B) {
+    const r = (Math.imul(B.a ^ (B.a >>> 13), 2654435761) >>> 0) / 4294967296, [lo, hi] = V3D.FLOORS;
+    const f = Math.round(1.4 + Math.log2(Math.max(1, B.w * B.h / 1200)) * 0.55 + r * 1.6);
+    return Math.max(lo, Math.min(hi, f)) * V3D.FLOOR;
+  }
+  /** One map piece's buildings, ready to stand up: { comps: [{ x, y, w, h, low, H, roof, faces }] } (null: its picture isn't here yet). */
+  function v3dChunk(i, j) {
+    const S = CHUNKS.size, key = i + '_' + j, b = bldChunk(i, j);
+    if (!b.lv) return { comps: [], used: performance.now() };
+    const g = chunkImg('g' + key);
+    if (!g) return null;
+    const ox = i * S, oy = j * S, lv = b.lv.slice(), flat = v3dFlatRects();
+    for (const f of flat) {
+      const x0 = Math.max(0, f[0] - ox), y0 = Math.max(0, f[1] - oy), x1 = Math.min(S, f[2] - ox), y1 = Math.min(S, f[3] - oy);
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) lv[y * S + x] = 0;
+    }
+    const prop = new Uint8Array(S * S);                              // things a car can knock over stay flat
+    for (const p of SMASH_CHUNK.get('g' + key) || []) { const x = p.x - ox, y = p.y - oy; if (x >= 0 && y >= 0 && x < S && y < S) prop[y * S + x] = 1; }
+    const inB = (x, y) => {
+      if (x >= 0 && y >= 0 && x < S && y < S) return lv[y * S + x] > 0;
+      const wx = ox + x, wy = oy + y;
+      return bldLevel(wx, wy) > 0 && !flat.some((f) => wx >= f[0] && wx < f[2] && wy >= f[1] && wy < f[3]);
+    };
+    const tc = document.createElement('canvas'); tc.width = S; tc.height = S;
+    const tg = tc.getContext('2d'); tg.drawImage(g, 0, 0);
+    const px = tg.getImageData(0, 0, S, S).data;
+    const lab = new Int32Array(S * S), comps = [], q = [];
+    let id = 0;
+    for (let s0 = 0; s0 < S * S; s0++) {
+      if (!lv[s0] || lab[s0]) continue;
+      id++; lab[s0] = id; q.length = 0; q.push(s0);
+      let x0 = S, y0 = S, x1 = -1, y1 = -1, edge = false, skip = false, n = 0, ar = 0, ag = 0, ab = 0;
+      for (let h = 0; h < q.length; h++) {
+        const c = q[h], x = c % S, y = (c - x) / S;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (prop[c]) skip = true;
+        n++; ar += px[c * 4]; ag += px[c * 4 + 1]; ab += px[c * 4 + 2];
+        if (x === 0 || y === 0 || x === S - 1 || y === S - 1) edge = true;
+        if (x > 0 && lv[c - 1] && !lab[c - 1]) { lab[c - 1] = id; q.push(c - 1); }
+        if (x < S - 1 && lv[c + 1] && !lab[c + 1]) { lab[c + 1] = id; q.push(c + 1); }
+        if (y > 0 && lv[c - S] && !lab[c - S]) { lab[c - S] = id; q.push(c - S); }
+        if (y < S - 1 && lv[c + S] && !lab[c + S]) { lab[c + S] = id; q.push(c + S); }
+      }
+      if (skip || n < 12) continue;
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      // the whole building (it may run onto other map pieces): its size and first pixel give its height, the same on every piece
+      const B = edge ? v3dWhole(ox + s0 % S, oy + ((s0 / S) | 0), (wx, wy) => bldLevel(wx, wy) > 0 && !flat.some((f) => wx >= f[0] && wx < f[2] && wy >= f[1] && wy < f[3]))
+        : { w, h, a: (oy + ((s0 / S) | 0)) * CITY.w + ox + s0 % S };
+      const low = Math.min(B.w, B.h) < V3D.LOWMAX, H = low ? V3D.HLOW : v3dHeight(B);
+      const mix = (v, m) => v / n * 0.5 + m * 0.5, base = [mix(ar, 150), mix(ag, 140), mix(ab, 124)];
+      const roof = document.createElement('canvas'); roof.width = w; roof.height = h;
+      const rg = roof.getContext('2d'), rd = rg.createImageData(w, h), fp = [[], [], [], []];   // wall pixels by facing: N, S, W, E
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const c = (y + y0) * S + x + x0;
+        if (lab[c] !== id) continue;
+        const o = (y * w + x) * 4;
+        for (let k = 0; k < 3; k++) rd.data[o + k] = px[c * 4 + k];
+        rd.data[o + 3] = 255;
+        const X = x + x0, Y = y + y0, fN = !inB(X, Y - 1), fS = !inB(X, Y + 1), fW = !inB(X - 1, Y), fE = !inB(X + 1, Y);
+        if (fN || fS || fW || fE) fp[fS ? 1 : fN ? 0 : fE ? 3 : 2].push(X, Y, (fN || fS) !== (fW || fE));
+      }
+      rg.putImageData(rd, 0, 0);
+      const faces = [];
+      for (let f = 0; f < 4; f++) {                                  // each facing's wall ring (and with windows), on its own small picture
+        const P = fp[f];
+        if (!P.length) continue;
+        let fx0 = S, fy0 = S, fx1 = -1, fy1 = -1;
+        for (let k = 0; k < P.length; k += 3) { fx0 = Math.min(fx0, P[k]); fx1 = Math.max(fx1, P[k]); fy0 = Math.min(fy0, P[k + 1]); fy1 = Math.max(fy1, P[k + 1]); }
+        const fw = fx1 - fx0 + 1, fh = fy1 - fy0 + 1, sh = [1.08, 0.62, 0.94, 0.72][f], gl = f === 1 || f === 3 ? [44, 58, 82] : [70, 98, 132];
+        const mk = (glassy) => {
+          const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh;
+          const g2 = cv.getContext('2d'), d = g2.createImageData(fw, fh);
+          for (let k = 0; k < P.length; k += 3) {
+            const o = ((P[k + 1] - fy0) * fw + P[k] - fx0) * 4, along = (f < 2 ? ox + P[k] : oy + P[k + 1]) % 6;
+            const glass = glassy && P[k + 2] && (along === 2 || along === 3);
+            for (let q = 0; q < 3; q++) d.data[o + q] = glass ? gl[q] : Math.min(255, base[q] * sh);
+            d.data[o + 3] = 255;
+          }
+          g2.putImageData(d, 0, 0);
+          return cv;
+        };
+        faces.push({ f, x: ox + fx0, y: oy + fy0, w: fw, h: fh, ring: mk(false), win: low ? null : mk(true) });
+      }
+      comps.push({ x: ox + x0, y: oy + y0, w, h, low, H, roof, faces });
+    }
+    return { comps, used: performance.now() };
+  }
+  /** Gets one nearby map piece's buildings or tree tops ready a frame (as bldWarm does); drops far-away ones. */
+  function v3dWarm() {
+    const S = CHUNKS.size, mg = 200, now = performance.now();
+    const i0 = Math.floor((CX - mg) / S), i1 = Math.floor((CX + VW + mg) / S), j0 = Math.floor((CY - mg) / S), j1 = Math.floor((CY + VH + mg) / S);
+    warm: for (let j = Math.max(0, j0); j <= Math.min(CHUNKS.rows - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(CHUNKS.cols - 1, i1); i++) {
+      const k = i + '_' + j, e = V3D.B.get(k);
+      if (!e) {
+        if (!chunkImg('g' + k)) continue;
+        const n = v3dChunk(i, j);
+        if (n) { V3D.B.set(k, n); break warm; }
+        continue;
+      }
+      e.used = now;
+      if (!V3D.O.has(k) && chunkImg('o' + k)) { v3dTop(k); break warm; }   // its tree tops too
+    }
+    if (now - V3D.sweep > 2000) {
+      V3D.sweep = now;
+      for (const M of [V3D.B, V3D.O]) for (const [k, e] of M) if (now - e.used > 15000) M.delete(k);
+    }
+  }
+  /** The buildings, from the ground up: every wall ring and roof on the screen, lowest first. */
+  function v3dBuildings() {
+    const C = v3dCam(), S = CHUNKS.size, ops = [], now = performance.now(), m = 40;
+    const i0 = Math.floor((CX - m) / S), i1 = Math.floor((CX + VW + m) / S), j0 = Math.floor((CY - m) / S), j1 = Math.floor((CY + VH + m) / S);
+    for (let j = Math.max(0, j0); j <= j1; j++) for (let i = Math.max(0, i0); i <= i1; i++) {
+      const e = V3D.B.get(i + '_' + j);
+      if (!e) continue;
+      e.used = now;
+      for (const c of e.comps) {
+        const H = c.H, s = C.cam / (C.cam - H);
+        const ax = c.x - CX - C.cx, ay = c.y - CY - C.cy, bx = ax + c.w, by = ay + c.h;
+        if (Math.max(bx, bx * s) + C.cx < 0 || Math.max(by, by * s) + C.cy < 0 || Math.min(ax, ax * s) + C.cx > VW || Math.min(ay, ay * s) + C.cy > VH) continue;
+        const lean = Math.max(Math.abs(ax), Math.abs(bx), Math.abs(ay), Math.abs(by)) * (s - 1);
+        const n = Math.min(V3D.NMAX, Math.ceil(lean) + 1);
+        for (const F of c.faces) {                                   // only the walls that face the camera show
+          const fx = F.x - CX - C.cx, fy = F.y - CY - C.cy;
+          if (F.f === 0 ? fy + F.h <= 0 : F.f === 1 ? fy >= 0 : F.f === 2 ? fx + F.w <= 0 : fx >= 0) continue;
+          for (let k = 0; k < n; k++) { const h = H * k / n; const fl = h % V3D.FLOOR; ops.push([h, 0, F, F.win && h >= 2 && h < H - 2 && fl >= 3 && fl < 6 ? F.win : F.ring]); }
+        }
+        ops.push([H, 1, c, c.roof]);
+      }
+    }
+    ops.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const o of ops) v3dPut(o[3], o[2].x, o[2].y, o[0]);
+  }
+  const v3dLowTop = (p) => (p.kind === 'U' || p.kind === 'S') && p.o;
+  /** Calls fn for each knock-over thing near world rectangle (x0, y0)-(x1, y1). */
+  function v3dProps(x0, y0, x1, y1, fn) {
+    for (let gy = Math.max(0, y0 >> 6); gy <= y1 >> 6; gy++) for (let gx = Math.max(0, x0 >> 6); gx <= x1 >> 6; gx++) {
+      const L = SMASH_GRID.get(gx + gy * 128);
+      if (L) for (const p of L) fn(p);
+    }
+  }
+  /** A bush's (or sign's) own top, cut from the overlay (null until its pieces are loaded). */
+  function v3dBush(p) {
+    if (p.v3b) return p.v3b;
+    const cut = smashCut('o', p.o, p.keysO);
+    if (!cut) return null;
+    return (p.v3b = p.seed ? smashSplitTop(cut, p.seed[0] - p.o[0], p.seed[1] - p.o[1]).own : cut);
+  }
+  /** The non-empty parts of picture cv (whose top left is world ox, oy), cut into small pictures: [{ cv, x, y }]. */
+  function v3dTiles(cv, ox, oy) {
+    const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, T = 80, out = [];
+    for (let ty = 0; ty < h; ty += T) for (let tx = 0; tx < w; tx += T) {
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = ty; y < Math.min(h, ty + T); y++) for (let x = tx; x < Math.min(w, tx + T); x++) if (d[(y * w + x) * 4 + 3]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      if (x1 < 0) continue;
+      const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+      c.getContext('2d').drawImage(cv, -x0, -y0);
+      out.push({ cv: c, x: ox + x0, y: oy + y0 });
+    }
+    return out;
+  }
+  /** Overlay piece 'i_j' in small pictures: shade (all of it, for the ground's copy) and top (without the bush and sign tops). */
+  function v3dTop(key) {
+    const now = performance.now();
+    let e = V3D.O.get(key);
+    if (e && !(e.part && now - e.at > 1000)) { e.used = now; return e; }
+    const im = chunkImg('o' + key);
+    if (!im) return null;
+    const S = CHUNKS.size, m = /(\d+)_(\d+)$/.exec(key), ox = +m[1] * S, oy = +m[2] * S;
+    const low = (SMASH_CHUNK.get('o' + key) || []).filter((p) => v3dLowTop(p) && !p.gone);
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const g = cv.getContext('2d');
+    g.drawImage(im, 0, 0);
+    const shade = v3dTiles(cv, ox, oy);
+    let part = false, top = shade;
+    if (low.length) {
+      g.globalCompositeOperation = 'destination-out';
+      for (const p of low) { const b = v3dBush(p); if (b) g.drawImage(b, p.o[0] - ox, p.o[1] - oy); else part = true; }
+      top = v3dTiles(cv, ox, oy);
+    }
+    V3D.O.set(key, (e = { shade, top, part, at: now, used: now }));
+    return e;
+  }
+  /** In place of the flat overlay ('o'): the tops' shade on the ground, trunks and posts, bushes and signs, then the tops. */
+  function v3dTops() {
+    const S = CHUNKS.size;
+    v3dCam();
+    const i0 = Math.floor(CX / S), i1 = Math.floor((CX + VW - 1) / S), j0 = Math.floor(CY / S), j1 = Math.floor((CY + VH - 1) / S);
+    ctx.save();
+    try {
+      ctx.globalCompositeOperation = 'multiply';                     // the ground's own copy of a top turns into its shade
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const e = v3dTop(i + '_' + j); if (e) for (const t of e.shade) v3dPut(t.cv, t.x, t.y, 0); }
+    } finally { ctx.restore(); }
+    const near = [];
+    v3dProps(CX - 24, CY - 24, CX + VW + 24, CY + VH + 24, (p) => { if (!p.gone && 'RLSU'.includes(p.kind)) near.push(p); });
+    for (const p of near) {
+      if (p.kind === 'R') v3dPost(p.x, p.y, V3D.HTRUNK, '#4a3422', 2);
+      else if (p.kind === 'L') v3dPost(p.x, p.y, V3D.HTREE, '#565a68', 1);
+      else if (p.kind === 'S') v3dPost(p.x, p.y, V3D.HSIGN, '#6a6e7a', 1);
+    }
+    for (const p of near) if (v3dLowTop(p)) { const b = v3dBush(p); if (b) v3dPut(b, p.o[0], p.o[1], p.kind === 'U' ? V3D.HBUSH : V3D.HSIGN); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const e = v3dTop(i + '_' + j); if (e) for (const t of e.top) v3dPut(t.cv, t.x, t.y, V3D.HTREE); }
+  }
+  // ---- the hooks: off (or away from the city), each hands straight on to the flat drawing
+  const v3dLayersFlat = drawLayersAbove, v3dChunksFlat = drawChunks, v3dPaintFlat = smashPaint;
+  drawLayersAbove = function () {
+    if (!V3D.on || SC !== CITY) return v3dLayersFlat();
+    bldWarm();
+    try { v3dWarm(); } catch (e) { /* next frame */ }
+    for (let L = 1; L <= TOP_LAYER; L++) {
+      drawBuildingLayer(L);
+      if (L === 1) { try { v3dBuildings(); } catch (e) { /* the flat roofs stay */ } }
+      drawRaised(L);
+    }
+  };
+  drawChunks = function (prefix, frame) {
+    if (prefix === 'o' && frame === undefined && V3D.on && SC === CITY) {
+      try { return v3dTops(); } catch (e) { /* the flat tops, below */ }
+    }
+    return v3dChunksFlat(prefix, frame);
+  };
+  smashPaint = function (keys, r, cv, clear, only) {               // a top knocked off or put back: its overlay piece is made again
+    for (const k of only ? [only.key] : keys) if (k[0] === 'o') V3D.O.delete(k.slice(1));
+    return v3dPaintFlat(keys, r, cv, clear, only);
+  };
   /** One car, truck or wreck, with its shadow. */
   function drawCar(c) {
     const flash = ((T * 6) | 0) % 2 === 1;
@@ -7122,6 +7461,273 @@ window.RetroSFX = (() => {
     if (avg >= 35) return ['\u{1F610}', 'MEH'];
     return ['\u{1F61E}', 'DOWN'];
   }
+  // HH-MOODPX: the mood face on the status screen as pixel art (24 x 22, the game's 1 px outline and palette), not a
+  // system emoji; one per mood() word. Built into canvases the first time the status screen asks.
+  const MOOD_PX_PAL = { k: '#181428', y: '#f8d030', s: '#c88018', h: '#fff8b0', w: '#fcf8e8', m: '#881430', r: '#dc2838', p: '#fc7878', b: '#3c8cec', c: '#96d2ff', g: '#78c860', G: '#387c48', l: '#b8e8a0', v: '#bea0ff', n: '#f0ece0', N: '#c4bcac' };
+  const MOOD_PX = {
+    HAPPY: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyyyyyyyyyyyyyk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyykkyyyykkyyyyyk..',
+      '..kyyyykyykyykyykyyyyk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyppyyyyyyyyyyppysk..',
+      '..kyyykkkkkkkkkkkkyysk..',
+      '..kyyykwwwwwwwwwwkyysk..',
+      '..kyyyykmmmmmmmmkyyssk..',
+      '...kyyyykmmrrrrmmkssk...',
+      '...kyyyyykkkkkkyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    CONTENT: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyyyyyyyyyyyyyk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyywkyyyywkyyyyyk..',
+      '..kyyyyykkyyyykkyyyyyk..',
+      '..kyyyyykkyyyykkyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyykyyyyyyyyyykyysk..',
+      '..kyyyykyyyyyyyykyyssk..',
+      '...kyyyykkkkkkkkyyssk...',
+      '...kyyyyyyyyyyyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    MEH: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyyyyyyyyyyyyyk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyywkyyyywkyyyyyk..',
+      '..kyyyyykkyyyykkyyyyyk..',
+      '..kyyyyykkyyyykkyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyykkkkkkkkyyyssk..',
+      '...kyyyyyyyyyyyyyyssk...',
+      '...kyyyyyyyyyyyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    DOWN: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyyyyyyyyyyyyyk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyyyyyyyyyyyyyyyk..',
+      '..kyyyyyyykyykyyyyyyyk..',
+      '..kyyyykkkyyyykkkyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyykkkkkkyyyyssk..',
+      '...kyyyykyyyyyykyyssk...',
+      '...kyyykyyyyyyyykyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    NERVOUS: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhykkyyyyyykkycyk...',
+      '...kyyyyyyyyyyyyybbyk...',
+      '..kyyyyywkyyyywkyyyyyk..',
+      '..kyyyyykkyyyykkyyyyyk..',
+      '..kyyyyykkyyyykkyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyykkkkkkkkkkkkyysk..',
+      '..kyyykwwkwwwwkwwkyssk..',
+      '...kyykkkkkkkkkkkkssk...',
+      '...kyykwwkwwwwkwwkssk...',
+      '....kyykkkkkkkkkkssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    SCARED: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkcccccccckk......',
+      '.....kcwwccccccccck.....',
+      '....kcwcccccccccccck....',
+      '...kcwccckcccckccccck.c.',
+      '...kcccckcccccckcccckcb.',
+      '..kyyyyywwyyyywwyyyyybb.',
+      '..kyyyyywkyyyykwyyyyyk..',
+      '..kyyyyywkyyyykwyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyykkkkyyyyyysk..',
+      '..kyyyyyykmmmmkyyyyysk..',
+      '..kyyyyyykmmmmkyyyyssk..',
+      '...kyyyyykmmmmkyyyssk...',
+      '...kyyyyyykkkkyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    HURT: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....knnnnnnnnnrrnk.....',
+      '....knnnnnnnnnnrnnnk....',
+      '...kNNNNNNNNNNNNNNNNk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyykyyyyyykyyyyyk..',
+      '..kyyyyyykyyyykyyyyyyk..',
+      '..kyyyyykyyyyyykyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyykkkkyyyyyssk..',
+      '...kyyyyykyyyykyyyssk...',
+      '...kyyyyyyyyyyyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    EXHAUSTED: [
+      '..................vvvv..',
+      '........kkkkkkkk....v...',
+      '......kkyyyyyyyykk.v....',
+      '.....kyhhyyyyyyyyyvvvv..',
+      '....kyhyyyyyyyyyyyyk..vv',
+      '...kyhyyyyyyyyyyyyyyk..v',
+      '...kyyyyyyyyyyyyyyyyk.vv',
+      '..kyyyyyyyyyyyyyyyyyyk..',
+      '..kyyyysyyyyyyyysyyyyk..',
+      '..kyyyykkkkyykkkkyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyykkyyyyyyssk..',
+      '...kyyyyyykmmkyyyyssk...',
+      '...kyyyyyyykkyyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    STARVING: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyykyyyykyyyyyk...',
+      '...kyyyykyyyyyykyyyyk...',
+      '..kyyyykkyyyyyykkyyyyk..',
+      '..kyyyyyykyyyykyyyyyyk..',
+      '..kyyyykkyyyyyykkyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyykkkkkkyyyyysk..',
+      '..kyyyyykmmmmmmkyyyysk..',
+      '..kyyyykmmmmmmmmkyyssk..',
+      '...kyyykmmrrrrmmkyssk...',
+      '...kyyyykkkkkkkkyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+    GROSS: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkggggggggkk......',
+      '.....kgllgggggggggk.....',
+      '....kglggggggggggggk....',
+      '...kglggggggggggggggk...',
+      '...kggggggggggggggggk...',
+      '..kggggggkggggkggggggk..',
+      '..kgggggkggggggkgggggk..',
+      '..kggggkkkggggkkkgggGk..',
+      '..kgggggggggggggggggGk..',
+      '..kgggggggggggggggggGk..',
+      '..kgggggggggggggggggGk..',
+      '..kgggggkkggggkkggggGk..',
+      '..kggggkggkkkkggkggGGk..',
+      '...kggggggggggggggGGk...',
+      '...kggggggggggggggGGk...',
+      '....kggggggggggggGGk....',
+      '.....kggggggggGGGGk.....',
+      '......kkGGGGGGGGkk......',
+      '........kkkkkkkk........',
+      '........................'],
+    SICK: [
+      '........................',
+      '........kkkkkkkk........',
+      '......kkyyyyyyyykk......',
+      '.....kyhhyyyyyyyyyk.....',
+      '....kyhyyyyyyyyyyyyk....',
+      '...kyhyyyyyyyyyyyyyyk...',
+      '...kyyyyyyyyyyyyyyyyk...',
+      '..kyyyyyyyyyyyyyyyyyyk..',
+      '..kyyyykkkkyykkkkyyyyk..',
+      '..kyyyyykkyyyykkyyyysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyppyyyyyyyyyyppysk..',
+      '..kyyyyyyyyyyyyyyyyysk..',
+      '..kyyyyyyyykkkkkkkkkkk..',
+      '..kyyyyyyykrrwwwwwwwwwk.',
+      '...kyyyyyyykkkkkkkkkkk..',
+      '...kyyyyyyyyyyyyyyssk...',
+      '....kyyyyyyyyyyyyssk....',
+      '.....kyyyyyyyyssssk.....',
+      '......kksssssssskk......',
+      '........kkkkkkkk........',
+      '........................'],
+  };
+  const MOOD_PX_IMG = {};
+  function moodSprite(word) {
+    if (MOOD_PX_IMG[word]) return MOOD_PX_IMG[word];
+    const rows = MOOD_PX[word]; if (!rows) return null;
+    const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const col = MOOD_PX_PAL[r[x]]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } } });
+    return (MOOD_PX_IMG[word] = c);
+  }
   function canOpenStatus() {
     return state.mode === 'play' && !state.map && !state.paused && !state.trans && !state.talk && !state.profile &&
       !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open;   // HH-BACK: DL, TVSHOP
@@ -7147,8 +7753,12 @@ window.RetroSFX = (() => {
     // left: mood + level
     const [emo, word] = mood(), cx = X + 34;
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(cx, Y + 40, 17, 0, TAU); ctx.fill();
-    ctx.save(); ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillText(emo, cx, Y + 41); ctx.restore();
+    const mpx = moodSprite(word);                                 // HH-MOODPX: the pixel art face, centred where the emoji was
+    if (mpx) ctx.drawImage(mpx, cx - (mpx.width >> 1), Y + 41 - (mpx.height >> 1));
+    else {
+      ctx.save(); ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillText(emo, cx, Y + 41); ctx.restore();
+    }
     drawText('white', word, cx - textW('white', word) / 2, Y + 60);
     STATUS.rects.push({ kind: 'mood', r: [cx - 26, Y + 20, 52, 50] });   // HH-AILMENT: tap the mood for details
     ctx.fillStyle = '#3a3468'; ctx.fillRect(cx + 11, Y + 24, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(cx + 11, Y + 24, 9, 1);
@@ -10725,8 +11335,9 @@ window.RetroSFX = (() => {
         can: () => player.hygiene >= 100 ? "I'M ALREADY CLEAN." : true, run: () => beginWash(sp) });
     }
     H.couch.forEach((seat, i) => out.push({ id: 'seat' + i, label: 'SIT DOWN', x: seat[0], y: seat[1], r: 15, pri: 3, mark: 7, run: () => beginSit(seat) }));
-    const B = decoNearest(H.beds && H.beds.length ? H.beds : H.bed ? [H.bed] : [], px, py, (b) => [b.x, b.y + 8]);   // HH-DECO: the nearest bed, if any
-    if (B) out.push({ id: 'bed', label: 'SLEEP', x: B.x, y: B.y + 8, r: 24, pri: 6, mark: 7,
+    const bAt = (b) => (b.box ? [b.box[0], b.box[1]] : [b.x, b.y + 8]);   // HH-BED2: a placed bed is reached from round its middle, so a long or turned one works from any side
+    const B = decoNearest(H.beds && H.beds.length ? H.beds : H.bed ? [H.bed] : [], px, py, bAt);   // HH-DECO: the nearest bed, if any
+    if (B) out.push({ id: 'bed', label: 'SLEEP', x: bAt(B)[0], y: bAt(B)[1], r: B.box ? Math.max(24, Math.max(B.box[2], B.box[3]) + 12) : 24, pri: 6, mark: 7,
       ...(B.box ? { mx: B.box[0], my: B.box[1], markW: B.box[2], markH: B.box[3] } : {}),   // HH-BEDMARK: the highlight frames the bed, wherever it stands and however it's turned
       can: () => state.wanted > 0 ? "NOT WITH THE COPS AFTER ME." : player.sleep > 75 ? "I'M NOT TIRED." : true, run: () => { H.bed = B; beginSleep(); } });
     // only the nearest seat offers SIT DOWN
@@ -16638,6 +17249,7 @@ window.RetroSFX = (() => {
   function drawHUD() {
     if (state.mode === 'title') {
       presentWorld();
+      if (CC.open) { ccDraw(); return; }                           // HH-LOOKS: the character creator
       ctx.fillStyle = 'rgba(16,12,40,0.45)'; ctx.fillRect(0, 44, VW, 58);
       const tk = VW >= 300 ? 3 : 2, tn = 'RETRO HUSTLE';                // RETRO HUSTLE: the game's name (the city is still Harbor Heights)
       bigText('gold', tn, Math.round((VW - bigW('gold', tn, tk)) / 2), tk === 3 ? 50 : 54, tk);
@@ -27711,14 +28323,19 @@ window.RetroSFX = (() => {
       g.fillStyle = '#281820'; for (const y of [10, 13]) g.fillRect(2, y, W - 5, 1);
       g.fillStyle = '#f0d080'; g.fillRect(7, 9, 2, 1); g.fillRect(7, 12, 2, 1);
     } },
-    small_bed: { name: 'SMALL BED', w: 1, h: 1, type: 'furniture', bed: true, draw(g, W, H) {
+    small_bed: { name: 'SMALL BED', w: 1, h: 2, type: 'furniture', bed: true, draw(g, W, H) {   // HH-BED2: 2 squares long (was 1)
       decoShadow(g, W, H);
-      decoBox(g, 1, 0, W - 3, H - 2, '#281820', '#8a5a34', '#b07a4c');
-      g.fillStyle = '#e8e8f0'; g.fillRect(3, 2, W - 7, 3);                     // pillow
-      g.fillStyle = '#c8c8d8'; g.fillRect(3, 4, W - 7, 1);
-      g.fillStyle = '#3858a8'; g.fillRect(2, 6, W - 5, H - 9);                // blanket
-      g.fillStyle = '#5078c8'; g.fillRect(2, 6, W - 5, 1);
-      g.fillStyle = '#28407c'; g.fillRect(2, 10, W - 5, 1);
+      decoBox(g, 1, 0, W - 3, H - 2, '#281820', '#8a5a34', '#b07a4c');      // the frame
+      g.fillStyle = '#6a4226'; g.fillRect(2, 2, W - 5, 1);                     // the headboard's edge
+      g.fillStyle = '#e8e8f0'; g.fillRect(3, 3, W - 7, 4);                     // pillow
+      g.fillStyle = '#ffffff'; g.fillRect(4, 3, W - 9, 1);
+      g.fillStyle = '#c8c8d8'; g.fillRect(3, 6, W - 7, 1);
+      g.fillStyle = '#f0f0f8'; g.fillRect(2, 8, W - 5, 2);                     // the sheet turned down
+      g.fillStyle = '#c8c8d8'; g.fillRect(2, 9, W - 5, 1);
+      g.fillStyle = '#3858a8'; g.fillRect(2, 10, W - 5, H - 14);              // blanket, down to the foot board
+      g.fillStyle = '#5078c8'; g.fillRect(2, 10, W - 5, 1); g.fillRect(4, 13, W - 9, 1);
+      g.fillStyle = '#2c4a90'; g.fillRect(2, 11, 1, H - 15); g.fillRect(W - 4, 11, 1, H - 15);   // its sides hanging over
+      g.fillStyle = '#28407c'; g.fillRect(3, 19, W - 7, 1); g.fillRect(2, H - 5, W - 5, 1);   // a fold, and the end tucked in
     } },
     fridge: { name: 'FRIDGE', w: 1, h: 1, type: 'furniture', storage: 'fridge', draw(g, W, H) {
       decoShadow(g, W, H);
@@ -27810,6 +28427,7 @@ window.RetroSFX = (() => {
           tops: (Array.isArray(h.tops) ? h.tops : []).filter((o) => o && typeof o.id === 'string' && (o.u | 0) > 0)
             .map((o) => ({ u: o.u | 0, id: o.id, on: o.on === 'c' ? 'c' : o.on | 0, k: o.k | 0 })),
           rugs: h.rugs ? 1 : undefined,                              // HH-RUGS: the house's own rugs are already pieces
+          bed2: h.bed2 ? 1 : undefined,                              // HH-BED2: the starting bed's 2-square check is done
         };
       }
       if (raw.st && typeof raw.st === 'object') DS.st = { opened: !!raw.st.opened, moved: !!raw.st.moved, placed: !!raw.st.placed, app: !!raw.st.app, tut: !!raw.st.tut };
@@ -27894,6 +28512,18 @@ window.RetroSFX = (() => {
     if (!h.rugs) {                                                 // HH-RUGS: a save from before the rugs were pieces: put them where they were painted
       h.rugs = 1;
       for (const [id, room, c, r] of plan.start) if (decoWalk({ id }) && !h.objs.some((o) => o.id === id) && !DS.store.some((q) => q.id === id)) h.objs.push({ u: decoUid(), id, room, c, r, rot: 0 });
+    }
+    if (!h.bed2) {                                                 // HH-BED2: a save from before the starting bed was 2 squares long
+      h.bed2 = 1;
+      for (const o of h.objs.slice()) {
+        if (o.id !== 'small_bed' || !decoRoom(R, o.room)) continue;
+        const others = h.objs.filter((q) => q !== o), need = decoUsable(R, others);   // (a layout already cut off somewhere: only free squares asked)
+        const fits = (t) => decoFree(R, t, o) && (!need || decoUsable(R, others.concat([t])));
+        if (fits(o)) continue;                                     // still fits where it is, now running a square further down
+        const t = decoBed2Spot(R, o, fits);
+        if (t) Object.assign(o, { room: t.room, c: t.c, r: t.r, rot: t.rot });
+        else { h.objs.splice(h.objs.indexOf(o), 1); DS.store.push({ u: o.u, id: o.id, L: o.L }); }
+      }
     }                          // a broken save: a piece with no room or on top of another goes to storage
     for (const o of h.objs) {
       if (decoItem(o.id) && !(decoRoom(R, o.room) && (h.objs = ok, decoFree(R, o, null)))) DS.store.push({ u: o.u, id: o.id, L: o.L });
@@ -27912,11 +28542,24 @@ window.RetroSFX = (() => {
     return R;
   }
   if (typeof DECOR_BOX !== 'undefined') DECOR_BOX.gone = [1, 1];
+  /** HH-BED2: where an old save's starting bed goes when its second square is taken: grown up a square instead, turned
+   *  on its spot, then the nearest spot that fits in its room, then any other room (null: nowhere, it goes to storage). */
+  function decoBed2Spot(R, o, fits) {
+    const tries = [[o.room, o.c, o.r - 1, 0], [o.room, o.c, o.r, 1], [o.room, o.c - 1, o.r, 1], [o.room, o.c, o.r, 3], [o.room, o.c - 1, o.r, 3], [o.room, o.c, o.r, 2], [o.room, o.c, o.r - 1, 2]];
+    for (const rm of [decoRoom(R, o.room)].concat(R.rooms.filter((q) => q.id !== o.room))) {
+      const sq = [];
+      for (let r = 0; r < rm.rows; r++) for (let c = 0; c < rm.cols; c++) sq.push([c, r, rm.id === o.room ? (c - o.c) ** 2 + (r - o.r) ** 2 : c + r]);
+      sq.sort((a, b) => a[2] - b[2]);
+      for (const [c, r] of sq) for (const rot of [0, 1, 3, 2]) tries.push([rm.id, c, r, rot]);
+    }
+    for (const [room, c, r, rot] of tries) { const t = Object.assign({}, o, { room, c, r, rot }); if (fits(t)) return t; }
+    return null;
+  }
   /** The saved layout of a home (made the first time: the starting furniture, old placed decor into storage). */
   function decoHomeSave(R) {
     let h = DS.homes[R.door.id];
     if (h) return h;
-    h = DS.homes[R.door.id] = { objs: [], tops: [], rugs: 1 };
+    h = DS.homes[R.door.id] = { objs: [], tops: [], rugs: 1, bed2: 1 };
     for (const [id, room, c, r, L] of R.plan.start) h.objs.push({ u: decoUid(), id, room, c, r, rot: 0, L: L ? 1 : undefined });
     const old = typeof DECOR !== 'undefined' && DECOR[R.door.id];
     if (old && R.it.decor_spots) {
@@ -28046,7 +28689,7 @@ window.RetroSFX = (() => {
         H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, cover: null, u: o.u, blanket: () => decoBlanket(R, o), box: [x + w / 2, y + h / 2, Math.round(w / 2), Math.round(h / 2)] });   // (HH-BEDMARK: the bed itself, for the highlight)
       }
       if (I.storage === 'fridge') H.fridges.push([use[0], use[1] + 6, x + w / 2, y + h / 2]);   // (HH-FRIDGENOOK: + its middle, for the highlight)
-      if (I.storage === 'drawer') H.drawers.push({ use, key: o.L ? R.door.id : R.door.id + ':' + o.u, u: o.u });
+      if (I.storage === 'drawer') H.drawers.push({ use, key: o.L ? R.door.id : R.door.id + ':' + o.u, u: o.u, mid: [x + w / 2, y + h / 2] });   // (HH-DRAWERMARK: + its middle, for the highlight)
     }
     H.bed = sleeping || H.beds[0] || null;
     H.fridge = H.fridges[0] || null;
@@ -28640,7 +29283,9 @@ window.RetroSFX = (() => {
     const R = decoHere();
     if (!R) return null;
     const H = R.it.home, ds = (H.drawers || []).slice().sort((a, b) => dist(px, py, a.use[0], a.use[1]) - dist(px, py, b.use[0], b.use[1]));
-    return ds.slice(0, 1).map((d) => ({ id: 'drawer', label: 'OPEN DRAWER', x: d.use[0], y: d.use[1], r: 14, pri: 5, mark: 7, run: () => { INV.drawer = d.key; openInventory('drawer'); } }));
+    return ds.slice(0, 1).map((d) => ({ id: 'drawer', label: 'OPEN DRAWER', x: d.use[0], y: d.use[1], r: 14, pri: 5,
+      ...(d.mid ? { mx: d.mid[0], my: d.mid[1], mark: 8 } : { mark: 7 }),   // HH-DRAWERMARK: the highlight on the drawer itself, like the fridge's
+      run: () => { INV.drawer = d.key; openInventory('drawer'); } }));
   }
   function decoNearest(list, px, py, fx) { return list && list.length ? list.slice().sort((a, b) => dist(px, py, fx(a)[0], fx(a)[1]) - dist(px, py, fx(b)[0], fx(b)[1]))[0] : null; }
   // ---- drawing: the furniture in the room (under the people), then decor mode's squares, tints and menus
@@ -29646,6 +30291,7 @@ window.RetroSFX = (() => {
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, CODE, RESET)
   function svMenuRows() {
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
+      ['3D VIEW: ' + (V3D.on ? 'ON' : 'OFF'), () => svV3dStep()],   // HH-3D
       ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep()],   // HH-CAMCTRL
       ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
@@ -29671,9 +30317,12 @@ window.RetroSFX = (() => {
   function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
   /** HH-CAMCTRL: CAMERA CONTROL flips ON / OFF (a tap, ENTER, or left / right on the row). */
   function svCamCtrlStep() { setCamCtrl(!CAMF.ctrl); SV.help = false; SFX.play('menu_move'); }
-  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 2);         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
+  /** HH-3D: 3D VIEW flips ON / OFF (a tap, ENTER, or left / right on the row). */
+  function svV3dStep() { setV3d(!V3D.on); SV.help = false; SFX.play('menu_move'); }
+  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 3);         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
   const SV_HELP = ['HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
+    'ON: BUILDINGS, TREES AND LAMPS STAND UP IN 3D. OFF: THE FLAT LOOK. 3D MAY RUN SLOWER.',   // HH-3D
     'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
     'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
     'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.'];
@@ -29694,8 +30343,9 @@ window.RetroSFX = (() => {
     }
     if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < svHelpN() ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
     if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
-    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL
-    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 2 || SV.sel === 3) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 2 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
+    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svV3dStep(); return; }   // HH-3D
+    if (SV.menu === 'settings' && SV.sel === 2 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL
+    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 3 || SV.sel === 4) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 3 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause')) {
@@ -29844,6 +30494,154 @@ window.RetroSFX = (() => {
   window.HH_SAVE = { add: saveAdd, refit: saveRefit, quickSave, save: svWrite, core: () => svCore(), apply: svApply, manifest: svManifest,
     encode: svEncode, decode: svDecode, gather: svGather, backupText: svBackupText, offer: svOffer, restart: svRestart, reset: svReset, migrate: svMigrate,
     VERSION: SAVE_VERSION, _t: () => SV, menuTap: (x, y) => svMenuTap(x, y), why: svWhyNot, fileName: svFileName, place: svPlace };
+
+  // ===================================================================
+  // HH-LOOKS (1.9.1, user): a new game opens a character creator after the title press: BODY (MALE / FEMALE), SKIN,
+  // HAIR, SHIRT and PANTS, with a live preview of the look walking and turning a quarter at a time. Each body offers its
+  // own hair and starter clothes (the body art is the same: the game's women differ by hair and clothes too); shoes
+  // follow the body (black / white sneakers). START GAME puts the look on (hh_outfit), makes those clothes the ones you
+  // own (hh_wear) and keeps the choice in hh_look { v: 1, g: 'M' | 'F' }. Every picture of the player (walking, swimming,
+  // wading, sitting, asleep, the gym, the status screen) is drawn from the outfit, so the look shows everywhere.
+  // A new game is marked at boot (no hh_look and no save loaded: hh_look { v: 1, pending: 1 }), so a save written on the
+  // title screen can't skip it. Saves from before this keep their look and never see it (RESET SAVE starts over with it).
+  // Keys: up / down pick a row, left / right (or ENTER) change it, ENTER on START GAME begins, ESC goes to START GAME
+  // (again: begins). Controller: D-pad / stick, A; B or Start as ESC. Touch: the left / right half of a row steps back / on,
+  // a tap on the preview turns it.
+  // ===================================================================
+  const CC = { open: false, need: false, go: false, g: 0, sel: 0, i: { skin: 0, hair: 0, top: 0, bottom: 0 }, turn: 0, turnT: 0, spr: new Map() };
+  const CC_SET = [
+    { g: 'M', name: 'MALE', shoes: 'sneakers_black',
+      hair: ['short_black', 'short_brown', 'short_blonde', 'buzz', 'slick', 'afro', 'bald'],
+      top: ['tee_green', 'tee_white', 'tee_black', 'tee_red', 'hoodie_grey', 'flannel'],
+      bottom: ['jeans', 'jeans_black', 'cargo', 'sweats', 'khaki_shorts'] },
+    { g: 'F', name: 'FEMALE', shoes: 'sneakers_white',
+      hair: ['long_brown', 'long_black', 'long_blonde', 'ponytail_black', 'ponytail', 'bun', 'pigtails', 'afro', 'blue_crop'],
+      top: ['tee_white', 'blouse_pink', 'tank_red', 'sailor', 'polo_yellow', 'hoodie_grey'],
+      bottom: ['jeans', 'jeans_black', 'capris', 'skirt', 'shorts_denim'] },
+  ];
+  for (const S of CC_SET) for (const k of ['hair', 'top', 'bottom']) S[k] = S[k].filter((id) => WCAT[k].items.some((it) => it.id === id));   // (only what the wardrobe has)
+  const CC_ROWS = [['BODY', 'g'], ['SKIN', 'skin'], ['HAIR', 'hair'], ['SHIRT', 'top'], ['PANTS', 'bottom'], ['START GAME', null]];
+  const ccList = (k) => (k === 'skin' ? WCAT.skin.items.map((it) => it.id) : CC_SET[CC.g][k]);
+  /** The look on show: { skin, hair, top, bottom, shoes }. */
+  function ccLook() {
+    const o = { skin: '', hair: '', top: '', bottom: '', shoes: CC_SET[CC.g].shoes };
+    for (const k of ['skin', 'hair', 'top', 'bottom']) { const L = ccList(k); o[k] = L[CC.i[k] % L.length]; }
+    return o;
+  }
+  function ccNeed() { if (CC.need) return true; const L = svJson('hh_look'); return !!(L && L.pending); }
+  function ccOpen() {
+    const d = WD.default, set = (k, id) => { const i = ccList(k).indexOf(id); CC.i[k] = i < 0 ? 0 : i; };
+    CC.g = 0; set('skin', d.skin); set('hair', d.hair); set('top', d.top); set('bottom', d.bottom);   // starts on the old default look
+    CC.open = true; CC.go = false; CC.sel = 0; CC.turn = 0; CC.turnT = 0;
+    SFX.play('map_open');
+  }
+  /** Steps one row back (d -1) or on (d 1). BODY keeps the hair and clothes the other body has too. */
+  function ccStep(row, d) {
+    const k = CC_ROWS[row][1];
+    if (!k) return;
+    if (k === 'g') {
+      const was = ccLook();
+      CC.g = (CC.g + 1) % CC_SET.length;
+      for (const q of ['hair', 'top', 'bottom']) { const i = ccList(q).indexOf(was[q]); CC.i[q] = i < 0 ? 0 : i; }
+    } else { const n = ccList(k).length; CC.i[k] = (CC.i[k] + d + n) % n; }
+    SFX.play('menu_move');
+  }
+  function ccFinish() {
+    const o = ccLook();
+    for (const k of Object.keys(o)) outfit[k] = o[k];
+    saveOutfit(); PLAYER_SPR = null; playerSprites();
+    WEAR = { owned: ['top:' + o.top, 'bottom:' + o.bottom, 'shoes:' + o.shoes], haircut: o.hair }; saveWear();   // the clothes you start in are yours
+    svSet('hh_look', JSON.stringify({ v: 1, g: CC_SET[CC.g].g }));
+    CC.open = false; CC.need = false; CC.go = false; CC.spr.clear();
+    SFX.play('phone_tap');
+    state.mode = 'play'; pressed.clear();                          // (as the title's own start press)
+    snapCamera();
+    tutAuto();
+  }
+  function ccUpdate(dt) {
+    const n = CC_ROWS.length, last = n - 1;
+    if ((CC.turnT += dt) > 1.6) { CC.turnT = 0; CC.turn = (CC.turn + 1) % 4; }
+    if (CC.go) { ccFinish(); return; }                            // START GAME tapped
+    if (pressed.has('up')) { CC.sel = (CC.sel + n - 1) % n; SFX.play('menu_move'); }
+    else if (pressed.has('down')) { CC.sel = (CC.sel + 1) % n; SFX.play('menu_move'); }
+    else if (pressed.has('left') || pressed.has('right')) ccStep(CC.sel, pressed.has('left') ? -1 : 1);
+    else if (pressed.has('act') || pressed.has('fire')) { if (CC.sel === last) { ccFinish(); return; } ccStep(CC.sel, 1); }
+    else if (pressed.has('pause')) { if (CC.sel === last) { ccFinish(); return; } CC.sel = last; SFX.play('menu_move'); }
+    pressed.clear();
+  }
+  function ccBox() {
+    const W = 236, H = 136, X = Math.round((VW - W) / 2), Y = Math.max(2, Math.round((VH - H) / 2));
+    return { X, Y, W, H, pv: [X + 6, Y + 20, 78, 98], row: (i) => [X + 90, Y + 20 + i * 16 + (i === CC_ROWS.length - 1 ? 4 : 0), W - 96, 14] };
+  }
+  /** The look's sprite strip and its shadow, made once per look. */
+  function ccSprite(o) {
+    const key = [o.skin, o.hair, o.top, o.bottom, o.shoes].join('|');
+    let e = CC.spr.get(key);
+    if (e) return e;
+    if (CC.spr.size > 24) CC.spr.clear();
+    const spr = composeOutfit(Object.assign({ weapon: '' }, o)), sil = document.createElement('canvas');
+    sil.width = spr.width; sil.height = spr.height;
+    const g = sil.getContext('2d'); g.drawImage(spr, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,40)'; g.fillRect(0, 0, sil.width, sil.height);
+    CC.spr.set(key, e = { spr, sil });
+    return e;
+  }
+  function ccDraw() {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = 'rgba(16,12,40,0.6)'; ctx.fillRect(0, 0, VW, VH);
+    const B = ccBox(), { X, Y, W, H } = B;
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
+    drawPanel(X, Y, W, H);
+    const t = 'CREATE YOUR CHARACTER';
+    drawText('gold', t, X + Math.round((W - textW('gold', t)) / 2), Y + 6);
+    const [px, py, pw, ph] = B.pv, o = ccLook(), S = ccSprite(o);   // the preview: on a tiled floor, walking, turning
+    ctx.fillStyle = '#181428'; ctx.fillRect(px - 1, py - 1, pw + 2, ph + 2);
+    ctx.fillStyle = '#2a2648'; ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#322e54';
+    for (let y = 0; y < ph; y += 8) for (let x = (y / 8) % 2 ? 8 : 0; x < pw; x += 16) ctx.fillRect(px + x, py + y, Math.min(8, pw - x), Math.min(8, ph - y));
+    const f = POSE.walk0 + (((T * 8) | 0) % WD.walkFrames), Z = 4, s = WS * Z, cx = px + pw / 2, cy = py + ph / 2;
+    for (const [im, dx, dy, a] of [[S.sil, Z, Z, 0.3], [S.spr, 0, 0, 1]]) {
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(cx + dx, cy + dy); ctx.rotate(CC.turn * Math.PI / 2);
+      ctx.drawImage(im, f * WS, 0, WS, WS, -s / 2, -s / 2, s, s); ctx.restore();
+    }
+    CC_ROWS.forEach(([label, k], i) => {
+      const [rx, ry, rw, rh] = B.row(i), on = i === CC.sel;
+      ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
+      if (!k) { const fn = on ? 'gold' : 'green'; drawText(fn, label, rx + Math.round((rw - textW(fn, label)) / 2), ry + 3); return; }
+      const fl = on ? 'gold' : 'pager', v = k === 'g' ? CC_SET[CC.g].name : wearName(k, o[k]);
+      drawText(fl, label, rx + 4, ry + 3);
+      const a0 = rx + 40, a1 = rx + rw - 5, my = ry + (rh >> 1);   // small drawn arrows (the fonts have no < or >)
+      ctx.fillStyle = on ? '#f8d038' : '#8c88b8';
+      for (let i = 0; i < 4; i++) { ctx.fillRect(a0 + i, my - i - 1, 1, i * 2 + 1); ctx.fillRect(a1 - i, my - i - 1, 1, i * 2 + 1); }
+      drawText('white', v, Math.round((a0 + 4 + a1 - 3) / 2 - textW('white', v) / 2), ry + 3);
+    });
+    const hint = ctl('ARROWS: CHANGE YOUR LOOK', 'TAP LEFT OR RIGHT ON A ROW', 'D-PAD: CHANGE YOUR LOOK');
+    drawText('pager', hint, X + Math.round((W - textW('pager', hint)) / 2), Y + H - 12);
+  }
+  /** A tap on the creator (game coordinates): a row steps back (its left half) or on (right half); the preview turns. */
+  function ccTap(gx, gy) {
+    const B = ccBox();
+    if (inRect(B.pv, gx, gy)) { CC.turn = (CC.turn + 1) % 4; CC.turnT = 0; SFX.play('menu_move'); return; }
+    for (let i = 0; i < CC_ROWS.length; i++) {
+      const [x, y, w, h] = B.row(i);
+      if (gx < x || gx > x + w || gy < y - 1 || gy > y + h + 1) continue;
+      CC.sel = i;
+      if (!CC_ROWS[i][1]) { CC.go = true; SFX.play('phone_tap'); return; }
+      ccStep(i, gx < x + w / 2 ? -1 : 1);
+      return;
+    }
+  }
+  resetWorld = ((rw) => function (saved) {                         // a new game is marked as soon as the page starts
+    rw(saved);
+    const L = svJson('hh_look');
+    if (!L && !SV.loaded) { CC.need = true; svSet('hh_look', JSON.stringify({ v: 1, pending: 1 })); }
+    else if (L && L.pending) CC.need = true;
+  })(resetWorld);
+  tapfitTargets = ((f) => function () {                            // HH-TAPFIT: the creator's rows and preview are finger targets
+    if (state.mode === 'title' && CC.open) { const B = ccBox(); return { L: [B.pv].concat(CC_ROWS.map((r, i) => B.row(i))), o: 0 }; }
+    return f.apply(this, arguments);
+  })(tapfitTargets);
+  // ==== end HH-LOOKS ====
 
   // ===================================================================
   // HH-ID: the cops identify your car and your face.
@@ -32926,6 +33724,16 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.9.1', date: 'DEC 17 2026', items: [
+      'NO MORE DARK LINE IN THE SEA.',
+      'PRESTIGE MOTORS DRAWN FROM ABOVE.',
+      'HARBOR USED CARS DRAWN FROM ABOVE.',
+      'DRAWER HIGHLIGHT SITS ON THE DRAWER.',
+      'PIXEL ART MOOD FACES.',
+      'LONGER STARTING BED.',
+      'CREATE YOUR CHARACTER IN A NEW GAME.',
+      '3D VIEW OPTION IN SETTINGS.',
+    ] },
     { v: '1.9', date: 'DEC 16 2026', items: [
       'POLICE SWIM AFTER YOU.',
     ] },
@@ -36294,7 +37102,7 @@ window.RetroSFX = (() => {
   window.HH_HARDWARE = { STORE: STORES.hardware, place: () => PLACES.hardware, door: () => DOOR_BY.hardware };
   // ==== end HH-HARDWARE ====
   // ==== HH-PRESTIGE ====
-  // PRESTIGE MOTORS has its own building now: a glass-fronted showroom on the empty lawn block across the road from
+  // PRESTIGE MOTORS has its own building now: a showroom (drawn from straight above, HH-PMTOP) on the empty lawn block across the road from
   // the hospital (building 4560-4800 x 3352-3436, solid in CITY.mask from the line by `const INTERIORS`), a striped
   // customer lot below it (LOT_DEFS 'prestige': named drivers park there) and a display pad by the street with the
   // stock out front. The room, the door and the salesman (CHET LANGFORD, CAR SALESMAN, 9-19, in a suit) come from the
@@ -36317,15 +37125,20 @@ window.RetroSFX = (() => {
       F(x0 + 4, y0 + 4, w, h, 'rgba(0,0,0,0.28)');                                                    // the shadow
       F(x0 - 1, y0 - 1, w + 2, h + 2, '#181428');
       F(x0, y0, w, h, '#4e5468'); F(x0, y0, w, 2, '#6c7388'); F(x0, y0, 2, h, '#646a80'); F(x1 - 2, y0, 2, h, '#3c4152');
-      F(x0 + 6, y0 + 6, w - 12, h - 26, '#575d72');                                                   // the roof deck
+      F(x0 + 6, y0 + 6, w - 12, h - 16, '#575d72');                                                   // the roof deck
       for (const [ax, ay] of [[4578, 3364], [4598, 3364], [4762, 3366], [4776, 3390]]) {               // rooftop units
         F(ax - 1, ay - 1, 12, 10, '#181428'); F(ax, ay, 10, 8, '#9aa0ac'); F(ax, ay, 10, 1, '#c0c6d0'); F(ax + 2, ay + 2, 6, 4, '#6c7280');
       }
-      F(x0, y1 - 14, w, 14, '#181428');                                                               // the glass showroom front
-      for (let x = x0 + 1; x < x1 - 1; x += 12) { F(x, y1 - 13, 11, 12, '#88c0d8'); F(x, y1 - 13, 11, 2, '#c8e8f0'); F(x + 7, y1 - 10, 2, 6, 'rgba(255,255,255,0.35)'); }
-      F(4664, y1 - 18, 32, 5, '#1c2a5a'); F(4664, y1 - 18, 32, 1, '#3a5098');                         // the canopy over the doors
-      F(4672, y1 - 13, 16, 13, '#181428'); F(4673, y1 - 12, 7, 12, '#6aa8c8'); F(4681, y1 - 12, 6, 12, '#6aa8c8');
-      F(4679, y1 - 7, 1, 3, '#e8c048'); F(4681, y1 - 7, 1, 3, '#e8c048');
+      // HH-PMTOP: the front from straight above, as on the other buildings: the roof runs to a light front edge, the
+      // doorway is a dark slot through it, and a navy canopy with gold trim stands out over the walk (no face-on glass or doors)
+      F(x0, y1 - 4, w, 1, '#9aa0b4'); F(x0, y1 - 3, w, 1, '#7c8298'); F(x0, y1 - 2, w, 1, '#3c4152'); F(x0, y1 - 1, w, 1, '#181428');
+      for (let x = x0 + 20; x < x1 - 20; x += 24) if (x < 4650 || x > 4704) { F(x, y1 - 4, 1, 2, '#646a80'); }   // the edge's joints
+      F(4674, y1 - 7, 12, 3, '#385880'); F(4686, y1 - 6, 1, 2, '#383848');                            // the doorway
+      F(4674, y1 - 4, 12, 1, '#687898'); F(4674, y1 - 3, 12, 1, '#385880'); F(4674, y1 - 2, 12, 1, '#203850'); F(4674, y1 - 1, 12, 1, '#101020');
+      F(4679, y1 - 4, 1, 2, '#304868');
+      F(4658, y1, 44, 1, '#0e1638'); F(4658, y1 + 1, 44, 1, '#3a5098'); F(4658, y1 + 2, 44, 4, '#26387a');   // the canopy over the doors
+      F(4658, y1 + 6, 44, 1, '#e8c048'); F(4658, y1 + 7, 44, 1, '#181428'); F(4660, y1 + 8, 42, 1, 'rgba(0,0,0,0.25)');
+      F(4658, y1 + 1, 1, 6, '#e8c048'); F(4701, y1 + 1, 1, 6, '#e8c048');
       // the display pad by the street: pale paving with a navy border
       F(4552, 3600, 256, 88, '#1c2a5a'); F(4554, 3602, 252, 84, '#c4c0b8');
       for (let x = 4554; x < 4806; x += 14) F(x, 3602, 1, 84, '#b4b0a8');
@@ -36452,11 +37265,15 @@ window.RetroSFX = (() => {
       }
       F(x0 - 6, y1, w + 12, 10, '#b0a8a0'); F(x0 - 6, y1 + 9, w + 12, 1, '#8a8480');                 // the front walk
       F(x1, y0 + 6, 7, y1 - y0 - 6, 'rgba(0,0,0,0.28)');                                              // the shadow
-      F(x0, y1 - 13, w, 13, '#181428');                                                               // the shop front
-      for (let x = x0 + 2; x < x1 - 4; x += 12) { const ww = Math.min(10, x1 - 2 - x); F(x, y1 - 12, ww, 11, '#88c0d8'); F(x, y1 - 12, ww, 2, '#c8e8f0'); if (ww > 7) F(x + 6, y1 - 9, 2, 5, 'rgba(255,255,255,0.35)'); }
-      for (let x = x0, i = 0; x < x1; x += 8, i++) F(x, y1 - 19, Math.min(8, x1 - x), 6, i % 2 ? '#f0e0c0' : '#7a4a14');   // the striped awning
-      F(x0, y1 - 13, w, 1, '#3a2410');
-      F(4012, y1 - 13, 16, 13, '#181428'); F(4013, y1 - 12, 14, 12, '#7a5a3a'); F(4019, y1 - 12, 1, 12, '#181428'); F(4017, y1 - 7, 1, 3, '#e8c048'); F(4021, y1 - 7, 1, 3, '#e8c048');
+      // HH-UCTOP: the front from straight above, as on the other buildings: the map's own roof and parapet show, the
+      // doorway is a dark slot through the front edge, and a striped awning stands out over the walk (no face-on glass or door)
+      F(x0, y1, w, 1, '#201828');                                                                     // the wall's foot, back over the walk
+      F(4014, y1 - 6, 12, 3, '#385880'); F(4026, y1 - 5, 1, 2, '#383848');                            // the doorway
+      F(4014, y1 - 3, 12, 1, '#687898'); F(4014, y1 - 2, 12, 1, '#385880'); F(4014, y1 - 1, 12, 1, '#203850'); F(4014, y1, 12, 1, '#101020');
+      F(4019, y1 - 3, 1, 2, '#304868');
+      F(3998, y1 + 1, 44, 1, '#3a2410');                                                              // the striped awning over the door
+      for (let x = 3998, i = 0; x < 4042; x += 4, i++) { F(x, y1 + 2, 4, 4, i % 2 ? '#f0e0c0' : '#7a4a14'); F(x, y1 + 6, 4, 1, i % 2 ? '#c8b898' : '#5a3410'); }
+      F(3998, y1 + 7, 44, 1, '#181428'); F(4000, y1 + 8, 42, 1, 'rgba(0,0,0,0.25)');
       // pennant bunting along the street side of the lot
       F(3902, 1418, 236, 1, '#303040');
       const pc = ['#c83838', '#f0d048', '#3a5ab8', '#f0ece0'];
