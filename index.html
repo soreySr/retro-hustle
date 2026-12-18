@@ -1049,146 +1049,61 @@ window.RetroSFX = (() => {
       ],
     },
   });
-  // ---- HH-RAINSND (2.0, user): a truer rain sound. Real rain is thousands of single drops: each one a sharp tick
-  // as it hits something hard (pavement, a car, a leaf), or a tiny bubble that rings and rises in pitch as it lands in
-  // a puddle, all over a broad hiss and, in a downpour, a low roar of water hitting everything at once. These are built
-  // sample by sample (rec.gen) from those drops, with the wind gusting the whole thing slowly up and down, as seamless
-  // loops: a light patter, a heavy downpour, and the drumming on a car roof. They skip the cartridge crunch (brr: false)
-  // so the hiss stays clean. Single near drops (rain_drop, rain_tap) are one-shots the game scatters around you, so no
-  // loud drop ever comes back in the same spot of a loop. The game mixes them by how hard it rains (rainSound in the game).
+  // ---- HH-RAINSND (2.0, user): the rain sound. HH-RAINHUM (2.0.1, user): it was too "droppy", so it is now a soft,
+  // low hum that sounds like rain heard all around, with no single drops in it. Each loop is smooth noise shaped like the
+  // wash of a rain (most of it low, a little air on top), swelling and easing slowly with the wind, built sample by sample
+  // (rec.gen) as a seamless loop: a light rain, a heavy downpour, and the low drum of rain on a car roof. They skip the
+  // cartridge crunch (brr: false) so the hum stays clean. The game mixes them by how hard it rains (rainSound in the game).
   const RAIN_GEN = (() => {
-    /** A drop on something hard: a sharp noise tick that rings for a moment at the pitch of what it hit. */
-    function tick(o, L, sr, t, a, f, tau, r) {
-      const n = Math.ceil(tau * sr * 5), k = Math.exp(-1 / (tau * sr)), c2 = 2 * k * Math.cos(2 * Math.PI * f / sr), kk = k * k;
-      const nn = Math.min(n, Math.ceil(0.0025 * sr)), kn = Math.exp(-1 / (0.00028 * sr));
-      const ph = r() * 6.283, w = 2 * Math.PI * f / sr;
-      let y1 = a * 0.6 * Math.sin(ph), y2 = a * 0.6 * Math.sin(ph - w) / k, en = a;   // (a decaying ring, by recurrence)
-      for (let i = 0; i < n; i++) { const j = (t + i) % L; o[j] += y1; const y = c2 * y1 - kk * y2; y2 = y1; y1 = y; if (i < nn) { o[j] += en * (r() * 2 - 1); en *= kn; } }
-    }
-    /** A drop into a puddle: a tiny splash click, then the bubble it pulls under rings and rises in pitch (Minnaert). */
-    function plip(o, L, sr, t, a, f, tau, r) {
-      const c = 2 + ((r() * 10) | 0);
-      for (let i = 0; i < c; i++) o[(t + i) % L] += a * 0.35 * (r() * 2 - 1) * (1 - i / c);
-      const t2 = t + Math.round(sr * (0.0015 + r() * 0.005)), n = Math.ceil(tau * sr * 5), k = Math.exp(-1 / (tau * sr));
-      const rise = 0.25 + r() * 0.6, up = tau * sr * 2.5, w0 = 2 * Math.PI * f / sr;
-      let e = a, ph = 0;
-      for (let i = 0; i < n; i++) { ph += w0 * (1 + rise * (i < up ? i / up : 1)); o[(t2 + i) % L] += e * Math.sin(ph); e *= k; }
-    }
-    /** A drop on a car roof: a soft low thump through the panel, the panel's ring, and the tick on the paint. */
-    function knock(o, L, sr, t, a, r) {
-      const f1 = 150 + r() * 130, t1 = 0.012 + r() * 0.02, f2 = 650 + r() * 1500, t2 = 0.004 + r() * 0.008;
-      const n = Math.ceil(Math.max(t1, t2) * sr * 5), k1 = Math.exp(-1 / (t1 * sr)), k2 = Math.exp(-1 / (t2 * sr));
-      const w1 = 2 * Math.PI * f1 / sr, w2 = 2 * Math.PI * f2 / sr, p2 = r() * 6.283, nn = Math.ceil(0.002 * sr), kn = Math.exp(-1 / (0.0003 * sr));
-      const A1 = a * (0.5 + r() * 0.4), A2 = a * (0.2 + r() * 0.3);
-      let u1 = 0, u2 = -A1 * Math.sin(w1) / k1, v1 = A2 * Math.sin(p2), v2 = A2 * Math.sin(p2 - w2) / k2, en = a * (0.25 + r() * 0.3);
-      const c1 = 2 * k1 * Math.cos(w1), q1 = k1 * k1, c2 = 2 * k2 * Math.cos(w2), q2 = k2 * k2;
-      for (let i = 0; i < n; i++) {
-        const j = (t + i) % L; o[j] += u1 + v1;
-        let y = c1 * u1 - q1 * u2; u2 = u1; u1 = y; y = c2 * v1 - q2 * v2; v2 = v1; v1 = y;
-        if (i < nn) { o[j] += en * (r() * 2 - 1); en *= kn; }
-      }
-    }
     const noise = (L, r) => { const a = new Float32Array(L); for (let i = 0; i < L; i++) a[i] = r() * 2 - 1; return a; };
-    /** Filter a loop-long signal as a loop: the filters warm up on its last 0.25 s first, so the end runs on into the start. */
-    function shape(x, sr, f) {
-      const L = x.length, W = Math.min(L, Math.round(sr * 0.25)), out = new Float32Array(L);
-      const run = (v) => { for (let j = 0; j < f.length; j++) v = f[j](v); return v; };
-      for (let i = L - W; i < L; i++) run(x[i]);
-      for (let i = 0; i < L; i++) out[i] = run(x[i]);
-      return out;
-    }
+    /** Filter a loop-long signal as a loop (engPass: the filters settle on a first pass), so the end runs on into the start. */
+    const shape = (x, sr, f) => engPass(x, (v) => { for (let j = 0; j < f.length; j++) v = f[j](v); return v; });
     const bq = (t, f, q, sr) => engBq(t, f, q, sr);
-    /** Mix parts at set loudness (by RMS), then a soft limit so the odd close drop can't set the level of the rest. */
-    function mix(parts, lim) {
+    /** Mix parts at set loudness (by RMS), with a gentle soft limit. */
+    function mix(parts) {
       const L = parts[0][0].length, m = new Float32Array(L);
       for (const [a, g] of parts) if (g) { const k = g / engRms(a); for (let i = 0; i < L; i++) m[i] += a[i] * k; }
       const km = 0.28 / engRms(m);
-      for (let i = 0; i < L; i++) m[i] = Math.tanh(m[i] * km * lim) / lim;
+      for (let i = 0; i < L; i++) m[i] = Math.tanh(m[i] * km * 1.1) / 1.1;
       return m;
     }
-    /** Slow gusts: whole numbers of swells per loop, so the loop still joins up. */
+    /** Slow swells of the wind: whole numbers of swells per loop, so the loop still joins up. */
     const gust = (L, sw) => (i) => sw.reduce((s, [n, d, p]) => s + d * Math.sin(2 * Math.PI * n * i / L + p), 1);
-    /** Place n drops at random, thinned where a gust lulls (density follows the wind). */
-    function scatter(L, n, r, g, put) { for (let j = 0; j < n; j++) { const t = (r() * L) | 0; if (r() * 1.4 < g(t)) put(t); } }
-
-    function light(sr) {               // a sprinkle to light rain: separate drops you can pick out, over a soft hiss
-      const r = seeded(4021), L = Math.round(7.4 * sr), g = gust(L, [[2, 0.2, 0], [5, 0.1, 1.3]]);
-      const dr = new Float32Array(L), pl = new Float32Array(L);
-      scatter(L, Math.round(7.4 * 70), r, g, (t) => {
-        const a = 0.06 + 0.4 * r() ** 3;
-        if (r() < 0.7) tick(dr, L, sr, t, a, 1600 + r() * 5600, 0.0007 + r() * 0.0025, r);
-        else plip(pl, L, sr, t, a * 0.6, 900 + r() * 2600, 0.004 + r() * 0.008, r);
-      });
-      const bed = noise(L, r);
-      for (let i = 0; i < L; i++) bed[i] *= g(i);
+    /** A band of noise, swelling with the wind (k: how much the wind moves it). */
+    function band(L, sr, r, g, k, f) {
+      const x = noise(L, r);
+      for (let i = 0; i < L; i++) x[i] *= 1 + (g(i) - 1) * k;
+      return shape(x, sr, f);
+    }
+    function light(sr) {               // a sprinkle to steady rain: a soft, even hush
+      const r = seeded(4021), L = Math.round(7.4 * sr), g = gust(L, [[2, 0.14, 0], [5, 0.06, 1.3]]);
       return mix([
-        [shape(dr, sr, [bq('hp', 800, 0.7, sr), bq('lp', 11000, 0.7, sr)]), 1],
-        [shape(pl, sr, [bq('hp', 450, 0.7, sr)]), 0.5],
-        [shape(bed, sr, [bq('hp', 1500, 0.6, sr), bq('hp', 1500, 0.6, sr), bq('lp', 7500, 0.6, sr)]), 0.42],
-      ], 2.2);
+        [band(L, sr, r, g, 1, [bq('hp', 140, 0.6, sr), bq('lp', 1300, 0.6, sr), bq('lp', 1700, 0.6, sr)]), 1],
+        [band(L, sr, r, g, 1.4, [bq('hp', 1800, 0.6, sr), bq('lp', 3800, 0.6, sr), bq('lp', 4200, 0.6, sr)]), 0.18],
+      ]);
     }
-    function heavy(sr) {               // rain to a cloudburst: a dense sizzle of drops, a broad wash, a low roar under it
-      const r = seeded(5113), L = Math.round(6.1 * sr), g = gust(L, [[3, 0.28, 0.4], [7, 0.13, 2.1], [13, 0.05, 0.9]]);
-      const dr = new Float32Array(L);
-      scatter(L, Math.round(6.1 * 650), r, g, (t) => {
-        const a = 0.05 + 0.3 * r() ** 2;
-        if (r() < 0.85) tick(dr, L, sr, t, a, 1400 + r() * 6000, 0.0005 + r() * 0.0018, r);
-        else plip(dr, L, sr, t, a * 0.7, 1000 + r() * 2500, 0.003 + r() * 0.006, r);
-      });
-      const wash = noise(L, r), roar = noise(L, r);
-      for (let i = 0; i < L; i++) { const k = g(i); wash[i] *= k; roar[i] *= k * k; }
+    function heavy(sr) {               // rain to a cloudburst: a deep, full rush with a low roar under it
+      const r = seeded(5113), L = Math.round(6.1 * sr), g = gust(L, [[3, 0.2, 0.4], [7, 0.08, 2.1]]);
       return mix([
-        [shape(dr, sr, [bq('hp', 700, 0.7, sr), bq('lp', 12000, 0.7, sr)]), 0.75],
-        [shape(wash, sr, [bq('hp', 320, 0.6, sr), bq('lp', 6000, 0.6, sr), bq('lp', 9000, 0.6, sr)]), 1],
-        [shape(roar, sr, [bq('lp', 170, 0.7, sr), bq('lp', 220, 0.7, sr), bq('hp', 35, 0.7, sr)]), 0.55],
-      ], 1.6);
+        [band(L, sr, r, g, 1, [bq('hp', 90, 0.6, sr), bq('lp', 900, 0.6, sr), bq('lp', 1200, 0.6, sr)]), 1],
+        [band(L, sr, r, g, 1.6, [bq('hp', 30, 0.7, sr), bq('lp', 220, 0.7, sr), bq('lp', 260, 0.7, sr)]), 0.7],
+        [band(L, sr, r, g, 1.2, [bq('hp', 1500, 0.6, sr), bq('lp', 3200, 0.6, sr), bq('lp', 3600, 0.6, sr)]), 0.14],
+      ]);
     }
-    function roof(sr) {                // drumming on a car roof, with the sheet of water on the glass under it
-      const r = seeded(6007), L = Math.round(5.3 * sr), g = gust(L, [[2, 0.18, 0.2], [5, 0.08, 1.7]]);
-      const dr = new Float32Array(L);
-      scatter(L, Math.round(5.3 * 140), r, g, (t) => knock(dr, L, sr, t, 0.08 + 0.45 * r() ** 2, r));
-      const sheet = noise(L, r);
-      for (let i = 0; i < L; i++) sheet[i] *= g(i);
+    function roof(sr) {                // rain on a car roof: a low, close drum, all one sound
+      const r = seeded(6007), L = Math.round(5.3 * sr), g = gust(L, [[2, 0.12, 0.2], [5, 0.05, 1.7]]);
       return mix([
-        [shape(dr, sr, [bq('hp', 70, 0.7, sr), bq('lp', 7000, 0.7, sr)]), 1],
-        [shape(sheet, sr, [bq('hp', 250, 0.6, sr), bq('lp', 1600, 0.6, sr), bq('lp', 2400, 0.6, sr)]), 0.4],
-      ], 2);
+        [band(L, sr, r, g, 1, [bq('hp', 60, 0.7, sr), bq('lp', 420, 0.7, sr), bq('lp', 520, 0.7, sr)]), 1],
+        [band(L, sr, r, g, 1, [bq('hp', 400, 0.6, sr), bq('lp', 1100, 0.6, sr), bq('lp', 1300, 0.6, sr)]), 0.3],
+      ]);
     }
-    /** One near drop (each variant a fresh one): a tick on something hard, a little splatter of two or three, or a plip. */
-    function drop(seed) {
-      let v = 0;
-      return (sr) => {
-        const r = seeded(seed + 97 * v++), L = Math.round(0.16 * sr), o = new Float32Array(L), kind = v % 3;
-        if (kind === 0) tick(o, L, sr, 8, 1, 1800 + r() * 4500, 0.0012 + r() * 0.0025, r);
-        else if (kind === 1) for (let j = 0; j < 3; j++) tick(o, L, sr, 8 + j * Math.round(sr * (0.006 + r() * 0.02)), 1 - j * 0.3, 2200 + r() * 5000, 0.0008 + r() * 0.0015, r);
-        else plip(o, L, sr, 8, 1, 1100 + r() * 2200, 0.006 + r() * 0.01, r);
-        for (let i = L - 400; i < L; i++) o[i] *= (L - i) / 400;           // (never cut off with a click)
-        const hp = bq('hp', 500, 0.7, sr);
-        for (let i = 0; i < L; i++) o[i] = hp(o[i]);
-        return o;
-      };
-    }
-    function tap(seed) {
-      let v = 0;
-      return (sr) => {
-        const r = seeded(seed + 89 * v++), L = Math.round(0.2 * sr), o = new Float32Array(L);
-        knock(o, L, sr, 4, 1, r);
-        if (r() < 0.4) knock(o, L, sr, 4 + Math.round(sr * (0.02 + r() * 0.05)), 0.4 + r() * 0.3, r);
-        for (let i = L - 400; i < L; i++) o[i] *= (L - i) / 400;
-        const hp = bq('hp', 60, 0.7, sr);
-        for (let i = 0; i < L; i++) o[i] = hp(o[i]);
-        return o;
-      };
-    }
-    return { light, heavy, roof, drop, tap };
+    return { light, heavy, roof };
   })();
   const RAIN_CHIP = { rate: 32000, brr: false, smooth: 0 };
   const RAIN_BANK = {
-    rain_light: { label: 'Rain, light (loop)', group: 'Ambience', dur: 7.4, loop: true, seamless: true, vol: 0.34, echo: 0, muffle: true, chip: RAIN_CHIP, gen: RAIN_GEN.light, layers: [] },
-    rain_heavy: { label: 'Rain, heavy (loop)', group: 'Ambience', dur: 6.1, loop: true, seamless: true, vol: 0.4, echo: 0, muffle: true, chip: RAIN_CHIP, gen: RAIN_GEN.heavy, layers: [] },
-    rain_roof: { label: 'Rain on a car roof (loop)', group: 'Ambience', dur: 5.3, loop: true, seamless: true, vol: 0.36, echo: 0, chip: { rate: 24000, brr: false, smooth: 0 }, gen: RAIN_GEN.roof, layers: [] },
-    rain_drop: { label: 'Raindrop, close', group: 'Ambience', dur: 0.16, vol: 0.22, echo: 0, variants: 9, pitchVar: 1.5, maxVoices: 6, chip: RAIN_CHIP, gen: RAIN_GEN.drop(7301), layers: [] },
-    rain_tap: { label: 'Raindrop on the car roof', group: 'Ambience', dur: 0.2, vol: 0.3, echo: 0, variants: 8, pitchVar: 1, maxVoices: 6, chip: { rate: 24000, brr: false, smooth: 0 }, gen: RAIN_GEN.tap(7411), layers: [] },
+    rain_light: { label: 'Rain, light (loop)', group: 'Ambience', dur: 7.4, loop: true, seamless: true, vol: 0.4, echo: 0, muffle: true, chip: RAIN_CHIP, gen: RAIN_GEN.light, layers: [] },
+    rain_heavy: { label: 'Rain, heavy (loop)', group: 'Ambience', dur: 6.1, loop: true, seamless: true, vol: 0.46, echo: 0, muffle: true, chip: RAIN_CHIP, gen: RAIN_GEN.heavy, layers: [] },
+    rain_roof: { label: 'Rain on a car roof (loop)', group: 'Ambience', dur: 5.3, loop: true, seamless: true, vol: 0.4, echo: 0, chip: { rate: 24000, brr: false, smooth: 0 }, gen: RAIN_GEN.roof, layers: [] },
   };
   const SOUND_BANK = {
     // ---------------- weapons
@@ -1286,7 +1201,7 @@ window.RetroSFX = (() => {
       ],
     },
     ...ENGINE_BANK,                                  // HH-ENGSOUND: each kind of engine, on the gas and coasting
-    ...RAIN_BANK,                                    // HH-RAINSND: rain, light and heavy, on a car roof, close drops
+    ...RAIN_BANK,                                    // HH-RAINSND: rain, light and heavy, and on a car roof
     skid: {
       label: 'Tyre screech (loop)', group: 'Vehicles', dur: 1.0, loop: true, vol: 0.4, echo: 0.1,
       layers: [
@@ -5932,7 +5847,29 @@ window.RetroSFX = (() => {
     boxtruck: 'diesel', armored: 'diesel', swat: 'diesel', tractor: 'tractor' };
   const ENG_BODY = { sedan: 'i4', taxi: 'i4', hatch: 'hatch', sports: 'sport', exotic: 'v12', pickup: 'v8', limo: 'v8', work: 'v8', suv: 'v6', van: 'v6', delivery: 'v6' };
   const engProfile = (c) => ENG_P[ENG_KIND[c.kind] || (c.K && c.K.body && ENG_BODY[c.K.body]) || 'i4'];
-  const ENG = { car: null, P: null, snd: null, rpm: 0, g: 0, shiftT: 0, up: false, lastShift: -9, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, popT: 0, blipT: 0 };
+  const ENG = { car: null, P: null, snd: null, rpm: 0, g: 0, vs: 0, shiftT: 0, up: false, lastShift: -9, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, popT: 0, blipT: 0 };
+  // ---- HH-ENGGEARS (2.0.1, user): gear changes you can hear. The car itself reaches its top speed in about a second,
+  // far too quick to hear any gears, so the sound runs its own gearbox on its own clock. ENG.vs is where the engine
+  // "thinks" the car is (0..1 of top speed). Floor it from a standstill and the revs climb in first, drop on the change
+  // up, then climb again more slowly in each gear: each gear takes ENG_GROW times as long as the one before (first
+  // gear: ENG_G seconds) and spans fewer revs. Four gears (three for diesels and the tractor), then the revs hold
+  // steady in top (ENG_CRUISE of the redline). A lighter foot climbs slower and changes up sooner. Off the gas the sound
+  // follows the car as it slows (vs never stays above the real speed), changing down as the revs fall; press the gas
+  // again and it climbs through the gears from there (flooring it kicks down first), so slowing right down starts the
+  // whole cycle again from first. Stopped: first gear. Reverse works as before.
+  const ENG_G = { i4: 0.9, hatch: 0.85, v6: 0.95, v8: 1.0, sport: 0.72, v12: 0.65, diesel: 1.35, tractor: 1.6 };
+  const ENG_GROW = 1.5, ENG_CRUISE = 0.8, ENG_SHIFT = 0.86;
+  for (const k in ENG_P) {
+    const P = ENG_P[k], n = P.gt.length >= 4 ? 4 : 3, st = n === 4 ? [0.6, 0.72, 0.8] : [0.62, 0.76];
+    const R = new Array(n);                                        // R[g]: the vs at which gear g reaches the redline
+    R[n - 1] = 1 / ENG_CRUISE;
+    for (let g = n - 2; g >= 0; g--) R[g] = R[g + 1] * st[g];
+    const rate = R.map((r, g) => {                                 // how fast vs moves in each gear, flat out
+      const a = g ? ENG_SHIFT * R[g - 1] : 0, b = g < n - 1 ? ENG_SHIFT * r : 1;
+      return (b - a) / ((ENG_G[k] || 0.9) * Math.pow(ENG_GROW, g));
+    });
+    P.box = { R, rate };
+  }
   function engLoops(snd) {
     const a = 'eng_' + snd + '_on', b = 'eng_' + snd + '_off';
     if (!LOOPS[a]) { LOOPS[a] = SFX.loop(a); LOOPS[b] = SFX.loop(b); }
@@ -5953,7 +5890,7 @@ window.RetroSFX = (() => {
     const P = engProfile(c);
     if (ENG.car !== c || ENG.P !== P) {                             // in a car (or another engine): idling in first
       if (ENG.snd && ENG.snd !== P.snd) for (const h of engLoops(ENG.snd)) h.set({ gain: 0 });
-      Object.assign(ENG, { car: c, P, snd: P.snd, rpm: P.idle, g: 0, shiftT: 0, up: false, lastShift: T, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, blipT: 0 });
+      Object.assign(ENG, { car: c, P, snd: P.snd, rpm: P.idle, g: 0, vs: 0, shiftT: 0, up: false, lastShift: T, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, blipT: 0 });
     }
     const pf = c.perf || BODY_PERF1, top = Math.max(20, ((c.K && c.K.max) || 100) * (pf.top || 1));
     const sp = c.speed || 0, asp = Math.abs(sp), th = c.engThr || 0;
@@ -5962,21 +5899,30 @@ window.RetroSFX = (() => {
     const wasHard = ENG.load > 0.6;
     ENG.load += (want - ENG.load) * (1 - Math.exp(-dt * 14));
     ENG.loadS += (want - ENG.loadS) * (1 - Math.exp(-dt * 3));
-    const gt = P.gt, last = gt.length - 1;
-    const wheel = (g) => asp / (top * (g < 0 ? gt[0] * 0.85 : gt[g])) * P.red;
+    const gt = P.gt, box = P.box, R = box.R, last = R.length - 1, fr = asp / top;
+    const wheel = (g) => asp / (top * gt[0] * 0.85) * P.red;     // (reverse only)
+    const gr = (g) => ENG.vs / R[g] * P.red;                      // HH-ENGGEARS: the revs in gear g at the sound's own speed
     if (ENG.shiftT > 0) ENG.shiftT -= dt;
     if (ENG.blipT > 0) ENG.blipT -= dt;
-    if (rev) ENG.g = -1;
-    else if (asp < 3) ENG.g = 0;                                     // stopped: back in first
+    let wr;
+    if (rev) { ENG.g = -1; ENG.vs = 0; wr = wheel(-1); }
     else {
-      if (ENG.g < 0) ENG.g = 0;
+      if (ENG.g < 0 || ENG.g > last) ENG.g = 0;
+      const gas = want > 0.05;
+      if (gas && ENG.shiftT <= 0) ENG.vs += dt * box.rate[ENG.g] * (0.25 + 0.75 * ENG.load) * Math.sqrt(clamp(pf.acc || 1, 0.5, 1.6));
+      ENG.vs = clamp(Math.min(ENG.vs, gas ? fr + 0.12 : fr), 0, 1);   // never ahead of the car (a little, pulling away)
+      if (asp < 3 && !gas) ENG.g = 0;                                // stopped: back in first
       const upAt = P.red * (0.48 + 0.38 * Math.max(ENG.load, ENG.loadS)), dnAt = P.red * (0.26 + 0.24 * want);   // (lifting off holds the gear a moment; flooring it drops one at once)
       if (ENG.shiftT <= 0) {
-        if (ENG.g < last && wheel(ENG.g) > upAt && T - ENG.lastShift > 0.18) { ENG.g++; engShift(P, c, true); }
-        else if (ENG.g > 0 && wheel(ENG.g) < dnAt && T - ENG.lastShift > 0.2) { ENG.g--; engShift(P, c, false); }
+        if (ENG.g < last && gr(ENG.g) > upAt && T - ENG.lastShift > 0.18) { ENG.g++; engShift(P, c, true); }
+        else if (ENG.g > 0 && gr(ENG.g) < dnAt && T - ENG.lastShift > 0.2) {
+          do ENG.g--; while (want > 0.6 && ENG.g > 0 && gr(ENG.g) < dnAt);   // flooring it: straight down to the gear that pulls
+          engShift(P, c, false);
+        }
       }
+      wr = gr(ENG.g);
     }
-    const wr = wheel(ENG.g), flare = ENG.g <= 0 ? P.idle + ENG.load * (P.stall - P.idle) : 0;   // pulling away: the revs flare to the stall speed
+    const flare = ENG.g <= 0 ? P.idle + ENG.load * (P.stall - P.idle) : 0;   // pulling away: the revs flare to the stall speed
     let tgt = Math.max(P.idle, wr, flare);
     if (ENG.blipT > 0) tgt *= 1.12;
     tgt = Math.min(tgt, P.red * 1.02);
@@ -5998,15 +5944,15 @@ window.RetroSFX = (() => {
     hOn.set({ gain: base * Math.sqrt(ENG.ldA) * (0.85 + 0.3 * nr), rate });
     hOff.set({ gain: base * Math.sqrt(1 - ENG.ldA) * 0.72, rate });
   }
-  window.HH_ENGSOUND = { ENG, ENG_P, ENG_KIND, ENG_BODY, engProfile, engineSound };
+  window.HH_ENGSOUND = { ENG, ENG_P, ENG_KIND, ENG_BODY, ENG_G, engProfile, engineSound };
   // ==== end HH-ENGSOUND ====
 
   // ==== HH-RAINSND (2.0, user): the rain you hear follows the rain you see (wxRain: 0.15 a sprinkle .. 1 a cloudburst).
   // Two copies of each rain loop play half a loop apart, one to each side, so the rain is all around you, not a mono hiss.
-  // Light rain is separate drops you can pick out, plus close single drops (rain_drop) scattered around you; a heavier
-  // rain swells into the downpour loop. In a car: drumming on the roof (plus single taps when it's light) and the outside
-  // muffled by the car. Indoors: the rain muffled through the walls and windows. None down in the mine.
-  const RAINSND = { dropT: 0, tapT: 0, where: 'out' };
+  // HH-RAINHUM (2.0.1, user): just the hum now, no single drops. A light rain is a soft hush that swells into the deeper
+  // downpour loop as it gets heavier. In a car: the low drum on the roof, and the outside muffled by the car. Indoors: the
+  // rain muffled through the walls and windows. None down in the mine.
+  const RAINSND = { where: 'out' };
   function rainSound(dt, where) {
     if (!LOOPS.rain_la) {
       LOOPS.rain_la = SFX.loop('rain_light'); LOOPS.rain_lb = SFX.loop('rain_light', { offset: 0.5 });
@@ -6017,29 +5963,18 @@ window.RetroSFX = (() => {
     try { r = SC === CITY || where === 'in' ? wxRain() : 0; } catch (e) { r = 0; }   // (weather is never allowed to break the game)
     if (where === 'deep' || !(r > 0.003)) r = 0;
     RAINSND.where = where;
-    const lightK = clamp(r / 0.22, 0, 1) * (1 - 0.45 * clamp((r - 0.45) / 0.55, 0, 1));   // the patter: in at once, thinning under a downpour
+    const lightK = clamp(r / 0.22, 0, 1) * (1 - 0.45 * clamp((r - 0.45) / 0.55, 0, 1));   // the hush: in at once, under a downpour
     const heavyK = Math.pow(clamp((r - 0.2) / 0.75, 0, 1), 1.2);                          // the downpour: from steady rain up
-    let lG = lightK, hG = heavyK, fG = 0, lpL = null, lpH = null, drops = 0, taps = 0;
-    if (where === 'in') { lG *= 0.5; hG *= 0.7; lpL = 2400; lpH = 480; }                   // through the walls and windows
+    let lG = lightK, hG = heavyK, fG = 0, lpL = null, lpH = null;
+    if (where === 'in') { lG *= 0.5; hG *= 0.7; lpL = 900; lpH = 420; }                    // through the walls and windows
     else if (where === 'car') {
-      fG = Math.pow(clamp((r - 0.1) / 0.6, 0, 1), 0.8);
-      lG *= 0.35; hG *= 0.6; lpL = 3000; lpH = 1300;
-      taps = r > 0 ? (2 + 14 * r) * (1 - 0.7 * fG) : 0;
-    } else drops = r > 0 ? 1.5 + 7 * r : 0;
+      fG = Math.pow(clamp((r - 0.05) / 0.6, 0, 1), 0.8);
+      lG *= 0.35; hG *= 0.6; lpL = 1400; lpH = 900;
+    }
     const S = 0.75, side = (a, b, gain, lp) => { a.set({ gain: gain * 0.75, lp, pan: -S }); b.set({ gain: gain * 0.75, lp, pan: S }); };
     side(LOOPS.rain_la, LOOPS.rain_lb, lG, lpL);
     side(LOOPS.rain_ha, LOOPS.rain_hb, hG, lpH);
     side(LOOPS.rain_ra, LOOPS.rain_rb, fG, null);
-    const lx = cam.x + VW / 2, ly = cam.y + VH / 2, next = (rate) => -Math.log(1 - Math.random()) / rate;   // (drops land at random, not on a beat)
-    if (drops > 0) {
-      if ((RAINSND.dropT -= dt) <= 0) {
-        RAINSND.dropT = next(drops);
-        SFX.play('rain_drop', { x: lx + rnd(-110, 110), y: ly + rnd(-80, 80), vol: rnd(0.3, 1) * (1 - 0.6 * heavyK) });
-      }
-    } else RAINSND.dropT = Math.min(RAINSND.dropT, 0.5);
-    if (taps > 0) {
-      if ((RAINSND.tapT -= dt) <= 0) { RAINSND.tapT = next(taps); SFX.play('rain_tap', { x: lx + rnd(-40, 40), y: ly + rnd(-20, 20), vol: rnd(0.35, 1) }); }
-    } else RAINSND.tapT = Math.min(RAINSND.tapT, 0.5);
   }
   window.HH_RAINSND = { RAINSND, rainSound };
   // ==== end HH-RAINSND ====
@@ -35405,6 +35340,13 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.0.1', date: 'DEC 18 2026', items: [
+      'THE SAVE AND RESTART NOTICE IS TALLER, SO ITS BUTTON TEXT HAS ROOM.',
+      'JUMPS: ONE SMOOTH ARC ALL THE WAY DOWN, EVEN OFF A TALL BUILDING.',
+      'THE CAMERA STAYS STEADY WHEN YOU JUMP.',
+      'RAIN IS NOW A SOFT, LOW HUM INSTEAD OF SINGLE DROPS.',
+      'CARS CHANGE GEAR YOU CAN HEAR: THE REVS CLIMB, DROP AS IT SHIFTS UP, THEN CLIMB AGAIN MORE SLOWLY IN EACH GEAR BEFORE HOLDING STEADY. SLOW DOWN AND IT STARTS AGAIN.',
+    ] },
     { v: '2.0', date: 'DEC 18 2026', items: [
       'ROOFTOPS: LAND ON A ROOF AND WALK AROUND ON IT.',
       'EVERY BUILDING HAS ITS OWN HEIGHT.',
@@ -35741,6 +35683,7 @@ window.RetroSFX = (() => {
   // is waiting. If the save can't be made the game says why and keeps running. (Only the GitHub Pages copy gets the
   // notice: the Claude artifact has no offline worker, so it always opens on its newest saved version.)
   const UPD_TEXT = 'UPDATE AVAILABLE!', UPD_BTN = 'SAVE AND RESTART?', UPD_SHOW = 20, UPD_EVERY = 300;
+  const UPD_BH = 16, UPD_DY = 5;                                    // HH-UPDTALL: button box height, row 2 moved down
   const UPD = { t: 0, next: 0, seen: false, btn: null, at: 0, going: false };
   /** The notice is on screen right now and the HUD takes taps (UPD.btn: the notice, game px, set as it is drawn). */
   const updLive = () => !!(window.HH_UPDATE_READY && UPD.btn && !UPD.going && performance.now() - UPD.at < 250 &&
@@ -35856,10 +35799,11 @@ window.RetroSFX = (() => {
     update: (X, Y, h, p) => {
       ctx.fillStyle = ((T * 2) | 0) % 2 ? '#40d060' : '#208838'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7);
       if (!p || !p.rows) return;
-      const bw = textW('gold', UPD_BTN) + 4, bx = X + p.tw - 2, by = Y + 11;   // HH-UPDRESTART: the button round row 2
-      ctx.fillStyle = '#3a3466'; ctx.fillRect(bx, by, bw, 11);
-      ctx.fillStyle = '#f8d038'; ctx.fillRect(bx, by, bw, 1); ctx.fillRect(bx, by + 10, bw, 1); ctx.fillRect(bx, by, 1, 11); ctx.fillRect(bx + bw - 1, by, 1, 11);
-      const pk = promptK(), w = Math.max(textW('white', UPD_TEXT), textW('gold', UPD_BTN)) + p.tw + 6;
+      // HH-UPDTALL (2.0.1, user): the button box is UPD_BH tall with 2 px clear round the text (row 2 sits UPD_DY lower)
+      const bw = textW('gold', UPD_BTN) + 8, bx = X + p.tw - 4, by = Y + 9 + UPD_DY, bh = UPD_BH;   // the button round row 2
+      ctx.fillStyle = '#3a3466'; ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(bx, by, bw, 1); ctx.fillRect(bx, by + bh - 1, bw, 1); ctx.fillRect(bx, by, 1, bh); ctx.fillRect(bx + bw - 1, by, 1, bh);
+      const pk = promptK(), w = Math.max(textW('white', UPD_TEXT), textW('gold', UPD_BTN)) + p.tw + 6 + (p.padW || 0);
       UPD.btn = [X * pk, Y * pk, w * pk, h * pk]; UPD.at = performance.now();   // (the whole notice takes the tap, game px)
     },
     kill: (X, Y, h) => { ctx.fillStyle = '#c41828'; ctx.fillRect(X + 4, Y + Math.round(h / 2) - 4, 3, 7); },
@@ -35875,7 +35819,7 @@ window.RetroSFX = (() => {
     },
     task: (X, Y, h, p) => drawTaskBox(X + 4, Y + 4, 'done', p.q || p.bad),
   };
-  const PQ_TW = { police: 10, update: 10, kill: 10, fire: 10, trespass: 10, package: 12, save: 16, task: 14 };
+  const PQ_TW = { police: 10, update: 12, kill: 10, fire: 10, trespass: 10, package: 12, save: 16, task: 14 };
   /** Pick up whatever the game has just announced and queue it. */
   function pqCollect() {
     const n = state.notice;
@@ -35904,7 +35848,8 @@ window.RetroSFX = (() => {
     }
     if (typeof ORDU !== 'undefined' && ORDU.toast) { pqPush({ key: 'pkg', text: ORDU.toast.text, len: 4.5, tab: 'package' }); ORDU.toast = null; }
     const up = typeof UPD !== 'undefined' && UPD.t > 0;
-    if (up && !PQS.upd) pqPush({ key: 'upd', len: UPD_SHOW, tab: 'update', rows: () => [['white', UPD_TEXT], ['gold', UPD_BTN]] });   // HH-UPDRESTART
+    if (up && !PQS.upd) pqPush({ key: 'upd', len: UPD_SHOW, tab: 'update', rows: () => [['white', UPD_TEXT], ['gold', UPD_BTN]],   // HH-UPDRESTART
+      padH: UPD_BH - 6, padW: 4, rowDy: (j) => (j ? UPD_DY : 0) });   // HH-UPDTALL: room for the taller button
     PQS.upd = up;
     if (SC !== CITY && DR.trespass && !PQ.some((p) => p.key === 'tres' && p.len === Infinity))
       pqPush({ key: 'tres', text: 'YOU ARE TRESPASSING', len: Infinity, tab: 'trespass', front: true, hold: () => SC !== CITY && DR.trespass });
@@ -35937,19 +35882,19 @@ window.RetroSFX = (() => {
       if (p.t >= p.len) { PQ.splice(i--, 1); continue; }
       if (full || shown >= PQ_MAX) continue;                        // waits its turn (strictly in order)
       p.tw = p.tab ? PQ_TW[p.tab] || 10 : 6;
-      const rows = pqRows(p), h = 6 + rows.length * 9;
+      const rows = pqRows(p), h = 6 + rows.length * 9 + (p.padH || 0);   // HH-UPDTALL: padH / padW / rowDy(j) make room
       const target = yb;
       if (target - h - 4 < (shown ? topY : NTk)) { full = true; continue; }   // (the first one always shows, menu or not)                      // no room left under the clock: it waits too
       p.yb = p.yb == null || p.t === 0 ? target : p.yb + (target - p.yb) * Math.min(1, dt * 12);
       if (Math.abs(p.yb - target) < 0.5) p.yb = target;
       if (run) p.t += dt;
       const k = clamp(Math.min(p.t / PQ_IN, (p.len - p.t) / PQ_OUT), 0, 1), e = k * k * (3 - 2 * k);
-      const w = Math.max(...rows.map(([f, s]) => textW(f, s))) + p.tw + 6;
+      const w = Math.max(...rows.map(([f, s]) => textW(f, s))) + p.tw + 6 + (p.padW || 0);
       const Y = Math.round(p.yb) - h - 4, r = hb && Y < hb[1] + hb[3] && Y + h > hb[1] ? Math.ceil(VWk - hb[0]) + 1 : 0;
       const X = Math.round(VWk + 2 - (w + 2 + 4 / pk) * e) - Math.round(r * e);   // (HH-HALFUI: still 4 game px from the edge)
       drawPanel(X, Y, w, h);
       if (p.tab && PQ_TAB[p.tab]) PQ_TAB[p.tab](X, Y, h, p);
-      rows.forEach(([f, s], j) => drawText(f, s, X + p.tw, Y + 4 + j * 9));
+      rows.forEach(([f, s], j) => drawText(f, s, X + p.tw, Y + 4 + j * 9 + (p.rowDy ? p.rowDy(j) : 0)));
       yb = Math.min(target, p.yb) - h - 2; shown++;                 // (the next one sits above where this one is now)
     }
     } finally { ctx.restore(); }
@@ -41178,10 +41123,10 @@ window.RetroSFX = (() => {
   // Up in a jump or on top of something you're drawn lifted toward the top of the screen and one sprite pixel bigger
   // all round (JMP.BIG, eased in over the first few px of height), your shadow left on the ground below.
   // The view doesn't zoom for a jump: only flying and standing on a roof zoom it out (JMP.zs is the height the view
-  // uses; landing up on a roof eases into that roof's zoom). Nothing here is saved (a jump is over in under a second;
+  // uses; landing up on a roof eases into that roof's zoom; HH-JUMPARC below keeps the arc smooth). Nothing here is saved (a jump is over in under a second;
   // a save made mid-jump stores the floor under you, as HH-ROOFS does for a fall).
   const JMP = { H: 12, G: 230, DROP: 20, AIR: 54, LIFT: 0.8, BIG: 2 / WS, z0: 0, rest: 0, zs: 0, ease: false,
-    padHeld: false, ih: 0, ivz: 0, props: null };
+    padHeld: false, ih: 0, ivz: 0, props: null, zr: 0, top: 0, off: 0, lh: -1, ls: 0, lift: 0 };   // (HH-JUMPARC: zr..lift)
   JMP.V0 = Math.sqrt(2 * JMP.G * JMP.H);
   const JMP_KIND = { T: 5, B: 5, H: 5, P: 5, U: 6, S: 10, R: 15, L: 0 }, JMP_WALL = 5, JMP_CAR = 6, JMP_TRUCK = 14;
   KEYMAP.KeyJ = 'jump'; KEYMAP.KeyX = 'jump';
@@ -41223,11 +41168,13 @@ window.RetroSFX = (() => {
   }
   /** Off you go (city): from the roof or the low thing you stand on, or the street. */
   function jumpStart() {
+    const zr0 = JMP.zs;                                            // HH-JUMPARC: the height the view is at right now
     const S = RZ.jump && JMP.rest > 0 ? RZ.z : roofActive() && !RZ.fall ? RZ.base : 0, [dx, dy] = roofInput(), m = Math.hypot(dx, dy);
     const sp = (player.water ? 40 : JMP.AIR) * Math.min(1, m * 1.2), vx = m ? dx / m * sp : 0, vy = m ? dy / m * sp : 0;
     if (m) player.a = Math.atan2(dx, -dy);
     roofFall(S, vx, vy);
     RZ.vz = -JMP.V0; RZ.jump = true; JMP.z0 = S; JMP.rest = 0;
+    JMP.zr = Math.min(zr0, S); JMP.top = S; JMP.off = 0; JMP.lh = -1; JMP.ease = false;   // HH-JUMPARC: drawn from where you're drawn now
     SFX.play('jump', { x: player.x, y: player.y });
   }
   /** One frame of a jump in the city: up, over, down. */
@@ -41273,7 +41220,7 @@ window.RetroSFX = (() => {
   roofLand = ((f) => function (S) {
     const j = RZ.jump, big = RZ.ft > RZ.ANIM, r = f.apply(this, arguments);
     try {
-      if (j && S > JMP.z0) JMP.ease = true;                         // up on a higher roof: ease into its zoom
+      if (j && S > 0 && Math.abs(S - JMP.zs) > 0.05) JMP.ease = true;   // HH-JUMPARC: whatever is left of the lift eases out on the roof
       if (j && !big && !player.water) SFX.play('jump_land', { x: player.x, y: player.y });
     } catch (e) { /* no sound */ }
     return r;
@@ -41308,11 +41255,42 @@ window.RetroSFX = (() => {
     if (v > 0.5) JMP.padHeld = true; else if (v < 0.3) JMP.padHeld = false;
     if (JMP.padHeld && !was && player && !player.car && !overlayUp()) { pressed.add('jump'); if (INPUT !== 'pad') setInput('pad'); }
   }
+  // HH-JUMPARC (2.1, user): the drawn jump is one smooth arc from any height. You're drawn at the view's height JMP.zs
+  // (the height the view zooms out for), lifted up the screen by the rest (JMP.lift = RZ.z - JMP.zs). On the way up the
+  // view stays at the height you took off from (JMP.zr), so the lift is the plain arc. On the way down the lift eases
+  // from the top of the arc to what's left once you land (0 on a roof or the street, the thing's height on a car or a
+  // fence top), and the view's height follows you down to the roof or the street below: off a tall building the arc
+  // hands over to the zoom bit by bit instead of the sprite jumping up the screen at take off. When what's under you
+  // changes mid-air (over a roof's edge), the difference fades out (JMP.off) instead of snapping.
+  /** The lift for landing on something lh high, on a roof S high (0: the street). */
+  function jumpLiftAt(lh, S) {
+    const z = RZ.z;
+    if (RZ.vz < 0) return z - JMP.zr;                            // on the way up: the plain arc
+    const A = JMP.top - JMP.zr, Ll = Math.max(0, lh - S), U = JMP.top - lh, u = clamp(z - lh, 0, Math.max(0, U));
+    if (U <= 1e-3) return Ll;
+    const n = Math.max(1, U / Math.max(0.5, Math.abs(A - Ll)));
+    return Ll + (A - Ll) * Math.pow(u / U, n);
+  }
   /** The height the view zooms out for: the roof you stand on (eased after landing up on one), never the jump itself. */
   function jumpZoom(dt) {
-    const on = roofActive(), cur = on ? (RZ.jump ? Math.min(RZ.z, JMP.z0) : RZ.z) : 0;
-    if (JMP.ease && on && !RZ.jump) { JMP.zs += (cur - JMP.zs) * Math.min(1, dt * 5); if (Math.abs(cur - JMP.zs) < 0.05) { JMP.zs = cur; JMP.ease = false; } }
-    else if (!(JMP.ease && on)) { JMP.zs = cur; JMP.ease = false; }
+    const on = roofActive();
+    if (on && RZ.jump) {
+      if (RZ.z > JMP.top) JMP.top = RZ.z;
+      const S = roofSupport(player.x, player.y, RZ.z), lh = Math.min(RZ.z, Math.max(S, S > 0 ? 0 : jumpLow(player.x, player.y)));
+      let L = jumpLiftAt(lh, S);
+      if (JMP.lh >= 0 && (lh !== JMP.lh || S !== JMP.ls)) JMP.off += jumpLiftAt(JMP.lh, JMP.ls) - L;
+      JMP.lh = lh; JMP.ls = S;
+      JMP.off *= Math.exp(-(dt || 0) * 10);
+      if (Math.abs(JMP.off) < 0.02) JMP.off = 0;
+      L = clamp(L + JMP.off, 0, Math.max(0, RZ.z));
+      if (JMP.rest > 0) { JMP.top = RZ.z; JMP.zr = RZ.z - L; }      // standing on top of something: the next arc starts here
+      JMP.lift = L; JMP.zs = RZ.z - L; JMP.ease = false;
+      return;
+    }
+    const cur = on ? RZ.z : 0;
+    if (JMP.ease && on) { JMP.zs += (cur - JMP.zs) * Math.min(1, dt * 5); if (Math.abs(cur - JMP.zs) < 0.05) { JMP.zs = cur; JMP.ease = false; } }
+    else { JMP.zs = cur; JMP.ease = false; }
+    JMP.lift = on ? Math.max(0, RZ.z - JMP.zs) : 0;
   }
   update = ((f) => function (dt) {
     try {
@@ -41345,9 +41323,9 @@ window.RetroSFX = (() => {
   const jumpUp = () => { const a = viewA(); return [Math.sin(a), -Math.cos(a)]; };
   roofDrawPlayer = ((f) => function () {
     if (!RZ.jump && !JMP.ease) return f.apply(this, arguments);
-    const air = RZ.fall, S = air ? roofSupport(player.x, player.y, RZ.z) : RZ.z, h = Math.max(0, RZ.z - S);
+    const air = RZ.fall, h = Math.max(0, RZ.z - JMP.zs);          // HH-JUMPARC: at the view's height, lifted by the rest
     const k = 1 + JMP.zs / FLY.D, s = k * jumpBig(h), off = h * JMP.LIFT * k, [ux, uy] = jumpUp();
-    const [X, Y] = roofAt(player.x, player.y, S), px = player.x - CX, py = player.y - CY;
+    const [X, Y] = roofAt(player.x, player.y, JMP.zs), px = player.x - CX, py = player.y - CY;
     ctx.save(); ctx.translate(X + ux * off, Y + uy * off); ctx.scale(s, s); ctx.translate(-px, -py);
     if (air) FLY.inAir = true;
     try { if (!air) drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); if (roofAnim()) roofWind(); }
@@ -41392,7 +41370,29 @@ window.RetroSFX = (() => {
   drawWornPack = jumpHop(drawWornPack);
   drawLoveHands = jumpHop(drawLoveHands);
   resetWorld = ((f) => function () { JMP.ih = 0; JMP.zs = 0; JMP.ease = false; return f.apply(this, arguments); })(resetWorld);
-  window.HH_JUMP = { JMP, start: jumpStart, low: jumpLow, can: jumpCan };
+  // HH-JUMPARC: in the air (a jump or a fall) you're still going somewhere, so the camera keeps looking ahead the way you
+  // go (HH-LOOKAHEAD only leads while you walk, so it used to swing back to the middle for the jump and out again after).
+  // A hard landing that knocks you down for a moment holds the lead where it is, so getting up and walking on doesn't
+  // swing the view to the middle and back out either.
+  lookAhead = ((f) => function () {
+    let m = null;
+    try {
+      const air = !!player && !player.car && roofActive() && RZ.fall && !(JMP.rest > 0);
+      if (JMP.wasAir && !air && player && !player.car && player.downT > 0) JMP.hold = true;
+      if (JMP.hold && (!player || player.car || !(player.downT > 0) || SC !== LOOK.sc)) JMP.hold = false;
+      JMP.wasAir = air;
+      if (JMP.hold) { LOOK.px = player.x; LOOK.py = player.y; return [LOOK.x, LOOK.y, 0, 0]; }
+      if ((air || JMP.wasLand) && !player.car && !(player.downT > 0) && !player.moving) { m = player.moving; player.moving = true; }
+      JMP.wasLand = air;                                           // (the frame you land counts too)
+    } catch (e) { m = null; }
+    try { return f.apply(this, arguments); } finally { if (m !== null) player.moving = m; }
+  })(lookAhead);
+  /** Where you're drawn in a jump: [x, y, scale] on the screen (tests). */
+  function jumpDrawAt() {
+    const h = Math.max(0, RZ.z - JMP.zs), k = 1 + JMP.zs / FLY.D, [ux, uy] = jumpUp(), off = h * JMP.LIFT * k, [X, Y] = roofAt(player.x, player.y, JMP.zs);
+    return [X + ux * off, Y + uy * off, k * jumpBig(h)];
+  }
+  window.HH_JUMP = { JMP, start: jumpStart, low: jumpLow, can: jumpCan, drawAt: jumpDrawAt, liftAt: jumpLiftAt };
   // ==== end HH-JUMP ====
   // ==== HH-ZRULES (2.0, user): your height counts for lights, doors and things you can reach ====
   // Your height (zrPz): FLY.z flying, RZ.z on a roof, on top of a car or a bench, or in a jump or a fall; 0 on the street
