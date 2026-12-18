@@ -943,6 +943,109 @@ window.RetroSFX = (() => {
   //   variants (renders with fresh noise), pitchVar (semitones of random detune),
   //   loop, maxVoices, cooldown (s), chip ({rate, brr, smooth} overrides)
   // ---------------------------------------------------------------------------
+  // ---- HH-ENGSOUND (1.9.2, user): truer engine sounds. Each kind of engine (four-cylinder, V6, V8, sports flat six,
+  // V12, truck diesel, tractor) is built sample by sample (rec.gen) from its firing pulses: one pulse per cylinder
+  // firing, in the engine's own uneven pattern (a V8's off-beat burble, a diesel's clatter), rung through an exhaust
+  // tone and a muffler. Each kind has two loops: on the gas (harder, louder, brighter) and coasting (softer, with
+  // the odd missed fire). A loop holds a whole number of engine cycles at the kind's reference RPM (R0), so it repeats
+  // with no seam (rec.seamless skips the crossfade); the game plays it back at rpm / R0 and fades between the two
+  // with the throttle (engineSound in the game). Short one-shots: exhaust pops, a turbo blow-off, a gear change clunk.
+  const ENGINE_SPECS = {
+    i4: { name: 'I4', cyl: 4, R0: 3000, cycles: 25, seed: 11, vol: 0.5, pat: [1, 0.92, 0.97, 0.88], vary: 0.05, miss: 0.02, offAmp: 0.6,
+      pw: 0.0026, exF: 210, exQ: 3, thump: 300, nzF: 1800, lp: 2600, drv: 1.6, mix: { th: 1, res: 0.75, p: 0.45, nz: 0.35, cl: 0 } },
+    v6: { name: 'V6', cyl: 6, R0: 3000, cycles: 25, seed: 23, vol: 0.5, pat: [1, 0.86, 0.95, 0.82, 0.98, 0.84], vary: 0.06, miss: 0.03, offAmp: 0.58,
+      pw: 0.0028, exF: 170, exQ: 3, thump: 330, nzF: 1600, lp: 2300, drv: 1.8, mix: { th: 1, res: 0.8, p: 0.4, nz: 0.3, cl: 0 } },
+    v8: { name: 'V8', cyl: 8, R0: 3000, cycles: 25, seed: 37, vol: 0.6, pat: [1, 0.55, 0.9, 0.7, 1, 0.5, 0.86, 0.72],
+      jit: [0, 0.08, -0.05, 0.1, 0, 0.06, -0.04, 0.09], vary: 0.09, miss: 0.07, offAmp: 0.5,
+      pw: 0.0036, exF: 118, exQ: 2.5, thump: 260, nzF: 1300, lp: 1800, drv: 2.4, mix: { th: 1.2, res: 0.9, p: 0.5, nz: 0.22, cl: 0 } },
+    sport: { name: 'SPORTS FLAT 6', cyl: 6, R0: 3600, cycles: 30, seed: 41, vol: 0.55, pat: [1, 0.9, 0.96, 0.88, 0.98, 0.9],
+      jit: [0, 0.03, 0, 0.03, 0, 0.03], vary: 0.04, miss: 0.05, offAmp: 0.5,
+      pw: 0.002, exF: 320, exQ: 4, thump: 420, nzF: 2600, lp: 3800, drv: 2.8, mix: { th: 0.9, res: 1, p: 0.55, nz: 0.45, cl: 0 } },
+    v12: { name: 'V12', cyl: 12, R0: 3600, cycles: 30, seed: 53, vol: 0.55, pat: [1, 0.95, 0.98, 0.94, 1, 0.96, 0.97, 0.95, 1, 0.94, 0.98, 0.96],
+      vary: 0.03, miss: 0.03, offAmp: 0.55, pw: 0.0015, exF: 430, exQ: 5, thump: 600, nzF: 3000, lp: 4400, drv: 2.2,
+      mix: { th: 0.8, res: 1.1, p: 0.6, nz: 0.5, cl: 0 } },
+    diesel: { name: 'TRUCK DIESEL', cyl: 6, R0: 1500, cycles: 13, seed: 67, vol: 0.6, pat: [1, 0.9, 0.95, 0.85, 1, 0.88], vary: 0.07, miss: 0, offAmp: 0.65,
+      pw: 0.004, exF: 95, exQ: 2, thump: 160, nzF: 900, lp: 1400, drv: 2.0, clatF: 3100, mix: { th: 1.1, res: 0.7, p: 0.35, nz: 0.25, cl: 0.55 } },
+    tractor: { name: 'TRACTOR', cyl: 3, R0: 1200, cycles: 10, seed: 79, vol: 0.6, pat: [1, 0.8, 0.9], jit: [0, 0.04, -0.03], vary: 0.12, miss: 0, offAmp: 0.7,
+      pw: 0.005, exF: 75, exQ: 2.5, thump: 120, nzF: 800, lp: 1100, drv: 2.4, clatF: 2600, mix: { th: 1.2, res: 0.9, p: 0.3, nz: 0.2, cl: 0.7 } },
+  };
+  /** One RBJ biquad (lp / hp / bp, bp at 0 dB peak) as a sample-at-a-time function. */
+  function engBq(type, f, Q, sr) {
+    const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al;
+    let b0, b1, b2;
+    if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; } else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; } else { b0 = al; b1 = 0; b2 = -al; }
+    const B0 = b0 / a0, B1 = b1 / a0, B2 = b2 / a0, A1 = -2 * cs / a0, A2 = (1 - al) / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    return (x) => { const y = B0 * x + B1 * x1 + B2 * x2 - A1 * y1 - A2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+  }
+  /** Run a loop-long signal through fn twice (the filters settle on the first pass) and keep the second: it repeats exactly. */
+  const engPass = (src, fn) => { const L = src.length, out = new Float32Array(L); for (let i = 0; i < 2 * L; i++) { const v = fn(src[i % L], i % L); if (i >= L) out[i - L] = v; } return out; };
+  const engRms = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / a.length) || 1; };
+  function engineLoop(S, on) {
+    return (sr) => {
+      const cyc = Math.round(sr * 120 / S.R0), L = cyc * S.cycles, per = cyc / S.cyl, r = seeded(S.seed * 31 + (on ? 1 : 2));
+      const pulse = new Float32Array(L), clat = new Float32Array(L), w = Math.max(4, Math.round(Math.min(per * 0.55, sr * S.pw)));
+      for (let c = 0; c < S.cycles; c++) {
+        const cv = 1 + (r() * 2 - 1) * S.vary * (on ? 1 : 2);             // cycle to cycle, no two fires quite alike
+        for (let k = 0; k < S.cyl; k++) {
+          if (!on && r() < S.miss) continue;                               // coasting: a lean fire goes missing now and then
+          const t0 = Math.round(c * cyc + (k + (S.jit ? S.jit[k] : 0)) * per);
+          const a = S.pat[k] * cv * (1 + (r() * 2 - 1) * 0.06) * (on ? 1 : S.offAmp);
+          for (let i = 0; i < w; i++) pulse[((t0 + i) % L + L) % L] += a * Math.sin(Math.PI * i / w);
+          if (S.clatF) clat[(t0 % L + L) % L] += on ? 1 : 0.7;
+        }
+      }
+      const nz = new Float32Array(L);
+      for (let i = 0; i < L; i++) nz[i] = r() * 2 - 1;
+      const th1 = engBq('lp', S.thump, 0.7, sr), th2 = engBq('lp', S.thump, 0.7, sr), rs1 = engBq('bp', S.exF, S.exQ, sr), rs2 = engBq('bp', S.exF * 2.03, S.exQ * 1.2, sr);
+      const th = engPass(pulse, (x) => th2(th1(x)));
+      const res = engPass(pulse, (x) => rs1(x) + 0.35 * rs2(x));
+      const ke = Math.exp(-1 / (per * 0.45)); let env = 0;
+      const nzb = engBq('bp', S.nzF, 0.9, sr), hiss = engPass(nz, (x, j) => { env = env * ke + Math.abs(pulse[j]) * (1 - ke); return nzb(x * env); });
+      const clb = engBq('bp', S.clatF || 3000, 5, sr), cl = S.clatF ? engPass(clat, (x) => clb(x)) : null;
+      const M = S.mix, parts = [[th, M.th], [res, M.res], [pulse, M.p], [hiss, M.nz * (on ? 1 : 0.45)], [cl, M.cl * (on ? 1 : 0.8)]];
+      const m = new Float32Array(L);
+      for (const [a, g] of parts) if (a && g) { const k = g / engRms(a); for (let i = 0; i < L; i++) m[i] += a[i] * k; }
+      const km = 0.3 / engRms(m), drv = S.drv * (on ? 1 : 0.6);
+      for (let i = 0; i < L; i++) m[i] = Math.tanh(m[i] * km * drv);
+      const dc = engBq('hp', 28, 0.7, sr), lp1 = engBq('lp', S.lp * (on ? 1 : 0.62), 0.6, sr), lp2 = engBq('lp', S.lp * (on ? 1.4 : 0.9), 0.6, sr);
+      return engPass(m, (x) => lp2(lp1(dc(x))));
+    };
+  }
+  const ENGINE_BANK = {};
+  for (const [id, S] of Object.entries(ENGINE_SPECS)) for (const on of [true, false]) {
+    ENGINE_BANK['eng_' + id + (on ? '_on' : '_off')] = {
+      label: 'Engine ' + S.name + (on ? ' on the gas (loop)' : ' coasting (loop)'), group: 'Vehicles', dur: S.cycles * 120 / S.R0,
+      loop: true, seamless: true, vol: S.vol, echo: 0, chip: { rate: 22050 }, gen: engineLoop(S, on), layers: [],
+    };
+  }
+  Object.assign(ENGINE_BANK, {
+    eng_pop: {
+      // an exhaust pop off the throttle: a sharp crack and a short dark bang in the pipe
+      label: 'Exhaust pop', group: 'Vehicles', dur: 0.16, vol: 0.45, echo: 0.1, variants: 4, pitchVar: 2, maxVoices: 3, chip: { rate: 22050, drive: 2.6 },
+      layers: [
+        { type: 'noise', color: 'white', filter: { type: 'highpass', freq: 900 }, env: hit(0.0005, 0.03), gain: 0.7 },
+        { type: 'noise', color: 'pink', filter: { type: 'lowpass', freq: [[0, 2400], [0.1, 500]] }, env: hit(0.001, 0.08), gain: 0.8 },
+        { type: 'osc', wave: 'sine', freq: [[0, 110], [0.06, 48]], env: hit(0.001, 0.07), gain: 0.7 },
+      ],
+    },
+    eng_bov: {
+      // a turbo blow-off valve letting go on a gear change: a falling hiss with a flutter
+      label: 'Turbo blow-off', group: 'Vehicles', dur: 0.45, vol: 0.4, echo: 0.08, variants: 2, pitchVar: 1, maxVoices: 2, cooldown: 0.35,
+      layers: [
+        { type: 'noise', color: 'white', filter: [{ type: 'bandpass', freq: [[0, 3400], [0.4, 1200]], q: 1.4 }, { type: 'highpass', freq: 700 }], am: { rate: 34, depth: 0.35 }, env: [[0, 0], [0.008, 1], [0.12, 0.6], [0.42, 0.0005]], gain: 0.9 },
+        { type: 'noise', color: 'white', filter: { type: 'highpass', freq: 5000 }, env: hit(0.005, 0.25), gain: 0.25 },
+      ],
+    },
+    eng_shift: {
+      // the gearbox taking the next gear: a dull mechanical clunk
+      label: 'Gear change', group: 'Vehicles', dur: 0.14, vol: 0.4, echo: 0, variants: 2, pitchVar: 1.5, maxVoices: 2, cooldown: 0.08, chip: { rate: 22050, drive: 1.6 },
+      layers: [
+        ...INST.click(0, 900, 0.5, 0.02),
+        { type: 'osc', wave: 'sine', freq: [[0, 150], [0.06, 70]], env: hit(0.001, 0.07), gain: 0.45 },
+      ],
+    },
+  });
   const SOUND_BANK = {
     // ---------------- weapons
     gunshot: {
@@ -1038,6 +1141,7 @@ window.RetroSFX = (() => {
         { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 1800, q: 1.5 }, am: { rate: 30, depth: 0.5 }, env: [[0, 1]], gain: 0.08 },
       ],
     },
+    ...ENGINE_BANK,                                  // HH-ENGSOUND: each kind of engine, on the gas and coasting
     skid: {
       label: 'Tyre screech (loop)', group: 'Vehicles', dur: 1.0, loop: true, vol: 0.4, echo: 0.1,
       layers: [
@@ -2167,6 +2271,7 @@ window.RetroSFX = (() => {
   }
 
   async function synth(rec) {
+    if (rec.gen) return rec.gen(SR, rec);             // HH-ENGSOUND: built sample by sample
     const len = Math.ceil(rec.dur * SR);
     const oc = new OfflineAudioContext(1, len, SR);
     const bus = oc.createGain();
@@ -2226,7 +2331,7 @@ window.RetroSFX = (() => {
       const k = c.drive, norm = Math.tanh(k);
       for (let i = 0; i < n; i++) x[i] = 0.95 * Math.tanh(x[i] * k) / norm;
     }
-    if (rec.loop) {
+    if (rec.loop && !rec.seamless) {                 // (HH-ENGSOUND: a seamless loop already repeats exactly)
       // equal-power crossfade of the tail into the head so the loop has no seam
       const F = Math.min(Math.floor(c.rate * 0.04), n >> 2);
       const y = new Float32Array(n - F);
@@ -3048,6 +3153,16 @@ window.RetroSFX = (() => {
   // the zoom (1: as before; 1.3 shows 30% more each way: HH-DRIVELOOK zooms out with a car's speed). back: easing back to
   // north up. TURN: this frame's turned (or zoomed) drawing (turnBegin).
   const CAMV = { a: 0, z: 1, back: false };
+  // HH-FLY (1.9.2, user; a test): FLY.z is a fake height in world px over the ground (0: on the ground). The higher you
+  // are the further the city zooms out round you (viewZ() times 1 + z / D; D is HH-3D's camera height, so 3D VIEW agrees),
+  // while you, or the car you're in, keep your own size (flyDraw). on: SETTINGS > FLYING TEST (hh_settings.fly).
+  // The arrows, counter, keys and landing are in the HH-FLY block at the end.
+  const FLY = { on: false, z: 0, D: 200, MAX: 400, RATE: 110, CLEAR: 24, SPEED: 80, dir: 0, ptr: null, kUp: false, kDn: false, inAir: false, warnT: 0, rects: null };
+  try { if ((JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).fly === 'on') FLY.on = true; } catch (e) { /* defaults */ }
+  /** HH-FLY: up in the air in the city (drawn over the roofs, nothing in the way). */
+  function flyUp() { return FLY.z > 0 && SC === CITY; }
+  /** HH-FLY: c is the car you're flying. */
+  function flyCar(c) { return !!c && c === player.car && flyUp(); }
   // HH-CAMFOLLOW (1.8): pause menu > SETTINGS > PLAYER CAM and VEHICLE CAM, each ACTIVE or PASSIVE (the default: the view only
   // turns when you turn it, as before). ACTIVE on foot: walking to the side of the screen steers the view round after you
   // (straight up keeps it still, walking back toward the bottom doesn't spin it). ACTIVE in a car: the view turns with the car
@@ -3057,6 +3172,8 @@ window.RetroSFX = (() => {
   // HH-CAMCTRL (1.8.2, user): ctrl is SETTINGS > CAMERA CONTROL. ON (the default) as above. OFF: the view can't be turned (no
   // swipe, no right stick), ACTIVE cameras rest and the PLAYER CAM / VEHICLE CAM rows are hidden, so the view stays north up.
   // The zoom and the look-ahead / driving lead (HH-LOOKAHEAD, HH-DRIVELOOK) work as before either way.
+  // HH-CAMFIRST (1.9.2, user): a brand-new game (marked at boot in HH-LOOKS) starts VEHICLE CAM on ACTIVE, unless a choice
+  // is already saved in hh_settings.camCar. Players with a save who never picked it keep PASSIVE; anyone can flip it.
   const CAMF = { walk: 'passive', car: 'passive', ctrl: true, ix: 0, iy: 0, mv: 0, hold: 0, walkRate: 1.2, carRate: 2.4, wait: 1.5 };
   try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; if (o.camWalk === 'active') CAMF.walk = 'active'; if (o.camCar === 'active') CAMF.car = 'active'; if (o.camCtrl === 'off') CAMF.ctrl = false; } catch (e) { /* defaults */ }
   function setCamCtrl(on) {                                      // HH-CAMCTRL: off puts the view straight back to north up
@@ -3854,10 +3971,10 @@ window.RetroSFX = (() => {
       return [[c.x + hx(c.a) * off, c.y + hy(c.a) * off], [c.x, c.y], [c.x - hx(c.a) * off, c.y - hy(c.a) * off]].map((p) => [p[0], p[1], r]);
     };
     for (let i = 0; i < cars.length; i++) {
-      const a = cars[i]; if (a.gone) continue;
+      const a = cars[i]; if (a.gone || flyCar(a)) continue;   // (HH-FLY: the car you're flying passes over)
       const ca = circ(a);
       for (let j = i + 1; j < cars.length; j++) {
-        const b = cars[j]; if (b.gone) continue;
+        const b = cars[j]; if (b.gone || flyCar(b)) continue;
         if (Math.abs(a.x - b.x) > 40 || Math.abs(a.y - b.y) > 40) continue;
         if ((a.phaseT > 0 || b.phaseT > 0) && a !== player.car && b !== player.car) continue;   // an NPC car getting itself unstuck
         const cb = circ(b);
@@ -4835,13 +4952,14 @@ window.RetroSFX = (() => {
         const want = Math.atan2(joy.x, -joy.y) + viewA(), diff = angDiff(c.a, want), mag = Math.hypot(joy.x, joy.y);
         if (Math.abs(diff) < 2.2) { thr = mag; steer = clamp(diff * 2.5, -1, 1); } else { thr = -mag; steer = clamp(-diff, -1, 1); }
       }
+      c.engThr = thr;                                            // HH-ENGSOUND: how hard the pedal's down
       drive(c, thr, steer, keys.has('fire') && !GUNS[player.weapon], dt);   // (with a gun out, fire shoots: carGun)
       CAMF.mv = 2;                                               // HH-CAMFOLLOW: drove this frame
       player.x = c.x; player.y = c.y; player.a = c.a;
       carGun(c, dt);                                             // HH-CARGUN: shooting from the car, lock-on to cars
       if (pressed.has('horn')) { SFX.play('horn', { x: c.x, y: c.y }); scare(c.x + hx(c.a) * 20, c.y + hy(c.a) * 20, 40); }
       // run peds over (they get knocked aside)
-      if (Math.abs(c.speed) > 22) {
+      if (Math.abs(c.speed) > 22 && !flyCar(c)) {                // (HH-FLY: not from the air)
         for (const p of peds) {
           if (p.state === 'down') continue;
           const dx = p.x - c.x, dy = p.y - c.y;
@@ -5611,6 +5729,109 @@ window.RetroSFX = (() => {
     state.area = { name: DISTRICTS[i].name, t: 3.2 };
   }
 
+  // ==== HH-ENGSOUND (1.9.2, user): the car you drive sounds like its own engine, through its own gears.
+  //  - Each kind of car has an engine (ENG_KIND, named people's cars by body: ENG_BODY): four-cylinder sedans and taxis,
+  //    a smaller, higher four in the hatchback, V6 in SUVs and vans, V8 in police cars, pickups, work trucks and limos,
+  //    a high-revving flat six in the sports cars, a V12 in the exotic, diesel in buses, trucks, the fire truck, the
+  //    armored van and SWAT, and a slow three-cylinder diesel in the tractor. Its loops are built in RetroSFX
+  //    (ENGINE_SPECS): eng_<engine>_on (on the gas) and eng_<engine>_off (coasting).
+  //  - ENG_P gives each engine its idle and redline RPM and its gearbox: gt is how much of the car's top speed (with its
+  //    upgrades and worn parts: c.perf) each gear reaches at redline, so a car with more top speed is geared longer.
+  //  - An automatic gearbox: it changes up at about half the redline on a light foot and near it with the pedal down,
+  //    and down as the revs fall (pressing harder changes down sooner: kickdown); at a standstill it's in first. Pulling
+  //    away, the revs flare to the engine's stall speed and hold there until the car catches up (a torque converter).
+  //  - In gear the revs go with the wheels. On a change up the throttle cuts for a moment (shiftT) while the revs swing
+  //    down to the next gear, so each gear can be heard; free of the wheels (pulling away, a blip) they rise and fall
+  //    with the engine's own weight (rev: a sports car's snap, a diesel's slow climb).
+  //  - What you hear: the engine's loop played at rpm / R0, a mix of on the gas and coasting that follows your foot, and
+  //    louder with the revs. Trucks and the tractor clunk into each gear; sports cars and the exotic crackle with exhaust
+  //    pops when you lift off hard (and on a hard change up); a car with a TURBO upgrade lets out a blow-off.
+  //  - Stalled (out of gas) or wrecked: silent. Reverse uses first gear's sound. Loops sit in LOOPS, so the pause menu and
+  //    inventory quiet them like the rest. The throttle is the one updatePlayer gives drive() (c.engThr).
+  const ENG_P = {
+    i4: { snd: 'i4', R0: 3000, idle: 800, red: 6500, stall: 2300, gt: [0.34, 0.6, 0.86, 1.12], shiftT: 0.12, rev: 9, tone: 1, pops: 0, clunk: 0 },
+    hatch: { snd: 'i4', R0: 3000, idle: 850, red: 6900, stall: 2400, gt: [0.33, 0.58, 0.85, 1.12], shiftT: 0.12, rev: 10, tone: 1.12, pops: 0, clunk: 0 },
+    v6: { snd: 'v6', R0: 3000, idle: 700, red: 6000, stall: 2100, gt: [0.33, 0.58, 0.84, 1.1], shiftT: 0.14, rev: 8, tone: 1, pops: 0, clunk: 0 },
+    v8: { snd: 'v8', R0: 3000, idle: 650, red: 5800, stall: 2200, gt: [0.36, 0.63, 0.88, 1.12], shiftT: 0.16, rev: 8, tone: 1, pops: 0, clunk: 0.25 },
+    sport: { snd: 'sport', R0: 3600, idle: 950, red: 7800, stall: 3600, gt: [0.26, 0.44, 0.62, 0.82, 1.06], shiftT: 0.08, rev: 14, tone: 1, pops: 1, clunk: 0 },
+    v12: { snd: 'v12', R0: 3600, idle: 1000, red: 8800, stall: 4000, gt: [0.22, 0.36, 0.5, 0.65, 0.84, 1.06], shiftT: 0.06, rev: 16, tone: 1, pops: 1, clunk: 0 },
+    diesel: { snd: 'diesel', R0: 1500, idle: 650, red: 2500, stall: 1400, gt: [0.4, 0.72, 1.05], shiftT: 0.14, rev: 6, tone: 1, pops: 0, clunk: 0.5 },
+    tractor: { snd: 'tractor', R0: 1200, idle: 750, red: 2300, stall: 1300, gt: [0.55, 1.08], shiftT: 0.15, rev: 5, tone: 1, pops: 0, clunk: 0.7 },
+  };
+  const ENG_KIND = { taxi: 'i4', hatch_green: 'hatch', suv_grey: 'v6', van: 'v6', delivery_van: 'v6', ambulance: 'v6', police: 'v8', police_truck: 'v8',
+    pickup: 'v8', worktruck: 'v8', sports: 'sport', sports_orange: 'sport', exotic_red: 'v12', firetruck: 'diesel', bus: 'diesel', schoolbus: 'diesel',
+    boxtruck: 'diesel', armored: 'diesel', swat: 'diesel', tractor: 'tractor' };
+  const ENG_BODY = { sedan: 'i4', taxi: 'i4', hatch: 'hatch', sports: 'sport', exotic: 'v12', pickup: 'v8', limo: 'v8', work: 'v8', suv: 'v6', van: 'v6', delivery: 'v6' };
+  const engProfile = (c) => ENG_P[ENG_KIND[c.kind] || (c.K && c.K.body && ENG_BODY[c.K.body]) || 'i4'];
+  const ENG = { car: null, P: null, snd: null, rpm: 0, g: 0, shiftT: 0, up: false, lastShift: -9, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, popT: 0, blipT: 0 };
+  function engLoops(snd) {
+    const a = 'eng_' + snd + '_on', b = 'eng_' + snd + '_off';
+    if (!LOOPS[a]) { LOOPS[a] = SFX.loop(a); LOOPS[b] = SFX.loop(b); }
+    return [LOOPS[a], LOOPS[b]];
+  }
+  function engQuiet() { if (ENG.snd) for (const h of engLoops(ENG.snd)) h.set({ gain: 0 }); ENG.snd = null; ENG.car = null; ENG.pops = 0; }
+  function engShift(P, c, up) {
+    ENG.lastShift = T; ENG.up = up; ENG.shiftT = up ? P.shiftT : P.shiftT * 0.6;
+    if (P.clunk) SFX.play('eng_shift', { vol: P.clunk });
+    const hard = ENG.load > 0.6;
+    if (up && hard && P.pops && Math.random() < 0.6) { ENG.pops = Math.max(ENG.pops, 1); ENG.popT = P.shiftT * 0.5; }
+    if (up && hard && c.mods && c.mods.turbo > 0) SFX.play('eng_bov', { vol: 0.6 + 0.4 * Math.min(1, c.mods.turbo / 2) });
+    if (!up && P.pops && ENG.load < 0.3) ENG.blipT = 0.16;           // a sports gearbox blips the throttle going down
+  }
+  /** Every frame from updateAudio: c is the car you're driving (null: on foot, indoors, paused, wrecked...). */
+  function engineSound(dt, c) {
+    if (!c || c.dead || c.burn > 0 || c.running === false || (c.fuel <= 0 && !NO_FUEL.has(c.kind))) { engQuiet(); return; }
+    const P = engProfile(c);
+    if (ENG.car !== c || ENG.P !== P) {                             // in a car (or another engine): idling in first
+      if (ENG.snd && ENG.snd !== P.snd) for (const h of engLoops(ENG.snd)) h.set({ gain: 0 });
+      Object.assign(ENG, { car: c, P, snd: P.snd, rpm: P.idle, g: 0, shiftT: 0, up: false, lastShift: T, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, blipT: 0 });
+    }
+    const pf = c.perf || BODY_PERF1, top = Math.max(20, ((c.K && c.K.max) || 100) * (pf.top || 1));
+    const sp = c.speed || 0, asp = Math.abs(sp), th = c.engThr || 0;
+    const rev = sp < -1 || (asp <= 1 && th < -0.05);
+    const want = rev ? Math.max(0, -th) : Math.max(0, th);          // the pedal, pressed the way you're going
+    const wasHard = ENG.load > 0.6;
+    ENG.load += (want - ENG.load) * (1 - Math.exp(-dt * 14));
+    ENG.loadS += (want - ENG.loadS) * (1 - Math.exp(-dt * 3));
+    const gt = P.gt, last = gt.length - 1;
+    const wheel = (g) => asp / (top * (g < 0 ? gt[0] * 0.85 : gt[g])) * P.red;
+    if (ENG.shiftT > 0) ENG.shiftT -= dt;
+    if (ENG.blipT > 0) ENG.blipT -= dt;
+    if (rev) ENG.g = -1;
+    else if (asp < 3) ENG.g = 0;                                     // stopped: back in first
+    else {
+      if (ENG.g < 0) ENG.g = 0;
+      const upAt = P.red * (0.48 + 0.38 * Math.max(ENG.load, ENG.loadS)), dnAt = P.red * (0.26 + 0.24 * want);   // (lifting off holds the gear a moment; flooring it drops one at once)
+      if (ENG.shiftT <= 0) {
+        if (ENG.g < last && wheel(ENG.g) > upAt && T - ENG.lastShift > 0.18) { ENG.g++; engShift(P, c, true); }
+        else if (ENG.g > 0 && wheel(ENG.g) < dnAt && T - ENG.lastShift > 0.2) { ENG.g--; engShift(P, c, false); }
+      }
+    }
+    const wr = wheel(ENG.g), flare = ENG.g <= 0 ? P.idle + ENG.load * (P.stall - P.idle) : 0;   // pulling away: the revs flare to the stall speed
+    let tgt = Math.max(P.idle, wr, flare);
+    if (ENG.blipT > 0) tgt *= 1.12;
+    tgt = Math.min(tgt, P.red * 1.02);
+    const k = ENG.shiftT > 0 ? Math.max(12, P.rev * 3)             // changing gear: the revs swing to the next gear's
+      : wr >= P.idle && wr >= flare && ENG.blipT <= 0 ? 60           // in gear: the revs go with the wheels
+      : tgt > ENG.rpm ? P.rev * (0.35 + 0.65 * ENG.load) : P.rev * 1.4;   // free: rising with the pedal, falling back to idle
+    ENG.rpm += (tgt - ENG.rpm) * (1 - Math.exp(-dt * k));
+    // off the gas hard at high revs: a sports exhaust crackles; a turbo blows off
+    const nr = clamp((ENG.rpm - P.idle) / (P.red - P.idle), 0, 1);
+    if (wasHard && want < 0.1 && nr > 0.4) {
+      if (P.pops) { ENG.pops = 2 + ((Math.random() * 4) | 0); ENG.popT = 0.05 + Math.random() * 0.08; }
+      if (c.mods && c.mods.turbo > 0) SFX.play('eng_bov', { vol: 0.5 + 0.4 * nr });
+    }
+    if (ENG.pops > 0 && (ENG.popT -= dt) <= 0) { ENG.pops--; ENG.popT = 0.06 + Math.random() * 0.16; SFX.play('eng_pop', { vol: 0.45 + 0.4 * Math.random() * Math.max(0.4, nr), rate: 0.85 + Math.random() * 0.35 }); }
+    const ld = ENG.shiftT > 0 && ENG.up ? ENG.load * 0.2 : ENG.load;   // the throttle cuts while it changes up
+    ENG.ldA += (ld - ENG.ldA) * (1 - Math.exp(-dt * 18));
+    const rate = P.tone * Math.pow(ENG.rpm / P.R0, 0.88), base = 0.42 + 0.5 * nr;
+    const [hOn, hOff] = engLoops(P.snd);
+    hOn.set({ gain: base * Math.sqrt(ENG.ldA) * (0.85 + 0.3 * nr), rate });
+    hOff.set({ gain: base * Math.sqrt(1 - ENG.ldA) * 0.72, rate });
+  }
+  window.HH_ENGSOUND = { ENG, ENG_P, ENG_KIND, ENG_BODY, engProfile, engineSound };
+  // ==== end HH-ENGSOUND ====
+
   // ===================================================================
   // audio: continuous sounds follow the action every frame
   // ===================================================================
@@ -5624,6 +5845,7 @@ window.RetroSFX = (() => {
     if (!LOOPS.engine) for (const n of ['engine', 'skid', 'siren', 'fire', 'harbor', 'city', 'boat', 'interior_hum', 'countryside', 'river', 'campfire', 'heli', 'shower']) LOOPS[n] = SFX.loop(n);
     if (SC !== CITY) {
       for (const n of ['engine', 'skid', 'siren', 'fire', 'harbor', 'city', 'boat', 'countryside', 'river', 'campfire', 'heli']) LOOPS[n].set({ gain: 0 });
+      engineSound(dt, null);                                     // HH-ENGSOUND
       LOOPS.interior_hum.set({ gain: 1 });
       const it = state.inside && state.inside.it;
       if (it && it.radio) { state.radioT -= dt; if (state.radioT <= 0) { state.radioT = rnd(6, 12); SFX.play('radio', { x: it.radio.x, y: it.radio.y }); } }
@@ -5635,15 +5857,12 @@ window.RetroSFX = (() => {
     }
     LOOPS.interior_hum.set({ gain: 0 });
     const c = player.car;
+    LOOPS.engine.set({ gain: 0 });                               // (the old shared engine loop: HH-ENGSOUND took over)
+    engineSound(dt, c && !c.dead && state.mode === 'play' ? c : null);   // HH-ENGSOUND: the car's own engine and gears
     if (c && !c.dead && state.mode === 'play') {
-      // fake gearbox: RPM climbs through each gear then drops on the shift
-      const sp = Math.abs(c.speed), tops = [28, 58, 92, 150];
-      let g = 0; while (g < 3 && sp > tops[g]) g++;
-      const lo = g ? tops[g - 1] : 0, frac = Math.min(1, (sp - lo) / (tops[g] - lo));
-      const thr = keys.has('up') || keys.has('down') || (joy.active && Math.hypot(joy.x, joy.y) > 0.25) ? 1 : 0;
-      LOOPS.engine.set({ gain: 0.55 + thr * 0.4, rate: 0.72 + frac * 0.75 + g * 0.1 + thr * 0.06 });
+      const sp = Math.abs(c.speed);
       LOOPS.skid.set({ gain: clamp((c.slip || 0) / 45, 0, 1), rate: 0.92 + Math.min(0.25, sp / 500) });
-    } else { LOOPS.engine.set({ gain: 0 }); LOOPS.skid.set({ gain: 0 }); }
+    } else LOOPS.skid.set({ gain: 0 });
     const nearest = (test) => { let best = null, bd = 1e9; for (const k of cars) if (test(k)) { const d = dist(k.x, k.y, lx, ly); if (d < bd) { bd = d; best = k; } } return best; };
     const cop = nearest((k) => k.siren && !k.dead && !k.gone);
     LOOPS.siren.set(cop ? { gain: 1, x: cop.x, y: cop.y } : { gain: 0 });
@@ -5721,7 +5940,7 @@ window.RetroSFX = (() => {
   // North up draws exactly as before. HH-DRIVELOOK: a zoom (CAMV.z > 1, only in a car) widens the same box and scales the
   // canvas down by it round the middle of the screen; labels kept upright keep their size too (upright()).
   function viewA() { return SC === CITY && state && state.mode !== 'title' ? CAMV.a : 0; }
-  function viewZ() { return SC === CITY && state && state.mode !== 'title' ? CAMV.z : 1; }
+  function viewZ() { return SC === CITY && state && state.mode !== 'title' ? CAMV.z * (1 + FLY.z / FLY.D) : 1; }   // (HH-FLY: times the height zoom)
   /** A direction on the screen (x right, y down) as a direction in the world. */
   function turnVec(x, y) { const a = viewA(); if (!a) return [x, y]; const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
   /** How much more than w x h (each side) a turned view shows. */
@@ -5808,7 +6027,7 @@ window.RetroSFX = (() => {
     const X = free ? Math.round((x - CX) * RS) / RS : Math.round(x - CX), Y = free ? Math.round((y - CY) * RS) / RS : Math.round(y - CY);
     if (X < -50 || X > VW + 50 || Y < -50 || Y > VH + 50) return;
     const ra = free ? a : Math.round(a / (TAU / snap)) * (TAU / snap);
-    if (sh_) {
+    if (sh_ && !FLY.inAir) {                                       // (HH-FLY: no shadow stuck to you up in the air)
       ctx.save(); ctx.globalAlpha = 0.4; ctx.translate(X + sh_[0], Y + sh_[1]); ctx.rotate(ra);
       ctx.drawImage(silhouette(img), sx, sy, sw, sh, -Math.floor(sw / 2), -Math.floor(sh / 2), sw, sh); ctx.restore();
     }
@@ -5895,7 +6114,7 @@ window.RetroSFX = (() => {
     for (const p of peds) if (p.state === 'down' && onLayer(p, 0)) drawPed(p);
     drawEms();
     // cars (HH-LAYERS: the ones on the ground; any up on a higher layer are drawn in drawRaised)
-    for (const c of cars) if (onLayer(c, 0)) drawCar(c);
+    for (const c of cars) if (onLayer(c, 0) && !flyCar(c)) drawCar(c);   // (HH-FLY: the car you're flying: flyDraw)
     drawBenches(CX, CY);
     drawHoses(CX, CY);                                              // gas pump hoses to the cars filling up
     drawAtms(CX, CY);
@@ -5904,7 +6123,8 @@ window.RetroSFX = (() => {
     drawSwimmers();
     drawBeachExtras();
     drawAnimals();
-    if (!player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
+    if (flyUp()) flyShadow();                                       // HH-FLY: up in the air: only your shadow down here
+    else if (!player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
     drawShowers();                                                  // the beach showers (water over the people)
     drawSmash('air');                                               // HH-SMASH: things in the air, water, sparks
     drawLayersAbove();                                              // HH-LAYERS: building tops over the ground things, then anyone up on a roof
@@ -5949,6 +6169,7 @@ window.RetroSFX = (() => {
     drawCanopies(CX, CY);                                           // gas station canopies (see-through while you're under one)
     // overhead layer (tree canopies, lamp arms)
     drawChunks('o');
+    flyDraw();                                                      // HH-FLY: you, up in the air, over the roofs and tree tops
     drawLights();
     if (heli) drawHeli();
     drawNight();                                                    // dusk/night tint + every light source
@@ -6171,10 +6392,10 @@ window.RetroSFX = (() => {
   }
   /** Everything standing on layer L (L >= 1): drawn after the building tops of that height. */
   function drawRaised(L) {
-    for (const c of cars) if (onLayer(c, L)) drawCar(c);
+    for (const c of cars) if (onLayer(c, L) && !flyCar(c)) drawCar(c);
     for (const p of peds) if (p.state === 'down' && onLayer(p, L)) drawPed(p);
     for (const p of peds) if (p.state !== 'down' && onLayer(p, L)) drawPed(p);
-    if (!player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
+    if (!flyUp() && !player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
   }
   /** Called by render() once the ground layer is drawn: building tops, then each higher layer's things. */
   function drawLayersAbove() {
@@ -6760,6 +6981,27 @@ window.RetroSFX = (() => {
     speech.push({ who, s: s.toUpperCase(), t: 0, life });
   }
   function updateSpeech(dt) { for (const b of speech) b.t += dt; speech = speech.filter((b) => b.t < b.life); }
+  // HH-BUBBLEWRAP (1.9.2, user): a speech bubble's line is never wider than BUBBLE_MAXK prompt px (about 25 letters).
+  // A longer line wraps onto as many lines as it needs (no limit), evened out so the lines come out about the same length;
+  // a single word too long for a line is split by letters (rowBreak).
+  const BUBBLE_MAXK = 140;
+  const BUBBLE_LAYOUT = new Map();
+  /** A bubble's lines and size in prompt px (w x h, padding included) for text s no wider than maxK. */
+  function bubbleLayout(s, maxK) {
+    const max = Math.max(24, Math.round(maxK)), key = max + '|' + FONT_LOCK + '|' + s;
+    let R = BUBBLE_LAYOUT.get(key);
+    if (R) return R;
+    let lines = rowBreak('pager', s, max);
+    if (lines.length > 1) {                                       // the narrowest width that needs no more lines
+      let lo = 1, hi = max;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (rowBreak('pager', s, m).length <= lines.length) hi = m; else lo = m + 1; }
+      lines = rowBreak('pager', s, lo);
+    }
+    R = { lines, w: Math.max(...lines.map((l) => textW('pager', l))) + 8, h: 4 + lines.length * 9 };
+    if (BUBBLE_LAYOUT.size > 300) BUBBLE_LAYOUT.clear();
+    BUBBLE_LAYOUT.set(key, R);
+    return R;
+  }
 
   /** part 'world': the marker on the selected thing + speech bubbles (under the HUD);
    *  part 'menu': the action rows themselves (drawn last, in front of the whole HUD). */
@@ -6858,12 +7100,14 @@ window.RetroSFX = (() => {
     // speech bubbles
     if (world) for (const b of speech) atScr(b.who.x, b.who.y, () => {   // HH-UPRIGHT: upright over the speaker, kept on the real screen
       const k = Math.min(1, b.t / 0.12), bx = Math.round(b.who.x - CX);
-      const Yb = Math.round(b.who.y - CY - 13 + (1 - k) * 4), Y = Yb - 13;   // the bubble's bottom (game px)
-      const right = nVis && Y < menuBot + 12 && Y + 26 > top ? menuLeft - 3 : VW - 2;   // keep left of the menu
-      const pk = promptK(), rk = right / pk, bxk = Math.round(bx / pk), Bk = Math.round(Yb / pk);   // HH-SMALLTALK: prompt px
-      let lines = [b.s];
-      if (textW('pager', b.s) + 8 > rk - 2) lines = wrap(b.s, Math.max(60, rk - 12));   // too wide: two lines
-      const w = Math.max(...lines.map((l) => textW('pager', l))) + 8, h = 4 + lines.length * 9, Yk = Bk - h;
+      const Yb = Math.round(b.who.y - CY - 13 + (1 - k) * 4);        // the bubble's bottom (game px)
+      const pk = promptK(), bxk = Math.round(bx / pk), Bk = Math.round(Yb / pk);   // HH-SMALLTALK: prompt px
+      let B = bubbleLayout(b.s, Math.min(BUBBLE_MAXK, (VW - 2) / pk - 12));   // HH-BUBBLEWRAP: long lines wrap
+      const Y = Yb - Math.ceil(B.h * pk);                               // its top (game px)
+      const right = nVis && Y < menuBot + 12 && Yb + 13 > top ? menuLeft - 3 : VW - 2;   // keep left of the menu
+      const rk = right / pk;
+      if (B.w > rk - 2) B = bubbleLayout(b.s, Math.max(60, rk - 12));   // narrower still beside the menu
+      const lines = B.lines, w = B.w, h = B.h, Yk = Bk - h;
       const X = clamp(bxk - Math.round(w / 2), Math.round(2 / pk), Math.max(Math.round(2 / pk), Math.floor(rk - w)));
       if (Yb < 0 || Yk * pk > VH) return;
       ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
@@ -15473,8 +15717,11 @@ window.RetroSFX = (() => {
   // touch scrolling for the replies: t.scroll is in pixels (TALK_RH a row). A drag moves the list with the finger, a flick
   // coasts, and at rest it settles on a whole row. The selection stays inside the rows on view, so A / Enter never picks a hidden one.
   const TALK_RH = 12;
+  // HH-TALKBOX (1.9.2, user): a reply's box is TALK_BH prompt px tall (was 12), so its text sits in the middle of it
+  // with the same room above and below. A row is never shorter than its box.
+  const TALK_BH = 14;
   // HH-SMALLTALK (1.7.1): a reply row in game px: prompt size, but its old height on a touch screen (easy to tap)
-  const talkRH = () => INPUT === 'touch' ? TALK_RH : Math.round(TALK_RH * promptK());
+  const talkRH = () => INPUT === 'touch' ? Math.max(TALK_RH, Math.ceil(TALK_BH * promptK())) : Math.ceil(TALK_BH * promptK());
   const talkMaxScroll = (t) => Math.max(0, t.opts.length - TALK_ROWS) * talkRH();
   function talkKeepSelInView(t) {
     const rows = Math.min(t.opts.length, TALK_ROWS), RH = talkRH();
@@ -15532,8 +15779,9 @@ window.RetroSFX = (() => {
       for (let i = Math.floor(t.scroll / RH); i < Math.min(N, Math.ceil((t.scroll + rows * RH) / RH)); i++) {
         const label = t.opts[i][0], y = Math.round(top + i * RH - t.scroll);
         const wk = textW('pager', label) + 18, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
-        const xk = Math.round(x / pk), yk = Math.round(y / pk), ty = yk + Math.round((hk - 12) / 2);   // (a taller touch row: label in the middle)
-        const vk = Math.min(hk, 12), vy = yk + Math.round((hk - vk) / 2);   // HH-SNUGROWS (1.8): the box fits the reply, the tap row keeps its height
+        const xk = Math.round(x / pk), yk = Math.round(y / pk);
+        const vk = Math.min(hk, TALK_BH), vy = yk + Math.round((hk - vk) / 2);   // HH-SNUGROWS (1.8): the box fits the reply, the tap row keeps its height
+        const ty = vy + Math.floor((vk - 7) / 2) - 1;    // HH-TALKBOX: the 7 px tall letters (drawn at ty + 1) in the middle of the box
         drawPanel(xk, vy, wk, vk);
         if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(xk + 0.5, vy + 0.5, wk - 1, vk - 1); }
         if (i < 9) drawText(isSel ? 'gold' : 'white', String(i + 1), xk + 3, ty + 1);
@@ -17275,6 +17523,9 @@ window.RetroSFX = (() => {
       if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, 17); }
     }
     drawFuelGauge();
+    // HH-HUDSIZE (1.9.2, user): the stats row (left) and the money / stars / clock block (right) are drawn smaller, each
+    // shrunk toward its own top corner; the right block keeps clear of the phone's corner and cut-out (notchRight).
+    hudFrame('L', () => {
     ctx.drawImage(IMG.icon_heart, 36, 4);
     drawText('red', String(Math.ceil(player.health)).padStart(3, '0'), 48, 5);
     // hunger + hygiene (drain with activity, see "hunger + hygiene")
@@ -17288,14 +17539,16 @@ window.RetroSFX = (() => {
     stat('icon_hygiene', 'aqua', player.hygiene, hx1);
     const hx2 = hx1 + IMG.icon_hygiene.width + 3 + textW('aqua', '000');
     if (player.sleep >= 10 || ((T * 3) | 0) % 2) stat('icon_sleep', 'violet', player.sleep, hx2);
-    STATUS.bar = [34, 0, hx2 + IMG.icon_sleep.width + 2 + textW('violet', '000') - 32, 15];   // tap here: the status screen
+    STATUS.bar = hudMap('L', [34, 0, HUDS.barW = hx2 + IMG.icon_sleep.width + 2 + textW('violet', '000') - 32, 15]);   // (HH-HUDSIZE: the drawn size)   // tap here: the status screen
     if (player.armor > 0) {                                         // armor shows only while you have some
       ctx.drawImage(IMG.icon_armor, 36, 16);
       drawText('blue', String(Math.ceil(player.armor)).padStart(3, '0'), 48, 18);
     }
+    });
+    hudFrame('R', () => {
     // money + stars
     const m = '$' + String(Math.round(state.displayMoney)).padStart(7, '0');
-    drawText('gold', m, 237 - textW('gold', m), 4);
+    drawText('gold', m, VW - 3 - textW('gold', m), 4);              // (HH-HUDSIZE: right-aligned with the stars, as on a 240-wide screen)
     const flashOff = state.starFlash > 0 && ((T * 8) | 0) % 2;
     for (let i = 0; i < 6; i++) {
       const searching = state.wanted > 0 && T - state.lastSeen > 2.5 && ((T * 2.5) | 0) % 2;
@@ -17305,6 +17558,7 @@ window.RetroSFX = (() => {
     const ct = clockText();                                         // time of day under the stars
     drawText('white', ct, VW - 3 - textW('white', ct), 24);
     drawLoveHud();
+    });
     // the building's name (indoors)
     const padUp = WIDE && INPUT === 'touch';                     // HH-PADMAP: the on-screen stick and buttons are showing (they hide for keys / a controller)
     const px0 = padUp ? 66 : 4, pxR = padUp ? (CARPAD.on ? 130 : 84) : 4, pyB = padUp ? PILL_ROOM : 0;   // (HH-PILLS: the pager sits above the raised pills)   // wide touch view: clear of the stick, buttons and pills
@@ -22205,28 +22459,28 @@ window.RetroSFX = (() => {
     { t: 'DOING THINGS', b: () => ['WHAT YOU CAN DO NEARBY STACKS UP ON THE RIGHT OF THE SCREEN: TALK, SIT, SLEEP, BUY, GET IN A CAR...',
       ctl('E DOES THE HIGHLIGHTED ROW. R PICKS THE NEXT ONE. 1-9 DO A ROW BY ITS NUMBER.', 'TAP A ROW TO DO IT.', 'A DOES THE HIGHLIGHTED ROW. D-PAD UP AND DOWN (OR LB) PICK ANOTHER ONE.'),
       'A DIMMED ROW CAN\'T BE DONE RIGHT NOW. TRY IT TO HEAR WHY.'] },
-    { t: 'YOUR NEEDS', hi: () => [STATUS.bar[0] + 1, 2, STATUS.bar[2], 13], b: () => ['THE NUMBERS AT THE TOP ARE YOUR NEEDS. 100 IS FULL:',
+    { t: 'YOUR NEEDS', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['THE NUMBERS AT THE TOP ARE YOUR NEEDS. 100 IS FULL:',
       { icon: 'icon_heart', f: 'red', s: 'HEALTH', d: 'HURT? IT DROPS.' }, { icon: 'icon_hunger', f: 'orange', s: 'HUNGER', d: 'EAT TO FILL IT.' },
       { icon: 'icon_hygiene', f: 'aqua', s: 'HYGIENE', d: 'WASH TO FILL IT.' }, { icon: 'icon_sleep', f: 'violet', s: 'SLEEP', d: 'SLEEP TO FILL IT.' },
       'THEY RUN DOWN OVER TIME. LOW NEEDS SPOIL YOUR MOOD.'] },
-    { t: 'HUNGER', hi: () => [STATUS.bar[0] + 1, 2, STATUS.bar[2], 13], b: () => ['HUNGER DROPS ALL DAY, FASTER WHEN YOU WALK, FIGHT OR SWIM.',
+    { t: 'HUNGER', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['HUNGER DROPS ALL DAY, FASTER WHEN YOU WALK, FIGHT OR SWIM.',
       'TO EAT, OPEN YOUR BAG, PICK SOME FOOD AND CHOOSE EAT.',
       'YOUR FRIDGE AT HOME HAS FOOD. SHOPS SELL MORE, AND STAFF AT CAFES AND DINERS TAKE ORDERS.',
       'AT 0 YOU STARVE AND SLOWLY LOSE HEALTH.'] },
-    { t: 'HYGIENE', hi: () => [STATUS.bar[0] + 1, 2, STATUS.bar[2], 13], b: () => ['HYGIENE DROPS AS YOU MOVE AND FIGHT, AND FAST IN THE SEA OR A LAKE.',
+    { t: 'HYGIENE', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['HYGIENE DROPS AS YOU MOVE AND FIGHT, AND FAST IN THE SEA OR A LAKE.',
       'USE WASH UP AT A SINK FOR A QUICK BOOST.',
       'FOR A FULL CLEAN, TURN ON A SHOWER (AT HOME OR AT THE BEACH) AND STAND UNDER IT. WET WIPES FROM SHOPS HELP TOO.'] },
-    { t: 'SLEEP', hi: () => [STATUS.bar[0] + 1, 2, STATUS.bar[2], 13], b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS.',
+    { t: 'SLEEP', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS.',
       'UNDER 10, YOUR MAX HEALTH SHRINKS. COFFEE AND ENERGY DRINKS PERK YOU UP.',
       'YOU CAN\'T SLEEP WITH THE COPS AFTER YOU.'] },
-    { t: 'HEALTH', hi: () => [STATUS.bar[0] + 1, 2, 26, 13], b: () => ['FIGHTS, CARS AND BULLETS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
+    { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS AND BULLETS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
     { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX AT THE TOP LEFT TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
       ctl('THE BOX AT THE TOP LEFT', 'THAT BOX', 'THE BOX AT THE TOP LEFT') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM, AND A DRAWER AT HOME HOLDS 10 MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
-    { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return [237 - w - 2, 2, w + 4, 12]; }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
+    { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return hudMap('R', [VW - 3 - w - 2, 2, w + 4, 12]); }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
       'GETTING BUSTED OR WASTED COSTS CASH, SO PUT IT IN THE BANK AT AN ATM. PHONE APPS PAY FROM THE BANK.',
       'EARN MONEY WITH DROPRUN DELIVERIES OR STOCKS, OR TRY YOUR LUCK AT THE CASINO.'] },
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
@@ -22238,7 +22492,7 @@ window.RetroSFX = (() => {
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
-    { t: 'TROUBLE', hi: () => [VW - 3 - 48 - 1, 13, 50, 10], b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
+    { t: 'TROUBLE', hi: () => hudMap('R', [VW - 3 - 48 - 1, 13, 50, 10]), b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
       ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'FIRE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. LOCK AIMS.', 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
       'IF THEY CATCH YOU, YOU\'RE BUSTED AND PAY A FINE. EVERY CRIME ADDS BAD KARMA (ON STATUS).',
       'CAR, FACE OR SHIRT ICON: THE COPS KNOW IT.'] },
@@ -30634,7 +30888,11 @@ window.RetroSFX = (() => {
   resetWorld = ((rw) => function (saved) {                         // a new game is marked as soon as the page starts
     rw(saved);
     const L = svJson('hh_look');
-    if (!L && !SV.loaded) { CC.need = true; svSet('hh_look', JSON.stringify({ v: 1, pending: 1 })); }
+    if (!L && !SV.loaded) {
+      CC.need = true; svSet('hh_look', JSON.stringify({ v: 1, pending: 1 }));
+      const o = svJson('hh_settings') || {};                       // HH-CAMFIRST: a new game's VEHICLE CAM starts ACTIVE
+      if (o.camCar !== 'active' && o.camCar !== 'passive') setCamFollow('car', 'active');
+    }
     else if (L && L.pending) CC.need = true;
   })(resetWorld);
   tapfitTargets = ((f) => function () {                            // HH-TAPFIT: the creator's rows and preview are finger targets
@@ -30893,6 +31151,57 @@ window.RetroSFX = (() => {
       }
     }
   }
+  // ==== HH-HUDSIZE (1.9.2, user): a smaller stats row and money / stars / clock block, clear of the phone's corner ====
+  // The stats row (health, hunger, hygiene, sleep, armor) and the block at the top right (cash, wanted stars, clock, the
+  // DATE line and the car / face / shirt icons the cops know) are drawn at about 3/4 size (hudK: whole screen pixels for
+  // each game pixel, so they stay crisp: 3/4 at PIXEL SCALE 4, 2/3 at 3, 1/2 at 2, full at 1), each shrunk toward its
+  // own corner (the stats row still starts right of the bag box). The right block also moves left past the phone's
+  // safe area on the right (env(safe-area-inset-right): the rounded corner, notch or Dynamic Island side of a notched
+  // iPhone on its side; 0 elsewhere). Inside a page frame that gets no safe area (the Claude app) but fills a long (2:1
+  // or longer) phone screen edge to edge, it allows 48 CSS px, as HH-NOTCH does. The tap area (STATUS.bar) and the
+  // guide's highlights follow the drawn size. The bag box, fuel gauge and phone button are unchanged.
+  const HUDS = { size: 0.75, barW: 0, nr: 0, at: -1e9, probe: null };
+  function hudK() { if (RS <= 1) return 1; return Math.min(RS - 1, Math.max(1, Math.round(RS * HUDS.size))) / RS; }
+  /** Game px to keep clear at the right edge of the picture (the phone's safe area that the picture reaches into). */
+  function notchRight() {
+    const now = performance.now();
+    if (now - HUDS.at < 1000) return HUDS.nr;                     // look again once a second (and after a turn / resize)
+    let x = 0;
+    try {
+      let p = HUDS.probe;
+      if (!p) {
+        p = HUDS.probe = document.createElement('div');
+        p.style.cssText = 'position:fixed;right:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-right:env(safe-area-inset-right,0px)';
+        document.body.appendChild(p);
+      }
+      let inset = parseFloat(getComputedStyle(p).paddingRight) || 0;
+      if (!inset && window.top !== window && document.documentElement.classList.contains('hh-mobile')) {   // framed on a phone
+        const sw = screen.width || 0, sh = screen.height || 0, lo = Math.max(sw, sh), s2 = Math.min(sw, sh);
+        if (s2 > 0 && lo / s2 >= 2 && innerWidth >= lo - 8) inset = 48;
+      }
+      const c = canvas.getBoundingClientRect();
+      if (!c.height) return 0;                                      // not laid out yet: ask again next frame
+      if (inset > 0) x = Math.ceil(Math.max(0, inset - Math.max(0, innerWidth - c.right)) * VH / c.height);
+    } catch (e) { x = 0; }
+    HUDS.nr = x; HUDS.at = now;
+    return x;
+  }
+  { const again = () => { HUDS.at = -1e9; };
+    window.addEventListener('resize', again); window.addEventListener('hh-input', again);
+    window.addEventListener('orientationchange', () => { again(); setTimeout(again, 200); }); }
+  /** [where the corner is on screen, where it is in the HUD's own layout] (game px, whole numbers). */
+  function hudAnchor(side) { return side === 'L' ? [36, 36] : [VW - 3 - notchRight(), VW - 3]; }
+  /** Draw fn (laid out as before, in game px) shrunk toward the left (stats) or right (money / stars) top corner. */
+  function hudFrame(side, fn) {
+    const k = hudK(), [ax, lx] = hudAnchor(side);
+    ctx.save(); ctx.translate(ax, 0); if (k !== 1) ctx.scale(k, k); ctx.translate(-lx, 0);
+    try { fn(); } finally { ctx.restore(); }
+  }
+  /** A rect [x, y, w, h] from the HUD's own layout to where it is drawn (game px). */
+  function hudMap(side, r) { const k = hudK(), [ax, lx] = hudAnchor(side); return [ax + (r[0] - lx) * k, r[1] * k, r[2] * k, r[3] * k]; }
+  idDrawIcons = ((f) => function () { const a = arguments; return hudFrame('R', () => f.apply(this, a)); })(idDrawIcons);   // the cops-know icons sit by the clock
+  window.HH_HUDSIZE = { HUDS, hudK, notchRight, hudFrame, hudMap };
+  // ==== end HH-HUDSIZE ====
   // (HH-IDLAYER: drawn inside drawHUD before the menus, like the wanted stars, so the status screen covers it)
   // ---- saved with the game (saves only happen with no stars up)
   saveAdd('id', {
@@ -30921,6 +31230,87 @@ window.RetroSFX = (() => {
     flagFace: (s) => idFlagFace(s || 1), flagCar: (c) => idFlagCar(c || player.car), clear: () => { ID.face = null; ID.car = null; ID.pend = null; ID.wear = {}; ID.wearOn = false; },
     wearKnown: idWearAny, wearOn: idWearOn, wear: () => Object.assign({}, ID.wear), flagWear: (w) => idFlagWear(w || null),
   };
+  // ===================================================================
+  // HH-STATIONSEE (1.9.2, user): the officers inside the police station (named officers on shift and the extra ones,
+  // HH-STATIONCOPS) act like the cops out on the street (updatePolice + HH-ID above), not only on an off-limits call:
+  //  - wanted: an officer who sees you (STS_SEE px, line of sight, as officers on foot outside) spots you, and the
+  //    officers in the building come for you (HH-STATIONRESP: nearest first, desk officers get up; one within reach
+  //    arrests you). So you can't walk in with stars and hide in the station. Officers who chased you to the door
+  //    still come in after you.
+  //  - wanted, close up: a good look (STS_LOOK px for 1 s) gets your clothes known, and your face from ID_FACE_STARS
+  //    stars with no mask, as outside (HH-IDWEAR / HH-ID); being chased in front of them keeps what they know fresh.
+  //  - no stars: once a second the nearest officer who can see you within STS_RECOG px may recognize a face they know
+  //    (no mask) or clothes that match the description, with the street's chances and lines (idUpdate); then the
+  //    stars come back and, once the line is said, the officers inside respond.
+  // The street side: you're seen at the station's door (heat, last seen). Not saved.
+  // ===================================================================
+  const STS_SEE = 80, STS_LOOK = 60, STS_RECOG = 70, STS_SAY = 1.2;   // px, px, px, s the recognizing line shows before they move
+  const stsCop = (o) => stationCop(o) && !ANIMAL[o.kind] && o.kind !== 'prisoner' && !o.knocked && o.state !== 'down';
+  const stsIdle = (o) => strCanGo(o) && susCanSee(o) && o.state !== 'down';      // at a desk or on rounds, free to come for you
+  const stsSees = (o, r) => dist(o.x, o.y, player.x, player.y) < r && lineOfSight(o.x, o.y, player.x, player.y);
+  /** The officers inside respond (HH-STATIONRESP), keeping any officers who followed you in from the street. */
+  function stsRespond(ins) {
+    const S = policeState(ins), crew = S.crew.slice(), wait = S.phase === 'wait' && S.at > T ? S.at - T : 0;
+    if (!stationRespond(ins)) return false;
+    if (crew.length) { S.crew = crew; S.nextT = Math.max(0.4, wait); }
+    return true;
+  }
+  /** Seen in here: for the street it's at the station's door. */
+  function stsSpotted(ins, o) {
+    spotted(o);
+    state.seenX = ins.door.out[0]; state.seenY = ins.door.out[1];
+  }
+  function stsRecognize(ins, o, stars, line) {
+    const Q = ins.sts, d = ins.door.out;
+    o.a = angTo(o.x, o.y, player.x, player.y);
+    say(o, line, 2.6);
+    copSaw(stars, d[0], d[1], o);                                  // (HH-ID's copSaw hook: clothes noted, as outside)
+    state.seenX = d[0]; state.seenY = d[1];
+    taskDone('recog');
+    notice('A COP RECOGNIZED YOU');
+    Q.hold = T + STS_SAY;
+    later(STS_SAY, () => { if (state.inside === ins && state.mode === 'play' && state.wanted > 0) stsRespond(ins); });
+  }
+  function stsTick(ins, dt) {
+    const Q = ins.sts || (ins.sts = { roll: 1, look: 0, hold: 0 });
+    if (state.mode !== 'play' || state.trans || state.inside !== ins) return;
+    const w = state.wanted;
+    if (w > 0) {
+      Q.roll = 1;
+      let see = null, idle = null, look = false;
+      for (const o of ins.npcs) {
+        if (!stsCop(o) || !stsSees(o, STS_SEE)) continue;
+        if (!see) see = o;
+        if (!idle && stsIdle(o)) idle = o;
+        if (!look && dist(o.x, o.y, player.x, player.y) < STS_LOOK) look = true;
+      }
+      if (!see) { Q.look = 0; return; }
+      stsSpotted(ins, see);
+      const S = policeState(ins);
+      if (idle && T >= Q.hold && !(S.strPend > 0)) { idle.a = angTo(idle.x, idle.y, player.x, player.y); stsRespond(ins); }
+      // a good look up close: clothes, then the face once it's serious (idTick)
+      const needFace = !ID.face && !idMasked() && w >= ID_FACE_STARS, needWear = !idWearOn();
+      Q.look = look && (needFace || needWear) ? Q.look + dt : 0;
+      if (Q.look > 1) { Q.look = 0; if (needWear) idFlagWear(null); if (needFace) idFlagFace(w); }
+      if (ID.face) ID.face.mem = ID_FACE_MEM;
+      for (const k of idWearKeys()) if (ID.wear[k] > 0) ID.wear[k] = ID_WEAR_MEM;   // chased in them: they stay fresh
+      return;
+    }
+    Q.look = 0;
+    if ((Q.roll -= dt) > 0) return;
+    Q.roll = 1;
+    const fc = !!ID.face && !idMasked(), wr = idWearOn();
+    if (!fc && !wr) return;
+    let o = null, bd = STS_RECOG;
+    for (const q of ins.npcs) if (stsIdle(q) && stsSees(q, bd)) { o = q; bd = dist(q.x, q.y, player.x, player.y); }
+    if (!o) return;
+    const r = Math.random();
+    if (fc && r < 0.3) stsRecognize(ins, o, ID.face.stars >= 3 ? 2 : 1, 'HEY! I KNOW THAT FACE!');
+    else if (wr && r < (fc ? 0.44 : 0.2)) stsRecognize(ins, o, 1, 'HEY! YOU MATCH THE DESCRIPTION!');
+  }
+  const stsStcTick = stcTick;                                       // (runs while you're in the station: HH-STATIONCOPS)
+  stcTick = function (ins, dt) { stsStcTick(ins, dt); stsTick(ins, dt); };
+  window.HH_STATIONSEE = { stsTick, stsRespond, STS_SEE, STS_LOOK, STS_RECOG };
 
   // ===================================================================
   // HH-VEHICLES: the VEHICLES tab on the status screen, and the rules for the cars you keep.
@@ -31249,7 +31639,7 @@ window.RetroSFX = (() => {
   /** The touch pad's stick and buttons hide while a menu is up (taps and drags drive menus). */
   let padMenu = null;
   function syncPadVis() {
-    const m = state.mode === 'play' && overlayUp();
+    const m = (state.mode === 'play' && overlayUp()) || (state.mode === 'title' && CC.open);   // HH-CCPAD: and on the character creator
     if (m !== padMenu) { padMenu = m; document.body.classList.toggle('menuup', m); }
   }
   let last = 0;
@@ -33724,6 +34114,19 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '1.9.2', date: 'DEC 17 2026', items: [
+      'NO TOUCH CONTROLS ON CHARACTER CREATOR.',
+      'LONG SPEECH BUBBLES WRAP ONTO MORE LINES.',
+      'VEHICLE CAM STARTS ACTIVE IN A NEW GAME.',
+      'TALKS END IF YOU\'RE BUSTED OR WASTED.',
+      'STATION OFFICERS ACT LIKE STREET COPS.',
+      'TALLER CONVERSATION REPLY BOXES.',
+      'SMALLER STATS AND STARS, CLEAR OF NOTCHES.',
+      'GAS CANS FOR REFUELING CARS.',
+      'BARN GARAGE: DRIVE THE TRACTOR OUT.',
+      'TRUER ENGINE SOUNDS WITH GEAR SHIFTS.',
+      'FLYING TEST: HEIGHT ZOOMS THE VIEW OUT.',
+    ] },
     { v: '1.9.1', date: 'DEC 17 2026', items: [
       'NO MORE DARK LINE IN THE SEA.',
       'PRESTIGE MOTORS DRAWN FROM ABOVE.',
@@ -34535,6 +34938,25 @@ window.RetroSFX = (() => {
   });
   // first aid / heart pickups / respawn clear the hurt note
   respawn = ((f) => function () { const r = f.apply(this, arguments); AIL.hw = ''; AIL.rh = 0; return r; })(respawn);
+  // ---- HH-TALKCUT (1.9.2, user): arrested or killed in the middle of a conversation (a person, a phone call, a mugger,
+  // a dealer, a guard, Orla...) ends it at once: the speech box and replies go with the arrest / death, so nothing is
+  // left on screen (or still waiting for a press) when you come back. No goodbye line and no after-talk step runs
+  // (a mugger just walks off); the other person's speech bubble goes too. respawn checks again in case one opened since.
+  function talkCut() {
+    const t = state.talk;
+    if (!t) return;
+    t.opAfter = null;
+    if (t.mug) t.mugAfter = 'leave';
+    state.talk = null;
+    talkLock = TALK_LOCK; talkFire = keys.has('fire');
+    if (t.who && t.who.state !== undefined && t.who.state === 'idle') t.who.timer = 0.8;
+    if (t.mug) mugAfter(t.mug, t);
+    if (t.who) speech = speech.filter((b) => b.who !== t.who);
+  }
+  die = ((f) => function () { talkCut(); return f.apply(this, arguments); })(die);
+  bust = ((f) => function () { talkCut(); return f.apply(this, arguments); })(bust);
+  respawn = ((f) => function () { talkCut(); return f.apply(this, arguments); })(respawn);
+  window.HH_TALKCUT = { talkCut };
   // mood: SICK (after SCARED and HURT)
   mood = ((f) => function () { const r = f.apply(this, arguments); return player && player.sick && r[1] !== 'SCARED' && r[1] !== 'HURT' ? ['\u{1F912}', 'SICK'] : r; })(mood);
   // ---- the details card (status screen)
@@ -36776,6 +37198,255 @@ window.RetroSFX = (() => {
   })(drawCanopies);
   window.HH_GARAGE = { GAR, list: GAR.list, by: GAR.by, toggle: garToggle, carIn: garCarIn, spots: garSpots, leave: garLeave, enter: garEnter, IN: GAR_IN, tick: garTick };
   // ==== end HH-HOUSEGARAGE ====
+  // ==== HH-BARNGARAGE (1.9.2, user): the tractor in Hollis Barn is a real vehicle, parked in a garage bay at the left
+  // of the barn's front, where the inside of the barn shows a red strip in its front wall (the left of its two).
+  //  - The bay (BG): the barn's front left, x 669..698, y 3581..3624, cut into CITY.mask like a house garage
+  //    (HH-HOUSEGARAGE): walls 2 px, open floor, the door's row solid while it's shut. The two hay bales that stood in
+  //    front of it are taken away (mask and the ground picture g1_5), so a car can drive out and turn.
+  //  - The tractor stands in the bay, nose out, keys in it (c.opened: GET IN CAR, no hotwire). Taking it is like any
+  //    parked car (enterCar: crime 'steal' if someone sees). It's put back when the bay is empty and you come near:
+  //    at once if it simply went away (cleared off the street), the next day if you drove it off and it's gone.
+  //  - The door: a GARAGE DOOR button on the barn's left wall inside (by the red strip), one in the bay and one on the
+  //    front outside by the door (that one while the barn is open, or once you've come out through the bay). It rolls
+  //    up / down over a second; it won't come down on someone or a car in the doorway, and an open door shuts itself
+  //    4 s after you're well away (as someone else's garage does). With it up: LEAVE BY THE GARAGE from inside the
+  //    barn, and GO INSIDE from the bay (while the barn is open, or after you came out that way).
+  //  - Drawn in code: the bay's floor (drawPools) and its walls, the barn's own roof over it (cut from g1_5, fading
+  //    while you or your car are in the bay) and the roll-up door in the front wall (drawCanopies). Inside the barn the
+  //    painted tractor is taken out of int_barn and whatever car is in the bay is drawn in its place, the room's mask
+  //    following it; the red strip shows the door rolled up.
+  //  - HH-3D: the bay and where the bales were stay flat.
+  // window.HH_BARNGAR = { BG, toggle, carIn, tick, leave, enter, IN } for tests.
+  // =====================================================================
+  const BG = { x: 669, y: 3581, w: 30, h: 44, t: 2, dy: 3623, front: [684, 3631], park: [684, 3603], a: Math.PI,
+    bales: [[668, 3631, 8, 8], [682, 3635, 8, 8]], open: 0, want: false, solid: true, idle: 0, ra: 1, mayEnter: false,
+    car: null, taken: -1, cleaned: false, floor: null, lastT: null, drawT: null };
+  BG.cx = BG.x + BG.w / 2; BG.cy = BG.y + BG.h / 2;
+  BG.outBtn = [701, 3621];                                         // the button on the front wall, right of the door
+  // inside the barn (int_barn): the car's spot, the door strip, the wall button, where you stand to go out / come in
+  const BG_IN = { car: [49, 134], strip: [20, 188, 60, 4], btn: [2, 174], out: [50, 178], carBox: [40, 121, 19, 28], clean: [37, 115, 24, 38] };
+  (function bgBuild() {
+    const M = CITY.mask, W = CITY.w;
+    for (let yy = BG.y; yy < BG.y + BG.h; yy++) for (let xx = BG.x; xx < BG.x + BG.w; xx++) {
+      const wall = xx < BG.x + BG.t || xx >= BG.x + BG.w - BG.t || yy < BG.y + BG.t;
+      M[yy * W + xx] = wall || yy >= BG.dy ? 2 : 0;
+    }
+    for (const [x0, y0, w, h] of BG.bales) for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) M[yy * W + xx] = 0;
+  })();
+  function bgDoorMask(solid) {
+    const M = CITY.mask, W = CITY.w;
+    for (let yy = BG.dy; yy < BG.dy + BG.t; yy++) for (let xx = BG.x + BG.t; xx < BG.x + BG.w - BG.t; xx++) M[yy * W + xx] = solid ? 2 : 0;
+  }
+  const bgIn = (x, y, pad = 0) => x >= BG.x - pad && x < BG.x + BG.w + pad && y >= BG.y - pad && y < BG.y + BG.h + pad;
+  const bgCarIn = () => cars.find((c) => !c.gone && !c.dead && bgIn(c.x, c.y)) || null;
+  const bgInBarn = () => !!(state.inside && state.inside.door && state.inside.door.id === 'barn');
+  /** The barn's front door is open to the public now (not after hours). */
+  function bgBarnOpen() {
+    try { const d = DOOR_BY.barn; return !!d && !shopLocked(d); } catch (e) { return true; }
+  }
+  function bgBlocked() {
+    const row = BG.dy + BG.t / 2;
+    if (SC === CITY && !state.inside && !player.car && Math.abs(player.x - BG.cx) < BG.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
+    return cars.some((c) => !c.gone && !c.dead && Math.abs(c.x - BG.cx) < BG.w / 2 + c.hw && Math.abs(c.y - row) < Math.max(c.hl, c.hw) + 1);
+  }
+  function bgToggle(want) {
+    if (want == null) want = !BG.want;
+    if (!want && bgBlocked()) { say(player, 'SOMETHING IS IN THE WAY.', 1.4); return false; }
+    BG.want = want; BG.idle = 0;
+    SFX.play('unlock', { x: BG.cx, y: BG.cy });
+    return true;
+  }
+  function bgTick(dt) {
+    BG.open = clamp(BG.open + (BG.want ? dt : -dt) * 1.1, 0, 1);
+    const solid = BG.open < 0.95;
+    if (BG.solid !== solid) { bgDoorMask(solid); BG.solid = solid; }
+    const inCity = SC === CITY && !state.inside, here = bgInBarn();
+    if (BG.want && !here) {                                         // left up: shuts once you're well away
+      const away = !(inCity && dist(player.x, player.y, BG.cx, BG.cy) < 320);
+      BG.idle = away ? BG.idle + dt : 0;
+      if (BG.idle > 4 && !bgBlocked()) { BG.want = false; BG.idle = 0; BG.mayEnter = false; }
+    }
+    // the tractor
+    const c = BG.car;
+    if (c && (c.gone || c.dead || !cars.includes(c))) BG.car = null;
+    else if (c && c.driver === 'player' && !bgIn(c.x, c.y, 4)) BG.taken = day;
+    else if (c && bgIn(c.x, c.y) && c.driver !== 'player') BG.taken = -1;   // brought back
+    const close = (inCity && dist(player.x, player.y, BG.cx, BG.cy) < 620) || here;
+    if (!BG.car && close && !(BG.taken >= 0 && day - BG.taken < 1) && !bgCarIn() && IMG.car_tractor && IMG.car_tractor.width) {
+      const [bx, by, bw, bh] = BG_IN.carBox;                         // not on top of you inside the barn
+      if (here && player.x > bx - 8 && player.x < bx + bw + 8 && player.y > by - 8 && player.y < by + bh + 8) return;
+      const t = spawnCar('tractor', BG.park[0], BG.park[1], BG.a, null);
+      t.running = false; t.opened = true; t.barnBay = true; t.fuel = 0.6 + Math.random() * 0.3;
+      BG.car = t; BG.taken = -1;
+    }
+  }
+  let bgLastT = null;
+  tickGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const dt = bgLastT == null ? 0 : Math.max(0, Math.min(0.1, T - bgLastT)); bgLastT = T; bgTick(dt); } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickGarage);
+  updateInterior = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try { if (bgInBarn()) { bgLastT = T; bgTick(dt); bgRoomMask(); } } catch (e) { /* never break the frame */ }
+    return r;
+  })(updateInterior);
+
+  // ---- inside the barn
+  /** Take the painted tractor out of int_barn (floor from just to its right): the real car is drawn instead. */
+  function bgCleanImg() {
+    if (BG.cleaned) return;
+    const im = IMG.int_barn;
+    if (!im || !im.width || im.complete === false) return;
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const g = cv.getContext('2d'), [x, y, w, h] = BG_IN.clean;
+    g.drawImage(im, 0, 0);
+    g.drawImage(im, x + 44, y, w, h, x, y, w, h);
+    IMG.int_barn = cv; BG.cleaned = true;
+  }
+  function bgRoomMask() {
+    const ins = state.inside, it = ins && ins.it;
+    if (!it || it.id !== 'barn') return;
+    const has = !!bgCarIn(), [bx, by, bw, bh] = BG_IN.carBox;
+    if (it.bgHas === has) return;
+    it.bgHas = has;
+    for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) it.mask[y * it.w + x] = has ? 2 : 0;
+  }
+  function bgDrawRoom() {
+    const ins = state.inside;
+    if (!ins || ins.it.id !== 'barn') return;
+    bgCleanImg();
+    const c = bgCarIn();
+    if (c && c.K && IMG[c.K.img]) {                                 // the car in the bay, where it stands out there
+      const im = IMG[c.K.img];
+      const ix = clamp(BG_IN.car[0] + (c.x - BG.park[0]) * 2, 24, 74), iy = clamp(BG_IN.car[1] + (c.y - BG.park[1]) * 2, 118, 168);
+      drawRot(im, 0, 0, im.width, im.height, ix, iy, c.a, [2, 3]);
+    }
+    const [sx, sy, sw, sh] = BG_IN.strip, k = BG.open;
+    if (k > 0) {                                                    // the door rolled up: daylight under it
+      ctx.fillStyle = '#5a5a66'; ctx.fillRect(sx - CX, sy - CY, sw, sh);
+      ctx.fillStyle = '#c03028'; ctx.fillRect(sx - CX, sy - CY, sw, Math.round(sh * (1 - k)));
+    }
+    const [bx, by] = BG_IN.btn, X = bx - CX, Y = by - CY;           // the button on the left wall
+    ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 4, 4, 9);
+    ctx.fillStyle = '#c8c8d0'; ctx.fillRect(X, Y - 3, 2, 7);
+    ctx.fillStyle = BG.want ? '#58d868' : '#e84838'; ctx.fillRect(X, Y - 2, 2, 2);
+    ctx.fillStyle = '#404048'; ctx.fillRect(X, Y + 1, 2, 2);
+  }
+  drawDrawerChest = ((f) => function () {
+    try { bgDrawRoom(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDrawerChest);
+  /** Out through the bay: onto the yard in front of it. */
+  function bgLeave() {
+    const door = DOOR_BY.barn;
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      onExitInterior(); closeTalk(); useScene(CITY); state.inside = null; state.justLeft = door;
+      let [x, y] = BG.front;
+      if (!canStand(x, y)) { const f = findFreeSpot(x, y, 30); if (f) { x = f.x; y = f.y; } }
+      player.x = x; player.y = y; player.a = Math.PI; player.moving = false;
+      BG.mayEnter = true;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  /** In through the bay: into the barn by the red strip. */
+  function bgEnter() {
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      enterInterior(DOOR_BY.barn);
+      bgRoomMask();
+      player.x = BG_IN.out[0]; player.y = BG_IN.out[1]; player.a = 0; player.moving = false;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  addActionSource((px, py) => {
+    const out = [];
+    if (state.mode !== 'play' || player.car || player.act || !DOOR_BY.barn) return out;
+    const ins = state.inside;
+    const lbl = () => (BG.want ? 'CLOSE GARAGE DOOR' : 'OPEN GARAGE DOOR');
+    if (ins) {
+      if (!ins.it || ins.it.id !== 'barn' || !bgInBarn()) return out;
+      const [bx, by] = BG_IN.btn;
+      if (dist(px, py, bx + 6, by) < 20) out.push({ id: 'bg_btn', label: lbl(), x: bx + 1, y: by, r: 16, pri: 3, mark: 5, run: () => bgToggle() });
+      const [ox, oy] = BG_IN.out;
+      if (BG.open >= 0.95 && dist(px, py, ox, oy) < 22) out.push({ id: 'bg_out', label: 'LEAVE BY THE GARAGE', x: ox, y: oy + 6, r: 20, pri: 2, mark: 6, run: () => bgLeave() });
+      return out;
+    }
+    if (SC !== CITY || player.water === 2 || Math.abs(px - BG.cx) > 60 || Math.abs(py - BG.cy) > 70) return out;
+    const inside = bgIn(px, py, 1), mayIn = BG.mayEnter || bgBarnOpen();
+    if (inside && mayIn) out.push({ id: 'bg_in', label: 'GO INSIDE', x: BG.cx, y: BG.cy, r: 24, pri: 2, mark: 6, run: () => bgEnter() });
+    if (inside) out.push({ id: 'bg_btn_in', label: lbl(), x: BG.x + BG.w - 4, y: BG.cy, r: 20, pri: 1, mark: 5, run: () => bgToggle() });
+    else if (mayIn && (dist(px, py, BG.front[0], BG.front[1]) < 24 || dist(px, py, BG.outBtn[0], BG.outBtn[1] + 8) < 16)) out.push({ id: 'bg_btn_out', label: lbl(), x: BG.outBtn[0], y: BG.outBtn[1], r: 18, pri: 1, mark: 6, run: () => bgToggle() });
+    return out;
+  });
+
+  // ---- the ground picture: the two bales in front of the bay taken away (the yard of the same rows 40 px over)
+  function bgChunk(key, e) {
+    if (key !== 'g1_5') return;
+    try {
+      const im = e.img, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+      const g = cv.getContext('2d'), ox = 640, oy = 3200;
+      g.drawImage(im, 0, 0);
+      g.drawImage(im, 705 - ox, 3626 - oy, 30, 22, 665 - ox, 3626 - oy, 30, 22);
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); bgChunk(key, e); })(sportsChunk);
+  v3dFlatRects = ((f) => function () {
+    const r = f.apply(this, arguments);
+    r.push([BG.x, BG.y, BG.x + BG.w, BG.y + BG.h + 2]);
+    for (const [x, y, w, h] of BG.bales) r.push([x, y, x + w, y + h]);
+    return r;
+  })(v3dFlatRects);
+
+  // ---- drawing the bay in the street
+  const bgOnScreen = () => BG.x + BG.w - CX > -10 && BG.x - CX < VW + 10 && BG.y + BG.h - CY > -20 && BG.y - CY < VH + 20;
+  function bgFloor() {
+    if (BG.floor) return BG.floor;
+    const cv = document.createElement('canvas'); cv.width = BG.w; cv.height = BG.h;
+    const g = cv.getContext('2d'), R = seeded(4711);
+    g.fillStyle = '#c8b068'; g.fillRect(0, 0, BG.w, BG.h);
+    for (let k = 0; k < 160; k++) { g.fillStyle = R() < 0.5 ? '#e0c880' : '#a08858'; g.fillRect((R() * BG.w) | 0, (R() * BG.h) | 0, 1, 1); }
+    return (BG.floor = cv);
+  }
+  function bgDrawTop(dt) {
+    const p = player.car || player, inside = SC === CITY && !state.inside && bgIn(p.x, p.y, 1);
+    BG.ra += ((inside ? 0.08 : 1) - BG.ra) * Math.min(1, dt * 7);
+    const X = Math.round(BG.x - CX), Y = Math.round(BG.y - CY), t = BG.t, F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
+    F('#501818', 0, 0, t, BG.h); F('#501818', BG.w - t, 0, t, BG.h); F('#501818', 0, 0, BG.w, t);   // the bay's walls
+    const g = chunkImg('g1_5');
+    if (g) {                                                        // the barn's own roof and front over it
+      ctx.save(); ctx.globalAlpha = BG.ra;
+      ctx.drawImage(g, BG.x - 640, BG.y - 3200, BG.w, BG.h, X, Y, BG.w, BG.h);
+      ctx.restore();
+    }
+    // the roll-up door in the front wall: white panels, rolled up as it opens
+    const k = BG.open, dh = 4, dy = BG.dy - BG.y - 2, shut = Math.round(dh * (1 - k));
+    F('#181428', t - 1, dy - 1, BG.w - 2 * t + 2, 1);
+    F('#181428', t - 1, dy - 1, 1, dh + 2); F('#181428', BG.w - t, dy - 1, 1, dh + 2);
+    if (shut > 0) {
+      F('#e0e0e8', t, dy, BG.w - 2 * t, shut);
+      for (let r = 1; r < shut; r += 2) F('#a8a8b4', t, dy + r, BG.w - 2 * t, 1);
+    }
+    const [bx, by] = BG.outBtn, BX = bx - BG.x, BY = by - BG.y;     // the button by the door, outside
+    F('#181428', BX - 1, BY - 3, 4, 6); F('#c8c8d0', BX, BY - 2, 2, 4); F(BG.want ? '#58d868' : '#e84838', BX, BY - 2, 2, 2);
+  }
+  drawPools = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { if (SC === CITY && !state.inside && bgOnScreen()) ctx.drawImage(bgFloor(), Math.round(BG.x - CX), Math.round(BG.y - CY)); } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawPools);
+  drawCanopies = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const dt = BG.drawT == null ? 0.016 : Math.max(0, Math.min(0.1, T - BG.drawT)); BG.drawT = T;
+      if (SC === CITY && !state.inside && bgOnScreen()) bgDrawTop(dt);
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(drawCanopies);
+  window.HH_BARNGAR = { BG, IN: BG_IN, toggle: bgToggle, carIn: bgCarIn, tick: bgTick, leave: bgLeave, enter: bgEnter, roomMask: bgRoomMask, flat: () => v3dFlatRects() };
+  // ==== end HH-BARNGARAGE ====
   // ==== HH-SMELL ====
   // Hygiene and people. Under SMELL_LO (25, the GROSS face) people notice: a named person may not want to talk at all
   // (the chance falls the better they know you; under SMELL_VLO (10) only close friends, 80+, still talk), and
@@ -37101,6 +37772,165 @@ window.RetroSFX = (() => {
   enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'hardware') taskDone('hardware'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
   window.HH_HARDWARE = { STORE: STORES.hardware, place: () => PLACES.hardware, door: () => DOOR_BY.hardware };
   // ==== end HH-HARDWARE ====
+  // ==== HH-GASCAN (1.9.2, user) ====
+  // A gas can: bought at a hardware store (HARBOR HARDWARE's tools shelf and Ray, VALLEY FEED + HARDWARE), $15. Two items
+  // for its two states, so the bag, drops, the fridge and saves need nothing new: 'gascan' (GAS CAN (EMPTY)) and
+  // 'gascan_full' (GAS CAN (FULL)); one a slot, they don't stack.
+  //  - At a gas pump (on foot, within reach of the pump, nothing else filling there) an empty can, in your hand or in your
+  //    bag, gets FILL GAS CAN  $30: a whole tank's worth (GAS_PRICE), paid at the start like BUY GAS. Stand still while it
+  //    fills (FILL_TIME, 5 s, the pump's own sounds); walking off, getting in a car or anything that stops play stops it
+  //    and gives the money back, the can still empty. Done: that can becomes GAS CAN (FULL).
+  //  - With a full can in your hand, walking up to any car nobody is in (yours, parked, stalled out of gas, running) gives
+  //    REFUEL CAR (emergency vehicles take no gas, a full tank says THE TANK IS FULL.). Stand by it while the gas goes in
+  //    (5 s, the tank's gauge rises on the HUD); at the end the tank is full and the can in your hand is empty again.
+  //    Stopped part way (walked off, someone took the car, the car caught fire or blew up), the tank goes back to what it
+  //    had and the can stays full. Your own car's stored gas (a garage or driveway box) is kept up to date as well.
+  // Nothing new is saved beyond the item ids in the bag.
+  IMG.it_gascan = hwIcon(['...kkkk..k.', '..k....kkck', '.krrrrrrrk.', '.krhhrrrrk.', '.krkkkkkrk.', '.krrrrrrrk.', '.kdddddddk.', '..kkkkkkk..'],
+    { k: '#181428', r: '#c83838', h: '#f07060', d: '#802020', c: '#c8d0dc' });
+  IMG.it_gascan_full = hwIcon(['...kkkk..k.', '..k....kkck', '.krrrrrrrk.', '.krhhrrrrk.', '.kryyyyyrk.', '.krrrrrrrk.', '.kdddddddk.', '..kkkkkkk..'],
+    { k: '#181428', r: '#c83838', h: '#f07060', d: '#802020', c: '#c8d0dc', y: '#f8d038' });
+  ITEMS.gascan = { name: 'GAS CAN (EMPTY)', icon: 'it_gascan', stack: 1, gascan: 1 };
+  ITEMS.gascan_full = { name: 'GAS CAN (FULL)', icon: 'it_gascan_full', stack: 1, gascan: 2 };
+  const GASCAN_PRICE = 15;                                         // the can itself, at the hardware stores
+  itemLines = ((f) => function (it) {
+    const out = f.apply(this, arguments);
+    if (it && it.gascan === 1) out.push('FILL IT AT A GAS PUMP');
+    if (it && it.gascan === 2) out.push('FILLS A CAR\'S TANK');
+    return out;
+  })(itemLines);
+  for (const S of [STORES.hardware_tools, STORES.hardware, STORES.feed]) {    // on the shelf after the other tools
+    if (!S || S.items.some((r) => r[0] === 'gascan')) continue;
+    const k = Math.max(...['crowbar', 'lockout', 'floor_lamp'].map((id) => S.items.findIndex((r) => r[0] === id)));
+    S.items.splice(k < 0 ? S.items.length : k + 1, 0, ['gascan', GASCAN_PRICE]);
+  }
+  BROWSE_KIND.TOOL = ((f) => (i) => f(i) || !!i.gascan)(BROWSE_KIND.TOOL);   // a TOOLS shelf shows it too
+  let GCAN = null;                                                   // under way: { kind: 'fill' | 'pour', t, dur, px, py, q, price, slot | c, f0 }
+  /** Where an empty can is: 'equip' (in your hand, first choice) or its bag slot number; -1 none. */
+  function gcEmptyAt() {
+    const I = inv();
+    if (I.equip === 'gascan') return 'equip';
+    return I.slots.indexOf('gascan');
+  }
+  /** The nearest gas pump within reach of (px, py), or null. */
+  function gcPump(px, py) {
+    let best = null, bd = 1e9;
+    for (const q of PUMPS) {
+      if (Math.abs(q.x - px) > 40 || Math.abs(q.y - py) > 40) continue;
+      const d = dist(px, py, q.x, q.y);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
+  const gcCanFuel = (c) => !!c && !c.gone && !c.dead && !(c.burn > 0) && !c.driver && !NO_FUEL.has(c.kind) && c !== player.car;
+  function gcStop(refund) {
+    const G_ = GCAN;
+    if (!G_) return;
+    GCAN = null;
+    if (G_.kind === 'fill' && refund && G_.price > 0) { player.money += G_.price; state.displayMoney = player.money; }
+    if (G_.kind === 'pour' && G_.c && !G_.c.gone && !G_.c.dead) { G_.c.fuel = G_.f0; if (G_.c.owner) G_.c.owner.fuel = G_.f0; }
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || player.car || state.fill) return [];
+    const out = [];
+    const q = gcPump(px, py), at = gcEmptyAt();
+    if (q && (at !== -1 || (GCAN && GCAN.kind === 'fill'))) {
+      const busy = GCAN && GCAN.kind === 'fill';
+      out.push({ id: 'gascanfill', label: busy ? 'STOP FILLING' : 'FILL GAS CAN  $' + GAS_PRICE, x: q.x, y: q.y, r: 24, pri: 6, mark: 5,
+        can: () => busy || player.money >= GAS_PRICE ? true : "I CAN'T AFFORD GAS.",
+        run: () => (busy ? gcStop(true) : gcStartFill(q)) });
+    }
+    if (inv().equip === 'gascan_full' || (GCAN && GCAN.kind === 'pour')) {
+      for (const c of cars) {
+        if (!gcCanFuel(c) || Math.abs(c.x - px) > 40 || Math.abs(c.y - py) > 40) continue;
+        const busy = GCAN && GCAN.kind === 'pour' && GCAN.c === c;
+        if (GCAN && GCAN.kind === 'pour' && !busy) continue;
+        out.push({ id: 'gascanpour' + c.id, label: busy ? 'STOP POURING' : 'REFUEL CAR', x: c.x, y: c.y, r: c.hl + 9, pri: 4, mark: Math.max(c.hw, c.hl) + 2,
+          can: () => busy || c.fuel <= 0.97 ? true : 'THE TANK IS FULL.',
+          run: () => (busy ? gcStop() : gcStartPour(c)) });
+      }
+    }
+    return out;
+  });
+  function gcStartFill(q) {
+    if (GCAN) gcStop(true);
+    const at = gcEmptyAt();
+    if (at === -1) return false;
+    if (!pay(GAS_PRICE)) { SFX.play('deny'); say(player, "I CAN'T AFFORD GAS.", 1.4); return false; }
+    floatText('-$' + GAS_PRICE, player.x - 8, player.y - 18, 'red');
+    GCAN = { kind: 'fill', t: 0, dur: FILL_TIME, px: player.x, py: player.y, q, price: GAS_PRICE, slot: at };
+    player.a = angTo(player.x, player.y, q.x, q.y);
+    SFX.play('gas_nozzle', { x: player.x, y: player.y });
+    later(0.4, () => GCAN && GCAN.kind === 'fill' && GCAN.q === q && SFX.play('gas_fill', { x: q.x, y: q.y }));
+    return true;
+  }
+  function gcStartPour(c) {
+    if (GCAN) gcStop(true);
+    if (inv().equip !== 'gascan_full' || !gcCanFuel(c)) return false;
+    GCAN = { kind: 'pour', t: 0, dur: FILL_TIME, px: player.x, py: player.y, c, f0: c.fuel };
+    player.a = angTo(player.x, player.y, c.x, c.y);
+    SFX.play('gas_nozzle', { x: c.x, y: c.y });
+    later(0.4, () => GCAN && GCAN.kind === 'pour' && GCAN.c === c && SFX.play('gas_fill', { x: c.x, y: c.y }));
+    return true;
+  }
+  function tickGasCan(dt) {
+    if (!GCAN) return;
+    const G_ = GCAN, I = inv();
+    if (state.mode !== 'play' || SC !== CITY || player.car || state.talk || state.fill || player.downT > 0) { gcStop(true); return; }
+    if (dist(player.x, player.y, G_.px, G_.py) > 5) { gcStop(true); return; }
+    if (state.paused || state.map || state.profile || STORE.open || INV.open) return;
+    if (G_.kind === 'fill') {
+      const still = G_.slot === 'equip' ? I.equip === 'gascan' : I.slots[G_.slot] === 'gascan';
+      if (!still) { gcStop(true); return; }                      // the can was moved, dropped or swapped
+      G_.t += dt;
+      if (G_.t >= G_.dur) {
+        GCAN = null;
+        if (G_.slot === 'equip') { I.equip = 'gascan_full'; syncEquip(); } else stackSet(I.slots, G_.slot, 'gascan_full', 1);
+        SFX.play('gas_done', { x: player.x, y: player.y });
+        floatText('CAN FULL', player.x - 16, player.y - 22, 'green');
+      }
+      return;
+    }
+    const c = G_.c;
+    if (I.equip !== 'gascan_full' || !gcCanFuel(c) || !cars.includes(c) || dist(player.x, player.y, c.x, c.y) > c.hl + 14) { gcStop(); return; }
+    G_.t += dt;
+    c.fuel = Math.min(1, G_.f0 + (1 - G_.f0) * G_.t / G_.dur);
+    if (c.owner) c.owner.fuel = c.fuel;
+    if (G_.t >= G_.dur) {
+      GCAN = null;
+      c.fuel = 1; c.dry = false;
+      if (c.owner) c.owner.fuel = 1;
+      try { if (c.home && GARAGE[c.home]) { GARAGE[c.home].fuel = 1; saveGarage(); } } catch (e) { /* no garage */ }
+      I.equip = 'gascan'; syncEquip();
+      SFX.play('gas_done', { x: c.x, y: c.y });
+      floatText('FULL TANK', c.x - 20, c.y - 22, 'green');
+    }
+  }
+  /** The bar over the pump or the car while the gas runs (world layer, under the HUD, the right way up). */
+  function drawGasCan() {
+    if (!GCAN) return;
+    const G_ = GCAN, wx = G_.kind === 'fill' ? G_.q.x : G_.c.x, wy = G_.kind === 'fill' ? G_.q.y - 10 : G_.c.y - Math.max(G_.c.hw, G_.c.hl);
+    const k = clamp(G_.t / G_.dur, 0, 1), doing = G_.kind === 'fill' ? 'FILLING THE CAN' : 'POURING GAS';
+    atScr(wx, wy, () => {
+      const W = 34, X = Math.round(wx - CX - W / 2), Y = Math.round(wy - CY - 14);
+      const dots = '...'.slice(0, 1 + (((T * 3) | 0) % 3));
+      drawText('white', doing + dots, Math.round(wx - CX - textW('white', doing + '...') / 2), Y - 9);
+      ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 1, W + 2, 6);
+      ctx.fillStyle = '#3a3450'; ctx.fillRect(X, Y, W, 4);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(X, Y, Math.round(W * k), 4);
+    });
+  }
+  drawFuelGauge = ((f) => function () {                            // the car's gauge shows while you pour into it
+    if (GCAN && GCAN.kind === 'pour' && !player.car && !state.fill) {
+      state.fill = { c: GCAN.c };
+      try { return f.apply(this, arguments); } finally { state.fill = null; }
+    }
+    return f.apply(this, arguments);
+  })(drawFuelGauge);
+  updateSpeech = ((f) => (dt) => { f(dt); tickGasCan(dt); })(updateSpeech);              // runs every frame
+  drawActionLayer = ((f) => (part) => { if (part === 'world' && SC === CITY) drawGasCan(); f(part); })(drawActionLayer);
+  window.HH_GASCAN = { get: () => GCAN, stop: gcStop, tick: tickGasCan, emptyAt: gcEmptyAt, pump: gcPump };
+  // ==== end HH-GASCAN ====
   // ==== HH-PRESTIGE ====
   // PRESTIGE MOTORS has its own building now: a showroom (drawn from straight above, HH-PMTOP) on the empty lawn block across the road from
   // the hospital (building 4560-4800 x 3352-3436, solid in CITY.mask from the line by `const INTERIORS`), a striped
@@ -38295,6 +39125,178 @@ window.RetroSFX = (() => {
   updateSpeech = ((f) => (dt) => { f(dt); copShoutTick(dt); })(updateSpeech);   // runs every frame
   window.HH_COPSHOUT = COPSHOUT;
   // ==== end HH-COPSHOUT ====
+  // ==== HH-FLY (1.9.2, user; a test setting): a fake height that zooms the city out under you ====
+  // SETTINGS > FLYING TEST: ON (off by default; saved in hh_settings.fly) puts two arrows and a height counter on the
+  // left of the screen (the wide touch view: right of the phone button). Hold the up arrow to rise, the down arrow to
+  // come down (keys: Page Up / Page Down, or + / -). FLY.z (shown as Z) is your height in world px, 0 to FLY.MAX. The
+  // higher you are the further the city zooms out round you (viewZ(): 1 + z / 200, so 3x at the top), while you, or the
+  // car you're in, keep your own size: you're drawn over the roofs and tree tops (flyDraw), your shadow on the ground
+  // slides out to the lower right and fades as you climb (flyShadow).
+  // Up in the air nothing stops you: on foot you glide over walls, water and cars (no swimming, no punching or shooting,
+  // no doors or other actions); a car you're in passes over walls, people and other cars. You come down only where you
+  // could stand (or the car fits); anywhere else you stop 24 up with CAN'T LAND HERE. You can't get out of a car in the
+  // air; anything that throws you out (a fire, being busted), turning the setting off, leaving play or a new game puts
+  // you down on the nearest clear spot.
+  const flyHitsFlat = carHitsWorld;                                  // the real check, for landing
+  carHitsWorld = ((f) => function (c) { return flyCar(c) ? false : f.apply(this, arguments); })(carHitsWorld);
+  smashHits = ((f) => function (c) { if (flyCar(c)) return; return f.apply(this, arguments); })(smashHits);
+  /** Could you come down right here? */
+  function flyCanLand() {
+    const c = player.car;
+    if (c) return !flyHitsFlat(c, c.x, c.y, c.a);
+    return canStand(player.x, player.y, BODY_R, true) && !insideCar(player.x, player.y, 1);
+  }
+  /** Straight down to the ground, on the nearest clear spot if this one isn't. */
+  function flyLand() {
+    if (!(FLY.z > 0)) { FLY.z = 0; return; }
+    FLY.z = 0;
+    if (SC !== CITY) return;
+    const c = player.car;
+    if (c) {
+      if (!flyHitsFlat(c, c.x, c.y, c.a)) return;
+      for (let r = 8; r <= 320; r += 8) for (let k = 0; k < 16; k++) {
+        const a = k * TAU / 16, x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r;
+        if (x > 8 && x < WW - 8 && y > 8 && y < WH - 8 && !flyHitsFlat(c, x, y, c.a)) { c.x = x; c.y = y; c.vx = c.vy = c.speed = 0; player.x = x; player.y = y; return; }
+      }
+    } else if (!canStand(player.x, player.y, BODY_R, true)) {
+      const f = findFreeSpot(player.x, player.y, 320, true);
+      if (f) { player.x = f.x; player.y = f.y; }
+    }
+  }
+  function setFly(on) {
+    FLY.on = !!on;
+    if (!FLY.on) { flyLand(); FLY.dir = 0; FLY.ptr = null; FLY.rects = null; }
+    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.fly = FLY.on ? 'on' : 'off'; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
+  }
+  /** Every frame (before the game's own update): rise or come down while an arrow or key is held. */
+  function flyTick(dt) {
+    if (FLY.warnT > 0) FLY.warnT -= dt;
+    if (!(FLY.on && SC === CITY && state.mode === 'play')) { if (FLY.z) flyLand(); FLY.dir = 0; return; }
+    if (state.paused || state.map || state.trans || state.talk || overlayUp()) return;
+    const d = Math.sign((FLY.dir || 0) + (FLY.kUp ? 1 : 0) - (FLY.kDn ? 1 : 0));
+    if (d > 0) FLY.z = Math.min(FLY.MAX, FLY.z + FLY.RATE * dt);
+    else if (d < 0 && FLY.z > 0) {
+      const nz = Math.max(0, FLY.z - FLY.RATE * dt);
+      if (nz < FLY.CLEAR && !flyCanLand()) {                         // over a roof, a wall, water (in a car) or a car
+        FLY.z = Math.max(nz, Math.min(FLY.z, FLY.CLEAR));
+        if (FLY.warnT <= 0) { notice("CAN'T LAND HERE."); FLY.warnT = 3; }
+      } else FLY.z = nz;
+    }
+  }
+  /** On foot in the air: glide where you point (no walls or water), as fast on the screen at any height. */
+  function flyWalk(dt) {
+    const up = keys.has('up'), dn = keys.has('down'), lf = keys.has('left'), rt = keys.has('right');
+    player.hurtT -= dt; player.aimT -= dt; player.punchT -= dt; player.fireT -= dt;
+    if (player.downT > 0) player.downT -= dt;
+    let dx = (rt ? 1 : 0) - (lf ? 1 : 0), dy = (dn ? 1 : 0) - (up ? 1 : 0);
+    if (joy.active && Math.hypot(joy.x, joy.y) > 0.2) { dx = joy.x; dy = joy.y; }
+    if (dx || dy) [dx, dy] = turnVec(dx, dy);                       // up is the top of the screen (HH-CAMTURN)
+    if (dx || dy) { CAMF.ix = dx; CAMF.iy = dy; CAMF.mv = 1; }      // HH-CAMFOLLOW
+    player.moving = !!(dx || dy); player.water = 0; player.slide = null;
+    if (!player.moving) return;
+    const m = Math.hypot(dx, dy) || 1, sp = FLY.SPEED * (1 + FLY.z / FLY.D) * Math.min(1, m * 1.2);
+    player.a = Math.atan2(dx, -dy);
+    player.x = clamp(player.x + dx / m * sp * dt, 5, WW - 5); player.y = clamp(player.y + dy / m * sp * dt, 5, WH - 5);
+  }
+  updatePlayer = ((f) => function (dt) { return flyUp() && !player.car ? flyWalk(dt) : f.apply(this, arguments); })(updatePlayer);
+  update = ((f) => function (dt) { try { flyTick(dt); } catch (e) { /* never break the frame */ } return f.apply(this, arguments); })(update);
+  gatherActions = ((f) => function () { return flyUp() ? [] : f.apply(this, arguments); })(gatherActions);   // no doors, cars or talk up there
+  exitCar = ((f) => function (force) {
+    if (FLY.z > 0 && SC === CITY && player.car) {
+      if (!force) { if (FLY.warnT <= 0) { notice('LAND FIRST TO GET OUT.'); FLY.warnT = 2; } return; }
+      flyLand();
+    }
+    return f.apply(this, arguments);
+  })(exitCar);
+  resetWorld = ((f) => function () { FLY.z = 0; FLY.dir = 0; FLY.ptr = null; return f.apply(this, arguments); })(resetWorld);
+  /** Shadow on the ground under you (render(), in your place among the people). */
+  function flyShadow() {
+    const c = player.car, k = Math.min(1, FLY.z / FLY.MAX), off = Math.min(40, FLY.z * 0.12);
+    const X = (c ? c.x : player.x) - CX + off, Y = (c ? c.y : player.y) - CY + off;
+    ctx.save(); ctx.globalAlpha = 0.38 - 0.2 * k; ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    if (c) ctx.ellipse(X, Y, c.hw, c.hl, c.a, 0, TAU); else ctx.ellipse(X, Y, 5, 4, 0, 0, TAU);
+    ctx.fill(); ctx.restore();
+  }
+  /** You (or your car) up in the air: over the roofs and tree tops, scaled back up by the height zoom so you keep your size. */
+  function flyDraw() {
+    if (!flyUp() || state.mode === 'title') return;
+    const c = player.car, x = (c ? c.x : player.x) - CX, y = (c ? c.y : player.y) - CY, s = 1 + FLY.z / FLY.D;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y);
+    FLY.inAir = true;
+    try { if (c) drawCar(c); else { drawPlayer(); drawWornPack(); drawLoveHands(); } }
+    finally { FLY.inAir = false; ctx.restore(); }
+  }
+  // ---- the arrows and the counter
+  function flyHudOn() {
+    return FLY.on && SC === CITY && state.mode === 'play' && !state.paused && !state.map && !state.trans && !state.profile && !state.talk
+      && !STATUS.open && !INV.open && !TUT.open && !PHONE.open && !ATM.open && !SHOP.open && !STORE.open && !(DECO && DECO.open) && !overlayUp();
+  }
+  function flyArrow(r, d, on) {
+    drawPanel(r[0], r[1], r[2], r[3]);
+    if (on) { ctx.fillStyle = 'rgba(248,208,56,0.45)'; ctx.fillRect(r[0] + 2, r[1] + 2, r[2] - 4, r[3] - 4); }
+    ctx.fillStyle = on ? '#fff8c0' : '#e8e8f0';
+    const cx = r[0] + (r[2] >> 1), cy = r[1] + (r[3] >> 1);
+    for (let i = 0; i < 4; i++) ctx.fillRect(cx - i, d < 0 ? cy - 2 + i : cy + 1 - i, 2 * i + 1, 1);   // a little triangle
+  }
+  function flyHud() {
+    FLY.rects = null;
+    if (!flyHudOn()) return;
+    const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 58;
+    const up = [x0, y0, 22, 13], dn = [x0, y0 + 27, 22, 13], s = 'Z ' + Math.round(FLY.z), f = FLY.z > 0 ? 'gold' : 'white';
+    const cw = Math.max(22, textW(f, s) + 7);
+    FLY.rects = { up, dn };
+    flyArrow(up, -1, FLY.dir > 0 || FLY.kUp); flyArrow(dn, 1, FLY.dir < 0 || FLY.kDn);
+    drawPanel(x0, y0 + 14, cw, 12);
+    drawText(f, s, x0 + Math.round((cw - textW(f, s)) / 2), y0 + 17);
+  }
+  drawHUD = ((f) => function () { const r = f.apply(this, arguments); try { flyHud(); } catch (e) { FLY.rects = null; } return r; })(drawHUD);
+  tapfitTargets = ((f) => function () {                            // HH-TAPFIT: the arrows take a near miss too
+    const T = f.apply(this, arguments);
+    if (T && T.L && T.L.indexOf(PANEL_EQ) >= 0 && FLY.rects) T.L.push(FLY.rects.up, FLY.rects.dn);
+    return T;
+  })(tapfitTargets);
+  window.addEventListener('pointerdown', (e) => {                 // before the game's own taps, the stick and the camera swipe
+    if (!FLY.rects || !flyHudOn()) return;
+    if (e.target !== canvas && !(typeof JF !== 'undefined' && JF.zone && e.target === JF.zone)) return;
+    const [gx, gy] = gameXY(e), hit = (r) => gx >= r[0] - 2 && gx < r[0] + r[2] + 2 && gy >= r[1] - 2 && gy < r[1] + r[3] + 2;
+    const d = hit(FLY.rects.up) ? 1 : hit(FLY.rects.dn) ? -1 : 0;
+    if (!d) return;
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    try { audio(); } catch (er) { /* sound may not be ready */ }
+    FLY.ptr = e.pointerId; FLY.dir = d;
+  }, true);
+  const flyLift = (e) => { if (e.pointerId === FLY.ptr) { FLY.ptr = null; FLY.dir = 0; } };
+  window.addEventListener('pointerup', flyLift, true); window.addEventListener('pointercancel', flyLift, true);
+  const FLY_KEYS = { PageUp: 'kUp', Equal: 'kUp', NumpadAdd: 'kUp', PageDown: 'kDn', Minus: 'kDn', NumpadSubtract: 'kDn' };
+  window.addEventListener('keydown', (e) => {
+    const k = FLY_KEYS[e.code], t = e.target;
+    if (!k || !FLY.on || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+    e.preventDefault(); FLY[k] = true;
+  });
+  window.addEventListener('keyup', (e) => { const k = FLY_KEYS[e.code]; if (k) FLY[k] = false; });
+  window.addEventListener('blur', () => { FLY.kUp = FLY.kDn = false; FLY.dir = 0; FLY.ptr = null; });
+  // ---- the pause menu: SETTINGS > FLYING TEST: ON / OFF, just above BACK (a tap, ENTER, or left / right on the row)
+  function svFlyStep() { setFly(!FLY.on); SV.help = false; SFX.play('menu_move'); }
+  svMenuRows = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (SV.menu === 'settings' && r.length) r.splice(r.length - 1, 0, ['FLYING TEST: ' + (FLY.on ? 'ON' : 'OFF'), () => svFlyStep()]);
+    return r;
+  })(svMenuRows);
+  svMenuUpdate = ((f) => function () {
+    if (SV.menu === 'settings' && !SV.help && !SV.halt && !SV.overlay && (pressed.has('left') || pressed.has('right')) && SV.sel === svMenuRows().length - 2) {
+      svFlyStep(); pressed.delete('left'); pressed.delete('right');
+    }
+    return f.apply(this, arguments);
+  })(svMenuUpdate);
+  svMenuBox = ((f) => function () {                                // seven settings rows: a little closer, so the box fits the screen
+    const B = f.apply(this, arguments);
+    if (SV.menu !== 'settings' || B.rows.length < 7) return B;
+    const top = 20, rh = 14, H = top + B.rows.length * rh + 3 + 32, Y = Math.max(2, Math.round((VH - H) / 2) - 4);
+    return Object.assign(B, { Y, H, top, rh, rect: (i) => [B.X + 12, Y + top + i * rh, B.W - 24, rh - 2] });
+  })(svMenuBox);
+  window.HH_FLY = { FLY, land: flyLand, set: setFly };
+  // ==== end HH-FLY ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
