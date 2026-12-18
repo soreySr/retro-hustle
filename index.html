@@ -2885,7 +2885,7 @@ window.RetroSFX = (() => {
     if (Math.hypot(gx - D.x, gy - D.y) > (D.slop || 4)) D.moved = true;
     if (D.kind === 'store' && SCR.open) { narrowTap(rubScratch, gx, gy); return; }   // rubbing a scratch ticket
     if (!D.moved) return;
-    if (D.kind === 'store' && STORE.open) STORE.top = clamp(D.top + Math.round((D.y - gy) / 11), 0, Math.max(0, STORE.rows.length - STORE_ROWS));
+    if (D.kind === 'store' && STORE.open) STORE.top = clamp(D.top + Math.round((D.y - gy) / 11), 0, storeMaxTop());
     else if (D.kind === 'talk' && state.talk && state.talk.opts.length) talkDrag(D, gy);
     else if (D.kind === 'status' && STATUS.open && D.tabs) STATUS.tabOff = Math.max(0, D.off0 + (D.x - gx));   // HH-TABROW: swipe the tab row
     else if (D.kind === 'status' && STATUS.open) statusDrag(D, gy);
@@ -2910,7 +2910,7 @@ window.RetroSFX = (() => {
     }
     const d = Math.sign(e.deltaY);
     if (!d) return;
-    if (STORE.open) STORE.top = clamp(STORE.top + d, 0, Math.max(0, STORE.rows.length - STORE_ROWS));
+    if (STORE.open) STORE.top = clamp(STORE.top + d, 0, storeMaxTop());
     else if (state.talk && state.talk.opts.length) state.talk.sel = clamp(state.talk.sel + d, 0, state.talk.opts.length - 1);
     else if (PHONE.open) pressed.add(d > 0 ? 'down' : 'up');
     else if (STATUS.open) statusScroll(d);
@@ -5638,11 +5638,27 @@ window.RetroSFX = (() => {
   // across, shorter up and down. k is the camera's glide rate: the walker's speed / k is added so the glide doesn't trail
   // behind. Returns [x, y, dx, dy]: dx, dy is how far the lead moved this frame, added to the camera at once (not glided), so
   // it settles back as fast as the lead does. In a car the camera keeps its own lead (0.45 s of the car's speed) and this fades.
-  const LOOK = { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, sc: null, share: 0.2 };
+  // HH-CAMSETTLE (2.1, user): stopping no longer snaps the view back. The lead glides back to you on a soft spring (no
+  // jolt as it starts, easing in at the end; about 2 s), and the lead's own speed carries over between going out and
+  // coming back, so walking on again halfway back doesn't jerk the view either. CAMSETTLE.w is the spring's rate.
+  const CAMSETTLE = { w: 2.5, blend: 10 };
+  function settleStep(o, dt) {                                   // [x, y] eases to 0 with speed [wx, wy] (exact at any dt)
+    const w = CAMSETTLE.w, e = Math.exp(-w * dt);
+    const ax = o.wx + w * o.x, ay = o.wy + w * o.y;
+    o.x = (o.x + ax * dt) * e; o.y = (o.y + ay * dt) * e;
+    o.wx = (o.wx - w * ax * dt) * e; o.wy = (o.wy - w * ay * dt) * e;
+  }
+  function leadStep(o, gx, gy, kl, dt) {                         // the old ease out (rate kl), its speed blended in
+    if (!(dt > 0)) return;
+    const b = 1 - Math.exp(-dt * CAMSETTLE.blend);
+    o.wx += ((gx - o.x) * kl / dt - o.wx) * b; o.wy += ((gy - o.y) * kl / dt - o.wy) * b;
+    o.x += o.wx * dt; o.y += o.wy * dt;
+  }
+  const LOOK = { x: 0, y: 0, wx: 0, wy: 0, px: 0, py: 0, vx: 0, vy: 0, sc: null, share: 0.2 };
   function lookAhead(dt, k) {
     const L = LOOK, jump = L.sc !== SC || Math.abs(player.x - L.px) > 24 || Math.abs(player.y - L.py) > 24;
     const ox = L.x, oy = L.y;
-    if (jump) { L.x = L.y = L.vx = L.vy = 0; }                                        // a door, a respawn: start centred
+    if (jump) { L.x = L.y = L.vx = L.vy = L.wx = L.wy = 0; }                          // a door, a respawn: start centred
     else if (dt > 0) {
       const kv = 1 - Math.exp(-dt * 12);                                             // the walker's speed, smoothed
       L.vx += ((player.x - L.px) / dt - L.vx) * kv; L.vy += ((player.y - L.py) / dt - L.vy) * kv;
@@ -5655,8 +5671,8 @@ window.RetroSFX = (() => {
       const sx = (ux * c + uy * s) * VW * L.share, sy = (-ux * s + uy * c) * VH * L.share;   // on the (turned) screen
       gx = sx * c - sy * s; gy = sx * s + sy * c;                                       // back to the world
     }
-    const kl = 1 - Math.exp(-dt * (go ? 2 : 9));                                       // ease out ahead; settle back fast
-    L.x += (gx - L.x) * kl; L.y += (gy - L.y) * kl;
+    if (go) leadStep(L, gx, gy, 1 - Math.exp(-dt * 2), dt);                           // ease out ahead
+    else if (dt > 0) settleStep(L, dt);                                               // HH-CAMSETTLE: glide slowly back
     const vk = player.car ? 0 : 1 / k;
     return [L.x + L.vx * vk, L.y + L.vy * vk, jump ? 0 : L.x - ox, jump ? 0 : L.y - oy];
   }
@@ -5667,12 +5683,12 @@ window.RetroSFX = (() => {
   // back in as you slow. Like lookAhead it returns
   // [x, y, dx, dy]: the car's speed / k is added so the glide doesn't trail behind, and dx, dy (the lead's own move) go to
   // the camera at once. On foot the lead fades and the zoom eases back to 1; a door or a jump resets both.
-  const DRIVE = { x: 0, y: 0, px: 0, py: 0, sc: null, ahead: 0.25, behind: 0.2, zMax: 1.3, ref: 120, refRev: 48 };
+  const DRIVE = { x: 0, y: 0, wx: 0, wy: 0, px: 0, py: 0, sc: null, ahead: 0.25, behind: 0.2, zMax: 1.3, ref: 120, refRev: 48 };
   function driveLook(dt, k) {
     const D = DRIVE, c = player.car, jump = D.sc !== SC || Math.abs(player.x - D.px) > 48 || Math.abs(player.y - D.py) > 48;
     const ox = D.x, oy = D.y;
     D.px = player.x; D.py = player.y; D.sc = SC;
-    if (jump) { D.x = D.y = 0; CAMV.z = 1; return [0, 0, 0, 0]; }
+    if (jump) { D.x = D.y = D.wx = D.wy = 0; CAMV.z = 1; return [0, 0, 0, 0]; }
     const vx = c ? c.vx || 0 : 0, vy = c ? c.vy || 0 : 0, v = Math.hypot(vx, vy), still = !c || v <= 2, rev = !still && c.speed < -1;
     const s = still ? 0 : clamp(v / (rev ? D.refRev : D.ref), 0, 1);                   // how fast, 0..1 (reverse is slower)
     let gx = 0, gy = 0;
@@ -5682,9 +5698,9 @@ window.RetroSFX = (() => {
       gx = sx * co - sy * si; gy = sx * si + sy * co;                                     // back to the world
     }
     const out = gx * gx + gy * gy > D.x * D.x + D.y * D.y;
-    const kl = 1 - Math.exp(-dt * (out ? 1.6 : still ? 2.5 : 1));                      // out as you speed up; slowly back
-    D.x += (gx - D.x) * kl; D.y += (gy - D.y) * kl;
-    if (still && Math.hypot(D.x, D.y) < 0.3) D.x = D.y = 0;                           // stopped: right on the car
+    if (still) { if (dt > 0) settleStep(D, dt); }                                     // HH-CAMSETTLE: stopped, glide back
+    else leadStep(D, gx, gy, 1 - Math.exp(-dt * (out ? 1.6 : 1)), dt);                 // out as you speed up; slowly back
+    if (still && Math.hypot(D.x, D.y) < 0.05 && Math.hypot(D.wx, D.wy) < 0.5) D.x = D.y = D.wx = D.wy = 0;   // right on the car
     const zt = still ? 1 : 1 + (D.zMax - 1) * clamp(v / D.ref, 0, 1);                  // zoom out with speed
     CAMV.z += (zt - CAMV.z) * (1 - Math.exp(-dt * (zt > CAMV.z ? 0.7 : 0.9)));
     if (zt === 1 && CAMV.z - 1 < 0.002) CAMV.z = 1;                                    // back to the crisp, unscaled view
@@ -5905,7 +5921,7 @@ window.RetroSFX = (() => {
     if (ENG.shiftT > 0) ENG.shiftT -= dt;
     if (ENG.blipT > 0) ENG.blipT -= dt;
     let wr;
-    if (rev) { ENG.g = -1; ENG.vs = 0; wr = wheel(-1); }
+    if (rev) { ENG.g = -1; ENG.vs = 0; ENG.blipT = 0; wr = P.idle; }   // HH-ENGREV (2.1, user): reversing stays at the engine's base pitch, however hard you press
     else {
       if (ENG.g < 0 || ENG.g > last) ENG.g = 0;
       const gas = want > 0.05;
@@ -5922,7 +5938,7 @@ window.RetroSFX = (() => {
       }
       wr = gr(ENG.g);
     }
-    const flare = ENG.g <= 0 ? P.idle + ENG.load * (P.stall - P.idle) : 0;   // pulling away: the revs flare to the stall speed
+    const flare = ENG.g === 0 ? P.idle + ENG.load * (P.stall - P.idle) : 0;   // pulling away: the revs flare to the stall speed (not in reverse)
     let tgt = Math.max(P.idle, wr, flare);
     if (ENG.blipT > 0) tgt *= 1.12;
     tgt = Math.min(tgt, P.red * 1.02);
@@ -7881,12 +7897,15 @@ window.RetroSFX = (() => {
   }
   const WALK_PX = WALK_FRAME_PX / 2;                  // 8 walk frames over the same stride as before
   const SWIM_PX = 3.6;                                // one swim frame per 3.6 px: a full stroke cycle every ~29 px
+  // HH-BARE (2.1, user): the top, bottom and shoes slots can be empty (''): the skin layers under them show instead.
+  const BARE_OK = new Set(['top', 'bottom', 'shoes']);
   let outfit = loadOutfit(), PLAYER_SPR = null;
   function loadOutfit() {
     let o = null;
     try { o = JSON.parse(localStorage.getItem('hh_outfit') || 'null'); } catch (e) { o = null; }
     const out = Object.assign({}, WD.default);
     if (o) for (const k of Object.keys(out)) if (o[k] && WCAT[k].items.some((i) => i.id === o[k])) out[k] = o[k];
+      else if (o[k] === '' && BARE_OK.has(k)) out[k] = '';            // HH-BARE: taken off
     return out;
   }
   function saveOutfit() { try { localStorage.setItem('hh_outfit', JSON.stringify(outfit)); } catch (e) { /* private mode */ } }
@@ -10850,7 +10869,7 @@ window.RetroSFX = (() => {
     if (WEAR) return WEAR;
     try { WEAR = JSON.parse(localStorage.getItem('hh_wear') || 'null'); } catch (e) { WEAR = null; }
     if (!WEAR || !Array.isArray(WEAR.owned)) {
-      WEAR = { owned: ['top:' + outfit.top, 'bottom:' + outfit.bottom, 'shoes:' + outfit.shoes], haircut: HATS.has(outfit.hair) ? 'short_black' : outfit.hair };
+      WEAR = { owned: ['top:' + outfit.top, 'bottom:' + outfit.bottom, 'shoes:' + outfit.shoes].filter((k) => !k.endsWith(':')), haircut: HATS.has(outfit.hair) ? 'short_black' : outfit.hair };
       if (HATS.has(outfit.hair)) WEAR.owned.push('hair:' + outfit.hair);
     }
     return WEAR;
@@ -10868,6 +10887,51 @@ window.RetroSFX = (() => {
   }
   const STORE = { open: false, id: null, title: '', rows: [], sel: 0, top: 0, msg: null, msgT: 0, seat: false, closet: false, rects: [], prev: null, steal: false };
   const STORE_ROWS = 9, ROW = 11;
+  // HH-WARDWRAP: in MY WARDROBE a long name wraps onto the next line (the row grows 9 px a line, at most 3 lines), and a
+  // green pixel check mark at the row's right end marks what you're wearing (no WEARING text). Shops keep fixed rows.
+  // STORE.top stays a row index; storeVis(top) = rows that fit from there, storeMaxTop() = the last useful top.
+  const WARD_LW = 150, WARD_CHK = 10, STORE_AREA = STORE_ROWS * ROW;
+  const wardW = (s) => Math.max(textW('gold', s), textW('pager', s));      // the selected row draws in gold, the rest in pager
+  const WARD_LINES = new Map();
+  function wardLines(r) {
+    const key = r.name; if (WARD_LINES.has(key)) return WARD_LINES.get(key);
+    const maxW = WARD_LW - 6 - WARD_CHK, out = [];
+    let cur = '';
+    for (const w of String(r.name).split(' ').filter(Boolean)) {
+      const t = cur ? cur + ' ' + w : w;
+      if (wardW(t) <= maxW) { cur = t; continue; }
+      if (cur) out.push(cur);
+      cur = '';
+      for (const ch of w) { if (cur && wardW(cur + ch) > maxW) { out.push(cur); cur = ch; } else cur += ch; }   // a word wider than the line alone
+    }
+    if (cur) out.push(cur);
+    const lines = out.length ? out.slice(0, 3) : [''];
+    if (out.length > 3) { let l = lines[2]; while (l.length > 1 && wardW(l + '.') > maxW) l = l.slice(0, -1); lines[2] = l + '.'; }
+    WARD_LINES.set(key, lines);
+    return lines;
+  }
+  const storeRowH = (i) => (STORE.closet && STORE.rows[i] ? ROW + 9 * (wardLines(STORE.rows[i]).length - 1) : ROW);
+  function storeVis(top) {
+    if (!STORE.closet) return STORE_ROWS;
+    let n = 0, h = 0;
+    while (top + n < STORE.rows.length && h + storeRowH(top + n) <= STORE_AREA) h += storeRowH(top + n++);
+    return Math.max(1, n);
+  }
+  function storeMaxTop() {
+    const n = STORE.rows.length;
+    if (!STORE.closet) return Math.max(0, n - STORE_ROWS);
+    let t = n, h = 0;
+    while (t > 0 && h + storeRowH(t - 1) <= STORE_AREA) h += storeRowH(--t);
+    return Math.min(t, Math.max(0, n - 1));
+  }
+  /** The worn mark: a 7x6 green check with the font's dark outline, top-left of the outline at (x, y). */
+  const WARD_TICK = ['......#', '.....##', '#...##.', '##.##..', '.###...', '..#....'];
+  const WARD_TICK_COL = ['#c8f8a8', '#c8f8a8', '#80d078', '#80d078', '#40b048', '#40b048'];
+  function drawWornCheck(x, y) {
+    ctx.fillStyle = '#181428';
+    WARD_TICK.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') ctx.fillRect(x + i, y + j, 3, 3); });
+    WARD_TICK.forEach((row, j) => { ctx.fillStyle = WARD_TICK_COL[j]; for (let i = 0; i < row.length; i++) if (row[i] === '#') ctx.fillRect(x + 1 + i, y + 1 + j, 1, 1); });
+  }
   // HH-SECTIONS: a BROWSE spot named for a kind of thing (BROWSE PISTOLS, BROWSE AMMO) lists only that kind of thing.
   // The label's words are matched against what each item is (a type word like AMMO or GUN, or else the item's name /
   // weapon); a label with no such word (BROWSE SHELVES), or one that matches nothing in stock, keeps the whole stock.
@@ -10916,12 +10980,14 @@ window.RetroSFX = (() => {
   function storeMsg(s, t = 2) { STORE.msg = s; STORE.msgT = t; }
   const wearing = (r) => (r.kind === 'nohat' ? !HATS.has(outfit.hair) : outfit[r.cat] === r.id);
   const ownsRow = (r) => r.kind === 'wear' && wearState().owned.includes(r.cat + ':' + r.id);
+  const canBare = (r) => !!r && r.kind === 'wear' && BARE_OK.has(r.cat) && outfit[r.cat] === r.id;   // HH-BARE: worn, and the slot may be empty
   function buyRow(r) {
     if (!r) return;
     if (r.kind === 'lotto') { buyLotto(r); return; }
     if (r.kind === 'nohat') { setOutfit('hair', wearState().haircut); storeMsg('HAT OFF.'); SFX.play('menu_move'); STORE.rows = STORE.rows.filter((q) => q.kind !== 'nohat'); return; }
     if (STORE.steal) { stealRow(r); return; }
     if (r.kind === 'wear' || r.kind === 'hair') {
+      if (STORE.closet && canBare(r)) { setOutfit(r.cat, ''); storeMsg('TOOK OFF ' + r.name + '.'); SFX.play('menu_move'); return; }   // HH-BARE
       if (wearing(r)) { storeMsg('ALREADY WEARING IT.'); SFX.play('deny'); return; }
       const W_ = wearState();
       if (r.kind === 'wear' && (STORE.closet || ownsRow(r))) {
@@ -10962,7 +11028,7 @@ window.RetroSFX = (() => {
     const n = STORE.rows.length;
     STORE.sel = ((k % n) + n) % n;
     if (STORE.sel < STORE.top) STORE.top = STORE.sel;
-    if (STORE.sel >= STORE.top + STORE_ROWS) STORE.top = STORE.sel - STORE_ROWS + 1;
+    while (STORE.sel >= STORE.top + storeVis(STORE.top) && STORE.top < STORE.sel) STORE.top++;   // HH-WARDWRAP
   }
   function updateStore(dt) {
     if (giftInput(dt)) return;                                 // GIVE IT TO ...? over the shop
@@ -10982,7 +11048,7 @@ window.RetroSFX = (() => {
     STORE.bk = false;                                                           // HH-BACK: a tap anywhere else takes the highlight off BACK
     if (q.kind === 'buy') { buyRow(STORE.rows[STORE.sel]); return; }
     if (q.kind === 'up') { storeSel(Math.max(0, STORE.top - 1)); STORE.top = Math.max(0, STORE.top - 1); return; }
-    if (q.kind === 'down') { storeSel(Math.min(STORE.rows.length - 1, STORE.top + STORE_ROWS)); return; }
+    if (q.kind === 'down') { storeSel(Math.min(STORE.rows.length - 1, STORE.top + storeVis(STORE.top))); return; }   // HH-WARDWRAP
     if (q.i !== STORE.sel) { storeSel(q.i); SFX.play('menu_move'); }            // HH-CLOSEL: a row only picks; BUY buys
   }
   /** The player's look with the selected row tried on (cached by outfit). */
@@ -10990,6 +11056,7 @@ window.RetroSFX = (() => {
     const o = Object.assign({}, outfit);
     if (r.kind === 'wear' || r.kind === 'hair') o[r.cat] = r.id;
     else if (r.kind === 'nohat') o.hair = wearState().haircut;
+    if (STORE.closet && canBare(r)) o[r.cat] = '';                    // HH-BARE: the preview shows it off
     const key = JSON.stringify(o);
     if (!STORE.prev || STORE.prev.key !== key) STORE.prev = { key, spr: composeOutfit(o) };
     return STORE.prev.spr;
@@ -11029,21 +11096,28 @@ window.RetroSFX = (() => {
     STORE.rects = [{ r: drawBackBtn(BACK_RX(), 6, STORE.bk), kind: 'close' }];   // HH-BACK
     const LX = 6, LY = 22, LW = 150;
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(LX, LY - 1, LW, STORE_ROWS * ROW + 2);
-    for (let k = 0; k < STORE_ROWS; k++) {
-      const i = STORE.top + k, r = STORE.rows[i];
-      if (!r) break;
-      const y = LY + k * ROW, sel = i === STORE.sel && !STORE.bk;
-      if (sel) { ctx.fillStyle = 'rgba(248,208,56,0.28)'; ctx.fillRect(LX, y, LW, ROW); ctx.fillStyle = '#f8d038'; ctx.fillRect(LX, y, 2, ROW); }
-      const tag = r.kind === 'nohat' ? '' : wearing(r) ? 'WEARING' : STORE.closet ? '' : ownsRow(r) ? 'OWNED' : '$' + r.price;
-      const tf = wearing(r) ? 'aqua' : ownsRow(r) ? 'green' : 'white';
-      let name = r.name;
-      while (name.length > 3 && textW('pager', name) > LW - 10 - textW(tf, tag)) name = name.slice(0, -1);
-      drawText(sel ? 'gold' : 'pager', name, LX + 3, y + 2);
-      if (tag) drawText(tf, tag, LX + LW - 3 - textW(tf, tag), y + 2);
-      STORE.rects.push({ r: [LX, y, LW, ROW], i });
+    let y = LY;                                                                 // HH-WARDWRAP: rows can be taller in the wardrobe
+    for (let i = STORE.top; i < STORE.rows.length; i++) {
+      const r = STORE.rows[i], h = storeRowH(i);
+      if (i > STORE.top && y + h > LY + STORE_AREA) break;
+      const sel = i === STORE.sel && !STORE.bk;
+      if (sel) { ctx.fillStyle = 'rgba(248,208,56,0.28)'; ctx.fillRect(LX, y, LW, h); ctx.fillStyle = '#f8d038'; ctx.fillRect(LX, y, 2, h); }
+      if (STORE.closet) {
+        wardLines(r).forEach((l, k) => drawText(sel ? 'gold' : 'pager', l, LX + 3, y + 2 + k * 9));
+        if (r.kind !== 'nohat' && wearing(r)) drawWornCheck(LX + LW - 3 - 8, y + Math.round((h - ROW) / 2) + 2);
+      } else {
+        const tag = r.kind === 'nohat' ? '' : wearing(r) ? 'WEARING' : ownsRow(r) ? 'OWNED' : '$' + r.price;
+        const tf = wearing(r) ? 'aqua' : ownsRow(r) ? 'green' : 'white';
+        let name = r.name;
+        while (name.length > 3 && textW('pager', name) > LW - 10 - textW(tf, tag)) name = name.slice(0, -1);
+        drawText(sel ? 'gold' : 'pager', name, LX + 3, y + 2);
+        if (tag) drawText(tf, tag, LX + LW - 3 - textW(tf, tag), y + 2);
+      }
+      STORE.rects.push({ r: [LX, y, LW, h], i });
+      y += h;
     }
     if (STORE.top > 0) { drawText('white', '^', LX + LW - 8, LY - 10); STORE.rects.push({ r: [LX + LW - 16, LY - 12, 16, 11], kind: 'up' }); }
-    if (STORE.top + STORE_ROWS < STORE.rows.length) { drawText('white', 'V', LX + LW / 2 - 2, LY + STORE_ROWS * ROW + 1); STORE.rects.push({ r: [LX, LY + STORE_ROWS * ROW, LW, 10], kind: 'down' }); }
+    if (STORE.top + storeVis(STORE.top) < STORE.rows.length) { drawText('white', 'V', LX + LW / 2 - 2, LY + STORE_ROWS * ROW + 1); STORE.rects.push({ r: [LX, LY + STORE_ROWS * ROW, LW, 10], kind: 'down' }); }
     // preview
     const PX = LX + LW + 4, PW = VW - 6 - PX, r = STORE.rows[STORE.sel];
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(PX, LY - 1, PW, STORE_ROWS * ROW + 2);
@@ -11075,7 +11149,7 @@ window.RetroSFX = (() => {
     const fy = LY + STORE_ROWS * ROW + 12;
     if (STORE.msg) { const mf = textW('gold', STORE.msg) <= VW - 12 ? 'gold' : 'pager', ml = fitWrap(mf, STORE.msg, VW - 12).slice(0, 2); ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), fy - (ml.length - 1) * 9 + k * 9)); }   // HH-SHOPWRAP
     const cash = STORE.closet ? '' : STORE.steal ? 'LOOT $' + ((state.inside && state.inside.loot) || 0) : 'CASH $' + player.money;
-    const verb = STORE.closet ? 'WEAR' : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
+    const verb = STORE.closet ? (canBare(STORE.rows[STORE.sel]) && !STORE.bk ? 'TAKE OFF' : 'WEAR') : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
     if (cash) drawText(STORE.steal ? 'red' : 'green', cash, 8, fy + 11);
     STORE.rects.push({ r: drawActBtn(VW - 8, fy + 8, ctl('E ' + verb, verb, 'A ' + verb)), kind: 'buy' });
     drawGift();
@@ -11344,7 +11418,7 @@ window.RetroSFX = (() => {
       if (best) return [{ id: 'barber', label: 'SIT IN BARBER CHAIR', x: best[0], y: best[1], r: 14, pri: 3, mark: 8, run: () => { beginSit(best); openStore('barber', { seat: true }); } }];
     }
     if (SC.closet && ownedHere() && !player.act && dist(px, py, SC.closet[0], SC.closet[1]) < 14)
-      return [{ id: 'closet', label: 'CHANGE CLOTHES', x: SC.closet[0], y: SC.closet[1] - 8, r: 14, pri: 2, mark: 8, run: () => openStore('closet') }];
+      return [{ id: 'closet', label: 'CHANGE CLOTHES', x: SC.closet[0], y: SC.closet[1] - 8, r: 14, pri: 2, mark: 8, run: () => { if (!openStore('closet')) { floatText('NO CLOTHES YET', player.x - textW('white', 'NO CLOTHES YET') / 2, player.y - 8, 'white'); SFX.play('deny'); } } }];   // (HH-BARE)
     return [];
   });
 
@@ -31988,7 +32062,7 @@ window.RetroSFX = (() => {
   // (again: begins). Controller: D-pad / stick, A; B or Start as ESC. Touch: the left / right half of a row steps back / on,
   // a tap on the preview turns it.
   // ===================================================================
-  const CC = { open: false, need: false, go: false, g: 0, sel: 0, i: { skin: 0, hair: 0, top: 0, bottom: 0 }, turn: 0, turnT: 0, spr: new Map() };
+  const CC = { open: false, need: false, go: false, g: 0, sel: 0, i: { skin: 0, hair: 0, top: 0, bottom: 0, shoes: 0 }, turn: 0, turnT: 0, spr: new Map() };
   const CC_SET = [
     { g: 'M', name: 'MALE', shoes: 'sneakers_black',
       hair: ['short_black', 'short_brown', 'short_blonde', 'buzz', 'slick', 'afro', 'bald'],
@@ -32000,18 +32074,22 @@ window.RetroSFX = (() => {
       bottom: ['jeans', 'jeans_black', 'capris', 'skirt', 'shorts_denim'] },
   ];
   for (const S of CC_SET) for (const k of ['hair', 'top', 'bottom']) S[k] = S[k].filter((id) => WCAT[k].items.some((it) => it.id === id));   // (only what the wardrobe has)
-  const CC_ROWS = [['BODY', 'g'], ['SKIN', 'skin'], ['HAIR', 'hair'], ['SHIRT', 'top'], ['PANTS', 'bottom'], ['START GAME', null]];
-  const ccList = (k) => (k === 'skin' ? WCAT.skin.items.map((it) => it.id) : CC_SET[CC.g][k]);
+  for (const S of CC_SET) {                                        // HH-BARE: NONE last; shoes: the body's own pair first
+    S.top.push(''); S.bottom.push('');
+    S.shoesL = [S.shoes].concat(CC_SET.map((q) => q.shoes).filter((id) => id !== S.shoes)).filter((id) => WCAT.shoes.items.some((it) => it.id === id)).concat('');
+  }
+  const CC_ROWS = [['BODY', 'g'], ['SKIN', 'skin'], ['HAIR', 'hair'], ['SHIRT', 'top'], ['PANTS', 'bottom'], ['SHOES', 'shoes'], ['START GAME', null]];
+  const ccList = (k) => (k === 'skin' ? WCAT.skin.items.map((it) => it.id) : k === 'shoes' ? CC_SET[CC.g].shoesL : CC_SET[CC.g][k]);
   /** The look on show: { skin, hair, top, bottom, shoes }. */
   function ccLook() {
-    const o = { skin: '', hair: '', top: '', bottom: '', shoes: CC_SET[CC.g].shoes };
-    for (const k of ['skin', 'hair', 'top', 'bottom']) { const L = ccList(k); o[k] = L[CC.i[k] % L.length]; }
+    const o = { skin: '', hair: '', top: '', bottom: '', shoes: '' };
+    for (const k of ['skin', 'hair', 'top', 'bottom', 'shoes']) { const L = ccList(k); o[k] = L[CC.i[k] % L.length]; }
     return o;
   }
   function ccNeed() { if (CC.need) return true; const L = svJson('hh_look'); return !!(L && L.pending); }
   function ccOpen() {
     const d = WD.default, set = (k, id) => { const i = ccList(k).indexOf(id); CC.i[k] = i < 0 ? 0 : i; };
-    CC.g = 0; set('skin', d.skin); set('hair', d.hair); set('top', d.top); set('bottom', d.bottom);   // starts on the old default look
+    CC.g = 0; set('skin', d.skin); set('hair', d.hair); set('top', d.top); set('bottom', d.bottom); CC.i.shoes = 0;   // starts on the old default look
     CC.open = true; CC.go = false; CC.sel = 0; CC.turn = 0; CC.turnT = 0;
     SFX.play('map_open');
   }
@@ -32023,6 +32101,7 @@ window.RetroSFX = (() => {
       const was = ccLook();
       CC.g = (CC.g + 1) % CC_SET.length;
       for (const q of ['hair', 'top', 'bottom']) { const i = ccList(q).indexOf(was[q]); CC.i[q] = i < 0 ? 0 : i; }
+      if (CC.i.shoes) { const i = ccList('shoes').indexOf(was.shoes); CC.i.shoes = i < 0 ? 0 : i; }   // (the body's own pair follows the body)
     } else { const n = ccList(k).length; CC.i[k] = (CC.i[k] + d + n) % n; }
     SFX.play('menu_move');
   }
@@ -32030,7 +32109,7 @@ window.RetroSFX = (() => {
     const o = ccLook();
     for (const k of Object.keys(o)) outfit[k] = o[k];
     saveOutfit(); PLAYER_SPR = null; playerSprites();
-    WEAR = { owned: ['top:' + o.top, 'bottom:' + o.bottom, 'shoes:' + o.shoes], haircut: o.hair }; saveWear();   // the clothes you start in are yours
+    WEAR = { owned: ['top:' + o.top, 'bottom:' + o.bottom, 'shoes:' + o.shoes].filter((k) => !k.endsWith(':')), haircut: o.hair }; saveWear();   // the clothes you start in are yours
     svSet('hh_look', JSON.stringify({ v: 1, g: CC_SET[CC.g].g }));
     CC.open = false; CC.need = false; CC.go = false; CC.spr.clear();
     SFX.play('phone_tap');
@@ -32050,8 +32129,8 @@ window.RetroSFX = (() => {
     pressed.clear();
   }
   function ccBox() {
-    const W = 236, H = 136, X = Math.round((VW - W) / 2), Y = Math.max(2, Math.round((VH - H) / 2));
-    return { X, Y, W, H, pv: [X + 6, Y + 20, 78, 98], row: (i) => [X + 90, Y + 20 + i * 16 + (i === CC_ROWS.length - 1 ? 4 : 0), W - 96, 14] };
+    const W = 236, H = 152, X = Math.round((VW - W) / 2), Y = Math.max(2, Math.round((VH - H) / 2));   // (HH-BARE: room for SHOES)
+    return { X, Y, W, H, pv: [X + 6, Y + 20, 78, 114], row: (i) => [X + 90, Y + 20 + i * 16 + (i === CC_ROWS.length - 1 ? 4 : 0), W - 96, 14] };
   }
   /** The look's sprite strip and its shadow, made once per look. */
   function ccSprite(o) {
@@ -32088,9 +32167,9 @@ window.RetroSFX = (() => {
       ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       if (!k) { const fn = on ? 'gold' : 'green'; drawText(fn, label, rx + Math.round((rw - textW(fn, label)) / 2), ry + 3); return; }
-      const fl = on ? 'gold' : 'pager', v = k === 'g' ? CC_SET[CC.g].name : wearName(k, o[k]);
+      const fl = on ? 'gold' : 'pager', v = k === 'g' ? CC_SET[CC.g].name : o[k] === '' ? 'NONE' : wearName(k, o[k]);
       drawText(fl, label, rx + 4, ry + 3);
-      const a0 = rx + 40, a1 = rx + rw - 5, my = ry + (rh >> 1);   // small drawn arrows (the fonts have no < or >)
+      const a0 = rx + Math.max(40, CC_ROWS.reduce((m, [l, q]) => (q ? Math.max(m, textW('gold', l)) : m), 0) + 7), a1 = rx + rw - 5, my = ry + (rh >> 1);   // (HH-BARE)   // small drawn arrows (the fonts have no < or >)
       ctx.fillStyle = on ? '#f8d038' : '#8c88b8';
       for (let i = 0; i < 4; i++) { ctx.fillRect(a0 + i, my - i - 1, 1, i * 2 + 1); ctx.fillRect(a1 - i, my - i - 1, 1, i * 2 + 1); }
       drawText('white', v, Math.round((a0 + 4 + a1 - 3) / 2 - textW('white', v) / 2), ry + 3);
@@ -32161,12 +32240,12 @@ window.RetroSFX = (() => {
   const idStolen = (c) => !!c && (c.idStolen || c === ID.stealing);
   function idSay(text) { ID.q = ID.q.filter((t) => t !== text); ID.q.push(text); }
   // ---- HH-IDWEAR: the clothes they know. Wearing either known piece (top or pants) is enough to match.
-  const idWearKeys = () => ['top:' + outfit.top, 'bottom:' + outfit.bottom];
+  const idWearKeys = () => ['top:' + outfit.top, 'bottom:' + outfit.bottom].filter((k) => !k.endsWith(':'));   // (HH-BARE: nothing on is nothing to know)
   const idWearAny = () => Object.keys(ID.wear).length > 0;
   const idWearOn = () => idWearKeys().some((k) => ID.wear[k] > 0);
   const idWearHot = (cat, id) => ID.wear[cat + ':' + id] > 0;
   function idFlagWear(w) {
-    const keys = w ? ['top:' + w.top, 'bottom:' + w.bottom] : idWearKeys(), fresh = keys.some((k) => !(ID.wear[k] > 0));
+    const keys = w ? ['top:' + w.top, 'bottom:' + w.bottom].filter((k) => !k.endsWith(':')) : idWearKeys(), fresh = keys.some((k) => !(ID.wear[k] > 0));
     for (const k of keys) ID.wear[k] = ID_WEAR_MEM;
     if (!fresh) return;
     idSay('YOUR CLOTHES HAVE BEEN IDENTIFIED');
@@ -35340,6 +35419,12 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.1', date: 'DEC 18 2026', items: [
+      'EXIT A MOVING CAR AND YOU JUMP OUT, LAND ON THE GROUND FOR A MOMENT, THEN GET UP. THE CAR ROLLS ON AND STOPS.',
+      'MY WARDROBE: A LONG CLOTHES NAME WRAPS ONTO THE NEXT LINE INSTEAD OF BEING CUT OFF, AND A GREEN CHECK MARK SHOWS WHAT YOU\'RE WEARING.',
+      'REVERSING NO LONGER REVS THE ENGINE: IT STAYS AT ITS BASE PITCH.',
+      'WHEN YOU STOP, THE CAMERA GLIDES SLOWLY AND SMOOTHLY BACK TO YOU INSTEAD OF SNAPPING.',
+    ] },
     { v: '2.0.1', date: 'DEC 18 2026', items: [
       'THE SAVE AND RESTART NOTICE IS TALLER, SO ITS BUTTON TEXT HAS ROOM.',
       'JUMPS: ONE SMOOTH ARC ALL THE WAY DOWN, EVEN OFF A TALL BUILDING.',
@@ -41381,7 +41466,7 @@ window.RetroSFX = (() => {
       if (JMP.wasAir && !air && player && !player.car && player.downT > 0) JMP.hold = true;
       if (JMP.hold && (!player || player.car || !(player.downT > 0) || SC !== LOOK.sc)) JMP.hold = false;
       JMP.wasAir = air;
-      if (JMP.hold) { LOOK.px = player.x; LOOK.py = player.y; return [LOOK.x, LOOK.y, 0, 0]; }
+      if (JMP.hold) { LOOK.px = player.x; LOOK.py = player.y; LOOK.wx = LOOK.wy = 0; return [LOOK.x, LOOK.y, 0, 0]; }
       if ((air || JMP.wasLand) && !player.car && !(player.downT > 0) && !player.moving) { m = player.moving; player.moving = true; }
       JMP.wasLand = air;                                           // (the frame you land counts too)
     } catch (e) { m = null; }
@@ -41720,6 +41805,133 @@ window.RetroSFX = (() => {
   })(roofUpdate);
   window.HH_FALLDMG = { FALL, hit: fallHit };
   // ==== end HH-FALLDMG ====
+  // ==== HH-CARBAIL (2.1, user): exit a car while it's moving and you jump out ====
+  // Press exit (E, the touch EXIT button, the controller's use button) while the car is going faster than CBAIL.MIN
+  // and you don't wait for it to stop: you're out the side door in a jump. It's HH-JUMP's jump (its arc, its mid-air
+  // pose, its sound), started beside the car, carrying CBAIL.CARRY of the car's speed (at most CBAIL.CMAX px/s) plus a
+  // push away from the door (CBAIL.PUSH). You can't steer it. You come down lying on the ground (the knocked down
+  // pose, as a car or a blast leaves you) for CBAIL.DOWN s, with a thud and a puff of dust, then you get up. You land
+  // with a little slide along the ground the way you were going (CBAIL.SLIDE of that speed, at most CBAIL.SMAX px/s,
+  // eased out at CBAIL.FRIC: a few px). Come down
+  // on top of a car or a fence and you lie up there instead. No fall damage at street height (HH-FALLDMG still counts a
+  // real drop). The empty car keeps rolling with the engine on and coasts to a stop (no handbrake: c.roll), and it isn't
+  // parked at home, even if you jump out on your driveway. A stopped or slow car is left as before. Flying, a car
+  // won't let you out (HH-FLY's LAND FIRST); indoors and on roofs there are no cars to leave. Nothing here is saved.
+  const CBAIL = { MIN: 15, CARRY: 0.4, CMAX: 70, PUSH: 26, DOWN: 1.0, SLIDE: 0.8, SMAX: 50, FRIC: 6, LOOKK: 2.5, on: false, lie: false, park: false, svx: 0, svy: 0 };
+  /** Down on the ground after jumping out (or on top of whatever caught you). */
+  function carBailDown(a, vx, vy) {
+    CBAIL.svx = CBAIL.svy = 0;
+    if (!player || state.mode !== 'play' || SC !== CITY || !(player.health > 0) || player.water) { CBAIL.lie = false; return; }
+    const v = Math.hypot(vx || 0, vy || 0), sv = Math.min(CBAIL.SMAX, v * CBAIL.SLIDE);
+    if (v > 1) { CBAIL.svx = vx / v * sv; CBAIL.svy = vy / v * sv; }
+    player.downT = Math.max(player.downT || 0, CBAIL.DOWN); player.downA = a;
+    player.moving = false; CBAIL.lie = true;
+    SFX.play('body_hit', { x: player.x, y: player.y });
+    for (let k = 0; k < 5; k++) {
+      const d = a + Math.PI + rnd(-1.1, 1.1);
+      parts.push({ x: player.x + rnd(-2, 2), y: player.y + rnd(-2, 2), vx: hx(d) * rnd(8, 16), vy: hy(d) * rnd(8, 16), life: rnd(0.35, 0.6), t: 0, kind: 'smokeL' });
+    }
+  }
+  /** Out of car c (already beside it, on foot) in a jump, going vx, vy (the car's velocity when you left). */
+  function carBail(c, vx, vy) {
+    let sx = player.x - c.x, sy = player.y - c.y;
+    const sm = Math.hypot(sx, sy) || 1; sx /= sm; sy /= sm;
+    let cx = vx * CBAIL.CARRY, cy = vy * CBAIL.CARRY;
+    const cm = Math.hypot(cx, cy);
+    if (cm > CBAIL.CMAX) { cx *= CBAIL.CMAX / cm; cy *= CBAIL.CMAX / cm; }
+    c.roll = true;
+    CBAIL.on = true; CBAIL.lie = false;
+    jumpStart();                                                   // (no input reaches it: no steering, see roofInput)
+    RZ.vx = cx + sx * CBAIL.PUSH; RZ.vy = cy + sy * CBAIL.PUSH;
+  }
+  exitCar = ((f) => function (force) {
+    const c = player && player.car;
+    let v = 0;
+    try { v = c ? Math.max(Math.abs(c.speed || 0), Math.hypot(c.vx || 0, c.vy || 0)) : 0; } catch (e) { v = 0; }
+    if (force || !c || SC !== CITY || v <= CBAIL.MIN || FLY.z > 0 || !state || state.mode !== 'play') return f.apply(this, arguments);
+    const vx = c.vx || 0, vy = c.vy || 0;
+    let r;
+    CBAIL.park = true;
+    try { r = f.call(this, true); } finally { CBAIL.park = false; }
+    if (player.car) return r;                                      // (still in: something kept you there)
+    try { carBail(c, vx, vy); } catch (e) { CBAIL.on = false; roofClear(); }
+    return r;
+  })(exitCar);
+  parkAtHome = ((f) => function () { if (CBAIL.park) return; return f.apply(this, arguments); })(parkAtHome);
+  drive = ((f) => function (c, thr, st, hb) {                      // the empty car coasts (driverless cars use the handbrake)
+    if (c && c.roll) {
+      if (c.driver || c === player.car || c.dead || Math.abs(c.speed || 0) < 2) c.roll = false;
+      else if (hb) { const a = Array.prototype.slice.call(arguments); a[3] = false; return f.apply(this, a); }
+    }
+    return f.apply(this, arguments);
+  })(drive);
+  roofInput = ((f) => function () {                              // no steering out of the car, or lying on top of something
+    if (CBAIL.on || (CBAIL.lie && player && player.downT > 0)) return [0, 0];
+    return f.apply(this, arguments);
+  })(roofInput);
+  roofLand = ((f) => function () {
+    if (!CBAIL.on) return f.apply(this, arguments);
+    CBAIL.on = false;
+    const vx = RZ.vx, vy = RZ.vy, a = Math.hypot(vx, vy) > 1 ? Math.atan2(vx, -vy) : player.a;   // (read first: the street clears RZ)
+    const r = f.apply(this, arguments);
+    try { carBailDown(a, vx, vy); } catch (e) { CBAIL.lie = false; }
+    return r;
+  })(roofLand);
+  roofClear = ((f) => function () { CBAIL.on = false; return f.apply(this, arguments); })(roofClear);
+  roofUpdate = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      if (CBAIL.on && RZ.jump && JMP.rest > 0) {                   // came down on top of a car, a fence...
+        CBAIL.on = false; carBailDown(Math.hypot(RZ.vx, RZ.vy) > 1 ? Math.atan2(RZ.vx, -RZ.vy) : player.a);   // (no slide up there)
+      } else if (CBAIL.lie && RZ.jump && JMP.rest > 0 && player.downT > 0) {   // ...lying up there: HH-JUMP doesn't count it down
+        player.downT -= dt || 0; player.moving = false;
+      }
+      if (CBAIL.lie && !(player.downT > 0)) CBAIL.lie = false;
+    } catch (e) { CBAIL.on = false; }
+    return r;
+  })(roofUpdate);
+  /** The little slide as you land lying down: on the street (or the roof you came down on), stopped by anything solid. */
+  function carBailSlide(dt) {
+    if (!(CBAIL.svx || CBAIL.svy)) return;
+    if (!CBAIL.lie || !player || player.car || !(player.downT > 0) || SC !== CITY || (roofActive() && RZ.fall)) { CBAIL.svx = CBAIL.svy = 0; return; }
+    const nx = player.x + CBAIL.svx * dt, ny = player.y + CBAIL.svy * dt, on = roofActive();
+    const ok = (x, y) => (on ? roofFits(x, y, RZ.base) && roofSupport(x, y, RZ.base) === RZ.base
+      : roofH(x, y) === 0 && canStand(x, y) && !insideCar(x, y, 1));
+    if (ok(nx, player.y)) player.x = nx; else CBAIL.svx = 0;
+    if (ok(player.x, ny)) player.y = ny; else CBAIL.svy = 0;
+    const k = Math.exp(-dt * CBAIL.FRIC);
+    CBAIL.svx *= k; CBAIL.svy *= k;
+    if (Math.hypot(CBAIL.svx, CBAIL.svy) < 1.5) CBAIL.svx = CBAIL.svy = 0;
+  }
+  updatePlayer = ((f) => function (dt) {
+    try { carBailSlide(dt || 0); } catch (e) { CBAIL.svx = CBAIL.svy = 0; }
+    return f.apply(this, arguments);
+  })(updatePlayer);
+  // The camera: while you lie there its look-ahead lead (HH-LOOKAHEAD, which led the way you flew) glides back to you
+  // (HH-CAMSETTLE's spring; CBAIL.LOOKK without it), so it's nearly home when you get up instead of holding and then
+  // swinging back.
+  lookAhead = ((f) => function (dt, k) {
+    try {
+      if (CBAIL.lie && player && !player.car && player.downT > 0 && LOOK.sc === SC && dt > 0) {
+        const L = LOOK, ox = L.x, oy = L.y, kv = 1 - Math.exp(-dt * 12), vk = 1 / (k || 1);
+        L.vx += ((player.x - L.px) / dt - L.vx) * kv; L.vy += ((player.y - L.py) / dt - L.vy) * kv;
+        L.px = player.x; L.py = player.y;
+        if (typeof settleStep === 'function' && 'wx' in L) settleStep(L, dt);   // HH-CAMSETTLE's soft glide back
+        else { const kl = 1 - Math.exp(-dt * CBAIL.LOOKK); L.x -= L.x * kl; L.y -= L.y * kl; }
+        JMP.hold = false;
+        return [L.x + L.vx * vk, L.y + L.vy * vk, L.x - ox, L.y - oy];
+      }
+    } catch (e) { /* as it was */ }
+    return f.apply(this, arguments);
+  })(lookAhead);
+  update = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { if (CBAIL.lie && (!player || !(player.downT > 0) || player.car || SC !== CITY)) CBAIL.lie = false; } catch (e) { CBAIL.lie = false; }
+    return r;
+  })(update);
+  resetWorld = ((f) => function () { CBAIL.on = false; CBAIL.lie = false; CBAIL.park = false; CBAIL.svx = CBAIL.svy = 0; return f.apply(this, arguments); })(resetWorld);
+  window.HH_CARBAIL = { CBAIL, bail: carBail };
+  // ==== end HH-CARBAIL ====
   // ===================================================================
   // HH-CUTSCENE (2.0, user): cutscenes. The important, less common conversations play as cutscenes: a mugger (t.mug), a
   // kingpin (t.opKing), a drug den's door guard (t.opGuard), a store holdup's demands (t.hd) and Madame Orla (t.fort).
