@@ -6279,6 +6279,7 @@ window.RetroSFX = (() => {
     for (const p of peds) if (p.state === 'down' && onLayer(p, 0)) drawPed(p);
     drawEms();
     // cars (HH-LAYERS: the ones on the ground; any up on a higher layer are drawn in drawRaised)
+    if (lieUnder() && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-LIEUNDER: lying down, the cars go over you
     for (const c of cars) if (onLayer(c, 0) && !flyCar(c)) drawCar(c);   // (HH-FLY: the car you're flying: flyDraw)
     drawBenches(CX, CY);
     drawHoses(CX, CY);                                              // gas pump hoses to the cars filling up
@@ -6289,7 +6290,7 @@ window.RetroSFX = (() => {
     drawBeachExtras();
     drawAnimals();
     if (flyUp()) flyShadow();                                       // HH-FLY: up in the air: only your shadow down here
-    else if (!player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
+    else if (!lieUnder() && !player.car && state.mode !== 'title' && onLayer(player, 0)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
     drawShowers();                                                  // the beach showers (water over the people)
     drawSmash('air');                                               // HH-SMASH: things in the air, water, sparks
     drawLayersAbove();                                              // HH-LAYERS: building tops over the ground things, then anyone up on a roof
@@ -6565,11 +6566,19 @@ window.RetroSFX = (() => {
     }
   }
   /** Everything standing on layer L (L >= 1): drawn after the building tops of that height. */
+  // ==== HH-LIEUNDER (2.1, user): while you lie on the ground (knocked down, landing after jumping out of a moving car,
+  // dead), the cars are drawn over you, the way the downed people are. Standing, walking or up on a roof (or on top
+  // of a car) you're drawn as before. Only the drawing order changes.
+  function lieUnder() {
+    return !!player && !player.car && state.mode !== 'title' && !flyUp() && (state.mode === 'dead' || player.downT > 0);
+  }
+  // ==== end HH-LIEUNDER ====
   function drawRaised(L) {
+    if (lieUnder() && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-LIEUNDER
     for (const c of cars) if (onLayer(c, L) && !flyCar(c)) drawCar(c);
     for (const p of peds) if (p.state === 'down' && onLayer(p, L)) drawPed(p);
     for (const p of peds) if (p.state !== 'down' && onLayer(p, L)) drawPed(p);
-    if (!flyUp() && !player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
+    if (!lieUnder() && !flyUp() && !player.car && state.mode !== 'title' && onLayer(player, L)) { drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); }   // HH-PACKBACK
   }
   /** Called by render() once the ground layer is drawn: building tops, then each higher layer's things. */
   function drawLayersAbove() {
@@ -7530,11 +7539,97 @@ window.RetroSFX = (() => {
     if (prefix === 'g' && frame === undefined && V3D.on && SC === CITY) { try { v3dGround(); } catch (e) { /* the ground's copy stays */ } }   // HH-3DONLY
     return r;
   };
-  smashPaint = function (keys, r, cv, clear, only) {               // a top knocked off or put back: its overlay piece is made again
-    // (HH-3DONLY: the ground under it too, as the patch over it is cut from the ground piece)
-    for (const k of only ? [only.key] : keys) if (k[0] === 'o' || k[0] === 'g') { V3D.O.delete(k.slice(1)); if (V3D.job && V3D.job.o && V3D.job.k === k.slice(1)) V3D.job = null; }
-    return v3dPaintFlat(keys, r, cv, clear, only);
+  // ---- HH-HITLAG (2.1, user): knocking a street thing over no longer stalls the game with 3D VIEW on. Each knock (and
+  // each thing put back) used to throw away the 3D tree tops of its whole map piece, so the next frame made the piece's
+  // tops again from scratch (the tops, their shadows and the ground patch under them, 640 x 640 px read back several
+  // times): 100-200 ms in one frame. Now only the 80 px tiles of the tops that the thing's overlay rectangle touches are
+  // cut again, from the piece as it now is, and the ground patch is kept (the ground under a knocked thing is clean ground
+  // either way). A piece that (re)loads is still made again whole, as before.
+  const V3D_TILE = 80;                                               // (v3dTilesJob's tile size)
+  /** Picture c (tw x th, its top left at world X, Y) cut down to what's drawn in it: { cv, x, y }, or null if empty. */
+  function v3dTileCrop(c, tw, th, X, Y) {
+    const d = c.getContext('2d').getImageData(0, 0, tw, th).data;
+    let x0 = tw, y0 = th, x1 = -1, y1 = -1;
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) if (d[(y * tw + x) * 4 + 3]) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(c, -x0, -y0);
+    return { cv: o, x: X + x0, y: Y + y0 };
+  }
+  /** Overlay piece key's 3D tops e, after world rectangle r of it was painted: its tiles there cut again. False: it
+   *  can't be done here (the piece is made again whole instead). */
+  function v3dTopCells(e, key, r) {
+    const im = chunkImg('o' + key), S = CHUNKS.size, T = V3D_TILE;
+    if (!im || !e || !e.shade || !e.top) return false;
+    const m = /(\d+)_(\d+)$/.exec(key), ox = +m[1] * S, oy = +m[2] * S, w = im.width, h = im.height;
+    const c0 = Math.max(0, Math.floor((r[0] - ox) / T)), c1 = Math.min(Math.ceil(w / T) - 1, Math.floor((r[2] - 1 - ox) / T));
+    const r0 = Math.max(0, Math.floor((r[1] - oy) / T)), r1 = Math.min(Math.ceil(h / T) - 1, Math.floor((r[3] - 1 - oy) / T));
+    if (c1 < c0 || r1 < r0) return true;
+    const low = (SMASH_CHUNK.get('o' + key) || []).filter((p) => v3dLowTop(p) && !p.gone);
+    const cellOf = (t) => Math.floor((t.x - ox) / T) + ',' + Math.floor((t.y - oy) / T);
+    const redo = new Set();
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) redo.add(cx + ',' + cy);
+    const shade = e.shade.filter((t) => !redo.has(cellOf(t))), top = e.top.filter((t) => !redo.has(cellOf(t)));
+    const miss = [];
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+      const tx = cx * T, ty = cy * T, tw = Math.min(T, w - tx), th = Math.min(T, h - ty), X = ox + tx, Y = oy + ty;
+      const c = document.createElement('canvas'); c.width = tw; c.height = th;
+      const g = c.getContext('2d');
+      g.drawImage(im, tx, ty, tw, th, 0, 0, tw, th);
+      for (const A of V3D_AWN) g.clearRect(A.x - X, A.y - Y, A.w, A.h);   // (HH-3DCANOPY: the awnings stand on their own)
+      const s = v3dTileCrop(c, tw, th, X, Y);
+      if (s) shade.push(s);
+      let cut = false;
+      g.globalCompositeOperation = 'destination-out';
+      for (const p of low) {
+        if (p.o[2] <= X || p.o[0] >= X + tw || p.o[3] <= Y || p.o[1] >= Y + th) continue;
+        const b = v3dBush(p);
+        if (b) { g.drawImage(b, p.o[0] - X, p.o[1] - Y); cut = true; } else miss.push(p);
+      }
+      g.globalCompositeOperation = 'source-over';
+      const t = cut ? v3dTileCrop(c, tw, th, X, Y) : s && { cv: s.cv, x: s.x, y: s.y };
+      if (t) top.push(t);
+    }
+    e.shade = shade; e.top = top;
+    if (miss.length) { e.part = true; e.miss = (e.miss || []).concat(miss); e.at = performance.now(); }
+    return true;
+  }
+  // A knock paints before the thing is marked gone (and a put-back before it's marked back), so the tiles are cut a moment
+  // later, just before the next drawing of the map pieces, when the bush tops that stand on their own are known.
+  const V3D_PEND = [];
+  function hitlagFlush() {
+    while (V3D_PEND.length) {
+      const [key, r] = V3D_PEND.shift(), e = V3D.O.get(key);
+      if (!e) continue;
+      let ok = false;
+      try { ok = v3dTopCells(e, key, r); } catch (err) { ok = false; }
+      if (!ok) V3D.O.delete(key);
+    }
+  }
+  smashPaint = function (keys, r, cv, clear, only) {               // a top knocked off or put back: its tiles there are cut again
+    if (only) {                                                      // (a piece (re)loading: its tops are made again whole, as before)
+      const k = only.key;
+      if (k[0] === 'o' || k[0] === 'g') { V3D.O.delete(k.slice(1)); if (V3D.job && V3D.job.o && V3D.job.k === k.slice(1)) V3D.job = null; }
+      return v3dPaintFlat(keys, r, cv, clear, only);
+    }
+    const res = v3dPaintFlat(keys, r, cv, clear, only);
+    for (const k of keys) {
+      if (k[0] !== 'o' && k[0] !== 'g') continue;
+      const key = k.slice(1);
+      if (V3D.job && V3D.job.o && V3D.job.k === key) V3D.job = null;   // (one being made from the old picture: made again)
+      if (k[0] === 'o' && V3D.O.get(key)) V3D_PEND.push([key, r.slice(0, 4)]);   // (the ground: the patch over the tops is kept)
+    }
+    return res;
   };
+  const hitlagChunks = drawChunks;
+  drawChunks = function (prefix, frame) {
+    if (V3D_PEND.length) hitlagFlush();
+    return hitlagChunks(prefix, frame);
+  };
+  window.HH_HITLAG = { v3dTopCells, flush: hitlagFlush, PEND: V3D_PEND, TILE: V3D_TILE };              // (for tests)
+  // ---- end HH-HITLAG
   // ---- HH-3DSTREET (2.0, user): with 3D VIEW on, trash cans, news boxes, fire hydrants and posts stand up too: each one's
   // own picture (cut from the ground piece: the pixels that differ from the clean ground SMASH uses when it's knocked
   // away, less its painted shadow) is held V3D_STH high on its own darker sides, and the ground's copy of it is covered
@@ -35420,10 +35515,15 @@ window.RetroSFX = (() => {
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '2.1', date: 'DEC 18 2026', items: [
+      'WHILE YOU LIE ON THE GROUND, CARS ARE DRAWN OVER YOU INSTEAD OF UNDER YOU.',
+      'DRIVING INTO LAMPS, TREES, BUSHES AND OTHER STREET THINGS WITH 3D VIEW ON NO LONGER MAKES THE GAME STUTTER.',
+      'RIDE ON TOP OF A CAR: IT CARRIES YOU AND TURNS YOU WITH IT. SOME DRIVERS STOP AND TELL YOU TO GET OFF. THE POLICE ALWAYS DO, AND IF YOU STAY ON, YOU GET A WANTED STAR.',
       'EXIT A MOVING CAR AND YOU JUMP OUT, LAND ON THE GROUND FOR A MOMENT, THEN GET UP. THE CAR ROLLS ON AND STOPS.',
       'MY WARDROBE: A LONG CLOTHES NAME WRAPS ONTO THE NEXT LINE INSTEAD OF BEING CUT OFF, AND A GREEN CHECK MARK SHOWS WHAT YOU\'RE WEARING.',
       'REVERSING NO LONGER REVS THE ENGINE: IT STAYS AT ITS BASE PITCH.',
       'WHEN YOU STOP, THE CAMERA GLIDES SLOWLY AND SMOOTHLY BACK TO YOU INSTEAD OF SNAPPING.',
+      'JUMP ONTO A GARAGE, A BODY SHOP OR THE BARN\'S GARAGE BAY AND YOU LAND ON ITS ROOF. YOU ONLY GET INSIDE AT GROUND LEVEL, THROUGH ITS DOOR.',
+      'CUTSCENES: THE BLACK BARS ALWAYS SLIDE AWAY WHEN A SCENE ENDS, EVEN IF THE GAME PAUSES AT THAT MOMENT. NOTHING IS LEFT ON SCREEN.',
     ] },
     { v: '2.0.1', date: 'DEC 18 2026', items: [
       'THE SAVE AND RESTART NOTICE IS TALLER, SO ITS BUTTON TEXT HAS ROOM.',
@@ -38096,7 +38196,7 @@ window.RetroSFX = (() => {
     F('#c83020', -3, -9, 7, 3); F('#c83020', -4, -7, 2, 1);             // red cap
   }
   function bodyDrawTop(S, dt) {
-    const p = player.car || player, inside = bodyInside(S, p.x, p.y, 2) && SC === CITY && !state.inside;
+    const p = player.car || player, inside = bodyInside(S, p.x, p.y, 2) && SC === CITY && !state.inside && rzcUnder(S);   // (HH-GARROOF)
     S.ra += ((inside ? 0.07 : 1) - S.ra) * Math.min(1, dt * 7);
     if (V3D.on && S.v3F === V3D.fr) return;                         // HH-3DREST: drawn standing up this frame (v3rBodyOps)
     const X = Math.round(S.x - CX), Y = Math.round(S.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
@@ -38258,7 +38358,7 @@ window.RetroSFX = (() => {
   /** Someone (or a car) standing in the doorway: the door won't come down on them. */
   function garBlocked(G) {
     const row = G.dy + GAR_T / 2;
-    if (SC === CITY && !state.inside && !player.car && Math.abs(player.x - G.cx) < G.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
+    if (SC === CITY && !state.inside && !player.car && !rzcHigh() && Math.abs(player.x - G.cx) < G.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
     return cars.some((c) => !c.gone && !c.dead && Math.abs(c.x - G.cx) < G.w / 2 + c.hw && Math.abs(c.y - row) < Math.max(c.hl, c.hw) + 1);
   }
   // ---- your own garage is a parking spot too
@@ -38506,7 +38606,7 @@ window.RetroSFX = (() => {
     return (G.tex = T);
   }
   function garDrawTop(G, dt) {
-    const p = player.car || player, inside = SC === CITY && !state.inside && garIn(G, p.x, p.y, 1);
+    const p = player.car || player, inside = SC === CITY && !state.inside && garIn(G, p.x, p.y, 1) && rzcUnder(G);   // (HH-GARROOF: not on its roof)
     G.ra += ((inside ? 0.08 : 1) - G.ra) * Math.min(1, dt * 7);
     if (V3D.on && G.v3F === V3D.fr) return;                         // HH-3DONLY: drawn standing up this frame (garV3dOps)
     const X = Math.round(G.x - CX), Y = Math.round(G.y - CY), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
@@ -38655,7 +38755,7 @@ window.RetroSFX = (() => {
   }
   function bgBlocked() {
     const row = BG.dy + BG.t / 2;
-    if (SC === CITY && !state.inside && !player.car && Math.abs(player.x - BG.cx) < BG.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
+    if (SC === CITY && !state.inside && !player.car && !rzcHigh() && Math.abs(player.x - BG.cx) < BG.w / 2 + 2 && Math.abs(player.y - row) < 7) return true;
     return cars.some((c) => !c.gone && !c.dead && Math.abs(c.x - BG.cx) < BG.w / 2 + c.hw && Math.abs(c.y - row) < Math.max(c.hl, c.hw) + 1);
   }
   function bgToggle(want) {
@@ -38820,7 +38920,7 @@ window.RetroSFX = (() => {
     return (BG.floor = cv);
   }
   function bgDrawTop(dt) {
-    const p = player.car || player, inside = SC === CITY && !state.inside && bgIn(p.x, p.y, 1);
+    const p = player.car || player, inside = SC === CITY && !state.inside && bgIn(p.x, p.y, 1) && rzcUnder(BG);   // (HH-GARROOF)
     BG.ra += ((inside ? 0.08 : 1) - BG.ra) * Math.min(1, dt * 7);
     if (V3D.on && BG.v3F === V3D.fr) return;                        // HH-3DREST: drawn standing up this frame (v3rBayOps)
     const X = Math.round(BG.x - CX), Y = Math.round(BG.y - CY), t = BG.t, F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
@@ -39819,7 +39919,7 @@ window.RetroSFX = (() => {
     return out.filter((a) => {
       if (!/^car/.test(String(a.id))) return true;
       const G = GAR.list.find((g) => g.open < 0.95 && garIn(g, a.x, a.y));
-      return !G || garIn(G, player.x, player.y);
+      return !G || (garIn(G, player.x, player.y) && rzcUnder(G));   // (HH-GARROOF: not from its roof)
     });
   })(gatherActions);
   // ==== end HH-GARSHUT ====
@@ -41948,7 +42048,7 @@ window.RetroSFX = (() => {
   const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort));
   const cutOther = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
-  const cutWant = () => state.mode === 'play' && !SV.halt && (!!CUT.intro || (cutTalk(state.talk) && !cutOther()));
+  const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
   const cutBusy = () => state.mode === 'play' && (CUT.on || CUT.k > 0);          // bars on screen: the HUD and its taps are away
   const cutEase = (k) => k * k * (3 - 2 * k);
 
@@ -41977,7 +42077,7 @@ window.RetroSFX = (() => {
       player.a = Math.PI / 2; player.act.kind = 'cutup'; player.moving = false;
     }
     if (!I.said && I.t >= (I.bed ? 2.6 : 1.2)) { I.said = true; say(player, CUT_LINE, 2.8); }
-    if (I.t >= (I.bed ? 5.4 : 4.0)) cutIntroEnd();
+    if (I.t >= (I.bed ? 5.4 : 4.0) || I.t > 10) cutIntroEnd();
   }
   ccFinish = ((f) => function () {
     CUT.pend = true;
@@ -42011,22 +42111,44 @@ window.RetroSFX = (() => {
     return r;
   })(pollPad);
 
-  // ---- bars in and out, the HUD out and back in (only while the game runs: the pause menu holds them still)
+  // ---- the opening scene's clock runs with the game (the pause menu holds it still)
   update = ((f) => function (dt) {
     const r = f.apply(this, arguments);
     try {
       if (state.mode === 'play' && !state.paused) {
         if (CUT.intro) cutIntroStep(CUT.intro, dt);
-        const want = cutWant();
-        CUT.on = want;
-        if (want) { CUT.k = Math.min(1, CUT.k + dt / CUT_IN); CUT.hud = Math.max(0, CUT.hud - dt / HUD_OUT); }
-        else if (CUT.k > 0) CUT.k = Math.max(0, CUT.k - dt / CUT_OUT);
-        else if (CUT.hud < 1) CUT.hud = Math.min(1, CUT.hud + dt / HUD_IN);
-        if (!want && CUT.k <= 0 && CUT.wantTut) { CUT.wantTut = false; tutAuto(); }
-      } else if (state.mode !== 'play') { CUT.on = false; CUT.k = 0; CUT.hud = 1; }
-    } catch (e) { /* never break the loop */ }
+        if (!cutWant() && CUT.k <= 0 && CUT.wantTut) { CUT.wantTut = false; tutAuto(); }
+      }
+    } catch (e) { cutIntroEnd(); }
     return r;
   })(update);
+  // ---- HH-CUTBARS (2.1, user: the bottom bar stayed on screen once after a cutscene). The bars and the HUD fade now move
+  // once a frame from the drawing, on the real clock, not from the game's update: before, they only moved while the game
+  // itself ran, so whatever stopped the game as a scene ended (the pause menu, or the game pausing itself when the app
+  // loses focus) left the bars frozen on screen. Now, once no cutscene is wanted, the bars slide out and the HUD fades
+  // back whatever else is going on (paused or not); only a scene still playing holds them while paused. And a safety
+  // net: a moment after the scene has ended, anything left (a bar, the hidden HUD, the hidden touch buttons) is cleared
+  // outright, so nothing can stay behind.
+  let cutLast = 0;
+  function cutStep() {
+    const now = performance.now(), dt = cutLast ? Math.min(0.1, Math.max(0, (now - cutLast) / 1000)) : 0;
+    cutLast = now;
+    if (state.mode !== 'play' || SV.halt) { CUT.on = false; CUT.k = 0; CUT.hud = 1; CUT.offT = 0; return; }
+    const want = cutWant();
+    CUT.on = want;
+    if (want) {
+      CUT.offT = 0;
+      if (!state.paused) { CUT.k = Math.min(1, CUT.k + dt / CUT_IN); CUT.hud = Math.max(0, CUT.hud - dt / HUD_OUT); }
+      return;
+    }
+    CUT.offT = (CUT.offT || 0) + dt;
+    if (CUT.k > 0) CUT.k = Math.max(0, CUT.k - dt / CUT_OUT);
+    else if (CUT.hud < 1) CUT.hud = Math.min(1, CUT.hud + dt / HUD_IN);
+    if (CUT.offT > CUT_OUT + 0.4) CUT.k = 0;                                  // the safety net: no bar outlives its scene
+    if (CUT.offT > CUT_OUT + HUD_IN + 0.6) CUT.hud = 1;
+    if (!(CUT.k > 0)) CUT.k = 0;                                            // (and never a stray NaN)
+    if (!(CUT.hud <= 1)) CUT.hud = 1;
+  }
 
   // ---- drawing: the world layer keeps the people and the speech bubbles; the HUD canvas is faded out, then the bars and
   // the conversation are drawn on it
@@ -42035,6 +42157,7 @@ window.RetroSFX = (() => {
     CUT.pres = !!wx && !!canvas.offsetParent && WORLD.width === (VW + 1) * RS;
   })(presentWorld);
   function cutDraw() {
+    cutStep();
     if (state.mode !== 'play' || SV.halt) return;
     const busy = CUT.on || CUT.k > 0;
     if (!busy && CUT.hud >= 1) return;
@@ -42048,7 +42171,7 @@ window.RetroSFX = (() => {
       ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       const I = CUT.intro;
       if (I && I.t < 1.1) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, 1 - I.t / 1.1)).toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); }   // waking up: from black
-      if (CUT.k > 0) {
+      if (CUT.k > 0.001) {                                         // both bars from the one slide, always together
         const bh = Math.max(14, Math.round(VH * 0.12)), e = cutEase(CUT.k), h = Math.round(bh * e);
         ctx.fillStyle = '#000';
         if (h > 0) { ctx.fillRect(-1, -1, VW + 2, h + 1); ctx.fillRect(-1, VH - h, VW + 2, h + 1); }
@@ -42061,7 +42184,7 @@ window.RetroSFX = (() => {
   }
   render = ((f) => function () {
     const r = f.apply(this, arguments);
-    try { cutDraw(); } catch (e) { /* never break the frame */ }
+    try { cutDraw(); } catch (e) { try { cutStep(); } catch (e2) { /* never break the frame */ } }
     return r;
   })(render);
 
@@ -42073,14 +42196,15 @@ window.RetroSFX = (() => {
       'body.hhcut .pad, body.hhcut .pad * { pointer-events: none !important; }';
     document.head.appendChild(st);
   })();
-  let cutPadOn = false;
   syncPadVis = ((f) => function () {
     const r = f.apply(this, arguments);
-    const m = cutBusy();
-    if (m !== cutPadOn) {
-      cutPadOn = m; document.body.classList.toggle('hhcut', m);
-      if (m && joy.src === 'touch') { joy.active = false; joy.x = joy.y = 0; }   // a stick held as it starts lets go
-    }
+    try {
+      const m = cutBusy();
+      if (m !== document.body.classList.contains('hhcut')) {
+        document.body.classList.toggle('hhcut', m);
+        if (m && joy.src === 'touch') { joy.active = false; joy.x = joy.y = 0; }   // a stick held as it starts lets go
+      }
+    } catch (e) { document.body.classList.remove('hhcut'); }
     return r;
   })(syncPadVis);
   window.addEventListener('pointerdown', (e) => {
@@ -42095,6 +42219,311 @@ window.RetroSFX = (() => {
   }, true);
   window.HH_CUT = { CUT, want: cutWant, talk: cutTalk, intro: () => CUT.intro, LINE: CUT_LINE };
   // ==== end HH-CUTSCENE ====
+  // ==== HH-GARROOF (2.1, user): a garage's roof is a floor; you're only inside it from ground level ====
+  // A house garage, a body shop and the barn's garage bay are hollow (thin walls round an open floor), so HH-ROOFS saw
+  // no roof over them: jump or fall onto one and you dropped straight through to its floor, inside. Now each has a roof
+  // at the height 3D VIEW stands it up to (RZ.FLATH for a house garage, V3R_BODYH for a body shop, the barn's own height
+  // for the bay): you land on it, walk about on it and fall off its edges like any other roof, and from below it's a wall.
+  // You're inside one (C.in) only once you're in it at ground level: walked or driven in through its door, or a jump
+  // through the open door below the top of the opening. While you're inside, its roof doesn't count for you (you can
+  // jump about in there as before), and only then does the roof fade to show you inside (not while you stand on it).
+  // A garage door won't come down on someone standing on the roof above it. Nothing here is saved: C.in is worked out
+  // again from where you are.
+  // window.HH_GARROOF = { RZC, at, under, tick } for tests.
+  // =====================================================================
+  const RZC = { list: [], by: new Map(), grid: new Map(), CELL: 64, barnH: 0 };
+  /** C's roof height (the barn's is read from the barn beside the bay, once its piece is worked out). */
+  function rzcH(C) {
+    if (C.H) return C.H;
+    if (!RZC.barnH) {
+      try { RZC.barnH = rzcBase(BG.x + BG.w + 3, BG.y + BG.h - 6) || v3rBarnH() || 0; } catch (e) { RZC.barnH = 0; }
+    }
+    return RZC.barnH || RZ.FLATH;
+  }
+  const rzcDoorH = (C) => C.doorH || Math.min(12, rzcH(C) - 4);
+  (function rzcBuild() {
+    const add = (o, x, y, w, h, H, door, doorH, open, front) => {
+      const C = { o, x0: x, y0: y, x1: x + w, y1: y + h, H, door, doorH, open, front, in: false };
+      RZC.list.push(C); RZC.by.set(o, C);
+      const S = RZC.CELL, bx0 = Math.min(x, door[0]), by0 = Math.min(y, door[1]), bx1 = Math.max(x + w, door[2]), by1 = Math.max(y + h, door[3]);
+      for (let j = Math.floor(by0 / S); j <= Math.floor((by1 - 1) / S); j++) for (let i = Math.floor(bx0 / S); i <= Math.floor((bx1 - 1) / S); i++) {
+        const k = i + '_' + j; if (!RZC.grid.has(k)) RZC.grid.set(k, []); RZC.grid.get(k).push(C);
+      }
+    };
+    // the doorway: the door's row(s) and a few px out in front of it, [x0, y0, x1, y1]
+    for (const G of GAR.list) {
+      const dx0 = G.x + GAR_T, dx1 = G.x + G.w - GAR_T;
+      const door = G.s > 0 ? [dx0, G.dy, dx1, G.y + G.h + 6] : [dx0, G.y - 6, dx1, G.dy + GAR_T];
+      add(G, G.x, G.y, G.w, G.h, RZ.FLATH, door, GAR_DH, () => G.open >= 0.95, G.front);
+    }
+    for (const S of BODY_SHOPS) {
+      const d = bodyDoor(S);
+      const door = S.side === 'E' ? [d[0], d[1], S.x + S.w + 6, d[1] + d[3]] : [d[0], d[1], d[0] + d[2], S.y + S.h + 6];
+      const front = S.side === 'E' ? [S.x + S.w + 10, d[1] + d[3] / 2] : [d[0] + d[2] / 2, S.y + S.h + 10];
+      add(S, S.x, S.y, S.w, S.h, V3R_BODYH, door, V3R_BODYDH, () => true, front);
+    }
+    add(BG, BG.x, BG.y, BG.w, BG.h, 0, [BG.x + BG.t, BG.dy, BG.x + BG.w - BG.t, BG.y + BG.h + 6], 0, () => !BG.solid, BG.front);
+  })();
+  /** The garage (or body shop, or the bay) whose walls hold city pixel (x, y), or null. */
+  function rzcAt(x, y) {
+    const L = RZC.grid.get(Math.floor(x / RZC.CELL) + '_' + Math.floor(y / RZC.CELL));
+    if (L) for (const C of L) if (x >= C.x0 && x < C.x1 && y >= C.y0 && y < C.y1) return C;
+    return null;
+  }
+  const rzcInDoor = (C, x, y) => x >= C.door[0] && x < C.door[2] && y >= C.door[1] && y < C.door[3];
+  const rzcInRect = (C, x, y) => x >= C.x0 && x < C.x1 && y >= C.y0 && y < C.y1;
+  /** You (or your car) are inside o (a GAR.list garage, a BODY_SHOPS shop or BG) at ground level. */
+  function rzcUnder(o) { const C = RZC.by.get(o); return !C || C.in; }
+  /** Up on foot at least a door's height: a door may come down under you. */
+  function rzcHigh() { try { return !!player && !player.car && roofOn() && RZ.z >= GAR_DH; } catch (e) { return false; } }
+  const rzcBase = roofH;
+  roofH = ((f) => function (x, y) {
+    const h = f.apply(this, arguments);
+    if (SC !== CITY) return h;
+    const C = rzcAt(x, y);
+    if (!C || C.in || (C.open() && rzcInDoor(C, x, y))) return h;   // inside it, or its open doorway
+    return Math.max(h, rzcH(C));
+  })(roofH);
+  /** Which ones you're inside: in at ground level (on foot or in a car), or below the top of an open door in its doorway;
+   *  out once you've left both its walls and its doorway, or gone up higher than its roof. */
+  function rzcTick() {
+    const city = !!player && SC === CITY && !state.inside && state.mode !== 'title';
+    const p = city ? (player.car || player) : null;
+    let ground = false, air = false, z = 0;
+    if (p) {
+      const fly = typeof flyUp === 'function' && flyUp();
+      ground = !!player.car || (!roofOn() && !fly);
+      air = !player.car && (roofOn() || fly);
+      z = player.car ? 0 : fly ? FLY.z : roofOn() ? RZ.z : 0;
+    }
+    for (const C of RZC.list) {
+      if (!p) { C.in = false; continue; }
+      const inR = rzcInRect(C, p.x, p.y), inD = C.open() && rzcInDoor(C, p.x, p.y);
+      if (air && z >= rzcH(C)) C.in = false;                       // up over its roof
+      else if ((inR || inD) && ground) C.in = true;
+      else if (inD && air && z < rzcDoorH(C)) C.in = true;          // through the open door, below its top
+      else if (!inR && !inD) C.in = false;
+    }
+  }
+  update = ((f) => function () {
+    try { rzcTick(); } catch (e) { /* as before */ }
+    const r = f.apply(this, arguments);
+    try { rzcTick(); } catch (e) { /* as before */ }
+    return r;
+  })(update);
+  // landing on the street next to one: if the nearest clear spot turned out to be its floor, out in front of its door instead
+  roofLand = ((f) => function (S) {
+    const r = f.apply(this, arguments);
+    try {
+      if (!(S > 0) && SC === CITY && player && !player.car) {
+        const C = rzcAt(player.x, player.y);
+        if (C && !C.in && !(C.open() && rzcInDoor(C, player.x, player.y))) {
+          let [x, y] = C.front;
+          if (!canStand(x, y, BODY_R, true)) { const q = findFreeSpot(x, y, 40, true); if (q) { x = q.x; y = q.y; } }
+          player.x = x; player.y = y;
+          if (typeof roofMark === 'function') roofMark();
+        }
+      }
+    } catch (e) { /* where you landed */ }
+    return r;
+  })(roofLand);
+  window.HH_GARROOF = { RZC, at: rzcAt, under: rzcUnder, tick: rzcTick, h: rzcH, base: rzcBase };
+  // ==== end HH-GARROOF ====
+  // ==== HH-CARRIDE (2.1, user): ride on top of a moving car; drivers, and police always, tell you to get off ====
+  // Standing on top of a car (HH-JUMP's JMP.rest on a car), you go where it goes: each frame, right after the cars move,
+  // you're moved by what the car did (RIDE.x / y / a), turned with it (your facing too), and you can still walk about up there.
+  // A wall that would scrape you off leaves you behind. Jump off a moving car and you keep its speed (at most RIDE.VMAX).
+  // The car's own driver doesn't stop for you up there (you're hidden from its look ahead while you ride it).
+  // Drivers: a car with a driver (traffic, a named person, a patrol car; not a pursuit unit, an ambulance on a job or
+  // a car turning into a space) may pull over: an ordinary driver sometimes (RIDE.CHANCE, rolled once a ride when the
+  // car first moves, after RIDE.WAIT s), a police officer always (after RIDE.COPWAIT s, moving or not). The car brakes
+  // to a stop, the driver gets out on their side and tells you to get off (a speech bubble). Get off (walk or jump off)
+  // and they say one more thing, get back in and drive on. Stay on RIDE.ASK s and an ordinary driver gives up, gets
+  // back in and drives on with you still up there (no more asking this ride). Stay on RIDE.COPASK s on a police car and
+  // the officer says "THAT'S IT, YOU'RE UNDER ARREST!" and you get 1 wanted star (copSaw): they come after you on foot
+  // and take their car if you drive off. Hit the driver, or take the car while they're out, and they're just someone
+  // on the street again (the car stays where it stopped). Nothing here is saved.
+  const RIDE = { car: null, ride: null, x: 0, y: 0, a: 0, rt: 0, roll: null, done: false, ask: null,
+    CHANCE: 0.45, WAIT: [2, 5], COPWAIT: [1, 1.5], ASK: 4, COPASK: 3.5, VMAX: 90, MOVE: 4 };
+  const RIDE_LINES = {
+    ask: ['HEY! GET OFF MY CAR!', 'GET OFF MY CAR, YOU MANIAC!', 'WHAT ARE YOU DOING UP THERE? GET OFF MY CAR!', 'OFF MY CAR! NOW!', 'YOU\'LL DENT MY ROOF! GET OFF!'],
+    thanks: ['AND STAY OFF!', 'UNBELIEVABLE...', 'KEEP YOUR FEET OFF MY PAINT!', 'GO JUMP ON SOMEONE ELSE\'S CAR!'],
+    giveup: ['FINE! HOLD ON TIGHT THEN!', 'UGH, WHATEVER. I\'M LATE ANYWAY.', 'I DON\'T HAVE TIME FOR THIS!'],
+    copAsk: ['HEY! GET OFF MY CAR!', 'GET OFF THE POLICE CAR, NOW!', 'OFF THE CRUISER! GET DOWN FROM THERE!'],
+    copThanks: ['THAT\'S WHAT I THOUGHT. MOVE ALONG.', 'DON\'T LET ME CATCH YOU UP THERE AGAIN.', 'SMART CHOICE. NOW MOVE ALONG.'],
+    arrest: ['THAT\'S IT, YOU\'RE UNDER ARREST!', 'THAT\'S IT! YOU\'RE COMING WITH ME!', 'I WARNED YOU. YOU\'RE UNDER ARREST!'],
+  };
+  /** Is (x, y) over car c's roof (with your body's reach)? */
+  function rideOver(c, x, y) {
+    const dx = x - c.x, dy = y - c.y, pad = BODY_R - 0.5;
+    return Math.abs(dx * Math.cos(c.a) + dy * Math.sin(c.a)) < c.hw + pad && Math.abs(dx * hx(c.a) + dy * hy(c.a)) < c.hl + pad;
+  }
+  /** The car you're standing on top of right now (null if none). */
+  function rideCarUnder() {
+    if (SC !== CITY || !player || player.car || !(RZ.jump && RZ.fall && JMP.rest > 0)) return null;
+    let best = null, bd = 1e9;
+    for (const c of cars) {
+      if (c.gone || c.dead || layerOf(c) > 0 || c.hl > 18 || !rideOver(c, player.x, player.y)) continue;
+      const d = dist(c.x, c.y, player.x, player.y);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  /** Up on car c, or in the air over it (a hop on the roof still counts as staying on). */
+  function rideOnCar(c) {
+    return !!c && SC === CITY && !!player && !player.car && RZ.jump && RZ.fall && rideOver(c, player.x, player.y);
+  }
+  /** Carry you along with what your car did since the last frame. */
+  function rideCarry() {
+    const c = RIDE.car;
+    if (!c || c.gone || c.dead || !(JMP.rest > 0) || !RZ.jump || !RZ.fall || player.car || !cars.includes(c)) return;
+    const da = angDiff(RIDE.a, c.a), co = Math.cos(da), si = Math.sin(da);
+    const rx = player.x - RIDE.x, ry = player.y - RIDE.y;
+    const nx = clamp(c.x + rx * co - ry * si, 5, WW - 5), ny = clamp(c.y + rx * si + ry * co, 5, WH - 5);
+    if (roofFits(nx, ny, RZ.z)) { player.x = nx; player.y = ny; }   // (a wall in the way scrapes you off)
+    if (da) player.a += da;
+    RIDE.x = c.x; RIDE.y = c.y; RIDE.a = c.a;
+  }
+  /** After your own move: which car you're on now (RIDE.car, standing; RIDE.ride, standing or hopping over it),
+   * its pose, and the driver's patience. A hop on the same roof is still the same ride. */
+  function rideTrack(dt) {
+    const c = rideCarUnder();
+    RIDE.car = c;
+    if (c) { RIDE.x = c.x; RIDE.y = c.y; RIDE.a = c.a; }
+    const r = c || (RIDE.ride && !RIDE.ride.gone && rideOnCar(RIDE.ride) ? RIDE.ride : null);
+    if (r !== RIDE.ride) { RIDE.rt = 0; RIDE.roll = null; RIDE.done = false; }
+    RIDE.ride = r;
+    if (!r || RIDE.ask || RIDE.done || !rideAskable(r)) return;
+    const cop = !!r.K.cop, moving = Math.abs(r.speed) > RIDE.MOVE;
+    if (cop) { RIDE.rt += dt; if (RIDE.roll == null) RIDE.roll = rnd(RIDE.COPWAIT[0], RIDE.COPWAIT[1]); }
+    else {
+      if (RIDE.roll == null && moving) RIDE.roll = Math.random() < RIDE.CHANCE ? rnd(RIDE.WAIT[0], RIDE.WAIT[1]) : false;
+      if (RIDE.roll) RIDE.rt += dt;
+    }
+    if (RIDE.roll && RIDE.rt >= RIDE.roll) rideAskStart(r, cop);
+  }
+  /** A car whose driver could pull over and get out. */
+  function rideAskable(c) {
+    return c.driver === 'npc' && !c.unit && !c.emsJob && !c.lotRun && !c.pull && !c.pursuit && c.kind !== 'ambulance' &&
+      state.mode === 'play' && !state.inside && !(FLY.z > 0);
+  }
+  function rideAskStart(c, cop) {
+    RIDE.ask = { c, cop, phase: 'stop', t: 0, p: null, who: null, drv: c.driver, siren: c.siren };
+    RIDE.done = true;                                              // (one ask a ride)
+  }
+  /** The driver steps out on their side (the other if that's blocked) and turns to you. */
+  function rideGetOut(A) {
+    const c = A.c, rx = Math.cos(c.a), ry = Math.sin(c.a);
+    let x = c.x - rx * (c.hw + 6), y = c.y - ry * (c.hw + 6);
+    if (blocked(x, y) || insideCar(x, y, 2, c)) { x = c.x + rx * (c.hw + 6); y = c.y + ry * (c.hw + 6); }
+    const f = findFreeSpot(x, y, 24); if (f) { x = f.x; y = f.y; }
+    const a = angTo(x, y, player.x, player.y);
+    let p;
+    if (c.who) { A.who = c.who; p = namedPed(c.who, x, y, a); c.who = null; }
+    else {
+      const kind = A.cop ? 'cop' : pick(PED_KINDS);
+      p = { kind, x, y, a, path: nearestPedPath(c.x, c.y), idx: 0, dir: 1, speed: 20, state: 'walk', timer: 0, step: 0, cop: kind === 'cop', threat: null };
+      peds.push(p);
+    }
+    p.rideOwner = A; p.a = a; A.p = p;
+    c.driver = null; c.speed = 0; c.vx = c.vy = 0;
+    A.phase = 'wait'; A.t = 0;
+    SFX.play('door', { x: c.x, y: c.y });
+    say(p, pick(A.cop ? RIDE_LINES.copAsk : RIDE_LINES.ask), 3.2);
+  }
+  /** Back in and off they go (route and all, as before they stopped). */
+  function rideGetIn(A) {
+    const c = A.c, p = A.p;
+    if (p) { peds = peds.filter((q) => q !== p); speech = speech.filter((b) => b.who !== p); p.rideOwner = null; }
+    c.driver = A.drv || 'npc'; c.siren = A.siren;
+    if (A.who) { c.who = A.who; A.who.ent = c; }
+    SFX.play('door', { x: c.x, y: c.y });
+    RIDE.ask = null;
+  }
+  /** The driver's no longer ours to move (hit, scared off, their car taken): they're just someone on the street. */
+  function rideLetGo(A) {
+    if (A.p) A.p.rideOwner = null;
+    RIDE.ask = null;
+  }
+  /** Every frame: the stop, the get-out, the wait, the way back in (or the arrest). */
+  function rideAskTick(dt) {
+    const A = RIDE.ask;
+    if (!A) return;
+    const c = A.c, p = A.p;
+    A.t += dt;
+    if (c.gone || c.dead || SC !== CITY || state.mode !== 'play') { if (p && !c.gone && !c.dead && state.mode === 'play') rideLetGo(A); else if (p) rideGetIn(A); else RIDE.ask = null; return; }
+    if (A.phase === 'stop') {
+      if (c.driver !== 'npc' || !rideOnCar(c)) { RIDE.ask = null; return; }   // (a chase took over, or you got off first)
+      if (Math.abs(c.speed) < 2 || A.t > 3) rideGetOut(A);
+      return;
+    }
+    if (!p || !peds.includes(p) || p.state === 'down' || p.state === 'fight' || p.state === 'gun' || p.state === 'flee' || p.dizzyT > 0) { rideLetGo(A); return; }
+    if (player.car === c) {                                          // you took their car while they were out
+      p.state = 'flee'; p.timer = 5; p.threat = { x: c.x, y: c.y }; rideLetGo(A); return;
+    }
+    const on = rideOnCar(c);
+    if (A.phase === 'wait') {
+      p.a = angTo(p.x, p.y, player.x, player.y);
+      if (!on) { say(p, pick(A.cop ? RIDE_LINES.copThanks : RIDE_LINES.thanks), 2.4); A.phase = 'back'; A.t = 0; return; }
+      if (A.t < (A.cop ? RIDE.COPASK : RIDE.ASK)) return;
+      if (!A.cop) { say(p, pick(RIDE_LINES.giveup), 2.6); A.phase = 'back'; A.t = 0; return; }
+      say(p, pick(RIDE_LINES.arrest), 3);                            // the police: that's it
+      A.phase = 'arrest';
+      p.rideOwner = null; p.sawT = T; p.state = 'chase'; p.unitCar = c; p.crewKind = p.swat ? 'swat' : 'cop';
+      c.patrol = true; c.unitParked = T; c.pursuit = false;
+      copSaw(1, player.x, player.y, p);
+      RIDE.ask = null;
+      return;
+    }
+    if (A.phase === 'back') {                                        // a moment for the line, then round to the door and in
+      if (A.t < 1.1) { p.a = angTo(p.x, p.y, player.x, player.y); return; }
+      if (dist(p.x, p.y, c.x, c.y) > c.hw + 8 && A.t < 4) {
+        p.a = angTo(p.x, p.y, c.x, c.y);
+        if (seek(p, c.x, c.y, 30, dt)) p.step += 30 * dt;
+        return;
+      }
+      rideGetIn(A);
+    }
+  }
+  // ---- the hooks
+  jumpTick = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try { rideTrack(dt); } catch (e) { RIDE.car = RIDE.ride = null; }
+    return r;
+  })(jumpTick);
+  jumpStart = ((f) => function () {                                 // off a moving car: you keep its speed
+    const c = RIDE.car && JMP.rest > 0 && RZ.jump && RZ.fall && !RIDE.car.gone ? RIDE.car : null;
+    const r = f.apply(this, arguments);
+    try {
+      if (c) {
+        let vx = c.vx || 0, vy = c.vy || 0;
+        const m = Math.hypot(vx, vy);
+        if (m > RIDE.VMAX) { vx *= RIDE.VMAX / m; vy *= RIDE.VMAX / m; }
+        RZ.vx += vx; RZ.vy += vy;
+      }
+    } catch (e) { /* a plain jump */ }
+    return r;
+  })(jumpStart);
+  carCollisions = ((f) => function () {                            // right after the cars have moved: you go with yours
+    try { rideCarry(); } catch (e) { RIDE.car = null; }
+    return f.apply(this, arguments);
+  })(carCollisions);
+  roofClear = ((f) => function () { RIDE.car = RIDE.ride = null; return f.apply(this, arguments); })(roofClear);
+  npcAI = ((f) => function (c, dt) {
+    const A = RIDE.ask;
+    if (A && A.c === c && A.phase === 'stop') { drive(c, 0, 0, true, dt); return; }   // pulling over
+    if (c !== RIDE.ride || !player) return f.apply(this, arguments);
+    const px = player.x, py = player.y;                              // you're up on its roof, not in its way
+    player.x = -1e5; player.y = -1e5;
+    try { return f.apply(this, arguments); } finally { player.x = px; player.y = py; }
+  })(npcAI);
+  updatePed = ((f) => function (p) {
+    if (p.rideOwner && p.rideOwner === RIDE.ask && p.state !== 'down' && p.state !== 'fight' && p.state !== 'gun' && p.state !== 'flee' && !(p.dizzyT > 0)) return;
+    return f.apply(this, arguments);
+  })(updatePed);
+  updateSpeech = ((f) => (dt) => { f(dt); try { rideAskTick(dt); } catch (e) { if (RIDE.ask) rideLetGo(RIDE.ask); } })(updateSpeech);
+  window.HH_RIDE = { RIDE, LINES: RIDE_LINES, under: rideCarUnder, on: rideOnCar, speech: () => speech };
+  // ==== end HH-CARRIDE ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
