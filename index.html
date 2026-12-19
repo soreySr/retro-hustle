@@ -9317,7 +9317,7 @@ window.RetroSFX = (() => {
     SFX.play(store === 'fridge' ? 'fridge_open' : 'map_open');
   }
   function closeInventory() { INV.open = false; INV.drag = null; SFX.play(INV.store === 'fridge' ? 'fridge_close' : 'map_close'); INV.store = null; }
-  const storeSlots = () => INV.store === 'fridge' ? player.fridge : INV.store === 'drawer' ? drawerSlots(INV.drawer) : null;   // HH-DRAWER
+  const storeSlots = () => INV.store === 'fridge' ? player.fridge : INV.store === 'drawer' ? drawerSlots(INV.drawer) : INV.store === 'loot' ? lootSlots() : null;   // HH-DRAWER, HH-LOOT
   /** Slot rects: the equip + backpack slots stay where the weapon panel is; the grid fills the rest and scales to fit. */
   function invLayout() {
     const n = slotCount(), cols = n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6, rows = Math.ceil(n / cols), gap = 3;
@@ -9361,6 +9361,7 @@ window.RetroSFX = (() => {
     }
     if (to.kind === 'pack' && !it.pack) return 'BACKPACKS ONLY';
     if (to.kind === 'store' && INV.store === 'fridge' && !it.food) return 'FOOD ONLY';
+    if (to.kind === 'store' && INV.store === 'loot' && from.kind !== 'store') return 'THAT\'S NOT MY DRAWER.';   // HH-LOOT: someone else's: take only
     if (to.kind === 'equip' && it.pack) return 'WEAR IT IN THE BACKPACK SLOT';
     if (to.kind === 'face' && !it.face) return 'MASKS AND HATS ONLY';            // HH-GEAR
     if (to.kind === 'body' && !it.body) return 'BODY ARMOR ONLY';
@@ -9422,7 +9423,7 @@ window.RetroSFX = (() => {
     return out;
   }
   function openItemMenu(s, id, r) {
-    const opts = itemOptions(s, id), cnt = slotCountAt(s), name = ITEMS[id].name + (cnt > 1 ? ' (' + cnt + ')' : ''), rh = 12;
+    const opts = itemOptions(s, id), cnt = slotCountAt(s), name = ITEMS[id].money ? '$' + cnt + ' IN CASH' : ITEMS[id].name + (cnt > 1 ? ' (' + cnt + ')' : ''), rh = 12;   // HH-LOOT: cash shows its amount
     const w = Math.max(textW('gold', name), ...opts.map((o) => textW('white', o.label))) + 12, h = 13 + opts.length * rh + 3;
     let x = r[0] + r[2] + 2, y = r[1];
     if (x + w > VW - 2) x = r[0] - w - 2;
@@ -9604,7 +9605,7 @@ window.RetroSFX = (() => {
       const B = L.sbox;
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
       ctx.fillStyle = '#7884b0'; ctx.fillRect(B[0], B[1], B[2], 1);
-      drawText('aqua', INV.store === 'drawer' ? 'DRAWER' : 'FRIDGE', B[0] + 6, B[1] + 3);
+      drawText('aqua', INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? 'DRAWER' : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
       L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); } });
     }
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
@@ -23306,7 +23307,7 @@ window.RetroSFX = (() => {
     ['sleep', 'SLEEP IN YOUR BED', 'WHEN SLEEP IS UNDER 75, GO HOME AND USE SLEEP AT YOUR BED.'],
     ['weekend', 'MAKE IT TO THE WEEKEND', 'DAYS CHANGE AT MIDNIGHT. PLAY OR SLEEP UNTIL SATURDAY. STATUS SHOWS THE DATE.', false, () => gameDate().weekend],
     ['shower', 'TAKE A SHOWER', 'TURN ON A SHOWER (AT HOME OR AT THE BEACH) AND STAND UNDER IT.', false, () => !!underShower() && !player.act],
-    ['backup', 'BACK UP YOUR SAVE', 'PAUSE, PICK MANAGE SAVE, THEN BACK UP TO A FILE OR COPY SAVE CODE. LOAD IT BACK THERE TOO.'],
+    ['backup', 'BACK UP YOUR SAVE', 'PAUSE, PICK MANAGE SAVE, THEN BACK UP TO A FILE. LOAD IT BACK THERE TOO.'],
     // getting around
     ['car', 'GET INTO A PARKED CAR', 'WALK UP TO AN EMPTY PARKED CAR. OLD ONES CAN BE HOTWIRED WITH NO TOOLS.'],
     ['drive', 'GO FOR A DRIVE', 'DRIVE A CAR AROUND TOWN FOR A WHILE.', false, () => TK.drive >= 3000, () => [Math.floor(TK.drive / 30), 100]],
@@ -23408,6 +23409,8 @@ window.RetroSFX = (() => {
     ['bizbuy', 'BUY A BUSINESS', 'CONVINCE AN OWNER TO SELL, THEN PAY UP. IT EARNS YOU MONEY EVERY DAY.', false,
       () => !!(window.HH_OWN && window.HH_OWN.ownedCount() > 0)],
     ['shoplift', 'STEAL FROM A CLOSED SHOP', 'BREAK INTO A SHOP AFTER HOURS AND TAKE SOMETHING. AN ALARM MAY GO OFF.', true],
+    ['homeloot', 'ROB A HOME', 'BREAK INTO SOMEONE\'S HOME AND TAKE SOMETHING FROM A DRESSER, DESK OR CHEST.', true],   // HH-LOOT
+    ['pawnloot', 'PAWN STOLEN JEWELRY', 'AT LUCKY PAWN, USE PAWN VALUABLES AND SELL JEWELRY, A WATCH OR COINS.', true],
     ['vault', 'CRACK THE BANK VAULT', 'BLAST THE VAULT AT HARBOR SAVINGS BANK AND SEARCH IT. THE ALARM WILL GO.', true, () => DR.roomsDone.has('bank:VAULT')],
     ['casino', 'PLAY AT THE CASINO', 'THE HARBOR CASINO IS ON THE FRONT OF THE GRAND HOTEL. SIT AT A GAME.'],
     ['casinowin', 'WIN AT THE CASINO', 'WIN A HAND, A ROLL OR A SPIN. THE HOUSE USUALLY WINS, SO BET SMALL.'],
@@ -31341,7 +31344,7 @@ window.RetroSFX = (() => {
     soak: gearSoak, wearFrom, takeOff, gearLook, gearOrder };
 
   // ===================================================================
-  // HH-SAVE: the whole game is saved, can be backed up to a file (or a save code) and loaded back, and old saves
+  // HH-SAVE: the whole game is saved, can be backed up to a file and loaded back, and old saves
   // keep working in every later update. Rules for new features: /mnt/project-files/.task-notes/save-rules.md
   //  - Every system keeps its own localStorage key that starts with hh_ (hh_bank, hh_tasks, hh_deco, ...). Every
   //    hh_ key goes into a backup by itself, so a new feature that saves under a new hh_ key is backed up for free.
@@ -31811,7 +31814,8 @@ window.RetroSFX = (() => {
     svRestart(keys, 'reset');
   }
 
-  // ---- the file: the browser's save prompt where it can, else the downloads helper, else a copy-paste code
+  // ---- the file: the browser's save prompt where it can, else the downloads helper, else a plain download
+  //      (HH-NOCODE: no save code any more; the backup file is the one way to keep a copy)
   const svFileName = () => {
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
     return 'Retro Hustle ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.txt';
@@ -31838,30 +31842,24 @@ window.RetroSFX = (() => {
         if (c === 'declined') { svSay('BACKUP CANCELLED.', 'gold'); return; }
         if (c === 'rate_limited') { svSay('A SAVE PROMPT IS ALREADY OPEN. TRY AGAIN IN A MOMENT.', 'gold'); return; }
       }
-    } else if (!framed) {
-      try {
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        svDone('BACKUP SAVED TO YOUR DOWNLOADS.'); return;
-      } catch (e) { /* the code instead */ }
     }
-    svOpenOverlay('copy', text, 'THIS DEVICE CAN\'T SAVE THE FILE HERE, SO HERE IS YOUR SAVE CODE INSTEAD. COPY IT AND KEEP IT SOMEWHERE SAFE (A NOTE OR AN EMAIL TO YOURSELF).');
+    try {                                                           // HH-NOCODE: a plain download (in a frame without the helper too)
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      if (!framed) { svDone('BACKUP SAVED TO YOUR DOWNLOADS.'); return; }
+      svSay('CHECK YOUR DOWNLOADS FOR THE BACKUP FILE.', 'gold'); return;
+    } catch (e) { /* below */ }
+    svSay('THE BACKUP FILE COULDN\'T BE SAVED ON THIS DEVICE.', 'red');
   }
   function svDone(msg) { svSay(msg, 'green'); SFX.play('phone_install'); taskDone('backup'); }
-  function svPickFile() {
-    if (!SV.fileIn) {
-      const f = SV.fileIn = document.createElement('input');
-      f.type = 'file'; f.accept = '.txt,text/plain'; f.style.display = 'none';
-      f.addEventListener('change', () => {
-        const file = f.files && f.files[0]; f.value = '';
-        if (!file) return;
-        if (file.size > 20 * 1024 * 1024) { svSay('THAT FILE IS TOO BIG TO BE A SAVE.', 'red'); return; }
-        file.text().then((t) => svOffer(svDecode(t))).catch(() => svSay('THAT FILE COULDN\'T BE READ.', 'red'));
-      });
-      document.body.appendChild(f);
-    }
-    try { SV.fileIn.click(); } catch (e) { svSay('THIS DEVICE CAN\'T OPEN FILES HERE. PASTE A SAVE CODE INSTEAD.', 'red'); }
-  }
+  /** HH-NOCODE: LOAD A BACKUP FILE opens a box with a real CHOOSE FILE button. The file input sits right under the
+   *  finger (see-through, over the button), so the picker opens from the tap itself. A script click from the game's
+   *  own tap didn't: iPhones only open a picker from a touch's end or click, never from a touch's start, and a key or
+   *  controller press reaches the game a frame later. */
+  function svPickFile() { svOpenFileBox(); }
+  const svFileText = (file) => (typeof file.text === 'function' ? file.text() : new Promise((ok, no) => {
+    const r = new FileReader(); r.onload = () => ok(String(r.result || '')); r.onerror = () => no(r.error); r.readAsText(file);
+  }));
   /** A backup was read: ask before it replaces this game. */
   function svOffer(r) {
     if (!r || r.err) { svSay(r ? r.err : 'THAT ISN\'T A RETRO HUSTLE SAVE.', 'red'); SFX.play('deny'); return; }
@@ -31887,57 +31885,61 @@ window.RetroSFX = (() => {
     return 'SAVED ' + svStamp(new Date(SV.last)).replace(/ 20\d\d,/, ',');
   }
 
-  // ---- the save code box (a page element: typing and pasting need a real text box)
-  function svOpenOverlay(mode, text, note) {
+  // ---- HH-NOCODE: the load box (a page element: only a real file button opens the picker everywhere)
+  function svOpenFileBox() {
     svCloseOverlay();
+    const FONT = 'ui-monospace,Menlo,Consolas,monospace';
     const box = document.createElement('div');
     box.className = 'hh-save-box';
-    box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(8,6,20,0.82);padding:12px;box-sizing:border-box;';
+    box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(8,6,20,0.82);padding:12px;box-sizing:border-box;touch-action:manipulation;';
     const card = document.createElement('div');
-    card.style.cssText = 'width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:#1c1a34;border:2px solid #f8d038;border-radius:6px;padding:14px;box-sizing:border-box;color:#fff;font:14px/1.35 ui-monospace,Menlo,Consolas,monospace;';
+    card.style.cssText = 'width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;background:#1c1a34;border:2px solid #f8d038;border-radius:6px;padding:14px;box-sizing:border-box;color:#fff;font:14px/1.35 ' + FONT + ';';
     const h = document.createElement('div'); h.style.cssText = 'color:#f8d038;font-weight:bold;letter-spacing:1px;';
-    h.textContent = mode === 'copy' ? 'YOUR SAVE CODE' : 'PASTE A SAVE CODE';
+    h.textContent = 'LOAD A BACKUP FILE';
     const p = document.createElement('div'); p.style.cssText = 'color:#c8c8e0;font-size:12px;';
-    p.textContent = note || (mode === 'copy' ? 'COPY ALL OF IT AND KEEP IT SOMEWHERE SAFE. PASTE IT BACK UNDER PAUSE > MANAGE SAVE > PASTE A SAVE CODE.' : 'PASTE THE WHOLE CODE FROM A BACKUP FILE OR AN EARLIER COPY, THEN PRESS LOAD.');
-    const ta = document.createElement('textarea');
-    ta.style.cssText = 'width:100%;height:min(40vh,260px);resize:none;background:#0e0c1e;color:#a0e8a0;border:1px solid #5a6090;border-radius:4px;padding:8px;box-sizing:border-box;font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;';
-    ta.spellcheck = false; ta.autocapitalize = 'off'; ta.autocomplete = 'off';
-    if (mode === 'copy') { ta.value = text; ta.readOnly = true; } else ta.placeholder = 'HHSAVE1....';
+    p.textContent = 'PICK THE BACKUP FILE YOU SAVED (RETRO HUSTLE ... .TXT). YOU\'LL BE ASKED BEFORE IT REPLACES YOUR GAME.';
+    const pick = document.createElement('div');                      // the button you see; the real file input lies over it
+    pick.style.cssText = 'position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:4px;border:2px solid #f8d038;background:#f8d038;color:#1c1a34;font:bold 15px ' + FONT + ';letter-spacing:1px;';
+    const lab = document.createElement('span'); lab.textContent = 'CHOOSE FILE'; lab.style.pointerEvents = 'none';
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.setAttribute('aria-label', 'Choose a Retro Hustle backup file');
+    inp.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px;';
+    inp.addEventListener('focus', () => { pick.style.outline = '2px solid #fff'; pick.style.outlineOffset = '2px'; });
+    inp.addEventListener('blur', () => { pick.style.outline = 'none'; });
+    pick.append(lab, inp);
     const st = document.createElement('div'); st.style.cssText = 'min-height:16px;font-size:12px;color:#f8d038;';
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;';
-    const btn = (label, main, fn) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-      b.style.cssText = 'font:bold 13px ui-monospace,Menlo,Consolas,monospace;padding:10px 16px;border-radius:4px;cursor:pointer;border:2px solid ' + (main ? '#f8d038;background:#f8d038;color:#1c1a34' : '#7884b0;background:#2a2850;color:#fff') + ';';
-      b.addEventListener('click', fn); row.appendChild(b); return b;
-    };
-    btn('CLOSE', false, () => svCloseOverlay());
-    if (mode === 'copy') {
-      btn('COPY', true, () => {
-        const ok = () => { st.style.color = '#80e080'; st.textContent = 'COPIED. KEEP IT SOMEWHERE SAFE.'; taskDone('backup'); };
-        const pick = () => { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); };
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, () => { pick(); st.textContent = document.execCommand && document.execCommand('copy') ? (ok(), st.textContent) : 'SELECTED. COPY IT WITH YOUR DEVICE (CTRL+C, OR HOLD AND COPY).'; });
-          else { pick(); if (document.execCommand && document.execCommand('copy')) ok(); else st.textContent = 'SELECTED. COPY IT WITH YOUR DEVICE (CTRL+C, OR HOLD AND COPY).'; }
-        } catch (e) { pick(); st.textContent = 'SELECTED. COPY IT WITH YOUR DEVICE (CTRL+C, OR HOLD AND COPY).'; }
-      });
-    } else {
-      btn('LOAD', true, () => {
-        const r = svDecode(ta.value);
-        if (r.err) { st.style.color = '#f06060'; st.textContent = r.err; return; }
+    const say = (t, bad) => { st.style.color = bad ? '#f06060' : '#f8d038'; st.textContent = t; };
+    let busy = false;
+    const load = (file) => {
+      if (!file || busy) return;
+      if (file.size > 20 * 1024 * 1024) { say('THAT FILE IS TOO BIG TO BE A SAVE.', true); SFX.play('deny'); return; }
+      busy = true; say('READING THE FILE...');
+      svFileText(file).then((t) => {
+        busy = false; inp.value = '';
+        const r = svDecode(t);
+        if (r.err) { say(r.err, true); SFX.play('deny'); return; }
         svOffer(r);
-      });
-    }
-    card.append(h, p, ta, st, row); box.appendChild(card);
-    box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') svCloseOverlay(); });   // keys type here, not in the game
+      }, () => { busy = false; inp.value = ''; say('THAT FILE COULDN\'T BE READ.', true); SFX.play('deny'); });
+    };
+    inp.addEventListener('change', () => load(inp.files && inp.files[0]));
+    box.addEventListener('dragover', (e) => { e.preventDefault(); });      // a file dropped on the box loads too (computers)
+    box.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files; load(f && f[0]); });
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'CLOSE';
+    close.style.cssText = 'font:bold 13px ' + FONT + ';padding:10px 16px;border-radius:4px;cursor:pointer;border:2px solid #7884b0;background:#2a2850;color:#fff;';
+    close.addEventListener('click', () => svCloseOverlay());
+    row.appendChild(close);
+    card.append(h, p, pick, st, row); box.appendChild(card);
+    box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') svCloseOverlay(); });   // keys work the box, not the game
     box.addEventListener('keyup', (e) => e.stopPropagation());
     box.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === box) svCloseOverlay(); });
     document.body.appendChild(box);
     SV.overlay = box;
-    if (mode === 'paste') setTimeout(() => { try { ta.focus(); } catch (e) { /* fine */ } }, 30);
+    setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) { /* fine */ } }, 30);   // ENTER or SPACE opens the picker
   }
   function svCloseOverlay() { if (SV.overlay) { SV.overlay.remove(); SV.overlay = null; keys.clear(); pressed.clear(); } }
 
-  // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, CODE, RESET)
+  // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, RESET)
   function svMenuRows() {
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
       ['3D VIEW: ' + (V3D.on ? 'ON' : 'OFF'), () => svV3dStep()],   // HH-3D
@@ -31945,11 +31947,10 @@ window.RetroSFX = (() => {
       ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
     if (SV.menu === 'manage') return [['BACK UP TO A FILE', () => svBackupFile()], ['LOAD A BACKUP FILE', () => svPickFile()],
-      ['COPY SAVE CODE', () => { try { svOpenOverlay('copy', svBackupText()); } catch (e) { svSay('THE CODE COULDN\'T BE MADE.', 'red'); } }],
-      ['PASTE A SAVE CODE', () => svOpenOverlay('paste')], ['RESET SAVE', () => { SV.conf = { kind: 'reset' }; SV.menu = 'confirm'; SV.sel = 0; }],
+      ['RESET SAVE', () => { SV.conf = { kind: 'reset' }; SV.menu = 'confirm'; SV.sel = 0; }],
       ['BACK', () => { SV.menu = 'main'; SV.sel = 2; }]];
     if (SV.menu === 'confirm') {
-      const back = () => { SV.menu = 'manage'; SV.sel = SV.conf && SV.conf.kind === 'reset' ? 4 : 1; SV.conf = null; };
+      const back = () => { SV.menu = 'manage'; SV.sel = SV.conf && SV.conf.kind === 'reset' ? 2 : 1; SV.conf = null; };
       return SV.conf && SV.conf.kind === 'reset' ? [['NO, KEEP MY GAME', back], ['YES, RESET IT', () => svReset()]]
         : [['NO, KEEP MY GAME', back], ['YES, LOAD IT', () => { const p = SV.conf.payload; svRestart(p.keys, 'load'); }]];
     }
@@ -31980,6 +31981,7 @@ window.RetroSFX = (() => {
   function svSay(t, f) { SV.msg = { t, f: f || 'white', at: performance.now() }; }
   /** Keys and pad while paused (state.paused): the world waits. */
   function svMenuUpdate() {
+    if (SV.overlay && !SV.halt && pressed.has('pause')) { svCloseOverlay(); SFX.play('menu_move'); return; }   // HH-NOCODE
     if (SV.halt || SV.overlay) return;
     if (!SV.menu) SV.menu = 'main';
     const rows = svMenuRows();
@@ -33004,6 +33006,264 @@ window.RetroSFX = (() => {
   window.HH_BACK = { STORE, SHOP, DL, TVSHOP: () => TVSHOP, SHOP_ROWS: () => SHOP_ROWS, openStore, closeStore, openShop, openPcShop, openTvShop,
     dlOpenBuy, dlOpenSell, dlRows, backW, textW, STORES, narrowTap: (f, x, y) => narrowTap(f, x, y), VW: () => VW,
     canOpenStatus: () => canOpenStatus(), overlay: () => overlayUp() };
+
+  // ===================================================================
+  // HH-LOOT (2.1.1, user): dressers, desks and chests in other people's homes hold things a burglar takes: cash,
+  // jewelry, watches, old coins, a camera, pills... SEARCH DRESSER (red, it's a crime) opens the same inventory screen
+  // as your own drawer (INV.store = 'loot', 10 slots, 5 x 2): drag things across or tap one for TAKE. Cash goes
+  // straight into your wallet. Nothing can be put in (THAT'S NOT MY DRAWER.).
+  //  - Where: the homes in LOCKABLE (houses, cottages, cabins, the farmhouse) at the furniture in LOOT_SPOTS, and in
+  //    Maple Court flats once a unit's door is forced (a dresser is drawn in each unit). Not in homes you own, not in
+  //    drug houses (their own interiors), not in the condos (their units can't be opened).
+  //  - Each container's contents are rolled once (LOOT_POOL by kind) and kept, per door + label, so every house on a
+  //    street is different and what you leave stays. A week (LOOT_RESTOCK in-game days) after it was filled, the next
+  //    visit finds it filled again. Saved in hh_core through saveAdd('loot') with the bag, so a reload never makes
+  //    stolen things vanish from both places or appear in both.
+  //  - Taking things is a crime: each grab is bad karma (karma 'homeloot', +2) and criminal rep (REP_GAIN.homeloot);
+  //    task 'homeloot'. Anyone in the room who can see you (a resident home, a flatmate, a guest) stops you: a line,
+  //    -30 relationship for a named resident, and the police are called (stars by the visit's haul, as for shops:
+  //    $150+ 2, $400+ 3), and the inventory closes. Breaking in with someone home already calls them (HH-ENTRY).
+  //  - Valuables (ITEMS with `pawn: $`) sell at LUCKY PAWN while it's open: PAWN VALUABLES at the counter opens your
+  //    bag, and tapping a valuable shows PAWN FOR $N (the whole stack). Task 'pawnloot'.
+  //  - Tests: window.HH_LOOT.
+  // ===================================================================
+  const LOOT_SLOTS = 10, LOOT_RESTOCK = 7;
+  // per home interior: [label, use x, use y, kind, middle x, middle y] (the furniture is in the room art)
+  const LOOT_SPOTS = {
+    house: [['DRESSER', 65, 19, 'dresser', 65, 9], ['DESK', 112, 22, 'desk', 106, 12]],
+    cottage: [['DRESSER', 65, 19, 'dresser', 65, 9]],
+    cabin: [['DRESSER', 165, 78, 'dresser', 165, 67], ['CHEST', 121, 115, 'chest', 121, 125]],
+    farmhouse: [['DRESSER', 75, 19, 'dresser', 75, 9], ['DESK', 178, 23, 'desk', 172, 12]],
+  };
+  // what's in them: a chance of cash ($ range), 1-3 picks from the weighted pool, and rare extras
+  const LOOT_POOL = {
+    dresser: { cash: [0.75, 10, 160], picks: [1, 3], pool: [['ring_gold', 5], ['earrings', 6], ['chain_gold', 4], ['pearls', 3], ['watch', 5],
+      ['ring_diamond', 1], ['watch_gold', 1], ['pills', 3], ['bandage', 2], ['coldmed', 2]], rare: [[0.05, 'pistol'], [0.04, 'ammo_box']] },
+    desk: { cash: [0.55, 5, 90], picks: [1, 3], pool: [['camera', 4], ['coins', 5], ['watch', 3], ['energy', 3], ['candy_bar', 3], ['pills', 2],
+      ['earrings', 1], ['ring_gold', 1]], rare: [[0.03, 'watch_gold']] },
+    chest: { cash: [0.45, 10, 120], picks: [1, 3], pool: [['coins', 5], ['camera', 3], ['jerky', 3], ['ammo_box', 2], ['bandage', 3], ['watch', 2],
+      ['chain_gold', 1]], rare: [[0.06, 'revolver']] },
+  };
+  // the things themselves: `pawn` is what LUCKY PAWN pays for one
+  Object.assign(ITEMS, {
+    loot_cash: { name: 'CASH', icon: 'icon_cash', money: true, stack: 999 },
+    ring_gold: { name: 'GOLD RING', icon: 'icon_ring_gold', pawn: 60 },
+    ring_diamond: { name: 'DIAMOND RING', icon: 'icon_ring_diamond', pawn: 380 },
+    chain_gold: { name: 'GOLD CHAIN', icon: 'icon_chain_gold', pawn: 110 },
+    pearls: { name: 'PEARL NECKLACE', icon: 'icon_pearls', pawn: 140 },
+    earrings: { name: 'SILVER EARRINGS', icon: 'icon_earrings', pawn: 45 },
+    watch: { name: 'WRISTWATCH', icon: 'icon_watch', pawn: 40 },
+    watch_gold: { name: 'GOLD WATCH', icon: 'icon_watch_gold', pawn: 260 },
+    coins: { name: 'OLD COINS', icon: 'icon_coins', pawn: 55 },
+    camera: { name: 'CAMERA', icon: 'icon_camera', pawn: 75 },
+  });
+  KARMA.homeloot = ['bad', 2];
+  REP_GAIN.homeloot = 2;
+  (function lootArt() {
+    const PAL = { k: '#181428', y: '#f8d048', o: '#c8901c', O: '#8a5c14', w: '#f8f8f0', c: '#a8e8f8', C: '#58b8e0', s: '#d8dce8', S: '#8a90a8',
+      p: '#f4eee0', P: '#c8bca8', b: '#7a4a28', B: '#4a2c18', g: '#9ca4b0', G: '#5c6474', r: '#d83c3c', d: '#2c2c36', D: '#4a4a5a' };
+    const pix = (rows) => {
+      const w = Math.max(...rows.map((r) => r.length)), c = document.createElement('canvas'); c.width = w; c.height = rows.length;
+      const g = c.getContext('2d');
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (PAL[r[x]]) { g.fillStyle = PAL[r[x]]; g.fillRect(x, y, 1, 1); } });
+      return c;
+    };
+    IMG.icon_ring_gold = pix(['....kkk.....', '...krrrk....', '...krrrk....', '..kkkkkkk...', '.kyyyyyyok..', 'kyok...kyok.', 'kyk.....kok.',
+      'kyk.....kok.', 'kyok...kook.', '.kyyyyyook..', '..kkkkkkk...']);
+    IMG.icon_ring_diamond = pix(['...kkkkk....', '..kwccCCk...', '..kcwcCCk...', '...kcCCk....', '....kkk.....', '..kyyyyyk...', '.kyok.kyok..',
+      'kyk.....kok.', 'kyok...kook.', '.kyyyyyook..', '..kkkkkkk...']);
+    IMG.icon_chain_gold = pix(['.kk.kk.kk.kk.', 'kyokyokyokyok', '.kk.......kk.', 'kyk.......kok', '.kk.......kk.', 'kyk.......kok', '.kk.......kk.',
+      '.kyk.....kok.', '..kk.kkk.kk..', '...kyykyok...', '....kkkkk....']);
+    IMG.icon_pearls = pix(['.kk.kk.kk.kk.', 'kpPkpPkpPkpPk', '.kk.......kk.', 'kpk.......kPk', '.kk.......kk.', 'kpk.......kPk', '.kk.......kk.',
+      '.kpk.....kPk.', '..kk.kkk.kk..', '...kpPkpPk...', '....kkkkk....']);
+    IMG.icon_earrings = pix(['.kk....kk.', 'kssk..kssk', '.kk....kk.', '.ks....ks.', '.kk....kk.', 'kcCk..kcCk', 'kccCkkccCk', 'kcCk..kcCk', '.kk....kk.']);
+    IMG.icon_watch = pix(['....kkkk....', '....kbBk....', '....kbBk....', '...kkkkkk...', '..ksssssSk..', '.kswwwwwSSkk', '.kswkwwwSSkS', '.kswwkkwSSkk',
+      '.kswwwwwSSk.', '..kSSSSSSk..', '...kkkkkk...', '....kbBk....', '....kbBk....', '....kkkk....']);
+    IMG.icon_watch_gold = pix(['....kkkk....', '....kyok....', '....kyok....', '...kkkkkk...', '..kyyyyyok..', '.kywwwwwookk', '.kywkwwwookO', '.kywwkkwookk',
+      '.kywwwwwook.', '..koooooOk..', '...kkkkkk...', '....kyok....', '....kyok....', '....kkkk....']);
+    IMG.icon_coins = pix(['....kkkkk...', '...kyyyyok..', '..kyyoyyyok.', '..kyyyyyook.', '..kkyyyyokk.', '.kkkkkkkkkk.', 'kgggggggGGk.', 'kkkkkkkkkkk.',
+      'kyyyyyyyook.', 'kkkkkkkkkkk.', 'kgggggggGGk.', 'kkkkkkkkkkk.']);
+    IMG.icon_camera = pix(['...kkk.......', '..kDDDk..kkk.', 'kkkkkkkkkkrkk', 'kDDDDkkkDDDDk', 'kddDkSSSkdddk', 'kddkScCcSkddk', 'kddkSCcwSkddk',
+      'kddkScCcSkddk', 'kddDkSSSkdddk', 'kdddDkkkddddk', '.kkkkkkkkkkk.']);
+  })();
+
+  const LOOT = { c: {}, cur: null, pawn: false, log: [] };   // c: key -> { arr, d } (d: the day it was filled)
+  const lootItemOk = (q) => { const id = Array.isArray(q) ? q[0] : q; return typeof id === 'string' && !!ITEMS[id]; };
+  /** Roll a container's contents: things scattered over the 10 slots. */
+  function lootRoll(kind, key) {
+    const P = LOOT_POOL[kind] || LOOT_POOL.dresser, R = seeded(hashStr(key) + day * 7919), arr = Array(LOOT_SLOTS).fill(null);
+    const put = (id, n) => {
+      if (!ITEMS[id] || !(n > 0)) return;
+      const free = arr.map((q, i) => (q == null ? i : -1)).filter((i) => i >= 0);
+      if (!free.length) return;
+      stackSet(arr, free[Math.floor(R() * free.length)], id, n);
+    };
+    if (R() < P.cash[0]) put('loot_cash', Math.round((P.cash[1] + R() * (P.cash[2] - P.cash[1])) / 5) * 5);
+    const tot = P.pool.reduce((s, q) => s + q[1], 0), n = P.picks[0] + Math.floor(R() * (P.picks[1] - P.picks[0] + 1));
+    for (let k = 0; k < n; k++) {
+      let r = R() * tot, id = P.pool[0][0];
+      for (const q of P.pool) { r -= q[1]; if (r < 0) { id = q[0]; break; } }
+      const have = arr.indexOf(id);
+      if (have >= 0 && stackMax(id) > 1) stackSet(arr, have, id, stackN(arr, have) + 1); else put(id, ITEMS[id].food || ITEMS[id].heal ? 1 + Math.floor(R() * 2) : 1);
+    }
+    for (const [ch, id] of P.rare || []) if (R() < ch) put(id, 1);
+    return arr;
+  }
+  function lootArr(key, kind) {
+    let rec = LOOT.c[key];
+    if (!rec || day - rec.d >= LOOT_RESTOCK) rec = LOOT.c[key] = { arr: lootRoll(kind, key), d: day };
+    return rec.arr;
+  }
+  const lootSlots = () => (LOOT.cur ? LOOT.cur.arr : Array(LOOT_SLOTS).fill(null));
+  const lootTitle = () => (LOOT.cur ? LOOT.cur.label : 'DRAWER');
+  const lootCounts = (arr) => { const m = {}; for (let i = 0; i < arr.length; i++) if (arr[i] != null) m[arr[i]] = (m[arr[i]] || 0) + stackN(arr, i); return m; };
+  /** The searchable furniture in the room you're in (empty in your own homes and anywhere else). */
+  function lootSpotsHere() {
+    const ins = state.inside;
+    if (SC === CITY || !ins || !ins.door || !LOCKABLE.has(ins.it.id) || ownedHere()) return [];
+    const out = [], door = ins.door.id;
+    for (const s of LOOT_SPOTS[ins.it.id] || []) out.push({ key: door + ':' + s[0], label: s[0], x: s[1], y: s[2], kind: s[3], mx: s[4], my: s[5] });
+    if (ins.it.id === 'apts') for (const L of ins.it.locked || []) {
+      if (!L.open) continue;
+      const cx = Math.round((L.x0 + L.x1) / 2);
+      out.push({ key: door + ':' + L.label, label: 'DRESSER', x: cx, y: 18, kind: 'dresser', mx: cx, my: 8 });
+    }
+    return out;
+  }
+  function lootOpen(sp) {
+    LOOT.cur = { key: sp.key, label: sp.label, arr: lootArr(sp.key, sp.kind) };
+    LOOT.cur.base = lootCounts(LOOT.cur.arr);
+    openInventory('loot');
+    if (!INV.open) LOOT.cur = null;
+  }
+  /** Cash in the bag goes into your wallet (from a TAKE, a drag, or a pick-up off the floor). */
+  function lootCashSweep() {
+    if (!player || !player.inv) return 0;
+    const n = stackCount(inv().slots, 'loot_cash');
+    if (!n) return 0;
+    stackTake(inv().slots, 'loot_cash', n); fitSlots(); syncEquip();
+    player.money += n;
+    SFX.play('cash', { x: player.x, y: player.y });
+    if (INV.open) INV.tip = { text: '+$' + n, x: VW / 2, y: 22, t: 1.6 }; else floatText('+$' + n, player.x - 14, player.y - 16, 'gold');
+    return n;
+  }
+  const LOOT_SEEN = ['THOSE ARE MY THINGS! PUT THEM DOWN!', 'THIEF! I\'M CALLING THE COPS!', 'HEY! GET OUT OF MY DRAWERS!', 'YOU\'RE ROBBING ME?! POLICE!'];
+  /** Someone in the room who can see you right now. */
+  function lootWitness() {
+    const ins = state.inside;
+    return ins ? (ins.npcs || []).find((o) => !ANIMAL[o.kind] && !o.knocked && !o.patient && dist(o.x, o.y, player.x, player.y) < 150 &&
+      lineOfSight(o.x, o.y, player.x, player.y)) || null : null;
+  }
+  /** After any change while a container is open: what left it was stolen. */
+  function lootCheck() {
+    const C = LOOT.cur;
+    lootCashSweep();
+    if (!C) return;
+    const now = lootCounts(C.arr), ins = state.inside;
+    let grabs = 0, value = 0;
+    for (const id of Object.keys(C.base)) {
+      const q = C.base[id] - (now[id] || 0);
+      if (q <= 0) continue;
+      grabs++; value += ITEMS[id].money ? q : q * (ITEMS[id].pawn || 15);
+      LOOT.log.push([C.key, id, q]); if (LOOT.log.length > 40) LOOT.log.shift();
+    }
+    C.base = now;
+    if (!grabs) return;
+    for (let k = 0; k < grabs; k++) { karma('homeloot'); crimRepAdd(REP_GAIN.homeloot, 'homeloot'); }
+    taskDone('homeloot');
+    if (!ins) return;
+    ins.hlV = (ins.hlV || 0) + value;
+    const w = lootWitness();
+    if (!w || ins.hlSeen) return;
+    ins.hlSeen = true;
+    if (w.who) changeRel(w.who, -30, w);
+    say(w, pick(LOOT_SEEN), 3);
+    if (!ins.called) { ins.called = true; const v = ins.hlV; later(1.2, () => policeCalled(heistStars(v), ins.door.out[0], ins.door.out[1])); }
+    closeInventory();
+  }
+  /** TAKE: the whole stack into the bag (cash straight to the wallet). */
+  function lootTake(s, id) {
+    fitSlots();
+    const n = slotCountAt(s), q = ITEMS[id].money ? n : Math.min(n, stackRoom(inv().slots, id));
+    if (q <= 0) { invSay('MY BAG IS FULL.', s); return; }
+    if (ITEMS[id].money) { slotTake(s, q); player.money += q; SFX.play('cash'); INV.tip = { text: '+$' + q, x: VW / 2, y: 22, t: 1.6 }; }
+    else { stackAdd(inv().slots, id, q); slotTake(s, q); SFX.play('pickup_item'); }
+    fitSlots(); syncEquip();
+    if (q < n) invSay('MY BAG IS FULL.', s);
+    if (INV.open) lootCheck();
+  }
+  // ---- LUCKY PAWN buys valuables
+  const pawnHere = () => !!(state.inside && state.inside.it.id === 'pawn' && isOpen(state.inside.door.id) && !state.inside.intruder);
+  const lootValuables = () => inv().slots.filter((id) => id && ITEMS[id] && ITEMS[id].pawn);
+  function pawnSlot(s, id) {
+    const n = slotCountAt(s), pay = n * ITEMS[id].pawn;
+    if (!(n > 0)) return;
+    slotTake(s, n); fitSlots(); syncEquip();
+    player.money += pay;
+    SFX.play('cash');
+    INV.tip = { text: '+$' + pay, x: VW / 2, y: 22, t: 1.6 };
+    LOOT.log.push(['pawn', id, n]); if (LOOT.log.length > 40) LOOT.log.shift();
+    taskDone('pawnloot');
+  }
+  itemOptions = ((f) => (s, id) => {
+    const out = f(s, id);
+    if (INV.store === 'loot' && s.kind === 'store') out.unshift({ label: 'TAKE', run: () => lootTake(s, id) });
+    if (pawnHere() && ITEMS[id] && ITEMS[id].pawn && s.kind !== 'store') out.unshift({ label: 'PAWN FOR $' + slotCountAt(s) * ITEMS[id].pawn, run: () => pawnSlot(s, id) });
+    return out;
+  })(itemOptions);
+  updateInventory = ((f) => (dt) => { f(dt); if (INV.open) { if (INV.store === 'loot') lootCheck(); else lootCashSweep(); } })(updateInventory);
+  closeInventory = ((f) => () => { if (INV.store === 'loot') lootCheck(); f(); LOOT.cur = null; LOOT.pawn = false; })(closeInventory);
+  pickUpDrop = ((f) => (d) => { f(d); lootCashSweep(); })(pickUpDrop);
+  // ---- the rows: SEARCH DRESSER / DESK / CHEST, PAWN VALUABLES
+  addActionSource(() => {
+    if (state.mode !== 'play' || player.car || player.act) return [];
+    return lootSpotsHere().map((sp) => ({ id: 'loot:' + sp.key, label: 'SEARCH ' + sp.label, x: sp.x, y: sp.y, mx: sp.mx, my: sp.my, r: 14, pri: 4,
+      mark: 8, red: true, run: () => lootOpen(sp) }));
+  });
+  addActionSource(() => {
+    if (state.mode !== 'play' || player.car || player.act || !pawnHere() || !lootValuables().length) return [];
+    return [{ id: 'pawnloot', label: 'PAWN VALUABLES', x: 96, y: 72, r: 18, pri: 3, mark: 7, run: () => { openInventory(); LOOT.pawn = INV.open; } }];
+  });
+  // ---- a dresser in each Maple Court flat (drawn once its door is forced; solid in the floor mask from the start,
+  // where nobody can reach it while the unit is shut)
+  {
+    const A = INTERIORS.apts;
+    if (A && A.mask) for (const L of A.locked || []) {
+      const cx = Math.round((L.x0 + L.x1) / 2);
+      for (let y = 5; y < 12; y++) for (let x = cx - 8; x < cx + 8; x++) if (x >= 0 && y >= 0 && x < A.w && y < A.h && A.mask[y * A.w + x] < 2) A.mask[y * A.w + x] = 2;
+    }
+  }
+  drawDrawerChest = ((f) => () => {
+    f();
+    const it = state.inside && state.inside.it;
+    if (!it || it.id !== 'apts') return;
+    for (const L of it.locked || []) {
+      if (!L.open) continue;
+      const x = Math.round((L.x0 + L.x1) / 2) - 8 - CX, y = 5 - CY;
+      ctx.fillStyle = '#281820'; ctx.fillRect(x, y, 16, 8);
+      ctx.fillStyle = '#8a5a34'; ctx.fillRect(x + 1, y + 1, 14, 6);
+      ctx.fillStyle = '#b08860'; ctx.fillRect(x + 1, y + 1, 14, 1);
+      ctx.fillStyle = '#281820'; ctx.fillRect(x + 5, y + 2, 1, 5); ctx.fillRect(x + 10, y + 2, 1, 5);
+      ctx.fillStyle = '#f0d080'; for (const k of [2, 7, 12]) ctx.fillRect(x + k, y + 4, 2, 1);
+      ctx.fillStyle = 'rgba(16,12,24,0.35)'; ctx.fillRect(x, y + 8, 16, 1);
+    }
+  })(drawDrawerChest);
+  // ---- saved with the bag (hh_core), so the two always match
+  saveAdd('loot', {
+    save: () => { const c = {}; for (const k of Object.keys(LOOT.c)) c[k] = { s: stackPack(LOOT.c[k].arr), d: LOOT.c[k].d }; return { v: 1, c }; },
+    load: (data) => {
+      LOOT.c = {};
+      const c = data && typeof data === 'object' && data.c && typeof data.c === 'object' ? data.c : {};
+      for (const k of Object.keys(c)) {
+        const r = c[k];
+        if (!r || !Array.isArray(r.s)) continue;
+        LOOT.c[k] = { arr: stackUnpack(r.s.slice(0, LOOT_SLOTS).map((q) => (lootItemOk(q) ? q : null)), LOOT_SLOTS), d: Number.isFinite(+r.d) ? +r.d : day };
+      }
+    },
+  });
+  window.HH_LOOT = { LOOT, LOOT_SPOTS, LOOT_POOL, spots: lootSpotsHere, open: lootOpen, take: lootTake, check: lootCheck, roll: lootRoll,
+    arr: lootArr, witness: lootWitness, pawnHere, valuables: lootValuables, sweep: lootCashSweep };
+
 
   // boot
   // ===================================================================
@@ -35514,6 +35774,12 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.1.1', date: 'DEC 18 2026', items: [
+      'BREAK INTO A HOME AND SEARCH ITS DRESSERS, DESKS AND CHESTS FOR CASH, JEWELRY AND OTHER VALUABLES. IF SOMEONE SEES YOU, THEY CALL THE COPS.',
+      'LUCKY PAWN BUYS STOLEN JEWELRY, WATCHES, COINS AND CAMERAS. USE PAWN VALUABLES AT THE COUNTER.',
+      'LOAD A BACKUP FILE NOW OPENS A BOX WITH A CHOOSE FILE BUTTON THAT OPENS YOUR FILE PICKER, ON IPHONE TOO. OLD BACKUP FILES STILL LOAD.',
+      'SAVE CODES ARE GONE. TO KEEP A COPY OF YOUR GAME, PAUSE, PICK MANAGE SAVE, THEN BACK UP TO A FILE.',
+    ] },
     { v: '2.1', date: 'DEC 18 2026', items: [
       'WHILE YOU LIE ON THE GROUND, CARS ARE DRAWN OVER YOU INSTEAD OF UNDER YOU.',
       'DRIVING INTO LAMPS, TREES, BUSHES AND OTHER STREET THINGS WITH 3D VIEW ON NO LONGER MAKES THE GAME STUTTER.',
