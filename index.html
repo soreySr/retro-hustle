@@ -3766,20 +3766,36 @@ window.RetroSFX = (() => {
     dc.g.beginPath(); dc.g.ellipse(c.x - dc.ox, c.y - dc.oy, 16, 14, 0, 0, TAU); dc.g.fill();
   }
 
+  // HH-CHASEFIX (2.1.3, user): getting away from the police was too hard, a chasing cruiser (top 125) outran most
+  // cars. Now any vehicle you're driving (stolen police cars too) has CHASEFIX.top times its top speed (reverse and
+  // acceleration from a stop are unchanged), and a police car chasing you while you're in a vehicle keeps its own
+  // top speed but handles worse: slower steering (steer), less grip so it slides wide in turns (grip), and it reacts
+  // late to your turns (lag: its steering follows what it wants over about that many seconds). Police on a patrol, a
+  // search, or after you on foot drive as before. The engine sound and the TOP SPEED shown at a car lot use carTop.
+  const CHASEFIX = { top: 1.25, cop: { steer: 0.7, grip: 0.45, lag: 0.3 } };
+  /** HH-CHASEFIX: how much faster this car goes with you at the wheel (1 for everyone else's). */
+  function carTopMul(c) { return player && c === player.car ? CHASEFIX.top : 1; }
+  /** HH-CHASEFIX: a police car chasing you in a vehicle handles like this (null: normal handling). */
+  function copChaseHand(c) {
+    return c.driver === 'cop' && c.pursuit && player && player.car && c !== player.car && state && state.wanted > 0 ? CHASEFIX.cop : null;
+  }
   function drive(c, throttle, steer, handbrake, dt) {
-    const pf = c.perf || BODY_PERF1, max = c.K.max * pf.top;   // HH-BODYSHOP: upgrades and worn parts (c.perf)
+    const pf = c.perf || BODY_PERF1, base = c.K.max * pf.top, max = base * carTopMul(c);   // HH-BODYSHOP: upgrades and worn parts (c.perf); HH-CHASEFIX
+    const hd = c.driver === 'cop' ? copChaseHand(c) : null;
+    if (hd) { c.chSt = (c.chSt ?? steer) + (steer - (c.chSt ?? steer)) * Math.min(1, dt / hd.lag); steer = c.chSt; }   // HH-CHASEFIX: late on the wheel
+    else if (c.chSt !== undefined) c.chSt = undefined;
     if (c.fuel <= 0 && !NO_FUEL.has(c.kind)) throttle = 0;                      // out of gas: it only rolls
     let sp = c.speed;
     if (throttle > 0.05) sp += (sp < -2 ? 280 * pf.brk : 150 * pf.acc * (1 - 0.55 * Math.max(0, sp) / max)) * throttle * dt;
     else if (throttle < -0.05) sp -= (sp > 2 ? 280 * pf.brk : 110) * -throttle * dt;
     else sp -= Math.sign(sp) * Math.min(Math.abs(sp), 55 * dt);
     if (handbrake) sp -= Math.sign(sp) * Math.min(Math.abs(sp), 80 * dt);
-    sp = clamp(sp, -max * 0.4, max);
+    sp = clamp(sp, -base * 0.4, max);
     const tf = clamp(Math.abs(sp) / 40, 0, 1) * (sp < 0 ? -1 : 1);
-    const na = c.a + steer * 2.7 * pf.steer * tf * dt * (handbrake ? 1.45 : 1);
+    const na = c.a + steer * 2.7 * pf.steer * (hd ? hd.steer : 1) * tf * dt * (handbrake ? 1.45 : 1);
     if (!carHitsWorld(c, c.x, c.y, na)) c.a = na;
     const fx_ = hx(c.a), fy_ = hy(c.a);
-    const grip = Math.min(1, (handbrake ? 1.8 : 8.5 * pf.grip) * dt);
+    const grip = Math.min(1, (handbrake ? 1.8 : 8.5 * pf.grip * (hd ? hd.grip : 1)) * dt);
     c.vx += (fx_ * sp - c.vx) * grip;
     c.vy += (fy_ * sp - c.vy) * grip;
     c.speed = sp;
@@ -5908,7 +5924,7 @@ window.RetroSFX = (() => {
       if (ENG.snd && ENG.snd !== P.snd) for (const h of engLoops(ENG.snd)) h.set({ gain: 0 });
       Object.assign(ENG, { car: c, P, snd: P.snd, rpm: P.idle, g: 0, vs: 0, shiftT: 0, up: false, lastShift: T, load: 0, loadS: 0, ldA: 0, want: 0, pops: 0, blipT: 0 });
     }
-    const pf = c.perf || BODY_PERF1, top = Math.max(20, ((c.K && c.K.max) || 100) * (pf.top || 1));
+    const pf = c.perf || BODY_PERF1, top = Math.max(20, ((c.K && c.K.max) || 100) * (pf.top || 1) * carTopMul(c));   // (HH-CHASEFIX)
     const sp = c.speed || 0, asp = Math.abs(sp), th = c.engThr || 0;
     const rev = sp < -1 || (asp <= 1 && th < -0.05);
     const want = rev ? Math.max(0, -th) : Math.max(0, th);          // the pedal, pressed the way you're going
@@ -6802,7 +6818,7 @@ window.RetroSFX = (() => {
     L.w = spec.w ? v3dMix(v3dRGB(spec.w), base, 0.15) : v3dMix(base, [236, 228, 210], 0.45);
     L.t = v3dRGB(spec.t || '#3a3440'); L.b = spec.b ? v3dRGB(spec.b) : L.t; L.b2 = spec.b2 ? v3dRGB(spec.b2) : null;
     L.gl = v3dRGB(spec.gl || (spec.m === 'glass' ? '#3c5a7c' : '#46607e'));
-    L.wp = spec.wp || 'punch'; L.sp = spec.sp || ({ house: 10, pair: 8, tall: 5, arch: 7, port: 6, stain: 8, open: 6, poster: 12 }[L.wp] || 6);
+    L.wp = spec.wp || 'punch'; L.sp = spec.sp || 0;                  // (HH-3DWALLS2: 0, the spacing in V3D_WIN)
     return L;
   }
   function v3dSideLook(kind, r, base) {
@@ -6810,7 +6826,7 @@ window.RetroSFX = (() => {
     const L = v3dLook({ m: s[0], w: s[1], t: '#3a3440', wp: s[2] }, base);
     L.w = v3dMul(L.w, 0.94 + ((r * 97) % 1) * 0.12);                // a little of its own
     L.t = v3dMix(L.w, [40, 34, 44], 0.55);
-    if (s[2] !== 'none' && s[2] !== 'house' && ((r * 31) % 1) < 0.25) L.sp += 1;
+    if (s[2] !== 'none' && s[2] !== 'house' && V3D_WIN[s[2]] && ((r * 31) % 1) < 0.25) L.sp = V3D_WIN[s[2]][1] + 2;
     return L;
   }
   /** The plain wall at (u along, v up), by material. */
@@ -6829,26 +6845,96 @@ window.RetroSFX = (() => {
     return v3dMul(w, k);
   }
   const V3D_DARK = [34, 30, 40];
-  /** The windows of a floor (null: wall there). */
-  function v3dWin(L, u, v) {
-    const sp = L.sp, x = ((u % sp) + sp) % sp, g = L.gl, hi = v3dMix(g, [190, 210, 230], 0.45);
+  // HH-3DWALLS2 (2.1.3, user: "the houses have too many windows or don't look right"): windows are laid out per wall, not
+  // tiled across the map. Each straight run of wall (sg: [first, last] along it) gets as many windows as fit with room
+  // round them, centred on the wall, or spaced out from the door on a building's front; none are cut off at a corner.
+  // Houses get one or two windows a floor on a side, a window each side of the door, shutters, and their top floor is
+  // the roof: shingles in the roof's own colour down the long sides and a gable (a triangle of wall with an attic window)
+  // at each end, so a house reads as one or two floors under a pitched roof, not a block of flats. A building's sides
+  // match its front (same wall, same windows). V3D_WIN: [window width, spacing, room left at each end of a wall].
+  const V3D_WIN = { house: [6, 17, 4], punch: [3, 11, 3], pair: [5, 14, 3], tall: [3, 9, 3], arch: [3, 11, 3], port: [2, 10, 4], stain: [3, 12, 4], poster: [6, 15, 3] };
+  const V3D_HOUSEW = ['#ece6d6', '#dfe4e6', '#e8dcb0', '#c8d4bc', '#d8d0c4', '#bccad6', '#e4d0c6', '#f0eee8'];
+  const V3D_SHUT = ['#3a4a6a', '#2e4a34', '#6a2a2a', '#2a2a30', '#4a5e70', '#5a3a26'];
+  // one-storey places (a diner, a farm stand): windows on the ground floor only, a plain wall above (gL: the ground floor's look)
+  const V3D_ONEFLOOR = { gas: 1, fuel: 1, diner: 1, snack: 1, stand: 1, bait: 1, store: 1, nursery: 1, feed: 1, cider: 1, antique: 1 };
+  let v3dBayK = 0;                                                   // the bay v3dBay last found (0: the one over the door)
+  /** Where u falls in a window of look L on wall run sg ([a, b] along; null: tiled from 0, as HH-3DREST paints), with door
+   *  centre dc on it (the windows spaced out from the door): the column within the window, or -1 (wall there). */
+  function v3dBay(L, u, sg, dc) {
+    const W = V3D_WIN[L.wp];
+    if (!W) return -1;
+    const ww = W[0], p = L.sp || W[1], m = W[2];
+    if (!sg) { const x = ((u % p) + p) % p - ((p - ww) >> 1); v3dBayK = 1; return x >= 0 && x < ww ? x : -1; }
+    const a = sg[0] + m, b = sg[1] - m;
+    if (b - a + 1 < ww) return -1;
+    if (dc != null && dc >= sg[0] && dc <= sg[1]) {                 // spaced out from the door
+      const k = Math.round((u - dc) / p), left = Math.round(dc + k * p - ww / 2), x = u - left;
+      if (x < 0 || x >= ww || left < a || left + ww - 1 > b) return -1;
+      v3dBayK = k; return x;
+    }
+    const n = Math.floor((b - a + 1 - ww) / p) + 1, span = (n - 1) * p + ww, rel = u - (a + ((b - a + 1 - span) >> 1));
+    if (rel < 0) return -1;
+    const k = Math.floor(rel / p), x = rel - k * p;
+    if (k >= n || x >= ww) return -1;
+    v3dBayK = k + 1; return x;
+  }
+  /** The windows of a floor at height v (0-7) of look L (null: wall there). sg, dc: as v3dBay. */
+  function v3dWin(L, u, v, sg, dc) {
+    const g = L.gl, hi = v3dMix(g, [190, 210, 230], 0.45);
+    if (L.wp === 'ribbon' || L.wp === 'open') {                     // one band of glass along the wall
+      const a = sg ? sg[0] + 2 : -1e9, b = sg ? sg[1] - 2 : 1e9;
+      if (u < a || u > b) return null;
+      if (L.wp === 'open') { if (v >= 2 && v <= 5) return (u - a) % 6 === 0 ? L.t : v === 5 ? [40, 40, 46] : [24, 24, 30]; return null; }
+      if (v >= 2 && v <= 5) return (u - a) % 4 === 0 || u === b ? L.t : v === 5 ? hi : g;
+      return v === 1 ? L.t : null;
+    }
+    const x = v3dBay(L, u, sg, dc);
+    if (x < 0) return null;
     switch (L.wp) {
-      case 'punch': if (x >= 2 && x <= 3 && v >= 2 && v <= 5) return v === 5 && x === 2 ? hi : g; if (v === 1 && x >= 1 && x <= 4) return L.t; return null;
-      case 'pair': if ((x === 2 || x === 3 || x === 5 || x === 6) && v >= 2 && v <= 5) return v === 5 ? hi : g; if (v === 1 && x >= 1 && x <= 7) return L.t; return null;
-      case 'tall': if ((x === 1 || x === 2) && v >= 1 && v <= 6) return v === 6 ? hi : g; return null;
-      case 'ribbon': if (v >= 2 && v <= 5) return x % 4 === 0 ? L.t : v === 5 ? hi : g; if (v === 1) return L.t; return null;
-      case 'arch': if (x >= 2 && x <= 4 && v >= 1 && v <= 5 && !(v === 5 && x !== 3)) return v >= 4 ? hi : g; return null;
-      case 'port': if ((x === 2 || x === 3) && (v === 3 || v === 4)) return v === 4 ? hi : g; if ((x === 2 || x === 3) && (v === 2 || v === 5)) return L.t; return null;
-      case 'stain': if (x >= 3 && x <= 5 && v >= 1 && v <= 6 && !(v === 6 && x !== 4)) return [[200, 60, 60], [60, 90, 190], [220, 180, 60], [60, 150, 90]][(x + v) % 4]; return null;
-      case 'poster': if (x >= 3 && x <= 8 && v >= 1 && v <= 6) return x === 3 || x === 8 || v === 1 || v === 6 ? [212, 180, 72] : [[200, 60, 70], [60, 110, 190], [230, 170, 60], [120, 70, 160]][((u / 12) | 0) & 3]; return null;
-      case 'open': if (v >= 2 && v <= 5 && x !== 0) return v === 5 ? [40, 40, 46] : [24, 24, 30]; return null;
-      case 'house': if (x >= 3 && x <= 6 && v >= 2 && v <= 5) return x === 3 || x === 6 ? L.t : v === 5 ? hi : g; if (v === 1 && x >= 3 && x <= 6) return v3dMix(L.t, [240, 240, 240], 0.4); return null;
+      case 'house':
+        if (v >= 2 && v <= 5) return x === 0 || x === 5 ? (L.sh || L.t) : v === 5 || (v === 4 && x === 1) ? hi : x === 3 && v !== 5 ? v3dMix(g, L.t, 0.5) : g;
+        if (v === 1 && x >= 1 && x <= 4) return v3dMix(L.t, [240, 240, 240], 0.4);
+        if (v === 6 && x >= 1 && x <= 4) return v3dMul(L.w, 0.8);
+        return null;
+      case 'punch': if (v >= 2 && v <= 5) return v === 5 && x === 0 ? hi : g; if (v === 1) return L.t; return null;
+      case 'pair': if (v >= 2 && v <= 5) return x === 2 ? L.t : v === 5 ? hi : g; if (v === 1) return L.t; return null;
+      case 'tall': if (v >= 1 && v <= 6) return v === 6 || (x === 0 && v === 5) ? hi : g; return null;
+      case 'arch': if (v >= 1 && v <= 5 && !(v === 5 && x !== 1)) return v >= 4 ? hi : g; return null;
+      case 'port': if (v === 3 || v === 4) return v === 4 ? hi : g; if (v === 2 || v === 5) return L.t; return null;
+      case 'stain': if (v >= 1 && v <= 6 && !(v === 6 && x !== 1)) return [[200, 60, 60], [60, 90, 190], [220, 180, 60], [60, 150, 90]][(x + v) % 4]; return null;
+      case 'poster':
+        if (v >= 1 && v <= 6) return x === 0 || x === 5 || v === 1 || v === 6 ? [212, 180, 72] : [[200, 60, 70], [60, 110, 190], [230, 170, 60], [120, 70, 160]][(v3dBayK & 3)];
+        return null;
       default: return null;
     }
   }
-  /** One texel of a wall: u along it (px), r the row (0-7 the ground floor's heights, 8-15 an upper floor's, 16 the top trim).
-   *  dr: the nearest door on this wall ({ u0, u1 } along, k its kind), front: this is the building's front, door: on the door's line. */
-  function v3dTexel(L, u, r, corner, dr, front, door) {
+  /** HH-3DWALLS2: a house's top floor, the roof (v 0-7 up it): shingles down a long side (gab false) or the gable end of
+   *  wall run sg (a triangle of wall with an attic window, roof each side of it). */
+  function v3dRoofBand(L, u, v, sg, gab, front, dc) {
+    const rc = L.rb, sh = (k) => v3dMul(rc, k);
+    if (gab && sg) {
+      const len = sg[1] - sg[0] + 1, mid = (sg[0] + sg[1]) / 2, d = Math.abs(u - mid), hw = (len / 2) * (8 - v) / 8.4;
+      if (d < hw - 1) return d <= 1.01 && (v === 3 || v === 4) ? (v === 4 ? v3dMix(L.gl, [190, 210, 230], 0.45) : L.gl) : d <= 2.01 && v >= 2 && v <= 5 ? L.t : v3dMat(L, u, v);
+      if (d < hw) return L.t;                                       // the fascia along the roof's edge
+      return sh(v % 2 ? 0.78 : 0.7);
+    }
+    if (v === 0) return L.t;                                          // the gutter
+    if (v === 1) return sh(0.5);                                      // the shadow under the eaves
+    if (front && dc != null && v >= 2 && v <= 6 && Math.abs(u - dc) <= 3) {   // a dormer over the door
+      const x = Math.abs(u - dc);
+      if (v === 6) return sh(0.62);
+      if (x === 3) return L.t;
+      return v === 2 ? L.t : v === 5 ? v3dMix(L.gl, [190, 210, 230], 0.45) : L.gl;
+    }
+    return sh(((u + (v % 2) * 2) % 4 === 0 ? 0.8 : 0.92) * (v % 2 ? 0.94 : 1) * (0.86 + v * 0.02));
+  }
+  /** One texel of a wall: u along it (px), r the row (0-7 the ground floor's heights, 8-15 an upper floor's, 16 the top trim,
+   *  17-24 a house's roof floor). dr: the nearest door on this wall ({ u0, u1 } along, k its kind), front: this is the
+   *  building's front, door: on the door's line. sg: the wall run u is on ([a, b]; null: tiled, as before),
+   *  gab: a house's gable end (its roof floor is a triangle). */
+  function v3dTexel(L, u, r, corner, dr, front, door, sg, gab) {
+    const dc = dr ? (dr.u0 + dr.u1) >> 1 : null, dcf = front && L.g !== 'shop' && L.g !== 'show' ? dc : null;
+    if (r >= 17) return L.rb ? v3dRoofBand(L, u, r - 17, sg || null, gab, front, dc) : L.t;
     if (r === 16) return front && L.b2 ? L.b : L.t;
     const v = r < 8 ? r : r - 8, gf = r < 8;
     if (corner) return v3dMul(L.t, gf && v === 0 ? 0.8 : 1);
@@ -6880,6 +6966,7 @@ window.RetroSFX = (() => {
         if (v === 0) return v3dMul(L.t, 0.8);
         const sp = g === 'show' ? 8 : 6, x = ((du % sp) + sp) % sp;
         if (L.x === 'bay' && ad >= 20 && ad < 36) return v === 5 ? V3D_DARK : v % 2 ? [208, 210, 216] : [170, 174, 182];   // the service bay's roll-up door
+        if (sg && (u <= sg[0] + 1 || u >= sg[1] - 1)) return v3dMat(L, u, v);   // a pier at each end of the shop window
         if (x === 0 && ad > 3) return L.t;
         if (L.x === 'bars' && ad > 3 && u % 2 === 0) return [40, 40, 44];
         if (L.x === 'produce' && v === 1 && ad > 3) return [[200, 60, 40], [230, 170, 40], [90, 160, 60]][(u >> 1) % 3];
@@ -6894,35 +6981,58 @@ window.RetroSFX = (() => {
         const x = ((du % 6) + 6) % 6;
         if (v === 7) return L.b;
         if (v === 0) return v3dMul(L.w, 0.82);
+        if (sg && (u <= sg[0] + 1 || u >= sg[1] - 1)) return v3dMul(L.w, 0.94);
         if (x <= 1) return v3dMul(L.w, x ? 0.9 : 1.08);               // the columns
         return v === 6 ? v3dMul(L.w, 0.7) : v3dMix(L.gl, V3D_DARK, 0.35);
       }
       if (g === 'bays') {                                              // garage doors along the front
         if (v === 7) return L.b2 && ((u >> 1) % 2) ? L.b2 : L.b;
         const x = ((du % 18) + 18) % 18;
-        if (ad >= 8 && x >= 3 && x <= 15 && v <= 5) return v === 5 ? V3D_DARK : L.d === 'red' ? (v % 2 ? [208, 52, 44] : [170, 38, 34]) : L.d === 'barn' ? ((x - 3) % 6 === 0 ? [236, 230, 218] : v3dMul(L.w, 0.86)) : (v % 2 ? [196, 200, 206] : [150, 156, 166]);
+        if (ad >= 8 && x >= 3 && x <= 15 && v <= 5 && !(sg && (u < sg[0] + 3 || u > sg[1] - 3))) return v === 5 ? V3D_DARK : L.d === 'red' ? (v % 2 ? [208, 52, 44] : [170, 38, 34]) : L.d === 'barn' ? ((x - 3) % 6 === 0 ? [236, 230, 218] : v3dMul(L.w, 0.86)) : (v % 2 ? [196, 200, 206] : [150, 156, 166]);
         if (v === 6) return L.t;
         return v3dMat(L, u, v);
       }
-      if (g === 'house') {
-        if (v === 0) return [120, 112, 104];
-        const w = v3dWin(L, du + 5, v);
-        if (w && ad > 6) return w;
-        return v3dMat(L, u, v);
-      }
-      if (v === 0) return v3dMul(L.w, 0.78);
-      if (v === 7 && L.b2) return ((u >> 1) % 2) ? L.b2 : L.b;
-      const w2 = ad > 5 ? v3dWin(L, du, v) : null;
-      return w2 || v3dMat(L, u, v);
+      if (v === 0) return g === 'house' ? [120, 112, 104] : v3dMul(L.w, 0.78);
+      if (v === 7 && L.b2 && g !== 'house') return ((u >> 1) % 2) ? L.b2 : L.b;
+      const w = ad > ((dr ? (dr.u1 - dr.u0) >> 1 : 0) + 1) ? v3dWin(L.gL || L, u, v, sg, dcf) : null;
+      return w && !(dcf != null && v3dBayK === 0) ? w : v3dMat(L, u, v);
     }
-    if (gf && v === 0) return v3dMul(L.w, 0.76);                       // the base along the ground
-    if (!front && gf && L.wp !== 'none' && v3dHash(u >> 4, 7) < 0.3) return v3dMat(L, u, v);   // some blank stretches low down
+    if (gf && v === 0) return L.rb ? [120, 112, 104] : v3dMul(L.w, 0.76);   // the base along the ground
     if (front && L.x === 'cross_r' && v >= 1 && v <= 6) {             // the hospital's red cross, up its front
       const x = ((u % 40) + 40) % 40;
       if ((x >= 18 && x <= 20) || (x >= 16 && x <= 22 && v >= 3 && v <= 4)) return [214, 40, 40];
     }
     if (!gf && v === 7 && (L.m === 'concrete' || L.m === 'stone' || L.m === 'stucco')) return v3dMul(L.w, 0.86);   // a floor line
-    return v3dWin(L, u, v) || v3dMat(L, u, v);
+    return v3dWin(gf && L.gL || L, u, v, sg, dcf) || v3dMat(L, u, v);
+  }
+  /** HH-3DWALLS2: the row of a wall strip with R rows for a ring at height hm (its middle) of a building H high; top: the
+   *  top ring. A house (R 25) has its roof floor in rows 17-24. */
+  function v3dRowAt(hm, H, R, top) {
+    if (R > V3D_ROWS && H >= 2 * V3D.FLOOR) { if (top) return R - 1; if (hm >= H - V3D.FLOOR) return 17 + Math.min(7, (hm - (H - V3D.FLOOR)) | 0); }
+    else if (top && H > 4) return 16;
+    return hm < V3D.FLOOR ? (hm | 0) : 8 + ((hm % V3D.FLOOR) | 0);
+  }
+  /** HH-3DWALLS2: the straight runs of wall in one facing's pixels P (x, y, flag; ns: a north or south wall), each grown
+   *  along its line past the map piece's edge while the building goes on (inB), so a wall split over two pieces is laid
+   *  out as one: [[a, b], ...] along it. */
+  function v3dRuns(P, ns, f, inB) {
+    const at = [], ln = new Map();
+    for (let k = 0; k < P.length; k += 3) { const a = ns ? P[k] : P[k + 1]; at.push(a); ln.set(a, ns ? P[k + 1] : P[k]); }
+    at.sort((p, q) => p - q);
+    const runs = [];
+    for (let i = 0; i < at.length;) {
+      let j = i; while (j + 1 < at.length && at[j + 1] - at[j] <= 2) j++;
+      runs.push([at[i], at[j]]); i = j + 1;
+    }
+    const out = (a, l) => { const dx = ns ? 0 : f === 2 ? -1 : 1, dy = ns ? (f === 0 ? -1 : 1) : 0; return ns ? !inB(a, l + dy) : !inB(l + dx, a); };
+    const wall = (a, l) => (ns ? inB(a, l) : inB(l, a)) && out(a, l);
+    for (const r of runs) {
+      let l = ln.get(r[0]), g = 0;
+      while (g < 1200 && wall(r[0] - 1, l)) { r[0]--; g++; }
+      l = ln.get(r[1]); g = 0;
+      while (g < 1200 && wall(r[1] + 1, l)) { r[1]++; g++; }
+    }
+    return runs;
   }
   /** HH-3DWALLS: the rows of a door set into its building (the notch the map leaves for it), to fill in the 3D box:
    *  [[x0, y, x1, dy]] (dy: where its roof colour comes from, one row in). */
@@ -6950,7 +7060,7 @@ window.RetroSFX = (() => {
   }
   /** HH-3DWALLS: one facing's wall pixels (P: x, y, corner flag, in map-piece px), cut into strips (a strip is the pixels of
    *  up to 8 neighbouring lines) each painted onto one picture with a row per height: [{ f, x, y, w, h, atlas }]. */
-  function v3dStrips(f, P, ox, oy, paint) {
+  function v3dStrips(f, P, ox, oy, paint, R0) {
     const ns = f < 2, out = [], by = new Map();
     for (let k = 0; k < P.length; k += 3) { const l = ns ? P[k + 1] : P[k]; let a = by.get(l); if (!a) by.set(l, (a = [])); a.push(k); }
     const lines = [...by.keys()].sort((p, q) => p - q);
@@ -6959,7 +7069,7 @@ window.RetroSFX = (() => {
       while (e < lines.length && lines[e] - lines[s] < 8) { for (const k of by.get(lines[e])) ks.push(k); e++; }
       let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
       for (const k of ks) { const x = P[k], y = P[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const w = x1 - x0 + 1, h = y1 - y0 + 1, R = V3D_ROWS;
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, R = R0 || V3D_ROWS;   // (HH-3DWALLS2: R0 25 for a house)
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h * R;
       const g2 = cv.getContext('2d'), d = g2.createImageData(w, h * R);
       for (const k of ks) {
@@ -6970,7 +7080,7 @@ window.RetroSFX = (() => {
         }
       }
       g2.putImageData(d, 0, 0);
-      out.push({ f, x: ox + x0, y: oy + y0, w, h, atlas: cv });
+      out.push({ f, x: ox + x0, y: oy + y0, w, h, atlas: cv, R });
       s = e;
     }
     return out;
@@ -7080,7 +7190,18 @@ window.RetroSFX = (() => {
         const kd = V3D_ALIAS[d.interior] || V3D_ALIAS[d.id] || d.interior, spec = V3D_FRONT[kd] || V3D_FRONT[d.id] || { m: 'stucco', t: '#3a3440', g: 'same', d: 'double' };
         const dk = spec.d || 'glass', wd = Math.round(d.x1 - d.x0), dw = dk === 'double' ? Math.max(8, wd - 2) : dk === 'barn' ? wd : Math.min(8, wd);
         const u0 = Math.round((d.x0 + d.x1) / 2 - dw / 2);
-        cd.push({ f: up ? 1 : 0, line, u0, u1: u0 + dw, k: dk, kind: kd, L: v3dLook(spec, base) });
+        const FL = v3dLook(spec, base);
+        if (spec.g === 'house' && spec.wp === 'house') {               // HH-3DWALLS2: a house: siding (or brick) of its own, shutters, its roof's colour
+          const hr = v3dHash(B.a, 5);
+          if (!spec.w) {
+            if (spec.m === 'siding' && hr < 0.16) { FL.m = 'brick'; FL.w = v3dRGB(['#a65a42', '#9a4e3c', '#b06a4e'][(hr * 19 | 0) % 3]); }
+            else FL.w = v3dMix(v3dRGB(V3D_HOUSEW[(hr * V3D_HOUSEW.length) | 0]), base, 0.08);
+          }
+          FL.sh = v3dRGB(V3D_SHUT[(v3dHash(B.a, 6) * V3D_SHUT.length) | 0]);
+          FL.rb = [ar / n, ag / n, ab / n];
+        }
+        if (V3D_ONEFLOOR[kd]) { FL.gL = Object.assign({}, FL, { wp: 'punch', sp: 0 }); FL.wp = 'none'; }
+        cd.push({ f: up ? 1 : 0, line, u0, u1: u0 + dw, k: dk, kind: kd, L: FL });
       }
       let kind = cd.length ? V3D_KIND[cd[0].kind] : null;
       if (!kind) {                                                    // no door: like the nearest door's building
@@ -7090,23 +7211,30 @@ window.RetroSFX = (() => {
         kind = kind || 'town';
         if ((kind === 'town' || kind === 'home') && B.w * B.h > 15000) kind = 'big';
       }
-      const side = v3dSideLook(kind, v3dHash(B.a, 11), base);
-      if (low && !cd.length) side.wp = 'none';
+      let side = v3dSideLook(kind, v3dHash(B.a, 11), base);
+      if ((low || B.w * B.h < 1200) && !cd.length) side.wp = 'none';     // (HH-3DWALLS2: a shed has no windows)
+      if (cd.length) {                                                // HH-3DWALLS2: its sides and back are built like its front
+        const F0 = cd[0].L, wp = F0.rb ? 'house' : F0.wp === 'none' ? 'none' : ['punch', 'pair', 'tall', 'arch', 'port', 'ribbon'].includes(F0.wp) ? F0.wp : side.wp;
+        side = Object.assign({}, side, { m: F0.m, w: F0.w, t: F0.t, gl: F0.gl, sh: F0.sh, rb: F0.rb, wp: F0.gL ? 'none' : wp, sp: wp === F0.wp ? F0.sp : 0, gL: F0.gL });
+        if (low && !F0.rb) side.wp = 'none';
+      }
+      const rb = !!side.rb && H >= 2 * V3D.FLOOR, R = rb ? V3D_ROWS + 8 : V3D_ROWS, eaveNS = B.w >= B.h;
       const faces = [];
       for (let f = 0; f < 4; f++) {                                  // each facing's wall strips, painted
         if (!fp[f].length) continue;
         const sh = 0.45 + 0.55 * [1.08, 0.62, 0.94, 0.72][f], fr = cd.filter((q) => q.f === f);
+        const o2 = f < 2 ? ox : oy, runs = v3dRuns(fp[f], f < 2, f, inB).map((q) => [q[0] + o2, q[1] + o2]), gab = rb && (f < 2) !== eaveNS;
         const paint = (X, Y, corner) => {
-          const al = f < 2 ? X : Y;
+          const al = f < 2 ? X : Y, sg = runs.find((q) => al >= q[0] && al <= q[1]) || null;
           let L = side, dr = null, door = false;
           if (fr.length) {
             let bd = 1e9;
             for (const q of fr) { const dd = Math.abs(al - (q.u0 + q.u1) / 2); if (dd < bd) { bd = dd; dr = q; } }
             L = dr.L; door = Math.abs(Y - dr.line) <= 1;
           }
-          return (r) => { const c = v3dTexel(L, al, r, corner, dr, !!dr, door); return [Math.min(255, c[0] * sh), Math.min(255, c[1] * sh), Math.min(255, c[2] * sh)]; };
+          return (r) => { const c = v3dTexel(L, al, r, corner, dr, !!dr, door, sg, gab); return [Math.min(255, c[0] * sh), Math.min(255, c[1] * sh), Math.min(255, c[2] * sh)]; };
         };
-        for (const st of v3dStrips(f, fp[f], ox, oy, paint)) faces.push(st);
+        for (const st of v3dStrips(f, fp[f], ox, oy, paint, R)) faces.push(st);
       }
       comps.push({ x: ox + x0, y: oy + y0, w, h, low, H, roof, faces });
       yield;
@@ -7168,7 +7296,7 @@ window.RetroSFX = (() => {
         for (const F of c.faces) {                                   // only the walls that face the camera show
           const fx = F.x - CX - C.cx, fy = F.y - CY - C.cy;
           if (F.f === 0 ? fy + F.h <= 0 : F.f === 1 ? fy >= 0 : F.f === 2 ? fx + F.w <= 0 : fx >= 0) continue;
-          for (let k = 0; k < n; k++) { const h = H * k / n; ops.push([h, 0, F, F.atlas, null, v3dRow(h, H)]); }   // HH-3DWALLS: the painted row for that height
+          for (let k = 0; k < n; k++) { const h = H * k / n; ops.push([h, 0, F, F.atlas, null, v3dRowAt(H * (k + 0.5) / n, H, F.R || V3D_ROWS, k === n - 1)]); }   // HH-3DWALLS(2): the painted row for the middle of that ring
         }
         ops.push([H, 1, c, c.roof]);
       }
@@ -7255,6 +7383,10 @@ window.RetroSFX = (() => {
   ];
   const V3D_CANH = 14;                                               // how high a gas station canopy stands
   const V3D_CANPOSTS = { canopy_0: [[3939, 3979, 4019, 4059], [4055, 4097]], canopy_1: [[632, 691], [2288, 2308]] };   // [xs, ys]
+  // HH-FLATCROSS (2.1.3, user): the helipad marking on the hospital roof (the red cross in its white square, painted into
+  // both the ground and the overlay pieces of 7_5) stays flat on the roof in 3D VIEW: its overlay copy is left out of the
+  // tops (which stand up at tree height), so only the roof's own copy shows. [x, y, w, h] in world px.
+  const V3D_FLATO = [[4954, 3536, 28, 28]];
   const V3D_RING = (() => {
     const o = [];
     for (const r of [3, 5, 7, 10, 14, 18, 24, 30, 38]) for (let a = 0; a < 16; a++) {
@@ -7372,6 +7504,7 @@ window.RetroSFX = (() => {
     const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
     const g = cv.getContext('2d');
     g.drawImage(im, 0, 0);
+    for (const R of V3D_FLATO) g.clearRect(R[0] - ox, R[1] - oy, R[2], R[3]);   // HH-FLATCROSS: flat on the roof (before the patch, so the ground keeps it)
     const old = V3D.O.get(key);                                      // HH-3DONLY: the ground with the tops' own copy painted out
     const patch = old && old.patch ? old.patch : yield* v3dPatchJob(key, g.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
     if (!patch) return null;
@@ -7508,9 +7641,12 @@ window.RetroSFX = (() => {
     for (const p of near) {
       if (p.kind === 'R') v3dPost(p.x, p.y, V3D.HTRUNK, '#4a3422', 2);
       else if (p.kind === 'L') v3dPost(p.x, p.y, V3D.HTREE, '#565a68', 1);
-      else if (p.kind === 'S') v3dPost(p.x, p.y, V3D.HSIGN, '#6a6e7a', 1);
+      else if (p.kind === 'S') v3dPost(p.x, p.y, V3D_STOP.H0 + 3, '#6a6e7a', 1);   // (HH-UPRIGHT3D: up into the sign)
     }
-    for (const p of near) if (v3dLowTop(p)) { const b = v3dBush(p); if (b) v3dPut(b, p.o[0], p.o[1], p.kind === 'U' ? V3D.HBUSH : V3D.HSIGN); }
+    for (const p of near) if (v3dLowTop(p)) {
+      if (p.kind === 'S' && v3dStopSign(p)) continue;                  // HH-UPRIGHT3D: an upright octagon
+      const b = v3dBush(p); if (b) v3dPut(b, p.o[0], p.o[1], p.kind === 'U' ? V3D.HBUSH : V3D.HSIGN);
+    }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i + '_' + j, e = V3D.O.get(k);
       if (e) { e.used = performance.now(); for (const t of e.top) v3dPut(t.cv, t.x, t.y, V3D.HTREE); continue; }
@@ -7579,6 +7715,7 @@ window.RetroSFX = (() => {
       const g = c.getContext('2d');
       g.drawImage(im, tx, ty, tw, th, 0, 0, tw, th);
       for (const A of V3D_AWN) g.clearRect(A.x - X, A.y - Y, A.w, A.h);   // (HH-3DCANOPY: the awnings stand on their own)
+      for (const R of V3D_FLATO) g.clearRect(R[0] - X, R[1] - Y, R[2], R[3]);   // (HH-FLATCROSS)
       const s = v3dTileCrop(c, tw, th, X, Y);
       if (s) shade.push(s);
       let cut = false;
@@ -7752,7 +7889,14 @@ window.RetroSFX = (() => {
         for (let i = 1; i <= 7; i++) ctx.fillRect(PX + Math.round(i * dx / 7), PY + Math.round(i * dy / 7), 1, 1);   // the pole's
         if (h.px !== h.hx) ctx.fillRect(Math.min(PX, HX) + dx, PY + dy, Math.abs(HX - PX) + 1, 1);
         if (h.py !== h.hy) ctx.fillRect(PX + dx, Math.min(PY, HY) + dy, 1, Math.abs(HY - PY) + 1);
-        ctx.fillRect(HX - 3 + dx, HY - 8 + dy, 7, 15);
+        const B = v3dTlHead(h), seen = new Set();                        // HH-UPRIGHT3D: the upright box's shadow
+        for (let t = 0; t <= 7; t++) {
+          const z = V3D_TLB.H0 + (V3D_TLH - V3D_TLB.H0) * t / 7, ox = Math.round(dx * z / V3D_TLH), oy = Math.round(dy * z / V3D_TLH);
+          for (let yy = 0; yy < B.h; yy++) for (let xx = 0; xx < B.w; xx++) {
+            const X = B.x - CX + ox + xx, Y = B.y - CY + oy + yy, k = X + ',' + Y;
+            if (!seen.has(k)) { seen.add(k); ctx.fillRect(X, Y, 1, 1); }
+          }
+        }
       }
     }
   }
@@ -7802,6 +7946,8 @@ window.RetroSFX = (() => {
       const s = p.v3s;
       if (s && !p.gone) ring(s.x, s.y, s.w, s.h, 0, s.H, s.side, s.roof, s.H);
     });
+    V3D_TLD.list.length = 0;                                          // HH-JUMPUNDER: in a jump under the head height?
+    try { V3D_TLD.on = !!(RZ.jump && roofActive() && RZ.z < V3D_TLH); } catch (e) { V3D_TLD.on = false; }
     const dark = v3dTlPic('dark') && (V3D_TLPIC.side || (V3D_TLPIC.side = v3dMk(7, 15, (g) => { g.fillStyle = '#100c1c'; g.fillRect(1, 0, 5, 15); g.fillRect(0, 1, 7, 13); })));
     for (const L of LIGHTS) {
       if (L.x + L.w + 40 < CX || L.x - 40 > CX + VW || L.y + L.h + 40 < CY || L.y - 40 > CY + VH) continue;
@@ -7809,14 +7955,132 @@ window.RetroSFX = (() => {
       for (const h of lightHeads(L)) {
         if (h.out) continue;
         v3dBoxOps(C, ops, v3dPostBox(h.px - 1, h.py - 1, V3D_TLH, '#687080', '#343a48'), null, null);
+        const into = V3D_TLD.on ? V3D_TLD.list : ops;                     // HH-JUMPUNDER: up in a jump, drawn after you
         const a = v3dTlArm(h);
-        if (a) ops.push([V3D_TLH, 1, a, a.cv, null]);
-        ring(h.hx - 3, h.hy - 8, 7, 15, V3D_TLH - 6, V3D_TLH, dark, v3dTlPic(st[h.axis]), V3D_TLH + 0.5);
+        if (a) into.push([V3D_TLH, 1, a, a.cv, null]);
+        v3dTlHeadOps(C, into, h, st[h.axis]);                             // HH-UPRIGHT3D: an upright box, lights on its face
       }
       L.v3F = V3D.fr;
     }
   }
   V3D.extra.push(v3dStreetOps);
+  // ---- HH-UPRIGHT3D (2.1.3, user): with 3D VIEW on, each traffic signal head is an upright box (5 x 3 px, hanging from
+  // V3D_TLB.H0 up to the mast arm at V3D_TLH) with its three lights, red over yellow over green, on the face turned toward
+  // the traffic it's for (the leg that traffic comes from), the other sides plain housing; and each stop sign is an
+  // upright red octagon on its post, facing the cars that have to stop there (the stop-controlled approach beside it,
+  // META.roads.stops; its back is grey). Seen from straight above you see their tops; the faces show as the view leans,
+  // as the buildings' walls do. Off, both are drawn flat as before.
+  const V3D_TLB = { H0: V3D_TLH - 16, R: 15, Y: 10, G: 5, L: 4 };   // lens bands: [band, band + L) high
+  const V3D_TLD = { on: false, list: [] };                            // (HH-JUMPUNDER)
+  const V3D_TLSTRIP = {};
+  /** A strip of the head's housing (len px along a face; vert: one px wide, len tall): k 'body', 'back', 'side', 'ink',
+   *  or a lens 'R', 'Y', 'G' (lit) / 'r', 'y', 'g' (dark). */
+  function v3dTlStrip(len, vert, k) {
+    const key = len + (vert ? 'v' : 'h') + k;
+    if (V3D_TLSTRIP[key]) return V3D_TLSTRIP[key];
+    const ink = '#181428', body = '#262634';
+    const lens = { R: SIG_LIT.R[0], Y: SIG_LIT.Y[0], G: SIG_LIT.G[0], r: SIG_DIM.R, y: SIG_DIM.Y, g: SIG_DIM.G }[k];
+    const fill = k === 'back' ? '#2e2e3c' : k === 'side' ? '#1c1a28' : k === 'ink' ? ink : body;
+    return (V3D_TLSTRIP[key] = v3dMk(vert ? 1 : len, vert ? len : 1, (g) => {
+      for (let i = 0; i < len; i++) {
+        g.fillStyle = (i === 0 || i === len - 1) ? ink : lens || fill;
+        if (vert) g.fillRect(0, i, 1, 1); else g.fillRect(i, 0, 1, 1);
+      }
+    }));
+  }
+  /** Head h's upright box: { x, y, w, h, H, roof, faces } (f: 0 N, 1 S, 2 W, 3 E; F.front: the lights' face). */
+  function v3dTlHead(h) {
+    if (h.v3h) return h.v3h;
+    const fr = { N: 0, S: 1, W: 2, E: 3 }[h.leg] ?? 1, ns = fr < 2;
+    const w = ns ? 5 : 3, d = ns ? 3 : 5, x = h.hx - (w >> 1), y = h.hy - (d >> 1);
+    const roof = v3dMk(w, d, (g) => { g.fillStyle = '#181428'; g.fillRect(0, 0, w, d); g.fillStyle = '#3a3a4a'; g.fillRect(1, 1, w - 2, d - 2); });
+    const faces = [{ f: 0, x, y, w, h: 1 }, { f: 1, x, y: y + d - 1, w, h: 1 }, { f: 2, x, y, w: 1, h: d }, { f: 3, x: x + w - 1, y, w: 1, h: d }];
+    for (const F of faces) {
+      const len = F.f < 2 ? w : d, vert = F.f >= 2;
+      F.front = F.f === fr;
+      F.back = F.f === (fr ^ 1);
+      F.pick = (z, s) => {
+        if (z < V3D_TLB.H0) return null;
+        if (z < V3D_TLB.H0 + 1 || z >= V3D_TLH - 1) return v3dTlStrip(len, vert, 'ink');
+        if (!F.front) return v3dTlStrip(len, vert, F.back ? 'back' : 'side');
+        for (const k of 'RYG') if (z >= V3D_TLB[k] && z < V3D_TLB[k] + V3D_TLB.L) return v3dTlStrip(len, vert, s === k ? k : k.toLowerCase());
+        return v3dTlStrip(len, vert, 'body');
+      };
+    }
+    return (h.v3h = { x, y, w, h: d, H: V3D_TLH, roof, faces });
+  }
+  /** Head h (lit lamp s) into ops, as v3dBoxOps does a box, with a ring at least every px of its height. */
+  function v3dTlHeadOps(C, ops, h, s) {
+    const c = v3dTlHead(h), H = c.H, H0 = V3D_TLB.H0, sc = C.cam / (C.cam - H);
+    const ax = c.x - CX - C.cx, ay = c.y - CY - C.cy, bx = ax + c.w, by = ay + c.h;
+    if (Math.max(bx, bx * sc) + C.cx < -8 || Math.max(by, by * sc) + C.cy < -8 || Math.min(ax, ax * sc) + C.cx > VW + 8 || Math.min(ay, ay * sc) + C.cy > VH + 8) return;
+    const lean = Math.max(Math.abs(ax), Math.abs(bx), Math.abs(ay), Math.abs(by)) * (sc - 1);
+    const n = Math.min(V3D.NMAX, Math.max(H - H0, Math.ceil(lean) + 1));
+    for (const F of c.faces) {
+      const fx = F.x - CX - C.cx, fy = F.y - CY - C.cy;
+      if (F.f === 0 ? fy + F.h <= 0 : F.f === 1 ? fy >= 0 : F.f === 2 ? fx + F.w <= 0 : fx >= 0) continue;
+      for (let k = 0; k < n; k++) { const z = H0 + (H - H0) * k / n, cv = F.pick(z, s); if (cv) ops.push([z, 0, F, cv, null]); }
+    }
+    ops.push([H, 1, c, c.roof, null]);
+  }
+  /** Ops as v3dBuildings draws them (lowest first). */
+  function v3dDrawOps(ops) {
+    ops.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const o of ops) if (o[4] == null) v3dPut(o[3], o[2].x, o[2].y, o[0]);
+  }
+  // stop signs: an octagon 7 px across, V3D_STOP.H0 to H1 high, on its post
+  const V3D_STOP = { H0: 6, H1: 13 }, V3D_STOPPIC = {};
+  const V3D_OCT = [3, 5, 7, 7, 7, 5, 3];
+  /** Which way stop sign p faces ('N', 'S', 'W', 'E'): toward the traffic on the stop-controlled approach it stands beside. */
+  function v3dStopDir(p) {
+    if (p.v3dir) return p.v3dir;
+    let best = 1e9, dir = 'S';
+    for (const [n, e] of META.roads.stops || []) {
+      const N = RN[n], E = RE[e];
+      if (!N || !E) continue;
+      const dx = p.x - N[0], dy = p.y - N[1], dd = Math.hypot(dx, dy);
+      if (dd > 70) continue;
+      const P = E.pts, q = E.a === n ? P[1] : E.b === n ? P[P.length - 2] : null;
+      if (!q) continue;
+      let ux = q[0] - N[0], uy = q[1] - N[1];
+      const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;             // from the junction toward where that traffic comes from
+      const along = dx * ux + dy * uy, side = dx * uy - dy * ux;        // side > 0: on the right of the cars coming in
+      const cost = dd + (along > 0 ? 0 : 1000) + (side > 0 ? 0 : 500);
+      if (cost < best) { best = cost; dir = Math.abs(ux) > Math.abs(uy) ? (ux > 0 ? 'E' : 'W') : (uy > 0 ? 'S' : 'N'); }
+    }
+    return (p.v3dir = dir);
+  }
+  /** Row r (0: the top) of a stop sign facing dir, as a 7 x 2 (or 2 x 7) picture: the red face on the facing side, grey behind. */
+  function v3dStopRow(dir, r) {
+    const key = dir + r;
+    if (V3D_STOPPIC[key]) return V3D_STOPPIC[key];
+    const ns = dir === 'N' || dir === 'S', fi = dir === 'N' || dir === 'W' ? 0 : 1, w = V3D_OCT[r], o = (7 - w) >> 1;
+    const W = '#f0f0f0', R = '#c82028';
+    const row = r === 0 || r === 6 ? [W, W, W] : r === 1 || r === 5 ? [W, R, R, R, W] : r === 3 ? [W, R, W, W, W, R, W] : [W, R, R, R, R, R, W];
+    return (V3D_STOPPIC[key] = v3dMk(ns ? 7 : 2, ns ? 2 : 7, (g) => {
+      for (let i = 0; i < w; i++) {
+        const a = o + i;
+        g.fillStyle = '#8a90a0'; if (ns) g.fillRect(a, 1 - fi, 1, 1); else g.fillRect(1 - fi, a, 1, 1);
+        g.fillStyle = row[i]; if (ns) g.fillRect(a, fi, 1, 1); else g.fillRect(fi, a, 1, 1);
+      }
+    }));
+  }
+  /** Stop sign p standing up (false: not one this can draw). */
+  function v3dStopSign(p) {
+    if (!p.o) return false;
+    const dir = v3dStopDir(p), ns = dir === 'N' || dir === 'S';
+    const cx = Math.round((p.o[0] + p.o[2]) / 2), cy = Math.round((p.o[1] + p.o[3]) / 2);
+    const x0 = ns ? cx - 3 : cx - 1, y0 = ns ? cy - 1 : cy - 3, C = V3D.C, H0 = V3D_STOP.H0, H1 = V3D_STOP.H1, sc = C.cam / (C.cam - H1);
+    const ax = x0 - CX - C.cx, ay = y0 - CY - C.cy;
+    if (ax * sc + C.cx > VW + 10 || ay * sc + C.cy > VH + 10 || (ax + 8) * sc + C.cx < -10 || (ay + 8) * sc + C.cy < -10) return true;
+    const lean = Math.max(Math.abs(ax), Math.abs(ax + 7), Math.abs(ay), Math.abs(ay + 7)) * (sc - 1);
+    const n = Math.min(V3D.NMAX, Math.max(H1 - H0, Math.ceil(lean) + 1));
+    for (let k = 0; k <= n; k++) {
+      const z = H0 + (H1 - H0) * k / n, r = clamp(Math.floor((H1 - z) / (H1 - H0) * 7), 0, 6);
+      v3dPut(v3dStopRow(dir, r), x0, y0, z);
+    }
+    return true;
+  }
   /** A line of w-px squares from world (x0, y0) h0 high to (x1, y1) h1 high. */
   function v3dLine(x0, y0, h0, x1, y1, h1, col, w) {
     const [a0, b0] = v3dAt(x0, y0, h0), [a1, b1] = v3dAt(x1, y1, h1), r = RS;
@@ -9611,9 +9875,9 @@ window.RetroSFX = (() => {
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
     drawText('white', 'X', x, y);
     if (INPUT !== 'touch') {                                 // keys / controller: what Use and Back do here
-      const h = INV.menu ? ctl('E CHOOSE  ESC BACK', '', 'A CHOOSE  B BACK') : INV.carry ? ctl('E PUT HERE  ESC CANCEL', '', 'A PUT HERE  B CANCEL') : ctl('E SELECT  I CLOSE', '', 'A SELECT  B CLOSE');
+      const h = INV.gift && !INV.menu ? giftHint() : INV.menu ? ctl('E CHOOSE  ESC BACK', '', 'A CHOOSE  B BACK') : INV.carry ? ctl('E PUT HERE  ESC CANCEL', '', 'A PUT HERE  B CANCEL') : ctl('E SELECT  I CLOSE', '', 'A SELECT  B CLOSE');   // HH-GIFTS
       drawText('pager', h, Math.round((VW - textW('pager', h)) / 2), VH - 10);
-    } else if (!L.sgrid) drawText('white', 'PAUSED', Math.round((VW - textW('white', 'PAUSED')) / 2), VH - 12);
+    } else if (!L.sgrid) { const pz = INV.gift ? giftHint() : 'PAUSED'; drawText('white', pz, Math.round((VW - textW('white', pz)) / 2), VH - 12); }   // HH-GIFTS
     drawSlot(PANEL_EQ, I.equip ? null : 'HAND');                 // (an empty hand: just the label)
     ctx.fillStyle = '#f0c040'; ctx.fillRect(PANEL_EQ[0], PANEL_EQ[1] + PANEL_EQ[3], PANEL_EQ[2], 1);                 // the equipped slot
     drawSlot(PANEL_PACK, I.pack ? null : 'BAG');
@@ -17865,12 +18129,27 @@ window.RetroSFX = (() => {
       ctx.restore();
     }
   }
+  /** HH-PIXFILL (2.1.3, user): an ellipse filled in whole game pixels (no soft edges, like the sprites): centre
+   *  (cx, cy) snapped to a whole pixel, radii rx, ry, turned rot. One fill per pixel, so a see-through colour stays even. */
+  function pxEllipse(g, cx, cy, rx, ry, rot = 0) {
+    cx = Math.round(cx); cy = Math.round(cy);
+    if (!(rx > 0.3 && ry > 0.3)) return;
+    const c = Math.cos(rot), s = Math.sin(rot), R = Math.ceil(Math.max(rx, ry)) + 1;
+    for (let y = cy - R; y <= cy + R; y++) {
+      let x0 = null, x1 = null;
+      for (let x = cx - R; x <= cx + R; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = (dx * c + dy * s) / rx, v = (-dx * s + dy * c) / ry;
+        if (u * u + v * v <= 1) { if (x0 === null) x0 = x; x1 = x; }
+      }
+      if (x0 !== null) g.fillRect(x0, y, x1 - x0 + 1, 1);
+    }
+  }
   function drawPools() {
     const pool = (x, y, r) => {
       const X = Math.round(x - CX), Y = Math.round(y - CY);
       if (r < 0.5 || X < -20 || X > VW + 20 || Y < -20 || Y > VH + 20) return;
-      ctx.fillStyle = '#5a0c14'; ctx.beginPath(); ctx.ellipse(X + 1, Y + 1, r * 1.15, r * 0.85, 0.4, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#8c1420'; ctx.beginPath(); ctx.ellipse(X, Y, r, r * 0.75, 0.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#5a0c14'; pxEllipse(ctx, X + 1, Y + 1, r * 1.15, r * 0.85, 0.4);   // (HH-PIXFILL)
+      ctx.fillStyle = '#8c1420'; pxEllipse(ctx, X, Y, r, r * 0.75, 0.4);
       if (r > 3) { ctx.fillStyle = 'rgba(255,140,140,0.35)'; ctx.fillRect(X - Math.round(r * 0.4), Y - Math.round(r * 0.3), 2, 1); }
     };
     for (const p of peds) if (p.pool) pool(p.x, p.y, p.pool.r);
@@ -23324,6 +23603,7 @@ window.RetroSFX = (() => {
     ['garsteal', 'STEAL A CAR FROM A GARAGE', 'BREAK IN, TAKE THE CAR KEYS OR HOTWIRE IT, OPEN THE GARAGE AND DRIVE OUT.', true],
     ['bodyshop', 'UPGRADE YOUR CAR', 'DRIVE INTO A BODY SHOP BAY (WRENCH ON THE MAP), GET OUT, TALK TO THE MECHANIC.'],
     ['carfix', 'FIX A DAMAGED CAR PART', 'CRASHES CAN DAMAGE CAR PARTS. THE REPAIR TAB AT A BODY SHOP FIXES THEM.'],
+    ['carstyle', 'CUSTOMIZE YOUR CAR', 'THE STYLE TAB AT A BODY SHOP SELLS PAINT, STRIPES, SPOILERS, TINT AND UNDERGLOW.'],
     ['lotpark', 'PARK IN A SHOP LOT', 'STOP A CAR IN A SPACE AT A SHOP\'S PARKING LOT AND GET OUT.', false, () => lotTaskCheck()],
     ['steal', 'STEAL A CAR', 'TAKE A CAR WHILE SOMEONE IS DRIVING IT. THEY WON\'T LIKE IT.', true],
     ['runcar', 'TAKE A CAR LEFT RUNNING', 'AN EMPTY CAR WITH ITS ENGINE ON NEEDS NO TOOLS. SHOTS MAKE DRIVERS JUMP OUT.', true],
@@ -31570,6 +31850,7 @@ window.RetroSFX = (() => {
         c.fuel = Math.max(0, Math.min(1, svNum(C.fuel, c.fuel)));
         c.health = Math.max(1, Math.min(c.maxHp, svNum(C.hp, c.maxHp)));
         try { if (C.mods || C.cond) bodyLoad(c, C); } catch (e) { /* HH-BODYSHOP: a stock car */ }
+        try { if (C.style) csLoad(c, C.style); } catch (e) { /* HH-CARSTYLE: a stock look */ }
       }
       c.x = C.x; c.y = C.y; c.a = svNum(C.a, c.a); c.lx = c.x; c.ly = c.y; c.speed = 0; c.vx = 0; c.vy = 0;
       c.driver = 'player'; c.route = null; player.car = c;
@@ -35773,12 +36054,959 @@ window.RetroSFX = (() => {
     window.HH_AUTOFULL = { on: true, go, isFull };
   })();
   // ==== end HH-AUTOFULL ====
+  // ==== HH-DAYTALK (2.1.3, user): conversations that change from day to day. Named people (NPCS) used to say the
+  // same HOW'S IT GOING? line and the same interest chat every time. Now:
+  //   HOW'S IT GOING?  a mood for the day (their personality, the weather, the day of the week, the hour, their own
+  //                    old line among them); the same all day, new the next day. On the clock: a work mood instead.
+  //   WHAT'S NEW?      (new row under it) a topic of the day: the weather, the season, the day, their job, someone they
+  //                    know, a favourite place, town news (deaths, the hospital, the cops), how you look (hungry,
+  //                    tired, doing well), or everyday life; closer friends bring up more personal ones.
+  //   TALK ABOUT X     the first time it is still their own interest chat (n.talk); after that a topic about their
+  //                    interest (general ones for any interest, plus ones for its kind: food, outdoors, beach, cars,
+  //                    sport, games, arts, collecting, plants, gossip, animals, crafts), their own chat among them.
+  // Each topic offers 3-4 replies (sweet / fun / cool / rude, plus CHANGE THE SUBJECT.) and some replies lead on to a
+  // second question with replies of its own. How they take a reply follows their personality (styleResult, the same
+  // tastes as on dates): a reply they love +2, a fine one +1, one they dislike gets their flat reaction and nothing,
+  // rude -4. Gains from topics are capped at +4 a day for each of WHAT'S NEW? and TALK ABOUT. Some replies leave a
+  // callback: on a later day (within a week) they open by bringing it up ("I'M HOLDING YOU TO IT"), with a reply of
+  // your own, then go on to the day's topic.
+  // Topics are picked from a seed of (person, day, how many today), skipping the last 10 they used; up to 3 of each
+  // kind a day, then they say they're talked out until tomorrow. Saved in hh_people as soc(n).dt
+  // { d: day, w, i: topics today, hw, hi: last topic keys, cb: { s: line, d: day } } (missing = fresh; old saves load).
+  const DT_LIMIT = 3, DT_HIST = 10, DT_BUDGET = 4;
+  const DT_EXIT = 'CHANGE THE SUBJECT.';
+  const DT_CATS = [['food', /BAK|COOK|BARBECUE|DONUT|PIE|DINING|TEA|COFFEE|CHILI|APPLE|BEER|BREW/], ['outdoors', /FISH|BIRD|FORAG|MUSHROOM|CLIMB|SURVIVAL|WOLVES|PREY|ASTRONOMY|SUNSET/],
+    ['beach', /SURF|SWIM|SANDCASTLE|TANNING|VOLLEYBALL|FRISBEE/], ['cars', /CARS|LOWRIDER|PUMPS|TRACTOR/],
+    ['sport', /RUNNING|MARATHON|BOXING|WRESTL|HOCKEY|GOLF|CRICKET|BOWLS|SKATE|LONGBOARD|MALL WALKING/], ['games', /CHESS|BOARD GAMES|DOMINO|ARCADE|CROSSWORD|FANTASY|TRIVIA/],
+    ['arts', /PAINT|SKETCH|POETRY|OPERA|GUITAR|PUNK|SOUL|COUNTRY|GOSPEL|DANCE|SALSA|MOVIES|STAGE|MUSIC|CHOIR/],
+    ['collect', /STAMP|POSTCARD|MAPS|CLOCK|POTTERY|SOUVENIR|COMIC|SNEAKER|AUCTION|TRAIN|TIMETABLE/], ['plants', /GARDEN|SUCCULENT|BONSAI|PLANT|LAWN|HERBAL/],
+    ['social', /GOSSIP|CELEBRITY|TRUE CRIME|COURT|BAR STORIES|TRAVEL|SNEAKY|HAGGL|PAPERWORK/], ['animals', /DOGS|HORSES|DUCKS/],
+    ['craft', /KNIT|QUILT|WOOD|WELD|ROBOT|ELECTRON|FASHION|INTERIOR|HAIRSTYLE/]];
+  const dtCat = (n) => { const f = DT_CATS.find(([, re]) => re.test(n.interest || '')); return f ? f[0] : null; };
+  // a reply: [label, style, answer (text or (c) => text), { r: [replies after the answer], cb: callback line, fx: 'fav' }]
+  const DT_INT = [
+    { k: 'g_hours', q: 'I LOST A WHOLE AFTERNOON TO {i} YESTERDAY. DIDN\'T EVEN STOP FOR LUNCH.', r: [
+      ['THAT\'S DEDICATION.', 'cool', 'OR A PROBLEM. MY STOMACH SAYS PROBLEM.'],
+      ['SOUNDS LIKE A PERFECT DAY.', 'sweet', 'IT WAS! SEE, YOU GET IT.', { cb: 'YOU SAID A DAY LOST TO {i} SOUNDS PERFECT. I\'M HOLDING YOU TO THAT.' }],
+      ['YOU FORGOT TO EAT? AGAIN?', 'fun', 'HA! YES, MOM.'],
+      ['SOUNDS LIKE A WASTE OF A DAY.', 'rude', 'WELL, IT WASN\'T YOUR AFTERNOON.']] },
+    { k: 'g_teach', q: 'I\'VE BEEN THINKING OF TEACHING {i} TO BEGINNERS. WOULD ANYONE EVEN COME?', r: [
+      ['I\'D SIGN UP.', 'sweet', 'REALLY? THEN YOU\'RE MY FIRST STUDENT. NO SKIPPING CLASS.', { r: [
+        ['I\'LL BE THERE EARLY.', 'sweet', 'TEACHER\'S PET ALREADY. I LIKE IT.', { cb: 'MY FIRST STUDENT! I\'M STILL PLANNING THAT {i} CLASS, YOU KNOW.' }],
+        ['CAN I BRING SNACKS?', 'fun', 'SNACKS ARE MANDATORY.'],
+        ['WHAT DOES IT COST?', 'cool', 'FOR YOU? A COFFEE. MAYBE TWO.']] }],
+      ['PUT A SIGN UP ON THE NOTICE BOARD.', 'cool', 'GOOD IDEA. PRACTICAL. I\'LL DO THAT.'],
+      ['ONLY IF THERE\'S FREE FOOD.', 'fun', 'SO THAT\'S THE SECRET. FREE FOOD.'],
+      ['PROBABLY NOT.', 'rude', 'WOW. THANKS FOR THE VOTE OF CONFIDENCE.']] },
+    { k: 'g_oops', q: 'I MESSED UP AT {i} THIS WEEK. REALLY MESSED UP. IT HAPPENS, RIGHT?', r: [
+      ['EVERYONE MESSES UP.', 'sweet', 'THANKS. AND YOU\'RE RIGHT, I\'LL BOUNCE BACK.'],
+      ['WHAT HAPPENED?', 'cool', 'LONG STORY SHORT: I GOT COCKY, AND {i} PUT ME IN MY PLACE.', { r: [
+        ['HA! HUMBLED.', 'fun', 'COMPLETELY. IT WAS ALMOST FUNNY. ALMOST.'],
+        ['PRIDE BEFORE THE FALL.', 'cool', 'YEAH, YEAH. LESSON LEARNED.'],
+        ['MAYBE IT\'S JUST NOT FOR YOU.', 'rude', '...WOW. KICK ME WHILE I\'M DOWN.']] }],
+      ['SO YOU\'RE NOT PERFECT. GOOD.', 'fun', 'HA! DON\'T TELL ANYONE.']] },
+    { k: 'g_gear', no: ['social', 'animals'], q: 'I WANT NEW GEAR FOR {i}, BUT IT\'S SO EXPENSIVE. SHOULD I TREAT MYSELF?', r: [
+      ['TREAT YOURSELF. YOU EARNED IT.', 'sweet', 'YOU\'RE A BAD INFLUENCE. THE GOOD KIND.'],
+      ['SAVE YOUR MONEY.', 'cool', 'SENSIBLE. ANNOYINGLY SENSIBLE.'],
+      ['BUY TWO. LIVE A LITTLE.', 'fun', 'HA! NOW THAT\'S A PLAN.'],
+      ['GEAR WON\'T MAKE YOU ANY BETTER.', 'rude', 'OUCH. TRUE, MAYBE, BUT OUCH.']] },
+    { k: 'g_rival', q: 'THERE\'S SOMEONE IN TOWN WHO THINKS THEY KNOW MORE ABOUT {i} THAN ME. THEY DON\'T.', r: [
+      ['PROVE IT. CHALLENGE THEM.', 'fun', '...YOU KNOW WHAT? MAYBE I WILL. WOULD YOU COME WATCH?', { r: [
+        ['FRONT ROW.', 'sweet', 'THEN I CAN\'T LOSE.', { cb: 'I DID IT. I CHALLENGED MY {i} RIVAL. YOU SHOULD HAVE SEEN THEIR FACE.' }],
+        ['ONLY IF YOU WIN.', 'cool', 'NO PRESSURE, HUH?'],
+        ['I\'LL BRING A BIG SIGN.', 'fun', 'HA! MAKE IT GLITTERY.']] }],
+      ['IGNORE THEM. YOU KNOW YOUR STUFF.', 'sweet', 'YOU\'RE RIGHT. I DO.'],
+      ['A RIVAL KEEPS YOU SHARP.', 'cool', 'HUH. NEVER THOUGHT OF IT THAT WAY.'],
+      ['MAYBE THEY DO KNOW MORE.', 'rude', 'WHOSE SIDE ARE YOU ON?']] },
+    { k: 'g_zone', q: 'YOU EVER GET SO INTO SOMETHING THAT THE WORLD GOES QUIET? THAT\'S ME AND {i}.', r: [
+      ['YES. BEST FEELING THERE IS.', 'sweet', 'RIGHT? SO WHAT\'S YOURS?', { r: [
+        ['MAKING MONEY.', 'cool', 'HA. HONEST, AT LEAST.'],
+        ['TALKING TO YOU.', 'sweet', 'OH, STOP IT.', { cb: 'I KEEP THINKING ABOUT WHAT YOU SAID. THAT TALKING TO ME IS YOUR THING. STILL TRUE?' }],
+        ['CAUSING TROUBLE.', 'fun', 'THAT EXPLAINS A LOT ABOUT YOU.'],
+        ['NONE OF YOUR BUSINESS.', 'rude', 'OKAY, OKAY. SORRY I ASKED.']] }],
+      ['NOT REALLY. I GET BORED FAST.', 'cool', 'THEN YOU HAVEN\'T FOUND YOUR THING YET.'],
+      ['SOUNDS LONELY.', 'rude', 'IT\'S NOT. IT\'S PEACEFUL. THERE\'S A DIFFERENCE.']] },
+    { k: 'g_meet', q: 'THERE\'S A {i} MEETUP THIS WEEKEND. I\'M NERVOUS. EVERYONE THERE IS SO GOOD.', r: [
+      ['YOU\'RE GOOD TOO. GO.', 'sweet', 'OKAY. OKAY! I\'M GOING.', { cb: 'I WENT TO THAT {i} MEETUP. YOU WERE RIGHT. I WASN\'T EVEN THE WORST ONE THERE.' }],
+      ['NERVES MEAN YOU CARE.', 'cool', 'HUH. THAT\'S A NICE WAY TO PUT IT.'],
+      ['GO, AND SHOW OFF A LITTLE.', 'fun', 'SHOW OFF? ME? ...MAYBE A LITTLE.'],
+      ['THEY\'LL PROBABLY LAUGH AT YOU.', 'rude', '...THANKS. VERY HELPFUL.']] },
+    { k: 'g_start', q: 'PEOPLE ASK ME HOW TO GET INTO {i}. I NEVER KNOW WHAT TO SAY. WHAT WOULD YOU TELL THEM?', r: [
+      ['JUST START. BE BAD AT IT.', 'cool', 'BE BAD AT IT. I LIKE THAT. HONEST.'],
+      ['FIND A FRIEND LIKE YOU.', 'sweet', 'AW. OKAY, THAT\'S THE ANSWER.'],
+      ['BUY THE MOST EXPENSIVE STUFF.', 'fun', 'HA! THE MOST EXPENSIVE ADVICE EVER.'],
+      ['TELL THEM NOT TO BOTHER.', 'rude', 'THAT\'S... NOT WHAT I\'LL BE TELLING THEM.']] },
+    { k: 'g_living', q: 'IF I COULD DO {i} FOR A LIVING, I\'D NEVER COMPLAIN AGAIN. WELL. LESS.', r: [
+      ['SO WHY NOT TRY?', 'cool', 'MONEY. FEAR. THE USUAL. YOU THINK I COULD?', { r: [
+        ['I KNOW YOU COULD.', 'sweet', '...OKAY. I\'M WRITING THAT DOWN.', { cb: 'I\'VE BEEN THINKING ABOUT DOING {i} FOR A LIVING, LIKE YOU SAID. STILL SCARED. STILL THINKING.' }],
+        ['START SMALL. WEEKENDS FIRST.', 'cool', 'WEEKENDS. THAT I CAN DO.'],
+        ['NO. KEEP YOUR DAY JOB.', 'rude', 'WOW. NOTED.']] }],
+      ['LESS IS STILL SOMETHING.', 'fun', 'HA! EXACTLY. SMALL WINS.'],
+      ['KEEP IT A HOBBY. KEEP IT FUN.', 'sweet', 'MAYBE YOU\'RE RIGHT. IT STAYS MINE THAT WAY.']] },
+    { k: 'g_learn', q: 'I LEARNED SOMETHING NEW ABOUT {i} TODAY AND I CAN\'T STOP THINKING ABOUT IT.', r: [
+      ['TELL ME EVERYTHING.', 'sweet', 'YOU MEAN IT? IT\'S A SMALL TRICK, BUT IT CHANGES EVERYTHING. I\'LL SHOW YOU SOMETIME.', { cb: 'I STILL OWE YOU THAT {i} TRICK I LEARNED. DON\'T LET ME FORGET.' }],
+      ['WRITE IT DOWN BEFORE YOU FORGET.', 'cool', 'ALREADY DID. TWICE.'],
+      ['YOU\'RE OBSESSED.', 'fun', 'HA! {i} IS NINETY PERCENT OF MY BRAIN, MINIMUM.'],
+      ['CAN WE TALK ABOUT ANYTHING ELSE?', 'rude', 'OH. SURE. SORRY.']] },
+    // by kind of interest
+    { k: 'f_recipe', cat: 'food', q: 'I\'M WORKING ON A NEW RECIPE. SECRET INGREDIENT AND EVERYTHING.', r: [
+      ['WHAT\'S THE SECRET?', 'fun', 'IF I TELL YOU, IT\'S NOT A SECRET. NICE TRY.'],
+      ['SAVE ME A TASTE.', 'sweet', 'DEAL. YOU\'LL BE MY FIRST TASTER.', { cb: 'I SAVED YOU A TASTE OF THAT RECIPE. WELL, I MEANT TO. I ATE IT. SORRY.' }],
+      ['KEEP IT SIMPLE. SIMPLE IS BEST.', 'cool', 'HM. MAYBE THREE SECRET INGREDIENTS IS TOO MANY.'],
+      ['PROBABLY TASTES WEIRD.', 'rude', 'WELL, YOU\'RE NOT GETTING A TASTE NOW.']] },
+    { k: 'f_spot', cat: 'food', q: 'TELL ME THE TRUTH. WHERE DO YOU GO FOR A GOOD MEAL AROUND HERE?', r: [
+      ['THE DINER. CAN\'T BEAT IT.', 'cool', 'CLASSIC. THE PIE ALONE IS WORTH IT.'],
+      ['WHEREVER YOU\'RE COOKING.', 'sweet', 'HA! FLATTERY WILL GET YOU FED.'],
+      ['GAS STATION HOT DOGS.', 'fun', 'BRAVE. VERY BRAVE.'],
+      ['I DON\'T CARE WHAT I EAT.', 'rude', 'THAT HURTS ME ON A DEEP LEVEL.']] },
+    { k: 'o_early', cat: 'outdoors', q: 'I WAS OUT BEFORE SUNRISE TODAY. JUST ME, THE COLD AND THE QUIET.', r: [
+      ['SOUNDS PEACEFUL.', 'sweet', 'IT WAS. YOU SHOULD COME ALONG SOMETIME.', { cb: 'THE OFFER STILL STANDS, BY THE WAY. SUNRISE. YOU, ME, THE QUIET.' }],
+      ['BEFORE SUNRISE? NO THANKS.', 'fun', 'HA! YOUR LOSS. BEST HOUR OF THE DAY.'],
+      ['SEE ANYTHING GOOD?', 'cool', 'MAYBE. I DON\'T TELL EVERYONE MY SPOT. CAN YOU KEEP A SECRET?', { r: [
+        ['MY LIPS ARE SEALED.', 'sweet', 'THEN I\'LL SHOW YOU. SOMEDAY.'],
+        ['DEPENDS WHAT IT\'S WORTH.', 'cool', 'HA. NOT TO YOU, IT ISN\'T.'],
+        ['PROBABLY NOT.', 'fun', 'AT LEAST YOU\'RE HONEST.']] }]] },
+    { k: 'o_sky', cat: 'outdoors', q: 'WHEN YOU\'RE INTO {i}, THE WEATHER DECIDES EVERYTHING. I CHECK THE SKY TEN TIMES A DAY.', r: [
+      ['AND WHAT DOES IT SAY TODAY?', 'cool', (c) => (c.rain ? 'IT SAYS STAY HOME. I NEVER LISTEN.' : 'IT SAYS GO. SO I\'M GOING.')],
+      ['GO ANYWAY. RAIN OR SHINE.', 'fun', 'SPOKEN LIKE SOMEONE WHO\'S NEVER BEEN SOAKED THROUGH.'],
+      ['STAY SAFE OUT THERE.', 'sweet', 'I ALWAYS DO. MOSTLY. THANKS.'],
+      ['THAT SOUNDS EXHAUSTING.', 'rude', 'IT\'S CALLED BEING PREPARED.']] },
+    { k: 'b_float', cat: 'beach', q: 'THE WATER WAS PERFECT THIS MORNING. YOU EVER JUST FLOAT AND FORGET EVERYTHING?', r: [
+      ['ALL THE TIME.', 'sweet', 'SEE? YOU GET IT.'],
+      ['I CAN\'T REALLY SWIM.', 'cool', 'WHAT? WE\'RE FIXING THAT THIS SUMMER.', { cb: 'STILL CAN\'T SWIM? THE OFFER STANDS. I\'M A VERY PATIENT TEACHER.' }],
+      ['WHAT ABOUT SHARKS?', 'fun', 'HA! THE SHARKS ARE SCARED OF ME.']] },
+    { k: 'b_spot', cat: 'beach', q: 'THE BEACH GETS SO CROWDED. I GO AT DAWN JUST TO GET MY SPOT.', r: [
+      ['WORTH IT FOR THE BEST SPOT.', 'cool', 'EXACTLY. THE SPOT IS EVERYTHING.'],
+      ['SAVE ME A SPOT NEXT TIME.', 'sweet', 'I\'LL PUT DOWN TWO TOWELS. DEAL.'],
+      ['JUST CLAIM IT WITH A FLAG.', 'fun', 'HA! DON\'T TEMPT ME.'],
+      ['THE BEACH IS OVERRATED.', 'rude', 'TAKE THAT BACK.']] },
+    { k: 'c_hood', cat: 'cars', q: 'I SPENT ALL NIGHT UNDER THE HOOD. STILL GOT GREASE UNDER MY NAILS. WORTH IT.', r: [
+      ['DID YOU GET IT RUNNING?', 'cool', 'PURRING LIKE A CAT. A LOUD, ANGRY CAT.'],
+      ['TAKE ME FOR A RIDE SOMETIME.', 'sweet', 'ONE OF THESE DAYS. HOLD ON TIGHT.', { cb: 'THAT RIDE I PROMISED YOU? SHE\'S ALMOST READY. ALMOST.' }],
+      ['GREASE IS A GOOD LOOK ON YOU.', 'fun', 'HA! TELL THAT TO MY LAUNDRY.'],
+      ['CARS ARE JUST METAL BOXES.', 'rude', 'WASH YOUR MOUTH OUT.']] },
+    { k: 'c_dream', cat: 'cars', q: 'IF YOU COULD DRIVE ANY CAR IN THE WORLD, WHAT WOULD IT BE?', r: [
+      ['SOMETHING FAST AND RED.', 'fun', 'OBVIOUS. BUT CORRECT.'],
+      ['SOMETHING OLD WITH A STORY.', 'sweet', 'NOW YOU\'RE TALKING MY LANGUAGE.'],
+      ['WHATEVER GETS ME THERE.', 'cool', '...WE NEED TO TALK ABOUT YOUR PRIORITIES.']] },
+    { k: 's_sore', cat: 'sport', q: 'EVERYTHING HURTS FROM {i} YESTERDAY. EVEN MY EYEBROWS.', r: [
+      ['NO PAIN, NO GAIN.', 'cool', 'THEN I GAINED A LOT.'],
+      ['TAKE IT EASY TODAY.', 'sweet', 'YOU\'RE RIGHT. COUCH. NOW.'],
+      ['YOUR EYEBROWS? HOW?', 'fun', 'DON\'T ASK. IT WAS AN INTENSE DAY.'],
+      ['SOUNDS LIKE YOU\'RE OUT OF SHAPE.', 'rude', 'EXCUSE ME? I\'D LIKE TO SEE YOU TRY.']] },
+    { k: 's_goal', cat: 'sport', q: 'I SET MYSELF A GOAL FOR {i} THIS MONTH. I\'M NOT TELLING ANYONE IN CASE I FAIL.', r: [
+      ['TELL ME. I WON\'T JUDGE.', 'sweet', '...FINE. I WANT TO BEAT MY BEST BY THE END OF {mon}. THERE.', { r: [
+        ['YOU\'VE GOT THIS.', 'sweet', 'NOW I HAVE TO DO IT. THANKS A LOT.'],
+        ['AND IF YOU DON\'T?', 'cool', 'THEN I TRY AGAIN NEXT MONTH. SIMPLE.'],
+        ['BET YOU A COFFEE YOU WON\'T.', 'fun', 'OH, YOU\'RE ON.', { cb: 'THAT COFFEE BET IS STILL ON. I\'M GETTING CLOSE, BY THE WAY.' }]] }],
+      ['SMART. NO PRESSURE THAT WAY.', 'cool', 'EXACTLY. QUIET GOALS.'],
+      ['YOU\'LL PROBABLY FAIL ANYWAY.', 'rude', 'AND NOW YOU KNOW WHY I DON\'T TELL ANYONE.']] },
+    { k: 'gm_streak', cat: 'games', q: 'I WON THREE IN A ROW YESTERDAY. THEN I LOST FIVE. THAT\'S {i} FOR YOU.', r: [
+      ['THREE IN A ROW IS STILL GREAT.', 'sweet', 'THANK YOU. LET\'S FOCUS ON THE THREE.'],
+      ['SHOULD HAVE QUIT WHILE AHEAD.', 'cool', 'EVERYONE SAYS THAT. NOBODY DOES IT.'],
+      ['TEACH ME YOUR TRICKS.', 'fun', 'MY TRICKS? THEN YOU\'D BEAT ME. NO WAY.'],
+      ['SOUNDS LIKE YOU\'RE NOT THAT GOOD.', 'rude', 'LOSE FIVE IN A ROW, THEN TALK.']] },
+    { k: 'gm_play', cat: 'games', q: 'YOU EVER PLAY? I NEED A NEW OPPONENT. THE REGULARS KNOW ALL MY MOVES.', r: [
+      ['SURE. GO EASY ON ME.', 'sweet', 'NO PROMISES. BUT I\'LL BE NICE ABOUT IT.', { cb: 'YOU STILL OWE ME A GAME. DON\'T THINK I FORGOT.' }],
+      ['I\'D DESTROY YOU.', 'fun', 'OH? BIG WORDS. WE\'LL SEE.'],
+      ['I DON\'T REALLY PLAY GAMES.', 'cool', 'NOT EVEN ONE? COME ON.']] },
+    { k: 'a_stuck', cat: 'arts', q: 'I\'M STUCK. NOTHING I MAKE FEELS RIGHT LATELY. YOU EVER FEEL STUCK?', r: [
+      ['ALL THE TIME. IT PASSES.', 'sweet', 'YEAH? THAT HELPS, ACTUALLY.'],
+      ['TRY SOMETHING TOTALLY DIFFERENT.', 'cool', 'HUH. BREAK THE PATTERN. MAYBE.'],
+      ['MAKE SOMETHING BAD ON PURPOSE.', 'fun', 'HA! ...THAT MIGHT ACTUALLY WORK.'],
+      ['MAYBE YOU\'RE OUT OF IDEAS.', 'rude', 'THAT\'S MY WORST FEAR, SO THANKS.']] },
+    { k: 'a_show', cat: 'arts', q: 'I\'M SHOWING MY {i} TO PEOPLE FOR THE FIRST TIME SOON. WHAT IF THEY HATE IT?', r: [
+      ['THEN THEY HAVE NO TASTE.', 'fun', 'HA! I\'M PUTTING THAT ON A SIGN.'],
+      ['SOMEONE WILL LOVE IT.', 'sweet', 'ONE PERSON. I CAN LIVE WITH ONE PERSON.', { cb: 'I SHOWED IT. SOMEONE LOVED IT, LIKE YOU SAID. ONE WHOLE PERSON!' }],
+      ['DO IT FOR YOU, NOT FOR THEM.', 'cool', 'RIGHT. FOR ME. GOOD.'],
+      ['THEY PROBABLY WILL.', 'rude', 'WELL. NOW I\'M NOT GOING.']] },
+    { k: 'co_find', cat: 'collect', q: 'I FOUND A PIECE I\'VE BEEN HUNTING FOR YEARS. AND THE SELLER DIDN\'T EVEN KNOW WHAT THEY HAD.', r: [
+      ['CONGRATULATIONS! THAT\'S HUGE.', 'sweet', 'IT IS HUGE. THANK YOU FOR GETTING IT.'],
+      ['DID YOU PAY A FAIR PRICE?', 'cool', '...DEFINE FAIR. THEY WERE HAPPY. I WAS HAPPIER.'],
+      ['WHAT\'S IT WORTH NOW?', 'fun', 'TO ME? EVERYTHING. TO ANYONE ELSE? FOUR DOLLARS.'],
+      ['SO YOU RIPPED THEM OFF.', 'rude', 'I PREFER TO CALL IT AN EDUCATED PURCHASE.']] },
+    { k: 'co_room', cat: 'collect', q: 'MY PLACE IS RUNNING OUT OF ROOM FOR MY COLLECTION. SOMETHING HAS TO GO. OR ME.', r: [
+      ['GET A BIGGER PLACE.', 'fun', 'WITH WHAT MONEY? IT ALL GOES ON THE COLLECTION.'],
+      ['KEEP ONLY WHAT YOU LOVE.', 'sweet', 'THAT\'S THE PROBLEM. I LOVE ALL OF IT.'],
+      ['SELL SOME. MAKE A PROFIT.', 'cool', 'SELL? YOU SOUND LIKE MY MOTHER.'],
+      ['IT\'S JUST STUFF.', 'rude', 'JUST STUFF. WOW. JUST STUFF.']] },
+    { k: 'p_sprout', cat: 'plants', q: 'SOMETHING I PLANTED WEEKS AGO FINALLY SPROUTED. I MAY HAVE CRIED A LITTLE.', r: [
+      ['THAT\'S BEAUTIFUL.', 'sweet', 'IT REALLY IS. TINY AND GREEN AND PERFECT.'],
+      ['WHAT DID YOU NAME IT?', 'fun', 'NAME IT? ...OH NO. NOW I HAVE TO NAME IT.', { cb: 'I NAMED THAT SPROUT, BY THE WAY. IT\'S TWICE AS BIG NOW.' }],
+      ['PATIENCE PAYS OFF.', 'cool', 'IT DOES. EVENTUALLY.'],
+      ['CRYING OVER A PLANT?', 'rude', 'YES. AND I\'D DO IT AGAIN.']] },
+    { k: 'p_pest', cat: 'plants', q: 'SOMETHING\'S BEEN EATING MY PLANTS. I\'M ON NIGHT WATCH. I WILL FIND IT.', r: [
+      ['MY MONEY\'S ON A RABBIT.', 'cool', 'A RABBIT. A CUTE, EVIL RABBIT.'],
+      ['NEED BACKUP ON NIGHT WATCH?', 'fun', 'BRING A FLASHLIGHT AND SNACKS. WE START AT DARK.'],
+      ['POOR PLANTS. AND POOR YOU.', 'sweet', 'THANK YOU. NOBODY UNDERSTANDS THE STRUGGLE.']] },
+    { k: 'so_juicy', cat: 'social', q: 'I HEARD SOMETHING JUICY. I SHOULDN\'T SAY. ...SHOULD I SAY?', r: [
+      ['SPILL IT.', 'fun', (c) => (c.pal ? 'OKAY. {pal} HAS A SECRET ADMIRER. YOU DIDN\'T HEAR IT FROM ME.' : 'SOMEONE ON THIS STREET HAS A SECRET ADMIRER. THAT\'S ALL YOU GET.')],
+      ['KEEP IT TO YOURSELF.', 'cool', '...YOU\'RE RIGHT. YOU\'RE A BETTER PERSON THAN ME.'],
+      ['ONLY IF IT\'S NOT MEAN.', 'sweet', 'IT\'S SWEET, ACTUALLY. SOMEONE\'S IN LOVE. THAT\'S ALL.'],
+      ['YOU GOSSIP TOO MUCH.', 'rude', 'AND YOU LISTEN TOO MUCH. SO THERE.']] },
+    { k: 'so_story', cat: 'social', q: 'EVER NOTICE HOW EVERYONE IN THIS TOWN HAS A STORY? NOBODY\'S JUST NORMAL.', r: [
+      ['WHAT\'S YOUR STORY, THEN?', 'cool', 'MINE? OH, NO. I ASK THE QUESTIONS AROUND HERE.'],
+      ['WHAT DO THEY SAY ABOUT ME?', 'fun', (c) => (c.rel >= 60 ? 'THAT YOU\'RE GOOD PEOPLE. MOSTLY.' : 'NOTHING YET. GIVE THEM TIME.')],
+      ['THAT\'S WHAT MAKES IT HOME.', 'sweet', 'AW. YOU\'RE RIGHT. IT IS.'],
+      ['MAYBE YOU\'RE THE ODD ONE.', 'rude', 'HA. FAIR. VERY FAIR.']] },
+    { k: 'an_friend', cat: 'animals', q: 'I MADE A NEW FRIEND TODAY. VERY SOFT. NO MANNERS AT ALL. MY FAVOURITE KIND.', r: [
+      ['I WANT TO MEET THEM.', 'sweet', 'THEY\'D LIKE YOU. THEY LIKE EVERYONE WITH SNACKS.'],
+      ['SOUNDS LIKE MY KIND OF FRIEND.', 'fun', 'HA! THE NO MANNERS CLUB.'],
+      ['ANIMALS ARE DIRTY.', 'rude', 'SO ARE PEOPLE. ANIMALS ARE HONEST ABOUT IT.']] },
+    { k: 'an_better', cat: 'animals', q: 'ANIMALS ARE BETTER THAN PEOPLE. DON\'T ARGUE. YOU KNOW IT\'S TRUE.', r: [
+      ['NO ARGUMENT HERE.', 'cool', 'SEE? SMART.'],
+      ['EVEN BETTER THAN ME?', 'fun', (c) => (c.rel >= 60 ? '...OKAY, YOU\'RE A CLOSE SECOND.' : 'LET\'S NOT GET INTO IT.')],
+      ['PEOPLE HAVE THEIR GOOD SIDE TOO.', 'sweet', 'HM. SOME PEOPLE. A FEW.']] },
+    { k: 'cr_half', cat: 'craft', q: 'I\'M HALFWAY THROUGH A BIG PROJECT. HALFWAY IS WHERE I ALWAYS GIVE UP.', r: [
+      ['NOT THIS TIME. FINISH IT.', 'cool', 'YES, BOSS. I\'LL SEND YOU PROOF.', { cb: 'THAT BIG PROJECT? STILL GOING. YOU TOLD ME TO FINISH IT, SO I AM.' }],
+      ['WHAT IS IT?', 'fun', 'A SURPRISE. MAYBE FOR SOMEONE YOU KNOW. MAYBE.'],
+      ['ONE SMALL PIECE A DAY.', 'sweet', 'SMALL PIECES. ONE AT A TIME. OKAY.'],
+      ['SO YOU\'LL QUIT AGAIN.', 'rude', 'NOT IF YOU STOP SAYING THAT.']] },
+    { k: 'cr_colour', cat: 'craft', q: 'I\'M MAKING SOMETHING FOR A FRIEND, BUT I CAN\'T PICK THE COLOUR. RED OR BLUE?', r: [
+      ['RED. BOLD.', 'fun', 'RED IT IS. BOLD, LIKE YOU.'],
+      ['BLUE. CALM.', 'cool', 'BLUE. GOOD CHOICE. TIMELESS.'],
+      ['WHICHEVER THEY\'D LOVE.', 'sweet', '...THAT\'S THE RIGHT ANSWER, ISN\'T IT?'],
+      ['WHO CARES?', 'rude', 'THE FRIEND CARES. I CARE.']] },
+  ];
+  const DT_WORLD = [
+    { k: 'w_rain', w: (c) => c.rain, q: 'THIS RAIN, HUH? I FORGOT MY UMBRELLA. AGAIN. THIRD TIME THIS WEEK.', r: [
+      ['YOU CAN BORROW MINE.', 'sweet', 'YOU\'D GET SOAKED! ...BUT THAT\'S REALLY SWEET OF YOU.'],
+      ['RAIN IS GOOD FOR THE SOUL.', 'cool', 'TELL THAT TO MY SOCKS.'],
+      ['JUST RUN BETWEEN THE DROPS.', 'fun', 'HA! I\'LL TRY IT AND LET YOU KNOW.'],
+      ['THAT\'S YOUR OWN FAULT.', 'rude', 'WOW. THANKS. VERY HELPFUL.']] },
+    { k: 'w_rain2', w: (c) => c.rain, q: 'I LOVE THE SOUND OF RAIN ON THE ROOF AT NIGHT. BEST SLEEP OF THE YEAR.', r: [
+      ['SAME. NOTHING BEATS IT.', 'sweet', 'RIGHT? BLANKET, RAIN, DONE.'],
+      ['UNLESS THE ROOF LEAKS.', 'fun', 'DON\'T. DON\'T JINX MY ROOF.'],
+      ['I PREFER SUNSHINE.', 'cool', 'SUNSHINE IS FINE. RAIN IS COZY.']] },
+    { k: 'w_sun', w: (c) => !c.rain && c.season === 'summer' && !c.night, q: 'WHAT A DAY. DAYS LIKE THIS, I WANT TO SKIP EVERYTHING AND HEAD TO THE BEACH.', r: [
+      ['LET\'S GO. RIGHT NOW.', 'fun', 'DON\'T TEMPT ME. ...SERIOUSLY, DON\'T TEMPT ME.'],
+      ['WORK FIRST, BEACH LATER.', 'cool', 'UGH. YOU SOUND LIKE MY BOSS.'],
+      ['YOU DESERVE A DAY OFF.', 'sweet', 'I DO, DON\'T I? I\'M TAKING THAT AS PERMISSION.']] },
+    { k: 'w_cold', w: (c) => c.season === 'winter', q: 'IT\'S GETTING COLD OUT. I\'M WEARING TWO SWEATERS AND IT\'S NOT EVEN NIGHT.', r: [
+      ['WANT MY JACKET?', 'sweet', 'YOU\'RE SWEET. I\'LL SURVIVE. BARELY.'],
+      ['HOT COCOA SEASON!', 'fun', 'NOW THAT\'S THE SPIRIT.'],
+      ['IT\'S NOT THAT COLD.', 'cool', 'SAYS YOU. I\'M AN ICE CUBE OVER HERE.']] },
+    { k: 'w_fall', w: (c) => c.season === 'fall', q: 'THE LEAVES ARE TURNING. EVERY YEAR I SAY I\'LL GO SEE THE HILLS, AND EVERY YEAR I DON\'T.', r: [
+      ['THIS YEAR, GO.', 'cool', 'OKAY. THIS YEAR. YOU\'RE MY WITNESS.', { cb: 'I SAW THE HILLS THIS YEAR, LIKE I SAID I WOULD. ALL GOLD AND RED.' }],
+      ['WE COULD GO TOGETHER.', 'sweet', '...YOU KNOW, I\'D LIKE THAT.'],
+      ['JUMP IN A LEAF PILE INSTEAD.', 'fun', 'HA! CHEAPER, AND JUST AS GOOD.'],
+      ['LEAVES ARE JUST DEAD PLANTS.', 'rude', 'WELL, AREN\'T YOU A RAY OF SUNSHINE.']] },
+    { k: 'w_spring', w: (c) => c.season === 'spring', q: 'SPRING CLEANING. I FOUND THINGS IN MY CLOSET I DON\'T REMEMBER BUYING.', r: [
+      ['THE SIGN OF A GOOD NIGHT OUT.', 'fun', 'HA! DON\'T SAY THAT.'],
+      ['DONATE IT. SOMEONE WILL LOVE IT.', 'sweet', 'GOOD IDEA. PASS IT ON.'],
+      ['KEEP IT ALL. YOU NEVER KNOW.', 'cool', 'SPOKEN LIKE A FELLOW HOARDER.']] },
+    { k: 'w_mon', w: (c) => c.dow === 1, q: 'MONDAY. NEED I SAY MORE?', r: [
+      ['MONDAYS AREN\'T SO BAD.', 'sweet', '...WHO HURT YOU? MONDAYS ARE THE WORST.'],
+      ['COFFEE. LOTS OF COFFEE.', 'fun', 'NOW YOU\'RE SPEAKING MY LANGUAGE.'],
+      ['HANG IN THERE.', 'cool', 'THANKS. ONLY FOUR MORE DAYS.']] },
+    { k: 'w_fri', w: (c) => c.dow === 5, q: 'IT\'S FRIDAY! ANY BIG PLANS THIS WEEKEND?', r: [
+      ['NOTHING. AND I LOVE IT.', 'cool', 'THE BEST PLAN. ZERO PLANS.'],
+      ['TROUBLE. THE GOOD KIND.', 'fun', 'HA! SAVE SOME FOR ME.'],
+      ['I WAS HOPING TO SEE YOU.', 'sweet', (c) => (c.rel >= 60 ? 'OH! WELL. MAYBE YOU WILL.' : 'HA. SMOOTH. WE\'LL SEE.')],
+      ['NONE OF YOUR BUSINESS.', 'rude', 'OKAY. JUST MAKING CONVERSATION.']] },
+    { k: 'w_wknd', w: (c) => c.weekend, q: 'WEEKENDS GO SO FAST. I BLINKED AND IT\'S ALREADY {dow} {part}.', r: [
+      ['THEN MAKE THE MOST OF TODAY.', 'cool', 'YOU\'RE RIGHT. NO MORE BLINKING.'],
+      ['SLOW DOWN WITH ME FOR A MINUTE.', 'sweet', 'OKAY. ...THIS IS NICE, ACTUALLY.'],
+      ['SLEEP LESS. MORE WEEKEND.', 'fun', 'HA! THAT\'S HOW I GOT HERE.']] },
+    { k: 'w_night', w: (c) => c.night && !c.phone, q: 'IT\'S LATE. WHAT ARE YOU DOING OUT AT THIS HOUR?', r: [
+      ['COULDN\'T SLEEP.', 'cool', 'ME NEITHER. THE TOWN FEELS DIFFERENT AT NIGHT. QUIETER.'],
+      ['LOOKING FOR TROUBLE.', 'fun', 'HA! WELL, DON\'T FIND TOO MUCH OF IT.'],
+      ['HOPING TO RUN INTO YOU.', 'sweet', 'AT THIS HOUR? ...OKAY, THAT\'S A LITTLE SWEET.'],
+      ['MINDING MY OWN BUSINESS.', 'rude', 'FAIR. I\'LL MIND MINE.']] },
+    { k: 'w_night2', w: (c) => c.night && c.phone, q: 'YOU\'RE UP LATE TOO, HUH? I CAN\'T SLEEP. MY BRAIN WON\'T SWITCH OFF.', r: [
+      ['WANT TO TALK ABOUT IT?', 'sweet', 'NOT REALLY. BUT THANKS. HEARING A VOICE HELPS.'],
+      ['COUNT SHEEP. OR CARS.', 'fun', 'I\'M ON CAR NUMBER FOUR HUNDRED. IT\'S NOT WORKING.'],
+      ['TRY WARM MILK.', 'cool', 'OLD TRICK. MIGHT AS WELL.']] },
+    { k: 'w_morn', w: (c) => c.morning, q: 'MORNINGS. I CAN\'T DO ANYTHING BEFORE MY FIRST COFFEE. DON\'T EVEN TRY.', r: [
+      ['I\'LL BUY YOU ONE.', 'sweet', 'YOU\'RE A SAINT. A MORNING SAINT.'],
+      ['I\'M UP AT FIVE EVERY DAY.', 'cool', 'WHY WOULD YOU DO THAT TO YOURSELF?'],
+      ['COFFEE IS A CRUTCH.', 'rude', 'A CRUTCH I NEED TO WALK. SO.']] },
+    { k: 'w_work', w: (c) => c.work, q: 'WORK AT {work} WAS A CIRCUS TODAY. YOU WOULDN\'T BELIEVE THE DAY I HAD.', r: [
+      ['TRY ME.', 'cool', 'SOMEONE ARGUED WITH ME FOR TWENTY MINUTES ABOUT SOMETHING THAT ISN\'T EVEN MY JOB.', { r: [
+        ['HA! DID YOU WIN?', 'fun', 'NOBODY WINS THOSE. YOU JUST SURVIVE.'],
+        ['THAT SOUNDS EXHAUSTING.', 'sweet', 'IT WAS. THANKS FOR LISTENING.'],
+        ['YOU SHOULD HAVE WALKED AWAY.', 'cool', 'NEXT TIME. MAYBE.']] }],
+      ['YOU NEED A NIGHT OFF.', 'fun', 'OR FIVE. KIDDING. MOSTLY.'],
+      ['THAT\'S WHY THEY PAY YOU.', 'rude', 'NOT ENOUGH. NOT NEARLY ENOUGH.']] },
+    { k: 'w_raise', w: (c) => c.work, q: 'I\'M THINKING ABOUT ASKING FOR A RAISE. MY HANDS GET SWEATY JUST THINKING ABOUT IT.', r: [
+      ['DO IT. YOU\'RE WORTH IT.', 'sweet', 'OKAY. OKAY! TOMORROW. MAYBE.', { cb: 'I ASKED FOR THAT RAISE. THEY SAID THEY\'D THINK ABOUT IT. THAT\'S NOT A NO!' }],
+      ['ASK FOR DOUBLE, THEN SETTLE.', 'cool', 'HA! A NEGOTIATOR. I LIKE IT.'],
+      ['PRACTISE ON ME. I\'M THE BOSS.', 'fun', 'OKAY. UM. BOSS, I\'D LIKE MORE MONEY. PLEASE?', { r: [
+        ['DENIED. BACK TO WORK.', 'fun', 'HA! YOU\'RE A NATURAL. A TERRIBLE NATURAL.'],
+        ['APPROVED. YOU\'VE EARNED IT.', 'sweet', 'IF ONLY IT WERE THAT EASY. THANKS.'],
+        ['SAY IT LIKE YOU MEAN IT.', 'cool', 'BOSS. I WANT A RAISE. ...HUH. THAT FELT GOOD.']] }],
+      ['THEY\'LL PROBABLY SAY NO.', 'rude', '...THANKS FOR THE CONFIDENCE BOOST.']] },
+    { k: 'w_nojob', w: (c) => !c.work, q: 'I\'M BETWEEN JOBS RIGHT NOW. GOOD FOR THE SOUL, BAD FOR THE WALLET.', r: [
+      ['SOMETHING WILL TURN UP.', 'sweet', 'I HOPE SO. THANKS.'],
+      ['ENJOY THE FREE TIME.', 'cool', 'THAT\'S THE PLAN. NAPS. MANY NAPS.'],
+      ['COME WORK FOR ME.', 'fun', 'HA! DEPENDS. WHAT\'S THE PAY? NO, DON\'T TELL ME.'],
+      ['SO GET A JOB.', 'rude', 'WOW. WHY DIDN\'T I THINK OF THAT?']] },
+    { k: 'w_pal', w: (c) => c.pal, q: 'I RAN INTO {pal} THE OTHER DAY. WE TALKED FOR AN HOUR ABOUT NOTHING. BEST HOUR OF MY WEEK.', r: [
+      ['THOSE ARE THE BEST TALKS.', 'sweet', 'THEY ARE. LIKE THIS ONE.'],
+      ['WHAT DID YOU TALK ABOUT?', 'cool', 'NOTHING! THAT\'S THE POINT. THE WEATHER, MOSTLY.'],
+      ['WHO\'S {pal}?', 'fun', 'YOU DON\'T KNOW {pal}? GET OUT MORE.'],
+      ['SOUNDS BORING.', 'rude', 'GOOD THING YOU WEREN\'T THERE, THEN.']] },
+    { k: 'w_fav', w: (c) => c.fav, q: 'HAVE YOU BEEN TO {fav} LATELY? I\'M THERE SO OFTEN THEY SHOULD CHARGE ME RENT.', r: [
+      ['I\'LL LOOK FOR YOU THERE.', 'sweet', 'DO! I\'M EASY TO FIND. I\'M ALWAYS THERE.', { fx: 'fav' }],
+      ['THEY OWE YOU A SEAT.', 'fun', 'I ASKED FOR ONE. THEY SAID NO. RUDE.', { fx: 'fav' }],
+      ['TRY SOMEWHERE NEW FOR ONCE.', 'cool', 'NEW? I LIKE WHAT I LIKE.']] },
+    { k: 'w_dead', w: (c) => c.dead, q: 'I STILL CAN\'T BELIEVE {dead} IS GONE. I KEEP EXPECTING TO SEE THEM AROUND.', r: [
+      ['I\'M SORRY. IT\'S A LOT.', 'sweet', 'THANKS. IT IS. HOLD ON TO YOUR PEOPLE.'],
+      ['LIFE IS SHORT.', 'cool', 'TOO SHORT. IT MAKES YOU THINK.'],
+      ['NEVER LIKED THEM.', 'rude', '...THAT\'S A COLD THING TO SAY.']] },
+    { k: 'w_hosp', w: (c) => c.hosp, q: '{hosp} IS IN THE HOSPITAL. I\'M THINKING OF BRINGING FLOWERS. TOO MUCH?', r: [
+      ['NOT TOO MUCH. THEY\'LL LOVE IT.', 'sweet', 'OKAY. FLOWERS IT IS.'],
+      ['BRING FOOD INSTEAD.', 'fun', 'HA! RIGHT, HOSPITAL FOOD IS AWFUL. FLOWERS AND A SANDWICH.'],
+      ['JUST VISITING IS ENOUGH.', 'cool', 'YOU\'RE RIGHT. THEY\'D JUST WANT COMPANY.']] },
+    { k: 'w_cops', w: (c) => c.cops, q: 'DID YOU SEE ALL THOSE COPS? SIRENS ALL DAY. SOMEBODY\'S IN BIG TROUBLE.', r: [
+      ['PROBABLY NOTHING.', 'cool', 'WITH THAT MANY CARS? I DOUBT IT.'],
+      ['WASN\'T ME.', 'fun', 'HA! THAT\'S EXACTLY WHAT SOMEONE GUILTY WOULD SAY.'],
+      ['I HOPE NOBODY GOT HURT.', 'sweet', 'ME TOO. THIS TOWN HAS ENOUGH TROUBLE.']] },
+    { k: 'w_rich', w: (c) => c.rich, q: 'YOU\'VE BEEN LOOKING SHARP LATELY. BUSINESS MUST BE GOOD.', r: [
+      ['CAN\'T COMPLAIN.', 'cool', 'MUST BE NICE. TEACH ME SOMETIME.'],
+      ['NEXT ROUND IS ON ME.', 'sweet', 'I\'M HOLDING YOU TO THAT.', { cb: 'YOU STILL OWE ME THAT ROUND, BIG SPENDER.' }],
+      ['I ROBBED A BANK. KIDDING.', 'fun', 'HA! ...YOU ARE KIDDING, RIGHT?'],
+      ['MIND YOUR OWN BUSINESS.', 'rude', 'OKAY, OKAY. IT WAS A COMPLIMENT.']] },
+    { k: 'w_hungry', w: (c) => c.hungry && !c.phone, q: 'YOU LOOK HUNGRY. HAVE YOU EATEN TODAY? BE HONEST.', r: [
+      ['NOT YET. I FORGOT.', 'sweet', 'FORGOT TO EAT? GO GET SOMETHING RIGHT AFTER THIS.'],
+      ['FOOD IS FOR THE WEAK.', 'fun', 'HA! YOUR STOMACH DISAGREES. I CAN HEAR IT.'],
+      ['I\'M FINE.', 'cool', 'SURE YOU ARE. EAT SOMETHING ANYWAY.']] },
+    { k: 'w_tired', w: (c) => c.tired && !c.phone, q: 'NO OFFENCE, BUT YOU LOOK EXHAUSTED. WHEN DID YOU LAST SLEEP?', r: [
+      ['GOOD QUESTION.', 'fun', 'THAT\'S NOT AN ANSWER. GO TO BED.'],
+      ['I\'M FINE. REALLY.', 'cool', 'YOUR EYES SAY OTHERWISE.'],
+      ['THANKS FOR NOTICING.', 'sweet', 'OF COURSE. GET SOME REST, OKAY?']] },
+    // everyday life
+    { k: 'l_dream', q: 'I HAD THE WEIRDEST DREAM. I WAS LATE FOR A TEST, IN A CLASS I NEVER TOOK.', r: [
+      ['I GET THAT ONE TOO!', 'fun', 'RIGHT? WHY DOES EVERYONE GET THAT ONE?'],
+      ['DREAMS MEAN SOMETHING, YOU KNOW.', 'cool', 'DO THEY? THEN WHAT DOES MINE MEAN?', { r: [
+        ['YOU FEAR BEING UNPREPARED.', 'cool', '...HUH. THAT\'S A LITTLE TOO ACCURATE.'],
+        ['YOU CARE ABOUT DOING WELL.', 'sweet', 'THAT\'S A NICE WAY TO SEE IT.'],
+        ['YOU ATE CHEESE BEFORE BED.', 'fun', 'HOW DID YOU KNOW?']] }],
+      ['I DON\'T CARE ABOUT YOUR DREAMS.', 'rude', 'OKAY. NOTED.']] },
+    { k: 'l_movie', q: 'I WATCHED A MOVIE LAST NIGHT. CRIED AT THE END. DON\'T TELL ANYONE.', r: [
+      ['YOUR SECRET\'S SAFE.', 'sweet', 'THANK YOU. MY REPUTATION SURVIVES.'],
+      ['WHAT WAS IT CALLED?', 'cool', 'I FORGET. SOMETHING WITH A DOG. THE DOG WAS FINE, BY THE WAY.'],
+      ['HEY EVERYONE, THEY CRIED!', 'fun', 'HEY! KEEP IT DOWN!'],
+      ['CRYING AT MOVIES IS WEIRD.', 'rude', 'IT\'S CALLED HAVING FEELINGS.']] },
+    { k: 'l_cat', q: 'A STRAY CAT KEEPS FOLLOWING ME HOME. I THINK I\'VE BEEN ADOPTED.', r: [
+      ['GIVE IT A NAME.', 'fun', 'OKAY. YOU NAME IT.', { r: [
+        ['CAPTAIN WHISKERS.', 'fun', 'CAPTAIN WHISKERS. PERFECT. IT\'S DONE.', { cb: 'CAPTAIN WHISKERS SAYS HI. HE\'S MOVED IN COMPLETELY. HE HAS HIS OWN CHAIR.' }],
+        ['LUCKY.', 'sweet', 'LUCKY. FOR BOTH OF US. I LOVE IT.', { cb: 'LUCKY THE CAT SAYS HI. BEST NAME YOU EVER CAME UP WITH.' }],
+        ['CAT.', 'cool', '...CAT. SIMPLE. HONEST. FINE.']] }],
+      ['CATS CHOOSE THEIR PEOPLE.', 'sweet', 'THEN I\'VE BEEN CHOSEN. WHAT AN HONOUR.'],
+      ['CALL ANIMAL CONTROL.', 'rude', 'WHAT? NO! HOW COULD YOU?']] },
+    { k: 'l_song', q: 'THERE\'S A SONG STUCK IN MY HEAD AND IT WON\'T LEAVE. THREE DAYS NOW.', r: [
+      ['HUM IT FOR ME.', 'fun', 'NO WAY. THEN IT\'LL BE STUCK IN YOUR HEAD TOO. ...OKAY, FINE.'],
+      ['IT MUST BE A GOOD ONE.', 'sweet', 'OR A TERRIBLE ONE. THE JURY\'S STILL OUT.'],
+      ['PLAY THE WHOLE SONG ONCE.', 'cool', 'THAT GETS IT OUT? I\'LL TRY IT.']] },
+    { k: 'l_cook', q: 'I TRIED TO COOK SOMETHING FANCY LAST NIGHT. THE SMOKE ALARM HAD OPINIONS.', r: [
+      ['AT LEAST YOU TRIED.', 'sweet', 'THAT\'S WHAT I TOLD THE NEIGHBOURS.'],
+      ['SMOKE MEANS FLAVOUR.', 'fun', 'THEN IT WAS VERY, VERY FLAVOURFUL.'],
+      ['ORDER TAKEOUT NEXT TIME.', 'cool', 'ALREADY SAVED THE NUMBER.'],
+      ['MAYBE STICK TO CEREAL.', 'rude', 'HEY. I CAN BURN CEREAL TOO, YOU KNOW.']] },
+    { k: 'l_bus', q: 'THE BUS WAS LATE AGAIN TODAY. I SWEAR IT WAITS UNTIL IT SEES ME RUNNING.', r: [
+      ['IT\'S PERSONAL.', 'fun', 'IT IS! IT HATES ME!'],
+      ['I\'LL GIVE YOU A RIDE SOMETIME.', 'sweet', 'REALLY? YOU\'RE MY NEW FAVOURITE PERSON.'],
+      ['WALKING IS GOOD FOR YOU.', 'cool', 'SO EVERYONE KEEPS TELLING ME.']] },
+    { k: 'l_noise', q: 'MY NEIGHBOUR PLAYS THE TRUMPET AT SIX IN THE MORNING. EVERY. SINGLE. DAY.', r: [
+      ['GET A DRUM KIT. PLAY AT FIVE.', 'fun', 'HA! I LIKE YOUR STYLE.'],
+      ['TALK TO THEM. NICELY.', 'sweet', 'NICELY. FINE. I\'LL BRING COOKIES. AND EARPLUGS.'],
+      ['EARPLUGS. PROBLEM SOLVED.', 'cool', 'WHY DIDN\'T I THINK OF THAT?']] },
+    { k: 'l_lotto', q: 'IF I WON THE LOTTERY TOMORROW I WOULDN\'T KNOW WHAT TO DO FIRST. WHAT WOULD YOU DO?', r: [
+      ['BUY A HOUSE BY THE SEA.', 'cool', 'OOH. CLASSY. I\'D VISIT.'],
+      ['SHARE IT WITH MY FRIENDS.', 'sweet', (c) => (c.rel >= 60 ? 'SO I\'M GETTING SOME? GOOD TO KNOW.' : 'GENEROUS. AM I ON THAT LIST?')],
+      ['BUY A HELICOPTER. OBVIOUSLY.', 'fun', 'A HELICOPTER! NOW THAT\'S THINKING BIG.'],
+      ['NOT TELL YOU, FOR A START.', 'rude', 'HA. FAIR ENOUGH, I GUESS.']] },
+    { k: 'l_photo', q: 'I FOUND AN OLD PHOTO OF ME AS A KID TODAY. THE HAIRCUT. OH, THE HAIRCUT.', r: [
+      ['I BET IT WAS ADORABLE.', 'sweet', 'IT WAS A CRIME. AN ADORABLE CRIME.'],
+      ['SHOW ME. I NEED TO SEE IT.', 'fun', 'NEVER. IT\'S GOING BACK IN THE BOX. FOREVER.'],
+      ['WE ALL HAD ONE OF THOSE.', 'cool', 'THANK YOU. IT WAS A DIFFERENT TIME.']] },
+    { k: 'l_town', q: 'THIS TOWN\'S CHANGED SO MUCH. NEW SHOPS EVERYWHERE. I CAN\'T DECIDE IF I LIKE IT.', r: [
+      ['CHANGE IS GOOD.', 'cool', 'MAYBE. I JUST MISS THE OLD PLACES.'],
+      ['I LIKE IT. MORE TO DO.', 'fun', 'TRUE. MORE PLACES TO GET LOST IN.'],
+      ['YOU HAVEN\'T CHANGED.', 'sweet', 'HA! I\'M TAKING THAT AS A COMPLIMENT.']] },
+    { k: 'l_advice', w: (c) => c.rel >= 50, q: 'CAN I ASK YOUR ADVICE? A FRIEND OWES ME MONEY AND KEEPS AVOIDING ME.', r: [
+      ['TALK TO THEM. KIND BUT CLEAR.', 'sweet', 'KIND BUT CLEAR. OKAY. THAT\'S GOOD ADVICE.', { cb: 'I TALKED TO MY FRIEND, KIND BUT CLEAR, LIKE YOU SAID. I GOT HALF BACK!' }],
+      ['LET IT GO. FRIENDS MATTER MORE.', 'cool', '...YEAH. YOU\'RE PROBABLY RIGHT.'],
+      ['WANT ME TO HAVE A WORD?', 'fun', 'HA! NO, NO. NOBODY NEEDS TO HAVE A WORD.'],
+      ['YOU SHOULD HAVE KNOWN BETTER.', 'rude', 'THANKS. I FEEL MUCH WORSE NOW.']] },
+    { k: 'p_you', w: (c) => c.rel >= 60, q: 'I JUST REALISED I DON\'T KNOW MUCH ABOUT YOU. WHAT DO YOU DO FOR FUN?', r: [
+      ['TALK TO PEOPLE LIKE YOU.', 'sweet', 'SMOOTH. VERY SMOOTH. I\'LL ALLOW IT.'],
+      ['DRIVE AROUND. SEE WHAT HAPPENS.', 'fun', 'THAT EXPLAINS A LOT ABOUT YOU, ACTUALLY.'],
+      ['WORK. MOSTLY WORK.', 'cool', 'WE NEED TO GET YOU A HOBBY. I CAN HELP.', { cb: 'I\'VE BEEN THINKING ABOUT A HOBBY FOR YOU. TRY {i}. JUST SAYING.' }],
+      ['THAT\'S PRIVATE.', 'rude', 'OH. OKAY. I WAS JUST CURIOUS.']] },
+    { k: 'p_glad', w: (c) => c.rel >= 70, q: 'YOU KNOW, I\'M GLAD WE STARTED TALKING. THIS TOWN FEELS FRIENDLIER WITH YOU IN IT.', r: [
+      ['I FEEL THE SAME WAY.', 'sweet', 'GOOD. THEN WE AGREE.'],
+      ['DON\'T GET SOPPY ON ME.', 'fun', 'HA! TOO LATE.'],
+      ['IT\'S GOOD TO HAVE A FRIEND.', 'cool', 'IT IS. DON\'T BE A STRANGER.']] },
+    { k: 'p_told', w: (c) => c.rel >= 80, q: 'I TOLD SOMEONE ABOUT YOU TODAY. GOOD THINGS, DON\'T WORRY.', r: [
+      ['WHAT DID YOU SAY?', 'fun', 'THAT YOU\'RE A GOOD LISTENER. AND A LITTLE STRANGE. THE GOOD KIND.'],
+      ['THAT MEANS A LOT.', 'sweet', 'YOU MEAN A LOT. THERE, I SAID IT.'],
+      ['I SAY GOOD THINGS ABOUT YOU.', 'cool', 'YOU\'D BETTER. I\'LL CHECK.']] },
+  ];
+  // HOW'S IT GOING?: a mood for the day
+  const DT_MOOD = {
+    sunny: ['GREAT! THE SUN\'S OUT, I\'M OUT, LIFE IS GOOD!', 'PRETTY GOOD! I FOUND A DOLLAR ON THE SIDEWALK THIS MORNING.', 'WONDERFUL, NOW THAT YOU\'RE HERE!', 'A LITTLE TIRED, BUT THE GOOD KIND OF TIRED!'],
+    grumpy: ['SAME AS ALWAYS. BAD.', 'MY KNEE HURTS, THE COFFEE WAS COLD, AND NOW YOU\'RE TALKING TO ME.', 'COULD BE WORSE. DON\'T ASK ME HOW.', 'FINE. WHY DOES EVERYONE ALWAYS ASK THAT?'],
+    shy: ['OH, UM... OKAY, I THINK. THANKS FOR ASKING.', 'GOOD! I MEAN... GOOD. YEAH.', 'A LITTLE NERVOUS TODAY. NO REASON. JUST... NERVOUS.', 'BETTER NOW. IT\'S NICE TO SEE A FRIENDLY FACE.'],
+    smooth: ['LIVING THE DREAM, AS ALWAYS.', 'BUSY MAKING MOVES. YOU KNOW HOW IT IS.', 'CAN\'T COMPLAIN. IT WOULDN\'T LOOK GOOD ON ME.', 'BETTER THAN YESTERDAY. WORSE THAN TOMORROW.'],
+    nerdy: ['PRODUCTIVE! I SORTED MY BOOKSHELF BY COLOUR. THEN BY HEIGHT.', 'I SLEPT EXACTLY EIGHT HOURS. STATISTICALLY, A GOOD DAY.', 'OKAY. I\'M STUCK ON A PUZZLE AND IT\'S RUINING MY LIFE.', 'GOOD! I LEARNED THREE NEW FACTS BEFORE BREAKFAST.'],
+    tough: ['STILL STANDING.', 'GOOD. HIT THE BAG THIS MORNING. FEEL LIKE A NEW PERSON.', 'QUIET DAY. I LIKE QUIET DAYS.', 'NOBODY\'S GIVEN ME TROUBLE YET. GIVE IT TIME.'],
+    gentle: ['OH, I\'M JUST FINE, DEAR. THANK YOU FOR ASKING.', 'A LOVELY DAY SO FAR. I HAD MY TEA BY THE WINDOW.', 'MY BONES ARE A LITTLE ACHY, BUT MY HEART IS HAPPY.', 'ALL THE BETTER FOR SEEING YOU, DEAR.'],
+    wild: ['AMAZING! I HAVEN\'T SLEPT AND I FEEL INCREDIBLE!', 'DUDE, I JUST HAD THE BEST TACO OF MY LIFE.', 'BORED! ENTERTAIN ME!', 'WILD NIGHT LAST NIGHT. I\'LL TELL YOU WHEN I REMEMBER IT.'],
+    proper: ['QUITE WELL, THANK YOU. AND YOURSELF?', 'TOLERABLE. THE NEWSPAPER WAS LATE.', 'PRODUCTIVE. I\'VE ANSWERED ALL MY LETTERS.', 'WELL ENOUGH. ONE MUSTN\'T GRUMBLE.'],
+    dreamy: ['FLOATING, MAN. JUST FLOATING.', 'I SAW A CLOUD SHAPED LIKE A WHALE. GREAT DAY.', 'MELLOW. VERY MELLOW.', 'GOOD VIBES TODAY. I CAN FEEL IT, MAN.'],
+  };
+  const DT_MOOD_W = [[(c) => c.rain, ['SOGGY, BUT I\'LL LIVE.', 'WET. VERY WET. OTHERWISE FINE.']], [(c) => c.dow === 1, ['IT\'S MONDAY. YOU TELL ME.']],
+    [(c) => c.dow === 5, ['IT\'S FRIDAY, SO PRETTY GREAT!']], [(c) => c.weekend, ['LOVING THE WEEKEND. NO ALARM CLOCK.']], [(c) => c.night, ['TIRED. IT\'S LATE, YOU KNOW.']],
+    [(c) => c.season === 'winter', ['COLD. BUT GOOD.']], [(c) => c.season === 'summer' && !c.rain && !c.night, ['HOT! BUT I\'M NOT COMPLAINING.']]];
+  const DT_BUSY = ['BUSY. I\'M ON THE CLOCK, SORRY.', 'SLOW DAY. DON\'T TELL MY BOSS I SAID THAT.', 'THE RUSH JUST ENDED. I CAN BREATHE AGAIN.',
+    'A FEW MORE HOURS. NOT THAT I\'M COUNTING.', 'GOOD! SOMEONE WAS ACTUALLY NICE TO ME TODAY.', 'MY FEET HURT. OTHERWISE, GREAT.'];
+  const DT_LEAD = { sunny: ['OH! ', 'GUESS WHAT? '], grumpy: ['HMPH. ', 'WELL. '], shy: ['UM... ', 'OH, UM, '], smooth: ['LISTEN. ', 'SO. '], nerdy: ['OKAY, SO. ', 'HM. '],
+    tough: ['LISTEN. ', 'HEH. '], gentle: ['OH, DEAR. ', 'YOU KNOW, '], wild: ['DUDE! ', 'OKAY OKAY. '], proper: ['I SAY. ', 'WELL, '], dreamy: ['SO LIKE... ', 'MAN, '] };
+  const DT_DONE = { w: ['THAT\'S ALL MY NEWS FOR TODAY. ASK ME AGAIN TOMORROW!', 'I\'M ALL TALKED OUT FOR TODAY. TOMORROW, PROMISE.', 'NOTHING ELSE NEW SINCE WE LAST TALKED. CHECK BACK TOMORROW.'],
+    i: ['I\'VE TALKED YOUR EAR OFF ABOUT {i} TODAY. TOMORROW!', 'ENOUGH {i} FOR ONE DAY. EVEN FOR ME.', 'I\'D BETTER SAVE SOME {i} STORIES FOR TOMORROW.'] };
+  const DT_CB_R = [['OF COURSE I REMEMBER.', 'sweet', 'GOOD.'], ['HA. I MEANT IT, TOO.', 'fun', 'HA! I KNEW IT.'], ['DID I SAY THAT?', 'cool', 'YOU DID. TYPICAL.']];
+  const DT_EXIT_A = ['SURE. WHAT\'S UP?', 'OKAY. ANYWAY.', 'FAIR ENOUGH.', 'SURE THING.'];
+
+  /** The person's saved daily talk state (counts reset on a new day). */
+  function dtState(n) {
+    const s = soc(n);
+    let d = s.dt;
+    if (!d || typeof d !== 'object') d = s.dt = {};
+    if (!Array.isArray(d.hw)) d.hw = [];
+    if (!Array.isArray(d.hi)) d.hi = [];
+    if (d.d !== day) { d.d = day; d.w = 0; d.i = 0; }
+    d.w = +d.w || 0; d.i = +d.i || 0;
+    return d;
+  }
+  const unuse = (t, l) => { if (t.used && t.used.delete) t.used.delete(l); };
+  const dtSeed = (n, salt) => seeded((hashStr(n.id) ^ Math.imul(day + 1, 2654435761)) + salt)();
+  /** What a topic can talk about right now: the weather, the date, their job, people they know, town news, you. */
+  function dtCtx(t) {
+    const n = t.n, s = soc(n), h = clock, g = gameDate(), m = g.month;
+    let rain = false;
+    try { rain = wxRain() > 0.08; } catch (e) { rain = false; }
+    const alive = (q) => q !== n && !q.dead;
+    const pals = NPCS.filter((q) => alive(q) && ((n.job && q.job && q.job.place === n.job.place) || (n.home && n.home.door && q.home && q.home.door === n.home.door)
+      || (q.places || []).some((p) => (n.places || []).includes(p))));
+    const favs = (n.places || []).filter((p) => PLACES[p] && PLACES[p].name);
+    const dead = NPCS.filter((q) => q !== n && q.dead);
+    let hosp = [];
+    try { hosp = NPCS.filter((q) => alive(q) && inHospital(q)); } catch (e) { hosp = []; }
+    const r = Math.floor(dtSeed(n, 911) * 1e6);
+    const favId = favs.length ? favs[r % favs.length] : null;
+    const c = {
+      n, rel: s.rel, phone: !!t.phone, rain, dow: g.dow, weekend: g.weekend, mon: g.monthName,
+      season: m <= 1 || m === 11 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'fall',
+      night: h >= 21 || h < 5, morning: h >= 5 && h < 10, part: h < 12 ? 'MORNING' : h < 17 ? 'AFTERNOON' : h < 21 ? 'EVENING' : 'NIGHT',
+      i: n.interest || 'MY HOBBY', work: n.job && PLACES[n.job.place] ? PLACES[n.job.place].name : null,
+      pal: pals.length ? introName(pals[r % pals.length]) : null, favId, fav: favId ? PLACES[favId].name : null,
+      dead: dead.length ? introName(dead[r % dead.length]) : null, hosp: hosp.length ? introName(hosp[r % hosp.length]) : null,
+      cops: state.wanted > 0 || !!(state.heat && T - state.lastCrime < 120),
+      rich: (player.money || 0) >= 5000, hungry: player.hunger < 30, tired: player.sleep < 25,
+    };
+    c.dowName = g.dowName;
+    return c;
+  }
+  const dtFill = (s, c) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k === 'dow' ? c.dowName : c[k] != null && c[k] !== false ? String(c[k]) : ''));
+  const dtText = (a, c) => dtFill(typeof a === 'function' ? a(c) : a, c);
+  /** The topics they could bring up now. kind 'w' = WHAT'S NEW?, 'i' = their interest. */
+  function dtPool(n, kind, c) {
+    if (kind === 'w') return DT_WORLD.filter((T_) => !T_.w || T_.w(c));
+    const cat = dtCat(n), out = DT_INT.filter((T_) => (T_.cat ? T_.cat === cat : !(T_.no && T_.no.includes(cat))));
+    if (n.talk && n.talk.intro && Array.isArray(n.talk.replies) && n.talk.replies.length) out.push({ k: 'own', own: true });
+    return out;
+  }
+  function dtChoose(n, kind, c, d) {
+    const hist = kind === 'w' ? d.hw : d.hi, pool = dtPool(n, kind, c);
+    let fresh = pool.filter((T_) => !hist.includes(T_.k));
+    if (!fresh.length) fresh = pool.filter((T_) => T_.k !== hist[hist.length - 1]);
+    if (!fresh.length) fresh = pool;
+    // the day's news comes first: topics tied to today (weather, day, town news) are twice as likely
+    const wts = fresh.map((T_) => (T_.w && !/^(p_|l_advice)/.test(T_.k) ? 2 : 1)), sum = wts.reduce((a, b) => a + b, 0);
+    let x = dtSeed(n, (kind === 'w' ? 17 : 53) + d[kind] * 131) * sum, i = 0;
+    while (i < fresh.length - 1 && (x -= wts[i]) >= 0) i++;
+    return fresh[i];
+  }
+  /** WHAT'S NEW? / TALK ABOUT X: today's topic, after a callback from an earlier day if there is one. */
+  function dtStart(t, kind) {
+    const n = t.n, d = dtState(n), c = dtCtx(t);
+    if (d[kind] >= DT_LIMIT) { say2(t, dtFill(DT_DONE[kind][Math.floor(dtSeed(n, 7) * DT_DONE[kind].length)], c)); t.opts = rootOpts(t); return false; }
+    const T_ = dtChoose(n, kind, c, d);
+    d[kind]++;
+    const hist = kind === 'w' ? d.hw : d.hi;
+    const at = hist.indexOf(T_.k); if (at >= 0) hist.splice(at, 1);
+    hist.push(T_.k); while (hist.length > DT_HIST) hist.shift();
+    t.dtB = t.dtB || {};
+    if (t.dtB[kind] === undefined) t.dtB[kind] = daily(n, 'dt_' + kind) ? DT_BUDGET : 0;
+    saveSocial();
+    const cb = d.cb && typeof d.cb.s === 'string' && d.cb.d < day && day - d.cb.d <= 7 ? d.cb.s : null;
+    if (cb) {
+      delete d.cb; saveSocial();
+      say2(t, cb);
+      t.opts = DT_CB_R.map(([s, st, a]) => [s, () => {
+        unuse(t, s);
+        const res = styleResult(n, st, false);
+        if (res.d > 0 && daily(n, 'dt_cb')) changeRel(n, 1, t.who);
+        dtOpen(t, kind, T_, c, a + ' ANYWAY. ');
+        return false;
+      }]);
+      t.sel = 0;
+      return false;
+    }
+    const L = DT_LEAD[n.personality] || DT_LEAD.sunny, lr = dtSeed(n, 301 + d[kind] * 7);
+    dtOpen(t, kind, T_, c, !T_.own && lr < 0.4 ? L[lr < 0.2 ? 0 : 1] : '');
+    return false;
+  }
+  function dtOpen(t, kind, T_, c, pre) {
+    if (T_.own) {                                           // their own interest chat (the one from before)
+      const n = t.n;
+      say2(t, pre + n.talk.intro);
+      t.opts = n.talk.replies.map((r) => [r.say, () => {
+        unuse(t, r.say);
+        say2(t, r.ans);
+        if (r.rel < 0) changeRel(n, r.rel, t.who);
+        else if (r.rel > 0) dtGain(t, kind, Math.min(r.rel, 3));
+        t.opts = rootOpts(t);
+        return false;
+      }]).sort(() => Math.random() - 0.5);
+      t.opts.push(dtExitRow(t));
+      t.sel = 0;
+      return;
+    }
+    say2(t, pre + dtFill(T_.q, c));
+    t.opts = dtRows(t, kind, T_.r, c);
+    t.sel = 0;
+  }
+  function dtGain(t, kind, pts) {
+    const b = (t.dtB && t.dtB[kind]) || 0, g = Math.min(b, pts);
+    if (g > 0) { t.dtB[kind] = b - g; changeRel(t.n, g, t.who); }
+  }
+  function dtExitRow(t) {
+    return [DT_EXIT, () => { unuse(t, DT_EXIT); say2(t, DT_EXIT_A[(Math.random() * DT_EXIT_A.length) | 0]); t.opts = rootOpts(t); return false; }];
+  }
+  function dtRows(t, kind, reps, c) {
+    const rows = reps.map((r) => {
+      const label = dtFill(r[0], c);
+      return [label, () => { unuse(t, label); return dtPick(t, kind, r, c); }];
+    }).sort(() => Math.random() - 0.5);
+    rows.push(dtExitRow(t));
+    return rows;
+  }
+  function dtPick(t, kind, r, c) {
+    const n = t.n, [, st, a, x = {}] = r;
+    const res = styleResult(n, st, false);
+    if (x.fx === 'fav' && c.favId) learn(n, 'place', c.favId);
+    if (res.k === 'rude') changeRel(n, -4, t.who);
+    else if (res.k === 'love') dtGain(t, kind, 2);
+    else if (res.k === 'ok') dtGain(t, kind, 1);
+    // an answer they don't care for falls flat: their own reaction, and the topic ends there
+    if (res.k === 'hate' && !x.r) { say2(t, res.line); t.opts = rootOpts(t); return false; }
+    say2(t, dtText(a, c));
+    if (x.cb && res.k !== 'rude') { dtState(n).cb = { s: dtFill(x.cb, c), d: day }; saveSocial(); }
+    if (x.r && res.k !== 'rude') { t.opts = dtRows(t, kind, x.r, c); t.sel = 0; return false; }
+    t.opts = rootOpts(t);
+    return false;
+  }
+  function dtMood(t) {
+    const n = t.n, c = dtCtx(t);
+    if (t.busy) return DT_BUSY[Math.floor(dtSeed(n, 5) * DT_BUSY.length)];
+    const pool = (DT_MOOD[n.personality] || DT_MOOD.sunny).slice();
+    if (n.lines && n.lines.small) pool.push(n.lines.small, n.lines.small);       // their own line stays a regular
+    for (const [w, L] of DT_MOOD_W) if (w(c)) pool.push(...L, ...L);           // the day's weather and date, likelier
+    return pool[Math.floor(dtSeed(n, 3) * pool.length)];
+  }
+  const dtRootOpts = rootOpts;
+  rootOpts = function (t) {
+    const o = dtRootOpts(t);
+    try {
+      if (!t || t.pan || t.mug || t.dl || t.biz || !t.n || !t.n.lines || !NPCS.includes(t.n) || soc(t.n).rel < 15) return o;
+      const n = t.n, s = soc(n);
+      const how = o.findIndex((q) => q[0] === 'HOW\'S IT GOING?');
+      if (how >= 0) o[how] = ['HOW\'S IT GOING?', () => { say2(t, dtMood(t)); if (!t.busy && daily(n, 'chat')) changeRel(n, 1, t.who); }];
+      if (t.busy) return o;
+      const lbl = s.interest ? 'TALK ABOUT ' + n.interest : 'WHAT ARE YOU INTO?';
+      const it = o.findIndex((q) => q[0] === lbl);
+      if (it >= 0 && s.interest) o[it] = [lbl, () => dtStart(t, 'i')];       // the first time: their own intro, as before
+      if (how >= 0 && !o.some((q) => q[0] === 'WHAT\'S NEW?')) o.splice(how + 1, 0, ['WHAT\'S NEW?', () => dtStart(t, 'w')]);
+    } catch (e) { /* never break a conversation */ }
+    return o;
+  };
+  window.HH_DAYTALK = { DT_INT, DT_WORLD, DT_MOOD, DT_MOOD_W, DT_BUSY, DT_LEAD, DT_DONE, DT_CB_R, DT_EXIT, DT_EXIT_A, dtCat, dtCtx, dtPool, dtState, dtMood, dtFill,
+    fits: (s) => wrap(String(s).toUpperCase(), Math.floor((240 - 3)) - 3 - 16).length <= 4, labelW: (s) => textW('pager', s) };
+  // ==== end HH-DAYTALK ====
+  // ==== HH-GIFTS (2.1.3, user): something for every interest, and gifts in conversation.
+  // 1. Every named person's interest has at least one thing that goes with it (GIFT_FAV: interest -> item ids). Most are
+  //    new items (GIFT_NEW: name, icon, where it's sold, the interests it's for), some are things the game already had
+  //    (a bonsai, the old painting, a hockey mask...). New ones are sold in the shops that fit them (STORES rows added
+  //    here; three new counters: the post office, the gallery's gift shop and the arcade's prize desk), and three are
+  //    found outdoors (GIFT_SPOTS: seashells on the beach, wild mushrooms by the campground, a hawk feather by the
+  //    lookout tower; they come back a while after you pick them up). A shop's preview says who the thing is for.
+  // 2. GIVE A GIFT in a conversation (named people, in person, not on the phone). Under GIFT_MIN relationship they turn
+  //    it down. Otherwise the inventory opens; tap a thing and pick GIVE TO <NAME>. Their favorite (anything for their
+  //    interest): GIFT_REL.fav, a big bump. Something anyone likes (flowers, roses, chocolates, perfume, jewelry):
+  //    GIFT_REL.gen. Anything else: how it suits their personality (giftTaste: love / ok / hate). Weapons, ammo, drugs,
+  //    cash and break-in tools they won't take (it stays yours, no gift used). One gift per person, ever:
+  //    soc(n).gift = { id, k, d } (saved with hh_people; older saves have none, so everyone can still get one).
+  //    Closing the inventory without giving goes back to the conversation.
+  const GIFT_MIN = 50;
+  const GIFT_REL = { fav: 20, gen: 12, love: 6, ok: 3, hate: -3 };
+  const GIFT_GENERIC = new Set(['flowers', 'roses', 'chocolates', 'perfume', 'ring_gold', 'ring_diamond', 'chain_gold', 'pearls', 'earrings', 'watch', 'watch_gold']);
+  // ---- the icons: a few shapes in a few colors, plus one-offs
+  const GPAL = { k: '#181428', w: '#f8f8f0', s: '#c8ccd8', S: '#8a90a8', d: '#2c2c36', D: '#4a4a5a', r: '#d83c3c', R: '#8a2020', o: '#f08a30', O: '#a85418',
+    y: '#f8d048', Y: '#c8901c', g: '#58b848', G: '#2c7030', b: '#4c7ce0', B: '#2a3c88', c: '#78d8f0', C: '#3898c0', p: '#f088b0', P: '#9058c0',
+    n: '#8a5a30', N: '#5a3418', t: '#d8b080', e: '#f0e0b8', l: '#a8e060' };
+  function gPix(rows, map) {
+    const w = Math.max(...rows.map((r) => r.length)), c = document.createElement('canvas'); c.width = w; c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const ch = (map && map[r[x]]) || r[x], col = GPAL[ch]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } } });
+    return c;
+  }
+  const GSHAPE = {
+    record: ['...kkkkk...', '.kkdddddkk.', '.kdDdddDdk.', 'kddd111dddk', 'kdD11111Ddk', 'kdd11k11ddk', 'kdD11111Ddk', 'kddd111dddk', '.kdDdddDdk.', '.kkdddddkk.', '...kkkkk...'],
+    book: ['.kkkkkkkk.', 'k21111111k', 'k21333331k', 'k21111111k', 'k21333331k', 'k21111111k', 'k21111111k', 'k21111111k', 'k2wwwwwwwk', '.kkkkkkkk.'],
+    mag: ['kkkkkkkkkk', 'k22222222k', 'k11111111k', 'k13333311k', 'k13333311k', 'k13333311k', 'k11111111k', 'k1w1w1w11k', 'k11111111k', 'kkkkkkkkkk'],
+    bottle: ['..kkk..', '..k1k..', '..k1k..', '..k2k..', '.k222k.', 'k22222k', 'k33333k', 'k33w33k', 'k33333k', 'k22222k', 'k22222k', '.kkkkk.'],
+    bag: ['.kkkkkkkk.', '.k222222k.', '.kkkkkkkk.', 'k11111111k', 'k13333331k', 'k13w33w31k', 'k13333331k', 'k11111111k', 'k11111111k', '.kkkkkkkk.'],
+    box: ['kkkkkkkkkkkk', 'k1111111111k', 'k1333333331k', 'k1311111131k', 'k1333333331k', 'k1111111111k', 'kkkkkkkkkkkk', 'k2222222222k', 'kkkkkkkkkkkk'],
+    tin: ['.kkkkkkk.', 'k2222222k', 'kkkkkkkkk', 'k1111111k', 'k1333331k', 'k13w3w31k', 'k1333331k', 'k1111111k', '.kkkkkkk.'],
+    ball: ['..kkkkk..', '.k1w111k.', 'k1w11211k', 'k1112111k', 'k1121111k', 'k1211111k', '.k11111k.', '..kkkkk..'],
+  };
+  const gShape = (s, a, b, c) => gPix(GSHAPE[s], { 1: a, 2: b, 3: c });
+  const GICON = {
+    apple_pie: () => gPix(['....kkkk....', '..kkttttkk..', '.kttnttnttk.', 'ktttttttnttk', 'ktnttttttttk', 'kOOOOOOOOOOk', '.kOOOOOOOOk.', '..kkkkkkkk..']),
+    heirloom_apples: () => gPix(['..G...G.n...', '.kkk.kkknk..', 'krrrkkyyyk..', 'krwrkkygyk..', 'krrrkkyyyk..', '.kkk.kggkk..', 'knnnnnnnnnk.', 'knNnNnNnNnk.', '.kkkkkkkkk..']),
+    guitar_picks: () => gPix(['kkkkk.kkkkk', 'krrrk.kbbbk', 'krwrk.kbwbk', '.krk...kbk.', '..k.kkk.k..', '....kyk....', '....kyk....', '.....k.....']),
+    old_movie: () => gPix(['kkkkkkkkkkkk', 'kddddddddddk', 'kdkkdddkkddk', 'kdkskdkskddk', 'kdkkdddkkddk', 'kddddddddddk', 'kdeeeeeeeedk', 'kdeRRRReeedk', 'kkkkkkkkkkkk']),
+    stage_light: () => gPix(['...kkkkk...', '..kDDDDDk..', '.kDdddddDky', '.kDdcccdDkyy', '.kDdcwcdDkyy', '.kDdcccdDky', '..kDDDDDk..', '...k...k...', '..kDk.kDk..', '.kkkkkkkkk.']),
+    game_cart: () => gPix(['.kkkkkkkk.', 'kssssssssk', 'ksbbbbbbsk', 'ksbwrybbsk', 'ksbbbbbbsk', 'kssssssssk', 'kSSSSSSSSk', 'kSkSkSkSSk', '.kkkkkkkk.']),
+    fancy_pen: () => gPix(['.........kk', '........kyk', '.......kdk.', '......kdk..', '.....kdk...', '....kdk....', '...kYk.....', '..kyk......', '.kkk.......', 'kk.........']),
+    stamps: () => gPix(['kkkkkk.kkkkkk', 'kwwwwk.kwwwwk', 'kwrrwk.kwbbwk', 'kwrywk.kwbgwk', 'kwrrwk.kwbbwk', 'kwwwwk.kwwwwk', 'kkkkkk.kkkkkk']),
+    postcards: () => gPix(['kkkkkkkkkkk.', 'kcccccyycck.', 'kcccccyyccKk', 'kccccccccck', 'kgggggccbbk', 'kGGggggbbbk', 'keeeeeeeeek', 'kkkkkkkkkkk']),
+    snow_globe: () => gPix(['...kkkkk...', '..kcccwck..', '.kcwccccck.', '.kccGGcwck.', '.kcGGGGcck.', '.kccnnccck.', '..kwwwwwk..', '.kNNNNNNNk.', '.kkkkkkkkk.']),
+    old_map: () => gPix(['kkkkkkkkkkkk', 'keeteeeteeek', 'ketttreetttk', 'keetkrkeeetk', 'keeeertteeek', 'ktteeeekreek', 'keeettteeeek', 'kkkkkkkkkkkk']),
+    old_timetable: () => gShape('mag', 'e', 'N', 't'),
+    model_train: () => gPix(['.kk.........', 'kddk.kkkkk..', 'kddk.kGGGk..', 'kddkkkGwGkk.', 'kGGGGGGGGGGk', 'kGGGGGGGGGGk', 'kkkkkkkkkkkk', '.kSk.kSk.kSk', '..k...k...k.']),
+    model_car: () => gPix(['...kkkkk....', '..kcckrrk...', '.krrrrrrrkk.', 'krrrrrrrrrrk', 'kRRrrrrrRRRk', 'kkdkkkkkdkkk', '.kSk...kSk..', '..k.....k...']),
+    pump_sign: () => gPix(['..kkkkkkkk..', '.krrrrrrrrk.', 'krrwwwwwwrrk', 'krwyyyyyywrk', 'krwyrrrrywrk', 'krwyyyyyywrk', 'krrwwwwwwrrk', '.krrrrrrrrk.', '..kkkkkkkk..']),
+    welding_gloves: () => gPix(['.kkk..kkk...', 'ktttk.kttk..', 'ktttkkttttk.', 'ktttttttttk.', 'ktttttttttk.', 'kOOOOOOOOOk.', 'kOOOOOOOOOk.', '.kkkkkkkkk..']),
+    chisel_set: () => gPix(['kkkkkkkkkkkk', 'knnnnnnnnnnk', 'kskskskskssk', 'kskskskskssk', 'knknknknknnk', 'knknknknknnk', 'knnnnnnnnnnk', 'kkkkkkkkkkkk']),
+    multitool: () => gPix(['.kk.........', 'ksSk........', '.ksSk.......', '..ksSkkkkkk.', '..kSrrrrrrrk', '...krrrrrrRk', '....kkkkkkk.']),
+    toy_tractor: () => gPix(['......kkk...', '......kck...', '.kkkkkkkkk..', 'kgggggggggk.', 'kgggggggggk.', 'kkkkkkGGGGk.', 'kddk.kkkkkdk', 'kdsdk...kdsk', '.kk.....kkk.']),
+    binoculars: () => gPix(['.kkk...kkk.', 'kdddk.kdddk', 'kdddkkkdddk', 'kDDDdddDDDk', 'kDDDk.kDDDk', 'kcccDkDcccD', 'kcwckkkcwck', '.kkk...kkk.']),
+    hawk_feather: () => gPix(['.........kk', '........kNk', '.......knNk', '......kntNk', '.....kntnk.', '....kntnk..', '...kntnk...', '..knnnk....', '.kNkk......', 'kk.........']),
+    wild_mushrooms: () => gPix(['..kkkkk.....', '.krrwrrk....', 'krwrrrwrkkk.', 'kkkeeekkoook', '...kek.koook', '...kek..kek.', '..keeek.kek.', '.kGGGGGGGGk.']),
+    garden_trowel: () => gPix(['.........kk', '........knk', '.......knk.', '......knk..', '..kkkkkk...', '.ksssssk...', 'ksssssk....', 'kssssk.....', '.kssk......', '..kk.......']),
+    telescope: () => gPix(['.........kkk', '......kkkbbk', '...kkkbbbbBk', 'kkkbbbbbBkk.', 'kbbbbbBkk...', 'kkkkkkk.....', '...kdk......', '..kdkdk.....', '.kdk.kdk....']),
+    clay_pot: () => gPix(['...kkkkk...', '..kOOOOOk..', '...kOOOk...', '.kkOOOOOkk.', 'kOOtOOOtOOk', 'kOtOtOtOtOk', 'kOOOOOOOOOk', '.kOOOOOOOk.', '..kkkkkkk..']),
+    pocket_watch: () => gPix(['....kkk....', '....kyk....', '..kkkkkkk..', '.kyyyyyyyk.', 'kywwwkwwwyk', 'kywwwkwwwyk', 'kywwwkkkwyk', 'kywwwwwwwyk', '.kyyyyyyyk.', '..kkkkkkk..']),
+    yarn: () => gPix(['..kkkkk....', '.kppPppk...', 'kpPppPppk..', 'kppPppPpk..', 'kPppPppPk..', 'kppPppPpk..', '.kpppPpkkk.', '..kkkkk..kk']),
+    fabric: () => gPix(['kkkkkkkkkkk', 'krrbbyyrrbk', 'krrbbyyrrbk', 'kyygggbbyyk', 'kyygggbbyyk', 'kbbrryyggbk', 'kbbrryyggbk', 'kkkkkkkkkkk']),
+    skate_wheels: () => gPix(['.kkk...kkk.', 'kyyyk.kyyyk', 'kyddkkkyddk', 'kyddSSSyddk', 'kyyyk.kyyyk', '.kkk...kkk.']),
+    swim_goggles: () => gPix(['kk.......kk', 'kbk.....kbk', '.kkkk.kkkk.', 'kcccckcccck', 'kcwcckcwcck', 'kcccckcccck', '.kkkk.kkkk.']),
+    sand_bucket: () => gPix(['..kkkkkk.kk', '.k......kyk', 'kkkkkkkkkyk', 'kbbbbbbbkyk', 'kbwbbbbbkk.', 'kbbbbbbbk..', '.kbbbbbk...', '.kkkkkkk...']),
+    seashell: () => gPix(['....kkk....', '...kpwpk...', '..kpwpwpk..', '.kpwpwpwpk.', 'kpwpwpwpwpk', 'kppppppppk.', '.kkpppkkk..', '...kkk.....']),
+    sunset_print: () => gPix(['kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwooooyooowk', 'kwooyyyyoowk', 'kwrrryyrrrwk', 'kwbbbbbbbbwk', 'kwBbBbBbBbwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk']),
+    frisbee: () => gPix(['..kkkkkkk..', '.koooooook.', 'kooywwwyook', 'kOooooooOOk', '.kOOOOOOOk.', '..kkkkkkk..']),
+    pedometer: () => gPix(['..kkkkkk..', '.kbbbbbbk.', 'kbkkkkkkbk', 'kbkgggGkbk', 'kbkgGGgkbk', 'kbkkkkkkbk', 'kbbwbbwbbk', '.kbbbbbbk.', '..kkkkkk..']),
+    boxing_gloves: () => gPix(['.kkkk..kkkk.', 'krrwrkkrrwrk', 'krrrrrkrrrrk', 'krrrrrkrrrrk', 'kRrrrrkRrrrk', '.kRRRk.kRRRk', '.kwwwk.kwwwk', '.kkkkk.kkkkk']),
+    grip_trainer: () => gPix(['.kkk.....', 'kdddk....', 'kdkdk....', 'kdkdk....', 'kdkdkkkk.', 'kdkddddk.', 'kdkkkkdk.', 'kdddddddk', '.kkkkkkk.']),
+    hockey_puck: () => gPix(['..kkkkkkk..', '.kDDDDDDDk.', 'kDDDDDDDDDk', 'kdDDDDDDDdk', 'kddddddddk.', '.kkkkkkkk..']),
+    golf_balls: () => gPix(['.kkk..kkk..', 'kwswk.kwswk', 'kswsk.kswsk', '.kkkkkkk.k.', '....kwswk..', '....kswsk..', '.....kkk...']),
+    fishing_lure: () => gPix(['k..........', 'kk.........', '.kk.kkkkk..', '..kkyyyyok.', '..kyyrryyok', '..kkyyyyok.', '....kkkkk.k', '........kk.', '.......kSk.', '........k..']),
+    knockoff_watch: () => gPix(['...kkkk....', '...kyYk....', '..kkkkkk...', '.kyyyyyyk..', 'kywwwwwwyk.', 'kywkwwwwyk.', 'kywwkkwwyk.', 'kywwwwwwyk.', '.kyyyyyyk..', '..kkkkkk...', '...kyYk....', '...kkkk....']),
+    roses: () => gPix(['.kk.kk.kk..', 'krrkrRkrrk.', 'kRrkrrkrRk.', '.kkGkkGkk..', '..kGkGGk...', '...kGGk....', '..kpppppk..', '..kpwpppk..', '...kpppk...', '....kkk....']),
+    perfume: () => gPix(['...kkk...', '...kdk...', '..kkkkk..', '.kpppppk.', 'kppwpppPk', 'kpwppppPk', 'kpppppPPk', '.kPPPPPk.', '..kkkkk..']),
+    football: () => gPix(['..kkkkkk...', '.knnnnnnk..', 'knnwknkwnk.', 'knnnwwwnnnk', 'knnwknkwnk.', '.knnnnnnk..', '..kkkkkk...']),
+    paint_set: () => gPix(['kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwrkwbkwykwk', 'kwkkwkkwkkwk', 'kwgkwPkwokwk', 'kwkkwkkwkkwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk']),
+  };
+  // id: [name, icon (a GICON id, or a shape and its three colors), where it's sold ([store, price]...), interests, extra item props]
+  const GIFT_NEW = {
+    bbq_sauce: ['BBQ SAUCE', ['bottle', 'r', 'N', 'r'], [['grocery', 6]], ['BARBECUE']],
+    hot_sauce: ['HOT SAUCE', ['bottle', 'G', 'r', 'y'], [['grocery', 5], ['fuel', 5]], ['CHILI COOK-OFFS']],
+    spice_set: ['SPICE SET', ['box', 'n', 'N', 'r'], [['grocery', 14], ['appl', 14]], ['COOKING']],
+    truffle_oil: ['TRUFFLE OIL', ['bottle', 'd', 'G', 'e'], [['grocery', 25]], ['FINE DINING']],
+    vanilla: ['VANILLA EXTRACT', ['bottle', 'd', 'N', 'e'], [['grocery', 7]], ['BAKING']],
+    apple_pie: ['WHOLE APPLE PIE', 'apple_pie', [['diner', 12], ['cider', 12]], ['APPLE PIE'], { food: 40 }],
+    heirloom_apples: ['HEIRLOOM APPLES', 'heirloom_apples', [['stand', 6], ['cider', 6]], ['APPLE VARIETIES'], { food: 15 }],
+    coffee_beans: ['COFFEE BEANS', ['bag', 'N', 'n', 't'], [['cafe', 12], ['grocery', 12]], ['COFFEE']],
+    fine_tea: ['TIN OF FINE TEA', ['tin', 'G', 'Y', 'y'], [['grocery', 15], ['cafe', 15]], ['FINE TEA']],
+    craft_beer: ['CRAFT BEER', ['bottle', 'y', 'O', 'e'], [['fuel', 8], ['bar', 8]], ['BEER BREWING'], { food: 4, drink: 1 }],
+    old_whiskey: ['OLD WHISKEY', ['bottle', 'R', 'O', 't'], [['bar', 30]], ['OLD BAR STORIES']],
+    herbal_tea: ['HERBAL TEA', ['box', 'g', 'G', 'w'], [['pharmacy', 6], ['nursery', 6]], ['HERBAL REMEDIES']],
+    salsa_record: ['SALSA RECORD', ['record', 'r'], [['records', 12]], ['SALSA DANCING']],
+    opera_record: ['OPERA RECORD', ['record', 'P'], [['records', 15], ['antique', 15]], ['OPERA']],
+    soul_record: ['SOUL RECORD', ['record', 'o'], [['records', 12]], ['CLASSIC SOUL']],
+    dancehall_record: ['DANCEHALL RECORD', ['record', 'g'], [['records', 12]], ['DANCEHALL']],
+    gospel_record: ['GOSPEL RECORD', ['record', 'y'], [['records', 12]], ['GOSPEL CHOIR', 'GOSPEL MUSIC']],
+    punk_record: ['PUNK RECORD', ['record', 'p'], [['records', 12]], ['PUNK ROCK']],
+    country_record: ['COUNTRY RECORD', ['record', 'n'], [['records', 12], ['fuel', 12]], ['COUNTRY RADIO']],
+    guitar_picks: ['GUITAR PICKS', 'guitar_picks', [['records', 4], ['pawn', 4]], ['GUITAR']],
+    old_movie: ['OLD MOVIE ON TAPE', 'old_movie', [['records', 8], ['pawn', 6]], ['OLD MOVIES']],
+    stage_light: ['MINI SPOTLIGHT', 'stage_light', [['pawn', 30], ['records', 35]], ['STAGE LIGHTING']],
+    game_cart: ['RETRO GAME CART', 'game_cart', [['arcade', 20], ['pawn', 18]], ['ARCADE GAMES']],
+    comic_book: ['COMIC BOOK', ['mag', 'y', 'r', 'b'], [['records', 5], ['fuel', 5], ['arcade', 5]], ['COMICS']],
+    chess_set: ['CHESS SET', ['box', 'e', 'N', 'd'], [['antique', 35], ['pawn', 25]], ['CHESS', 'CHESS IN THE PARK']],
+    dominoes: ['BOX OF DOMINOES', ['box', 'd', 'D', 'w'], [['store', 12], ['pawn', 10]], ['DOMINOES']],
+    puzzle_book: ['CROSSWORD BOOK', ['book', 'w', 'S', 'd'], [['fuel', 6], ['pharmacy', 6], ['post', 6]], ['CROSSWORDS', 'CRYPTIC CROSSWORDS']],
+    board_game: ['BOARD GAME', ['box', 'b', 'B', 'y'], [['store', 20], ['pawn', 15], ['arcade', 20]], ['BOARD GAMES']],
+    football: ['SIGNED FOOTBALL', 'football', [['sports', 40]], ['FANTASY FOOTBALL']],
+    city_guide: ['CITY GUIDEBOOK', ['book', 'y', 'Y', 'b'], [['post', 10], ['fuel', 10]], ['CITY TRIVIA']],
+    crime_novel: ['TRUE CRIME BOOK', ['book', 'd', 'r', 'r'], [['pharmacy', 8], ['fuel', 8]], ['TRUE CRIME']],
+    poetry_book: ['BOOK OF POETRY', ['book', 'P', 'B', 'y'], [['antique', 10], ['records', 10]], ['POETRY']],
+    law_book: ['LAW BOOK', ['book', 'R', 'N', 'y'], [['antique', 18], ['pawn', 12]], ['COURT CASES', 'PAPERWORK']],
+    gossip_mag: ['GOSSIP MAGAZINE', ['mag', 'p', 'P', 't'], [['fuel', 4], ['grocery', 4], ['pharmacy', 4]], ['GOSSIP', 'CELEBRITY SIGHTINGS']],
+    fancy_pen: ['FOUNTAIN PEN', 'fancy_pen', [['post', 25], ['antique', 30]], ['PAPERWORK']],
+    stamps: ['RARE STAMPS', 'stamps', [['post', 15], ['antique', 20]], ['STAMP COLLECTING']],
+    postcards: ['POSTCARDS', 'postcards', [['post', 3], ['snack', 3], ['fuel', 3]], ['POSTCARDS', 'TRAVEL STORIES']],
+    travel_journal: ['TRAVEL JOURNAL', ['book', 'n', 'N', 't'], [['post', 10], ['records', 10]], ['TRAVEL STORIES']],
+    snow_globe: ['SNOW GLOBE', 'snow_globe', [['snack', 8], ['fuel', 8], ['pawn', 6]], ['SOUVENIRS']],
+    old_map: ['OLD MAP', 'old_map', [['antique', 30]], ['OLD MAPS', 'TRAVEL STORIES']],
+    old_timetable: ['OLD TRAIN TIMETABLE', 'old_timetable', [['antique', 10], ['post', 10]], ['TIMETABLES', 'TRAINS']],
+    model_train: ['MODEL TRAIN', 'model_train', [['antique', 45], ['pawn', 40]], ['TRAINS', 'MODEL TRAINS']],
+    model_car: ['MODEL CLASSIC CAR', 'model_car', [['antique', 30], ['pawn', 25]], ['CLASSIC CARS', 'LOWRIDERS']],
+    car_magazine: ['CAR MAGAZINE', ['mag', 's', 'r', 'b'], [['fuel', 5], ['gas', 5]], ['CLASSIC CARS', 'LOWRIDERS', 'VINTAGE PUMPS']],
+    pump_sign: ['OLD GAS PUMP SIGN', 'pump_sign', [['antique', 40], ['gas', 35]], ['VINTAGE PUMPS']],
+    robot_kit: ['ROBOT KIT', ['box', 's', 'S', 'c'], [['pawn', 60]], ['ROBOTICS', 'ELECTRONICS']],
+    welding_gloves: ['WELDING GLOVES', 'welding_gloves', [['feed', 20]], ['WELDING ART']],
+    chisel_set: ['WOOD CHISEL SET', 'chisel_set', [['feed', 30], ['store', 30]], ['WOODWORKING']],
+    multitool: ['MULTI-TOOL', 'multitool', [['sports', 25], ['store', 25], ['bait', 25]], ['SURVIVAL GEAR']],
+    toy_tractor: ['TOY TRACTOR', 'toy_tractor', [['feed', 15], ['store', 15]], ['TRACTORS']],
+    horse_treats: ['HORSE TREATS', ['bag', 'o', 'O', 'g'], [['feed', 6]], ['HORSES']],
+    dog_treats: ['DOG TREATS', ['bag', 'r', 'R', 'w'], [['grocery', 5], ['feed', 5]], ['DOGS']],
+    field_guide: ['WILDLIFE GUIDE', ['book', 'G', 'N', 'e'], [['store', 12], ['bait', 12]], ['WOLVES', 'BIRDWATCHING']],
+    binoculars: ['BINOCULARS', 'binoculars', [['sports', 40], ['bait', 40], ['pawn', 30]], ['BIRDWATCHING', 'BIRDS OF PREY']],
+    hawk_feather: ['HAWK FEATHER', 'hawk_feather', [], ['BIRDS OF PREY']],
+    birdseed: ['BAG OF BIRDSEED', ['bag', 't', 'n', 'y'], [['feed', 4], ['nursery', 4]], ['FEEDING DUCKS', 'BIRDWATCHING']],
+    wild_mushrooms: ['WILD MUSHROOMS', 'wild_mushrooms', [], ['MUSHROOM FORAGING'], { food: 8 }],
+    seed_packets: ['SEED PACKETS', ['bag', 'g', 'G', 'y'], [['nursery', 4], ['feed', 4]], ['GARDENING', 'COMMUNITY GARDENS']],
+    garden_trowel: ['GARDEN TROWEL', 'garden_trowel', [['nursery', 10], ['feed', 10]], ['COMMUNITY GARDENS', 'GARDENING']],
+    grass_seed: ['GRASS SEED', ['bag', 'e', 'n', 'g'], [['feed', 8], ['nursery', 8]], ['PERFECT LAWNS']],
+    telescope: ['TELESCOPE', 'telescope', [['pawn', 90], ['antique', 120]], ['ASTRONOMY']],
+    design_mag: ['DESIGN MAGAZINE', ['mag', 'w', 'd', 'c'], [['fuel', 5], ['grocery', 5]], ['INTERIOR DESIGN']],
+    paint_set: ['PAINT SET', 'paint_set', [['gallery', 20], ['records', 22]], ['PAINTING']],
+    sketchbook: ['SKETCHBOOK', ['book', 'e', 'd', 'S'], [['gallery', 8], ['records', 8]], ['SKETCHING', 'FASHION SKETCHING', 'PAINTING']],
+    clay_pot: ['ANTIQUE CLAY POT', 'clay_pot', [['antique', 45]], ['ANCIENT POTTERY']],
+    pocket_watch: ['POCKET WATCH', 'pocket_watch', [['antique', 55], ['pawn', 45]], ['VICTORIAN CLOCKS']],
+    yarn: ['BALL OF YARN', 'yarn', [['store', 4], ['feed', 4]], ['KNITTING', 'QUILTING']],
+    fabric: ['QUILTING FABRIC', 'fabric', [['store', 8]], ['QUILTING', 'KNITTING']],
+    skate_wheels: ['SKATEBOARD WHEELS', 'skate_wheels', [['sports', 25]], ['SKATEBOARDING', 'LONGBOARDING']],
+    surf_wax: ['SURF WAX', ['tin', 'c', 'w', 'b'], [['snack_wear', 3], ['sports', 3]], ['SURFING']],
+    swim_goggles: ['SWIM GOGGLES', 'swim_goggles', [['snack_wear', 10], ['sports', 10]], ['OPEN WATER SWIMMING']],
+    sand_bucket: ['BUCKET AND SPADE', 'sand_bucket', [['snack_wear', 6]], ['SANDCASTLES']],
+    seashell: ['SEASHELL', 'seashell', [], ['SANDCASTLES', 'SUNSETS']],
+    sunset_print: ['SUNSET PHOTO', 'sunset_print', [['gallery', 12], ['snack', 10]], ['SUNSETS']],
+    sunscreen: ['SUNSCREEN', ['bottle', 'b', 'w', 'o'], [['pharmacy', 6], ['snack_wear', 6]], ['TANNING']],
+    volleyball: ['VOLLEYBALL', ['ball', 'w', 'y'], [['sports', 18], ['snack_wear', 18]], ['VOLLEYBALL']],
+    frisbee: ['FRISBEE', 'frisbee', [['sports', 8], ['snack_wear', 8]], ['ULTIMATE FRISBEE']],
+    energy_gel: ['ENERGY GELS', ['bag', 'c', 'C', 'o'], [['sports', 6], ['pharmacy', 6]], ['RUNNING', 'MARATHONS', 'TRAIL RUNNING'], { food: 6 }],
+    pedometer: ['PEDOMETER', 'pedometer', [['sports', 12], ['pharmacy', 12]], ['MALL WALKING', 'RUNNING']],
+    boxing_gloves: ['BOXING GLOVES', 'boxing_gloves', [['sports', 45]], ['BOXING']],
+    grip_trainer: ['GRIP TRAINER', 'grip_trainer', [['sports', 10]], ['ARM WRESTLING']],
+    hockey_puck: ['HOCKEY PUCK', 'hockey_puck', [['sports', 6]], ['HOCKEY']],
+    cricket_ball: ['CRICKET BALL', ['ball', 'r', 'w'], [['sports', 12]], ['CRICKET']],
+    golf_balls: ['GOLF BALLS', 'golf_balls', [['sports', 15]], ['GOLF']],
+    lawn_bowl: ['LAWN BOWL', ['ball', 'd', 'y'], [['sports', 20]], ['LAWN BOWLS']],
+    climb_chalk: ['CLIMBING CHALK', ['tin', 'w', 'S', 's'], [['sports', 8]], ['ROCK CLIMBING']],
+    fishing_lure: ['FISHING LURE', 'fishing_lure', [['bait', 8], ['sports', 8]], ['FISHING']],
+    sneaker_kit: ['SNEAKER CLEANER', ['tin', 'w', 'b', 'b'], [['clothes', 12]], ['SNEAKERS']],
+    pomade: ['HAIR POMADE', ['tin', 'd', 's', 'r'], [['barber', 8], ['pharmacy', 8]], ['CLASSIC HAIRSTYLES']],
+    knockoff_watch: ['KNOCKOFF WATCH', 'knockoff_watch', [['pawn', 15], ['rico', 10]], ['SNEAKY DEALS', 'HAGGLING']],
+    roses: ['DOZEN ROSES', 'roses', [['nursery', 15], ['grocery', 15]], []],
+    chocolates: ['BOX OF CHOCOLATES', ['box', 'R', 'N', 'p'], [['grocery', 10], ['pharmacy', 10], ['fuel', 10], ['donuts', 10]], [], { food: 20 }],
+    perfume: ['PERFUME', 'perfume', [['pharmacy', 30], ['mall_clothes', 35]], []],
+  };
+  // things the game already had that suit an interest
+  const GIFT_OLD = {
+    'APPLE PIE': ['pie_slice'], 'APPLE VARIETIES': ['apple', 'caramel_apple', 'cider'], 'DONUTS': ['donut', 'donut_box', 'cider_donut'],
+    'COFFEE': ['coffee', 'latte'], 'BEER BREWING': ['beer'], 'BARBECUE': ['wings'], 'CHILI COOK-OFFS': ['beans'], 'GUITAR': ['guitar'],
+    'BONSAI': ['bonsai'], 'SUCCULENTS': ['cactus'], 'OFFICE PLANTS': ['fern', 'cactus'], 'INTERIOR DESIGN': ['vase', 'lava_lamp', 'rug_art'],
+    'ART AUCTIONS': ['painting_old'], 'VICTORIAN CLOCKS': ['grandfather_clock'], 'HOCKEY': ['hockey_mask'], 'ELECTRONICS': ['part_board', 'tv'],
+    'FEEDING DUCKS': ['bread'], 'HAGGLING': ['coins'], 'OPERA': ['gramophone'], 'PUNK ROCK': ['band_poster'], 'OLD MAPS': ['globe'],
+    'TRAVEL STORIES': ['globe'], 'HORSES': ['apple'], 'HERBAL REMEDIES': ['honey'], 'SURVIVAL GEAR': ['pack_xl'], 'CLASSIC SOUL': ['record_player'],
+  };
+  const GIFT_FAV = {};                                           // interest -> [item ids]
+  const favAdd = (k, id) => { (GIFT_FAV[k] = GIFT_FAV[k] || []); if (!GIFT_FAV[k].includes(id)) GIFT_FAV[k].push(id); };
+  for (const [id, def] of Object.entries(GIFT_NEW)) {
+    const [name, icon, sold, ints, more] = def;
+    if (ITEMS[id]) continue;                                     // never clobber an item someone else made
+    ITEMS[id] = Object.assign({ name, icon: 'it_' + id, giftFor: ints.slice(), gen: GIFT_GENERIC.has(id) }, more || {});
+    try { IMG['it_' + id] = typeof icon === 'string' ? GICON[icon]() : gShape(icon[0], icon[1], icon[2], icon[3]); } catch (e) { IMG['it_' + id] = gPix(['kkk', 'kwk', 'kkk']); }
+    if (!IMG['icon_' + id]) IMG['icon_' + id] = IMG['it_' + id];   // (things lying in the world are drawn from icon_<type>)
+    for (const k of ints) favAdd(k, id);
+    for (const [st, price] of sold) for (const k of st === 'sports' ? ['sports', 'sports_goods'] : [st]) {   // (the sports store's new section too)
+      const S = STORES[k] || (k === 'sports_goods' ? (STORES.sports_goods = { title: 'SUMMIT SPORTS: GEAR', items: [] }) : null);
+      if (S && S.items && !S.items.some((r) => r[0] === id)) S.items.push([id, price]);
+    }
+  }
+  for (const [k, ids] of Object.entries(GIFT_OLD)) for (const id of ids) if (ITEMS[id]) { favAdd(k, id); (ITEMS[id].giftFor = ITEMS[id].giftFor || []).includes(k) || ITEMS[id].giftFor.push(k); }
+  for (const id of GIFT_GENERIC) if (ITEMS[id]) ITEMS[id].gen = true;
+  if (STORES.antique && !STORES.antique.items.some((r) => r[0] === 'coins')) STORES.antique.items.push(['coins', 70]);
+  // three new counters, each with a browse spot by its counter; staff on shift sell from it too (WHAT DO YOU HAVE FOR SALE?)
+  const GIFT_SHOPS = {
+    post: { title: 'POST OFFICE COUNTER', items: [['stamps', 15], ['postcards', 3], ['fancy_pen', 25], ['travel_journal', 10], ['city_guide', 10], ['puzzle_book', 6], ['old_timetable', 10]],
+      browse: [60, 92, 150, 12, 'BROWSE COUNTER', null] },
+    gallery: { title: 'GALLERY GIFT SHOP', items: [['paint_set', 20], ['sketchbook', 8], ['sunset_print', 12]], browse: [206, 106, 22, 22, 'BROWSE GIFT SHOP', null] },
+    arcade: { title: 'PRIZE COUNTER', items: [['game_cart', 20], ['comic_book', 5], ['board_game', 20]], browse: [166, 58, 48, 48, 'BROWSE PRIZES', null] },
+  };
+  for (const [id, G] of Object.entries(GIFT_SHOPS)) {
+    if (!STORES[id]) STORES[id] = { title: G.title, items: [] };
+    for (const r of G.items) if (!STORES[id].items.some((q) => q[0] === r[0])) STORES[id].items.push(r);
+    const I = INTERIORS[id];
+    if (I && !(I.browse || []).some((b) => b[4] === G.browse[4])) I.browse = (I.browse || []).concat([G.browse]);
+  }
+  // and a browse spot for the new things in two shops that only had section spots: the records store's counter, the
+  // sports store's long top shelf (SPORTING GOODS)
+  for (const [iid, b] of [['records', [118, 94, 66, 16, 'BROWSE COUNTER', null]], ['sports', [10, 8, 110, 16, 'BROWSE SPORTING GOODS', 'sports_goods']]]) {
+    const I = INTERIORS[iid];
+    if (I && !(I.browse || []).some((q) => q[4] === b[4])) I.browse = (I.browse || []).concat([b]);
+  }
+  // found outdoors: [door, item, x / y from the door's outside spot]; they come back 90 s after you take one
+  const GIFT_SPOTS = [['snack', 'seashell', -34, 22], ['snack', 'seashell', 30, 30], ['camp', 'wild_mushrooms', 26, -10], ['camp', 'wild_mushrooms', -28, 16],
+    ['tower', 'hawk_feather', -22, 14]];
+  placeItems = ((f) => function () {
+    f.apply(this, arguments);
+    for (const [door, item, dx, dy] of GIFT_SPOTS) {
+      const d = DOORS.find((q) => q.id === door);
+      if (!d || !ITEMS[item]) continue;
+      const s = findFreeSpot(d.out[0] + dx, d.out[1] + dy, 30) || { x: d.out[0] + dx, y: d.out[1] + dy };
+      pickups.push({ type: item, item: true, again: true, x: s.x, y: s.y, t: rnd(0, 6), gone: 0 });
+    }
+  })(placeItems);
+  // the shop preview says who it's for
+  const giftList = (it) => (it.giftFor || []).filter((k, i, a) => a.indexOf(k) === i);
+  itemLines = ((f) => function (it) {
+    const out = f.apply(this, arguments);
+    if (!it) return out;
+    if (it.gen) out.push('A GIFT ANYONE', 'WOULD LIKE');
+    else if (giftList(it).length) out.push('GIFT FOR FANS OF', ...giftList(it).slice(0, 3));
+    return out;
+  })(itemLines);
+  const giftFavs = (n) => GIFT_FAV[n.interest] || [];
+  const giftIsFav = (n, id) => giftFavs(n).includes(id);
+  /** What kind of gift this is for them: 'no' (won't take it), 'fav', 'gen', or their taste (love / ok / hate). */
+  function giftKind(n, id) {
+    const it = ITEMS[id];
+    if (!it || it.weapon || it.ammo || it.drug || it.money || it.carTier || id === 'dynamite' || id === 'lockpick') return 'no';
+    if (giftIsFav(n, id)) return 'fav';
+    if (GIFT_GENERIC.has(id)) return 'gen';
+    try { return giftTaste(n, id); } catch (e) { return 'ok'; }
+  }
+  const GIFT_SAY = {
+    lo: ['A GIFT? FROM YOU? I DON\'T THINK SO.', 'KEEP IT. I DON\'T WANT ANYTHING FROM YOU.', 'NO THANKS. WE\'RE NOT THERE.'],
+    mid: ['THAT\'S SWEET, BUT WE BARELY KNOW EACH OTHER. MAYBE SOMEDAY.', 'OH, I COULDN\'T. LET\'S GET TO KNOW EACH OTHER FIRST.', 'A GIFT? THAT\'S KIND, BUT IT\'S A LITTLE SOON FOR THAT.'],
+    fav: ['{item}? FOR ME? YOU KNOW HOW MUCH I LOVE {interest}!', 'NO WAY! {item}! THIS IS PERFECT. THANK YOU SO MUCH!', 'I LOVE IT! NOBODY EVER GETS ME ANYTHING FOR {interest}. THANK YOU!'],
+    favNew: ['{item}? HOW DID YOU KNOW I\'M INTO {interest}? I LOVE IT!'],
+    gen: ['OH, HOW LOVELY! THAT\'S REALLY THOUGHTFUL OF YOU.', '{item}? FOR ME? YOU\'RE TOO KIND. THANK YOU!', 'THAT\'S SO SWEET OF YOU. THANK YOU!'],
+    love: ['FOR ME? I LIKE IT! THANKS!', 'OH, NICE. THAT\'S REALLY GOOD OF YOU.'],
+    ok: ['OH, THANKS. THAT\'S NICE OF YOU.', 'HUH. THANKS, I GUESS I CAN USE THIS.'],
+    hate: ['UM... THANKS? IT\'S NOT REALLY MY THING.', 'OH. WHAT AM I SUPPOSED TO DO WITH THIS?'],
+    no: ['WHOA. I\'M NOT TAKING THAT. PUT IT AWAY.', 'I CAN\'T TAKE THAT. KEEP IT.'],
+    cash: ['KEEP YOUR MONEY. IT\'S THE THOUGHT THAT COUNTS.'],
+    back: ['CHANGED YOUR MIND? THAT\'S OKAY.', 'NO WORRIES. MAYBE ANOTHER TIME.'],
+    empty: ['THAT\'S SWEET, BUT IT LOOKS LIKE YOU\'RE NOT CARRYING ANYTHING.'],
+  };
+  const giftFill = (s, n, id) => s.replace('{item}', ITEMS[id] ? ITEMS[id].name : 'THAT').replace('{interest}', n.interest || 'THAT');
+  const giftCan = (t) => !!(t && t.n && !t.phone && !t.pan && !t.mug && !t.dl && !t.biz && !t.date && t.n.lines && NPCS.includes(t.n) && !t.n.dead);
+  let GIFT = null;                                               // the gift being chosen: { n, who }
+  function giftStart(t) {
+    const n = t.n, s = soc(n);
+    if (s.rel < GIFT_MIN) { say2(t, pick(GIFT_SAY[s.rel < 40 ? 'lo' : 'mid'])); return; }
+    const I = inv();
+    if (!I.equip && !I.face && !I.body && !I.slots.some((q) => q != null)) { say2(t, pick(GIFT_SAY.empty)); return; }
+    const who = t.who;
+    closeTalk();
+    GIFT = { n, who };
+    openInventory();
+    if (!INV.open) { GIFT = null; giftBackToTalk(n, who, null); return false; }
+    INV.gift = GIFT;
+    return false;
+  }
+  function giftBackToTalk(n, who, line) {
+    if (!n || !who) return;
+    openTalk(n, who);
+    const t = state.talk;
+    if (t && line) { say2(t, line); t.opts = rootOpts(t); }
+  }
+  /** GIVE TO <NAME>: one from that slot goes to them. */
+  function giftGive(sl) {
+    const G = INV.gift;
+    if (!G) return;
+    const n = G.n, who = G.who, id = getSlot(sl), s = soc(n);
+    if (!id) return;
+    if (sl.kind === 'pack' && inv().slots.slice(BASE_SLOTS).some((q) => q != null)) { invSay('EMPTY THE BACKPACK FIRST', sl); return; }
+    const k = giftKind(n, id);
+    let line;
+    if (k === 'no') line = pick(ITEMS[id] && ITEMS[id].money ? GIFT_SAY.cash : GIFT_SAY.no);
+    else {
+      slotTake(sl, 1); fitSlots(); syncEquip();
+      const knew = s.interest;
+      s.gift = { id, k, d: day };
+      if (k === 'fav') learn(n, 'interest');
+      saveSocial();
+      changeRel(n, GIFT_REL[k] || 0, who);
+      line = giftFill(pick(k === 'fav' && !knew ? GIFT_SAY.favNew : GIFT_SAY[k] || GIFT_SAY.ok), n, id);
+      const ft = k === 'fav' ? 'THEY LOVE IT!' : k === 'gen' ? 'THEY LIKE IT!' : k === 'hate' ? 'NOT THEIR THING' : null;
+      if (ft) floatText(ft, who.x - textW('white', ft) / 2, who.y - 34, k === 'hate' ? 'blue' : 'red');
+      SFX.play(k === 'hate' ? 'deny' : 'pickup_item');
+      if (typeof taskDone === 'function') { try { taskDone('gift'); } catch (e) { /* no such task */ } }
+    }
+    INV.gift = null; GIFT = null;
+    giftClose(); giftBackToTalk(n, who, line);
+  }
+  const giftClose = closeInventory;
+  closeInventory = function () {                                 // closing the bag without giving: back to the conversation
+    const G = INV.gift;
+    INV.gift = null;
+    giftClose.apply(this, arguments);
+    if (G) { GIFT = null; giftBackToTalk(G.n, G.who, pick(GIFT_SAY.back)); }
+  };
+  function giftHint() {
+    const G = INV.gift;
+    if (!G) return 'PAUSED';
+    const s = 'PICK A GIFT FOR ' + introName(G.n);
+    return textW('white', s) <= VW - 8 ? s : 'GIFT FOR ' + introName(G.n);
+  }
+  itemOptions = ((f) => function (s, id) {
+    if (INV.gift) return [{ label: 'GIVE TO ' + introName(INV.gift.n), run: () => giftGive(s) }];
+    return f.apply(this, arguments);
+  })(itemOptions);
+  // the GIVE A GIFT row, just above GOODBYE (once you've given them something it's gone for good)
+  const giftRootOpts = rootOpts;
+  rootOpts = function (t) {
+    const o = giftRootOpts(t);
+    try {
+      if (!giftCan(t) || soc(t.n).gift || soc(t.n).rel < 15 || o.some((q) => q[0] === 'GIVE A GIFT')) return o;
+      const bye = o.findIndex((q) => q[0] === 'GOODBYE.');
+      const row = ['GIVE A GIFT', () => giftStart(t)];
+      if (bye >= 0) o.splice(bye, 0, row); else o.push(row);
+    } catch (e) { /* never break a conversation */ }
+    return o;
+  };
+  window.HH_GIFTS = { GIFT_MIN, GIFT_REL, GIFT_NEW, GIFT_OLD, GIFT_FAV, GIFT_GENERIC, GIFT_SHOPS, GIFT_SPOTS, GIFT_SAY, giftKind, giftFavs, giftStart, giftGive,
+    gift: () => INV.gift, fits: (s) => wrap(String(s).toUpperCase(), Math.floor((240 - 3)) - 3 - 16).length <= 4 };
+  // ==== end HH-GIFTS ====
   // ==== HH-CHANGELOG: "WHAT'S NEW" after an update. CHANGELOG lists every release, newest first (v = version,
   // date, items = short lines in the game font's charset). A returning player whose last seen version
   // (localStorage hh_seen_ver) is older gets the entries they missed, once, as pages on the guide's screen (TUT),
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.1.3', date: 'DEC 18 2026', items: [
+      'IN 3D VIEW HOUSES LOOK LIKE HOUSES: ONE OR TWO FLOORS WITH A FEW SHUTTERED WINDOWS ON EACH WALL, IN THEIR OWN SIDING OR BRICK, UNDER A PITCHED ROOF WITH A GABLE AT EACH END. EVERY BUILDING\'S WINDOWS ARE NOW SPACED EVENLY ALONG EACH WALL WITH NONE CUT OFF AT A CORNER, ITS SIDES MATCH ITS FRONT, AND ONE-STOREY PLACES LIKE THE DINER AND THE FARM STAND NO LONGER SHOW ROWS OF UPPER WINDOWS.',
+      'GET ARRESTED TOO OFTEN (3 TIMES IN 2 DAYS) AND NOW AND THEN YOU SPEND A SHORT STAY IN A CELL AT THE POLICE STATION: AN OFFICER HAS A WORD WITH YOU THROUGH THE BARS, AND ABOUT 20 SECONDS LATER YOU\'RE LET OUT IN FRONT OF THE STATION. IT HAPPENS AT MOST ONCE EVERY 3 DAYS.',
+      'CUSTOMIZE YOUR CAR: THE BODY SHOP HAS A NEW STYLE TAB WITH PAINT, STRIPES, HOOD PARTS, SPOILERS, WINDOW TINT AND UNDERGLOW. EACH KIND OF CAR HAS ITS OWN PARTS (A PICKUP GETS A BED COVER OR ROLL BAR, AN SUV A ROOF RACK), AND THE LOOK STAYS WITH THE CAR IN YOUR DRIVEWAY, YOUR GARAGE AND YOUR VEHICLES LIST. CARS, SPORTS CARS, EXOTICS, SUVS AND PICKUPS ONLY.',
+      'GIVE GIFTS: TALK TO SOMEONE YOU GET ALONG WITH, PICK GIVE A GIFT, THEN TAP SOMETHING IN YOUR INVENTORY AND GIVE IT. SOMETHING FOR THEIR INTEREST GIVES A BIG BOOST TO YOUR RELATIONSHIP, AND FLOWERS, CHOCOLATES, PERFUME OR JEWELRY ARE A GOOD GIFT FOR ANYONE. EACH PERSON TAKES ONE GIFT, AND THEY TURN YOU DOWN IF YOU DON\'T KNOW EACH OTHER WELL ENOUGH YET.',
+      'NEW THINGS FOR EVERY INTEREST, FROM FISHING LURES AND RECORDS TO CHESS SETS AND TELESCOPES, SOLD IN THE SHOPS THAT SUIT THEM. A SHOP\'S PREVIEW SAYS WHO EACH ONE IS FOR. NEW COUNTERS AT THE POST OFFICE, THE GALLERY, THE ARCADE AND SPIN CITY RECORDS, A GEAR SHELF AT SUMMIT SPORTS, AND SEASHELLS, WILD MUSHROOMS AND A HAWK FEATHER TO FIND OUTDOORS.',
+      'PEOPLE YOU KNOW NOW SAY SOMETHING NEW EACH DAY. HOW\'S IT GOING? GETS A MOOD FOR THE DAY, THE NEW WHAT\'S NEW? BRINGS UP THE WEATHER, THEIR WORK, FRIENDS AND TOWN NEWS, AND TALK ABOUT (THEIR INTEREST) HAS A NEW TOPIC EACH DAY.',
+      'MOST TOPICS OFFER SEVERAL REPLIES AND SOME LEAD TO A SECOND QUESTION. HOW THEY TAKE YOUR ANSWER DEPENDS ON THEIR PERSONALITY, CLOSE FRIENDS SHARE MORE, AND THEY REMEMBER SOME OF WHAT YOU SAID AND BRING IT UP A FEW DAYS LATER.',
+      'EASIER TO GET AWAY FROM THE COPS: EVERY CAR YOU DRIVE HAS A 25% HIGHER TOP SPEED, AND POLICE CARS CHASING YOU STEER LATER AND SLIDE WIDE IN THE TURNS (SAME SPEED AS BEFORE), SO A GOOD TURN CAN SHAKE THEM.',
+      'THE HELIPAD MARKING ON THE HOSPITAL ROOF, THE RED CROSS, NOW SITS FLAT ON THE ROOF IN 3D VIEW INSTEAD OF FLOATING ABOVE IT.',
+      'THE SHADOW UNDER YOU WHEN YOU JUMP AND POOLS OF BLOOD ARE NOW DRAWN IN BLOCKY PIXELS TO MATCH THE REST OF THE GAME.',
+      'JUMPING UNDER A TRAFFIC LIGHT OR A STREET LAMP NO LONGER PUTS YOU ON TOP OF IT: A JUMP ISN\'T HIGH ENOUGH TO CLEAR THEM, SO YOU STAY UNDERNEATH.',
+      'IN 3D VIEW TRAFFIC LIGHTS AND STOP SIGNS STAND UPRIGHT LIKE THE REAL THING: EACH SIGNAL HEAD IS A TALL BOX WITH ITS LIGHTS ON THE FACE TURNED TOWARD ITS TRAFFIC, AND EACH STOP SIGN IS AN UPRIGHT RED OCTAGON FACING THE CARS THAT HAVE TO STOP.',
+    ] },
     { v: '2.1.2', date: 'DEC 18 2026', items: [
       'PEOPLE GIVE YOU WORK MUCH MORE OFTEN WHEN YOU ASK GOT ANY WORK FOR ME? A STRANGER NOW SAYS YES ABOUT 1 TIME IN 3, AND EACH NO IN A ROW MAKES THE NEXT PERSON MORE LIKELY TO HAVE SOMETHING.',
     ] },
@@ -37494,7 +38722,7 @@ window.RetroSFX = (() => {
       carbuyArrow(mx - 76, 59, -1, false); carbuyArrow(mx + 76, 59, 1, false);
       R.push({ r: [mx - 92, 40, 26, 38], f: () => carbuyStep(-1) }, { r: [mx + 66, 40, 26, 38], f: () => carbuyStep(1) });
       drawText('white', it.name, mx - (textW('white', it.name) >> 1), 94);
-      const K = CAR_KINDS[it.kind], sub = it.tag + (K && K.max ? '   TOP SPEED ' + K.max : '');
+      const K = CAR_KINDS[it.kind], sub = it.tag + (K && K.max ? '   TOP SPEED ' + Math.round(K.max * CHASEFIX.top) : '');   // (HH-CHASEFIX: as you drive it)
       drawText('aqua', sub, mx - (textW('aqua', sub) >> 1), 105);
       if (C.src !== 'lot') drawText('pager', it.lot, mx - (textW('pager', it.lot) >> 1), 115);
       const pr = carbuyMoney(it.price);
@@ -38205,6 +39433,7 @@ window.RetroSFX = (() => {
     if (BODY.open || bodyOtherUp() || !c) return false;
     bodyApply(c);
     Object.assign(BODY, { open: true, shop: S, car: c, tab: tab || 0, sel: 0, msg: null, msgT: 0, rects: [] });
+    CS.cat = null; CS.top = 0;                                       // HH-CARSTYLE
     SFX.play('map_open');
     return true;
   }
@@ -38238,7 +39467,7 @@ window.RetroSFX = (() => {
     rows.push({ id: 'all', name: 'REPAIR ALL', v: null, cost: rows.reduce((s, r) => s + r.cost, 0), eff: 'FIX EVERYTHING AT ONCE' });
     return rows;
   }
-  const bodyRows = () => BODY.tab === 0 ? bodyRepairRows(BODY.car) : BODY_UP;
+  const bodyRows = () => BODY.tab === 0 ? bodyRepairRows(BODY.car) : BODY.tab === 2 ? csRows(BODY.car) : BODY_UP;   // HH-CARSTYLE: tab 2
   function bodyFix(c, row) {
     const ids = row.id === 'all' ? BODY_PARTS.map((p) => p[0]).concat('body') : [row.id];
     if (row.cost <= 0) return bodyMsg(row.id === 'all' ? 'NOTHING NEEDS FIXING.' : 'THAT PART IS FINE.');
@@ -38271,19 +39500,21 @@ window.RetroSFX = (() => {
   function bodyOk() {
     const c = BODY.car, rows = bodyRows(), r = rows[BODY.sel];
     if (!c || !r) return;
-    if (BODY.tab === 0) bodyFix(c, r); else bodyInstall(c, r);
+    if (BODY.tab === 0) bodyFix(c, r); else if (BODY.tab === 2) csPick(c, r); else bodyInstall(c, r);
   }
-  function bodyStep(d) { const n = bodyRows().length; BODY.sel = (BODY.sel + d + n) % n; BODY.msg = null; SFX.play('menu_move'); }
-  function bodyTab(t) { if (BODY.tab === t) return; BODY.tab = t; BODY.sel = 0; BODY.msg = null; SFX.play('menu_move'); }
+  function bodyStep(d) { const n = bodyRows().length; if (!n) return; BODY.sel = (BODY.sel + d + n) % n; BODY.msg = null; SFX.play('menu_move'); }
+  function bodyTab(t) { if (BODY.tab === t) return; BODY.tab = t; BODY.sel = 0; CS.cat = null; CS.top = 0; BODY.msg = null; SFX.play('menu_move'); }
   function bodyUpdate(dt) {
     try {
       if (BODY.msgT > 0 && (BODY.msgT -= dt) <= 0) BODY.msg = null;
       const P = pressed;
       if (!BODY.car || BODY.car.dead || BODY.car.gone) { bodyClose(); return; }
+      if (BODY.tab === 2 && P.has('pause') && csBack()) return;     // HH-CARSTYLE: out of a parts list first
       if (P.has('pause') || P.has('map') || P.has('inv')) { bodyClose(); return; }
-      if (P.has('left')) bodyTab(0);
-      else if (P.has('right')) bodyTab(1);
-      else if (P.has('next')) bodyTab(BODY.tab === 0 ? 1 : 0);
+      const nT = csTabs(BODY.car).length;
+      if (P.has('left')) bodyTab(Math.max(0, BODY.tab - 1));
+      else if (P.has('right')) bodyTab(Math.min(nT - 1, BODY.tab + 1));
+      else if (P.has('next')) bodyTab((BODY.tab + 1) % nT);
       if (P.has('up')) bodyStep(-1);
       else if (P.has('down')) bodyStep(1);
       if (P.has('act') || P.has('fire')) bodyOk();
@@ -38316,7 +39547,7 @@ window.RetroSFX = (() => {
     if (rb) R.push({ r: rb, f: bodyClose });
     // tabs
     let tx = 8;
-    ['REPAIR', 'UPGRADES'].forEach((t, i) => {
+    csTabs(c).forEach((t, i) => {   // HH-CARSTYLE: + STYLE
       const w = textW('white', t) + 10, on = B.tab === i;
       rrect(tx, 22, w, 11, 2, on ? '#2a2a60' : '#14142c');
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(tx + 2, 32, w - 4, 1); }
@@ -38327,6 +39558,7 @@ window.RetroSFX = (() => {
     // the car's name, right of the tabs
     const nm = bodyCarName(c);
     if (textW('white', nm) <= VW - 10 - tx) drawText('white', nm, VW - 10 - textW('white', nm), 24);
+    if (B.tab === 2) { csDraw(c, R, touch); return; }             // HH-CARSTYLE: the STYLE tab draws itself
     const LW = VW - 94, rh = touch ? 11 : 10, y0 = 37, px = 86;            // px: where the bar / level pips start
     // the rows: name, a condition bar (repair) or level pips (upgrades), price
     rows.forEach((r, i) => {
@@ -38358,7 +39590,7 @@ window.RetroSFX = (() => {
     // the car and its numbers, right
     const PX = VW - 88, PW = 82;
     rrect(PX, 36, PW, 90, 3, '#1a1c38');
-    try { carbuyDrawCar(c.kind, PX + (PW >> 1), 48, 18, 70); } catch (e) { /* no picture */ }
+    try { if (c.style) csDrawCar(c, PX + (PW >> 1), 48); else carbuyDrawCar(c.kind, PX + (PW >> 1), 48, 18, 70); } catch (e) { /* no picture */ }
     const sel = rows[B.sel];
     let mods = c.mods, cond = c.cond, hp = c.health / c.maxHp;
     if (sel && B.tab === 1 && bodyUpLvl(c, sel) < sel.tiers.length - 1) {
@@ -38521,6 +39753,507 @@ window.RetroSFX = (() => {
   window.HH_BODY = { BODY, SHOPS: BODY_SHOPS, UP: BODY_UP, PARTS: BODY_PARTS, open: bodyOpen, close: bodyClose, talk: bodyTalk, carIn: bodyCarIn,
     perfOf: bodyPerfOf, apply: bodyApply, crash: bodyCrash, hurt: bodyHurt, install: bodyInstall, fix: bodyFix, repairRows: bodyRepairRows, man: bodyMan, door: bodyDoor, load: bodyLoad };
   // ==== end HH-BODYSHOP ====
+  // ==== HH-CARSTYLE (2.1.3, user): cosmetic parts for your car at the body shop ====
+  // The body shop menu gets a third tab, STYLE, next to REPAIR and UPGRADES. It sells looks, not speed:
+  //   PAINT (16 colours), STRIPES (racing stripes, a centre line, pinstripes, flames, a checkered hood), HOOD
+  //   (scoops, vents, carbon, a power bulge, a bull bar), the car's own rear part (a SPOILER on cars, a ROOF rack /
+  //   box / light bar on SUVs, a BED cover / toolbox / roll bar on pickups), WINDOW TINT and UNDERGLOW.
+  // Only cars, hatchbacks, sports cars, exotics, SUVs and pickups can be styled (CS_CLASS). Buses, vans, taxis,
+  // limos, work and service trucks, police, fire and the rest can't: the STYLE tab says so.
+  // Each class has its own parts list (a sedan's lip spoiler, a sports car's GT wing, an exotic's active wing that
+  // rises at speed, a pickup's roll bar...), and prices scale with the class (CS_CLASS[].mul).
+  // How it looks: like the player's clothes, the parts are layers over the car's own sprite. csCompose stacks the
+  // repainted body, the tinted glass, stripes, hood and rear parts into one picture (cached per look), and drawCar
+  // draws that picture in place of the stock sprite, so the parts turn and move with the car as one. Underglow is a
+  // light on the ground under the car (and a glow in the dark at night, drawNight).
+  //  - Paint: the sprite's body colour is found by itself (the most used colour that isn't a shared trim colour,
+  //    CS_TRIM, and its shades), then each body pixel takes the new colour at the same brightness.
+  //  - Glass, hood, roof and rear deck rows are found from the glass pixels (csAnalyze), so the parts fit any car,
+  //    the named people's cars too.
+  // Saved with the car: c.style = { paint, stripes, hood, rear, tint, glow, own: ['cat:id', ...] } ('' / missing =
+  // stock). Bought parts stay the car's own: switching back to one you've already paid for is free. The style goes
+  // into the driveway and garage store (GARAGE, hh_garage) and the QUICK SAVE car (svWhere / svPlace), so a car you
+  // park at home keeps its look on every load. Old saves have no style: stock cars, as before.
+  // The VEHICLES tab names a repainted car by its new colour and marks a styled one (CUSTOM).
+  // window.HH_CARSTYLE = { CS, CLASS, cats, classOf, compose, sprite, load, clean, buy, ... } for tests.
+  // =====================================================================
+  const CS_P = 2;                                                  // the picture's margin round the car (wings, bull bar)
+  const CS_TRIM = new Set(['208,208,208', '32,16,32', '32,24,48', '40,32,48', '248,240,200', '200,232,240', '200,192,160', '40,32,56', '16,24,48',
+    '144,176,224', '184,184,184', '176,208,240', '248,248,208', '112,144,192', '72,112,168', '48,16,32', '48,72,112', '56,88,136', '224,40,40',
+    '112,128,152', '40,48,64', '184,32,32', '136,24,32', '32,48,80', '144,168,192', '96,24,32']);   // glass, lights, chrome, outlines: on every car
+  const CS_GLASS = new Set(['200,232,240', '144,176,224', '176,208,240', '112,144,192', '72,112,168', '48,72,112', '56,88,136', '32,48,80']);
+  // [name in the VEHICLES tab, price multiplier]
+  const CS_CLASS = { sedan: ['SEDAN', 1], hatch: ['HATCHBACK', 0.9], sports: ['SPORTS CAR', 1.6], exotic: ['EXOTIC', 2.5], suv: ['SUV', 1.2], pickup: ['PICKUP', 1.2] };
+  // paint: [id, name, rgb, base price]
+  const CS_PAINTS = [
+    ['red', 'CANDY RED', [196, 22, 34], 600], ['orange', 'SUNSET ORANGE', [240, 118, 26], 600], ['yellow', 'CANARY YELLOW', [246, 206, 40], 600],
+    ['lime', 'LIME GREEN', [112, 212, 40], 700], ['forest', 'FOREST GREEN', [34, 104, 58], 600], ['teal', 'TEAL', [30, 166, 166], 600],
+    ['blue', 'ROYAL BLUE', [38, 74, 204], 600], ['midnight', 'MIDNIGHT BLUE', [26, 34, 92], 700], ['purple', 'ROYAL PURPLE', [112, 48, 178], 700],
+    ['pink', 'HOT PINK', [232, 72, 168], 700], ['white', 'PEARL WHITE', [236, 236, 230], 900], ['silver', 'SILVER', [178, 182, 192], 800],
+    ['gunmetal', 'GUNMETAL', [74, 80, 92], 800], ['black', 'MATTE BLACK', [32, 32, 38], 900], ['gold', 'GOLD FLAKE', [212, 168, 56], 1500],
+    ['chrome', 'CHROME', [196, 206, 222], 2500],
+  ];
+  const CS_PAINT_BY = Object.fromEntries(CS_PAINTS.map((p) => [p[0], p]));
+  const csOpt = (id, name, price, what) => ({ id, name, price, what });
+  const CS_STRIPES = [csOpt('white', 'WHITE STRIPES', 400, 'TWIN RACING STRIPES, NOSE TO TAIL'), csOpt('black', 'BLACK STRIPES', 400, 'TWIN RACING STRIPES, NOSE TO TAIL'),
+    csOpt('center', 'RED CENTER LINE', 350, 'ONE BOLD STRIPE DOWN THE MIDDLE'), csOpt('pin', 'GOLD PINSTRIPE', 500, 'FINE GOLD LINES ALONG THE SIDES'),
+    csOpt('flames', 'FLAMES', 900, 'HOT ROD FLAMES ON THE HOOD'), csOpt('checker', 'CHECKERED HOOD', 700, 'A RACE FLAG ON THE HOOD')];
+  const CS_TINT = [csOpt('light', 'LIGHT TINT', 200, 'A LITTLE SHADE ON THE GLASS'), csOpt('dark', 'DARK TINT', 350, 'HARD TO SEE INSIDE'), csOpt('limo', 'LIMO TINT', 500, 'BLACKED OUT GLASS')];
+  // underglow: [id, name, rgb]  (rainbow cycles)
+  const CS_GLOWS = [['blue', 'NEON BLUE', [60, 140, 255]], ['red', 'NEON RED', [255, 50, 60]], ['green', 'NEON GREEN', [60, 255, 120]], ['pink', 'NEON PINK', [255, 70, 200]],
+    ['purple', 'NEON PURPLE', [170, 80, 255]], ['white', 'ICE WHITE', [220, 240, 255]], ['rainbow', 'RAINBOW', null]];
+  const CS_RAINBOW = ['red', 'pink', 'purple', 'blue', 'green'];
+  // each class's own hood and rear parts
+  const CS_HOOD = {
+    sedan: [csOpt('scoop', 'HOOD SCOOP', 500, 'A SMALL AIR SCOOP'), csOpt('carbon', 'CARBON HOOD', 900, 'BARE CARBON FIBER')],
+    hatch: [csOpt('vents', 'HOOD VENTS', 450, 'RALLY STYLE VENTS'), csOpt('carbon', 'CARBON HOOD', 900, 'BARE CARBON FIBER')],
+    sports: [csOpt('vents', 'HOOD VENTS', 600, 'VENTS TO LET THE HEAT OUT'), csOpt('ramair', 'RAM AIR SCOOP', 900, 'A BIG TWIN SCOOP'), csOpt('carbon', 'CARBON HOOD', 1100, 'BARE CARBON FIBER')],
+    exotic: [csOpt('aero', 'AERO VENTS', 800, 'CARBON GILLS BY THE GLASS'), csOpt('carbon', 'CARBON HOOD', 1200, 'BARE CARBON FIBER')],
+    suv: [csOpt('bulge', 'POWER BULGE', 500, 'A RAISED HOOD'), csOpt('bullbar', 'BULL BAR', 700, 'A STEEL GUARD UP FRONT'), csOpt('carbon', 'CARBON HOOD', 900, 'BARE CARBON FIBER')],
+    pickup: [csOpt('bulge', 'POWER BULGE', 500, 'A RAISED HOOD'), csOpt('bullbar', 'BULL BAR', 700, 'A STEEL GUARD UP FRONT'), csOpt('carbon', 'CARBON HOOD', 900, 'BARE CARBON FIBER')],
+  };
+  const CS_REAR = {
+    sedan: ['SPOILER', [csOpt('lip', 'LIP SPOILER', 400, 'A SMALL LIP ON THE TRUNK'), csOpt('duck', 'DUCKTAIL', 600, 'A KICKED UP TRUNK EDGE'), csOpt('wing', 'STREET WING', 1000, 'A WING ON TWO POSTS')]],
+    hatch: ['SPOILER', [csOpt('roof', 'ROOF SPOILER', 450, 'A LIP OVER THE BACK GLASS'), csOpt('rally', 'RALLY WING', 900, 'A WIDE RALLY WING')]],
+    sports: ['SPOILER', [csOpt('duck', 'DUCKTAIL', 500, 'A KICKED UP TAIL'), csOpt('gt', 'GT WING', 1000, 'A RACING WING'), csOpt('swan', 'SWAN NECK WING', 1400, 'HUNG FROM ABOVE, WIDER THAN THE CAR')]],
+    exotic: ['SPOILER', [csOpt('clip', 'CARBON LIP', 600, 'A CARBON TRIM ON THE TAIL'), csOpt('active', 'ACTIVE WING', 1400, 'RISES AT SPEED, TUCKS AWAY SLOW'), csOpt('cgt', 'CARBON GT WING', 1800, 'A WIDE CARBON WING')]],
+    suv: ['ROOF', [csOpt('rack', 'ROOF RACK', 450, 'RAILS AND CROSS BARS'), csOpt('box', 'ROOF BOX', 700, 'A CARGO BOX UP TOP'), csOpt('lights', 'LIGHT BAR', 800, 'A ROW OF LAMPS ON THE ROOF')]],
+    pickup: ['BED', [csOpt('cover', 'BED COVER', 500, 'A COVER OVER THE BED'), csOpt('toolbox', 'TOOLBOX', 400, 'A STEEL BOX ACROSS THE BED'), csOpt('rollbar', 'ROLL BAR', 800, 'A BAR WITH FOUR LAMPS')]],
+  };
+  /** The categories (and their options, first one stock) for a class. */
+  function csCats(cls) {
+    if (!CS_CLASS[cls]) return [];
+    return [
+      { id: 'paint', name: 'PAINT', stock: 'FACTORY PAINT', opts: CS_PAINTS.map(([id, name, , price]) => ({ id, name, price, what: 'A FRESH COAT OF ' + name })) },
+      { id: 'stripes', name: 'STRIPES', stock: 'NO STRIPES', opts: CS_STRIPES },
+      { id: 'hood', name: 'HOOD', stock: 'STOCK HOOD', opts: CS_HOOD[cls] },
+      { id: 'rear', name: CS_REAR[cls][0], stock: 'STOCK', opts: CS_REAR[cls][1] },
+      { id: 'tint', name: 'WINDOW TINT', stock: 'CLEAR GLASS', opts: CS_TINT },
+      { id: 'glow', name: 'UNDERGLOW', stock: 'NO UNDERGLOW', opts: CS_GLOWS.map(([id, name]) => ({ id, name, price: id === 'rainbow' ? 1500 : 800, what: id === 'rainbow' ? 'LIGHTS UNDER THE CAR, EVERY COLOUR' : name + ' LIGHTS UNDER THE CAR' })) },
+    ];
+  }
+  const CS_KEYS = ['paint', 'stripes', 'hood', 'rear', 'tint', 'glow'];
+  /** The car's class for styling, or null (buses, vans, taxis, service and emergency vehicles...). */
+  function csClassOf(c) {
+    const K = c && c.K;
+    if (!K || K.cop || K.service || K.img2) return null;
+    const b = K.body || String(c.kind).replace(/_(red|teal|purple|white|orange|green|grey)$/, '');
+    return CS_CLASS[b] ? b : null;
+  }
+  const csPrice = (cls, o) => Math.round(o.price * (CS_CLASS[cls] ? CS_CLASS[cls][1] : 1) / 50) * 50;
+  /** A saved style made safe for this class: known ids only. */
+  function csClean(s, cls) {
+    const out = {};
+    if (!s || typeof s !== 'object' || !CS_CLASS[cls]) return out;
+    const cats = csCats(cls);
+    for (const C of cats) { const v = s[C.id]; if (typeof v === 'string' && C.opts.some((o) => o.id === v)) out[C.id] = v; }
+    const own = Array.isArray(s.own) ? s.own.filter((k) => typeof k === 'string' && cats.some((C) => k.startsWith(C.id + ':') && C.opts.some((o) => C.id + ':' + o.id === k))) : [];
+    if (own.length) out.own = Array.from(new Set(own));
+    return out;
+  }
+  const csHas = (s) => !!s && CS_KEYS.some((k) => s[k]);
+  /** Put a saved style on a car (the driveway car, the QUICK SAVE car). */
+  function csLoad(c, s) {
+    if (!c) return;
+    const cls = csClassOf(c);
+    const st = csClean(s, cls);
+    if (csHas(st) || (st.own && st.own.length)) c.style = st; else delete c.style;
+  }
+  const csSave = (s) => s ? JSON.parse(JSON.stringify(s)) : s;
+
+  // ---- reading a car's sprite: body paint, glass, and where the hood, roof and rear deck are
+  const CS_AN = new Map();
+  const csLum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  function csHsv(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx / 255];
+  }
+  function csAnalyze(key, im) {
+    let A = CS_AN.get(key);
+    if (A) return A;
+    const W = im.width, H = im.height, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, W, H).data;
+    const cnt = new Map();
+    for (let i = 0; i < W * H; i++) {
+      if (!d[i * 4 + 3]) continue;
+      const k = d[i * 4] + ',' + d[i * 4 + 1] + ',' + d[i * 4 + 2];
+      if (!CS_TRIM.has(k)) cnt.set(k, (cnt.get(k) || 0) + 1);
+    }
+    let keyC = null, best = -1;
+    for (const [k, n] of cnt) if (n > best) { best = n; keyC = k; }
+    const paint = new Set();
+    let L = 1;
+    if (keyC) {
+      const [kr, kg, kb] = keyC.split(',').map(Number), [kh, ks] = csHsv(kr, kg, kb);
+      L = Math.max(1, csLum(kr, kg, kb));
+      for (const k of cnt.keys()) {
+        const [r, gg, b] = k.split(',').map(Number), [h, s] = csHsv(r, gg, b);
+        if (csLum(r, gg, b) < 0.3 * L) continue;
+        if (ks > 0.25) { const dh = Math.min(Math.abs(h - kh), 360 - Math.abs(h - kh)); if (dh < 30 && s > 0.15) paint.add(k); }
+        else if (s < Math.max(0.2, ks + 0.1)) paint.add(k);
+      }
+    }
+    const P = new Uint8Array(W * H), G = new Uint8Array(W * H), rowL = [], rowR = [], gRow = new Array(H).fill(0), pRow = new Array(H).fill(0);
+    for (let y = 0; y < H; y++) {
+      let l = -1, r = -1;
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (!d[i * 4 + 3]) continue;
+        if (l < 0) l = x; r = x;
+        const k = d[i * 4] + ',' + d[i * 4 + 1] + ',' + d[i * 4 + 2];
+        if (paint.has(k)) { P[i] = 1; pRow[y]++; }
+        else if (CS_GLASS.has(k)) { G[i] = 1; gRow[y]++; }
+      }
+      rowL.push(l); rowR.push(r);
+    }
+    let top = 0; while (top < H - 1 && pRow[top] < 3) top++;
+    let bot = H - 1; while (bot > 0 && pRow[bot] < 3) bot--;
+    let cT = -1, cB = -1;
+    for (let y = 0; y < H; y++) if (gRow[y] > 0) { if (cT < 0) cT = y; cB = y; }
+    if (cT < 0 || cT <= top + 1) { cT = top + Math.round((bot - top) * 0.3); cB = top + Math.round((bot - top) * 0.7); }
+    const cx = W / 2;
+    let rT = -1, rB = -1;                                            // the roof: cabin rows painted in the middle
+    for (let y = cT; y <= cB; y++) if (P[y * W + Math.floor(cx)] || P[y * W + Math.floor(cx) - 1]) { if (rT < 0) rT = y; rB = y; }
+    if (rT < 0) { rT = cT + 2; rB = cB - 2; }
+    let mid = Math.round((top + bot) / 2), wl = rowL[mid], wr = rowR[mid];
+    A = { W, H, data: d, P, G, L, paint, top, bot, hT: top, hB: Math.max(top + 2, cT - 1), cT, cB, rT, rB, dT: Math.min(bot - 1, cB + 1), dB: bot,
+      bl: wl + 2, br: wr - 2, cx, rowL, rowR, key: keyC };
+    CS_AN.set(key, A);
+    return A;
+  }
+
+  // ---- drawing a look
+  const csClamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v | 0;
+  /** The paint colour at brightness r (1 = the body's own shade, more = a highlight). */
+  function csShade(T, r) {
+    if (r <= 1) return [T[0] * r, T[1] * r, T[2] * r];
+    const k = Math.min(0.8, (r - 1) * 0.9);
+    return [T[0] + (255 - T[0]) * k, T[1] + (255 - T[1]) * k, T[2] + (255 - T[2]) * k];
+  }
+  const CS_TINT_K = { light: 0.7, dark: 0.42, limo: 0.18 };
+  const CS_CACHE = new Map();
+  /** The car (sprite `im`, class cls) wearing style st, as one picture with a CS_P margin. up: the active wing is up. */
+  function csCompose(key, im, cls, st, up) {
+    const ck = key + '|' + cls + '|' + CS_KEYS.map((k) => st[k] || '').join('|') + (up ? '|u' : '');
+    let cv = CS_CACHE.get(ck);
+    if (cv) return cv;
+    if (CS_CACHE.size > 160) { for (const q of CS_CACHE.values()) SIL.delete(q); CS_CACHE.clear(); }   // (a long try-on session stays bounded)
+    const A = csAnalyze(key, im), W = A.W, H = A.H, P = CS_P;
+    cv = document.createElement('canvas'); cv.width = W + P * 2; cv.height = H + P * 2;
+    const g = cv.getContext('2d'), id = g.createImageData(W, H), o = id.data, s = A.data;
+    o.set(s);
+    const paint = st.paint && CS_PAINT_BY[st.paint] ? CS_PAINT_BY[st.paint][2] : null;
+    const kc = A.key ? A.key.split(',').map(Number) : [128, 128, 128];
+    const bodyRGB = paint || kc;
+    const set = (i, c) => { o[i * 4] = csClamp(c[0]); o[i * 4 + 1] = csClamp(c[1]); o[i * 4 + 2] = csClamp(c[2]); };
+    const ratio = (i) => csLum(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]) / A.L;
+    const tk = CS_TINT_K[st.tint];
+    for (let i = 0; i < W * H; i++) {
+      if (!s[i * 4 + 3]) continue;
+      if (A.P[i] && paint) set(i, csShade(paint, ratio(i)));
+      else if (A.G[i] && tk) {
+        const l = csLum(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]), k = l > 200 ? Math.min(1, tk + 0.25) : tk;
+        set(i, [s[i * 4] * k + 6 * (1 - k), s[i * 4 + 1] * k + 8 * (1 - k), s[i * 4 + 2] * k + 14 * (1 - k)]);
+      }
+    }
+    // stripes and flames sit on the paint only (not the glass, lights or trim)
+    const onP = (x, y) => x >= 0 && y >= 0 && x < W && y < H && A.P[y * W + x];
+    const dab = (x, y, c, keep) => { if (onP(x, y)) { const i = y * W + x, r = Math.max(0.6, Math.min(1.25, ratio(i))); set(i, keep ? c : csShade(c, r)); } };
+    if (st.hood === 'carbon') for (let y = A.hT; y <= A.hB; y++) for (let x = 0; x < W; x++) if (onP(x, y)) set(y * W + x, (x + y) & 1 ? [36, 36, 44] : [56, 56, 64]);
+    const cxl = Math.floor(A.cx) - 1, cxr = Math.ceil(A.cx);       // the two middle columns
+    if (st.stripes === 'white' || st.stripes === 'black') {
+      const c = st.stripes === 'white' ? [236, 236, 232] : [30, 30, 36];
+      for (let y = 0; y < H; y++) for (const x of [cxl - 2, cxl - 1, cxr + 1, cxr + 2]) dab(x, y, c);
+    } else if (st.stripes === 'center') {
+      for (let y = 0; y < H; y++) for (const x of [cxl - 1, cxl, cxr, cxr + 1]) dab(x, y, [200, 30, 34]);
+    } else if (st.stripes === 'pin') {
+      for (let y = A.top; y <= A.bot; y++) { const l = A.rowL[y], r = A.rowR[y]; if (l < 0) continue; dab(l + 2, y, [232, 192, 72], true); dab(r - 2, y, [232, 192, 72], true); }
+    } else if (st.stripes === 'flames') {
+      const len = A.hB - A.hT + 2;
+      for (let x = 0; x < W; x++) {
+        const n = Math.round(len * (0.45 + 0.55 * Math.abs(Math.sin(x * 1.37 + 0.6))));
+        for (let k = 0; k < n; k++) dab(x, A.hT + k, k < n * 0.35 ? [252, 220, 60] : k < n * 0.7 ? [248, 130, 30] : [214, 44, 30], true);
+      }
+    } else if (st.stripes === 'checker') {
+      for (let y = A.hT; y <= A.hB; y++) for (let x = 0; x < W; x++) dab(x, y, ((x >> 1) + (y >> 1)) & 1 ? [236, 236, 232] : [28, 28, 34], true);
+    }
+    g.putImageData(id, P, P);
+    // parts drawn on top (positions in the car's own pixels, shifted by the margin)
+    const F = (c, x, y, w, h) => { if (w <= 0 || h <= 0) return; g.fillStyle = Array.isArray(c) ? 'rgb(' + c.map(csClamp).join(',') + ')' : c; g.fillRect(P + x, P + y, w, h); };
+    const sh = (k) => csShade(bodyRGB, k);
+    const hMid = Math.round((A.hT + A.hB) / 2), cx = Math.round(A.cx);
+    const rowW = (y) => { const l = A.rowL[Math.max(0, Math.min(H - 1, y))], r = A.rowR[Math.max(0, Math.min(H - 1, y))]; return [l + 2, r - 2]; };
+    switch (st.hood) {
+      case 'scoop': F('#3c3c46', cx - 2, hMid - 1, 4, 3); F('#14141c', cx - 1, hMid - 1, 2, 2); F(sh(1.3), cx - 2, hMid + 2, 4, 1); break;
+      case 'ramair': F('#3c3c46', cx - 3, hMid - 1, 6, 3); F('#14141c', cx - 2, hMid - 1, 1, 2); F('#14141c', cx + 1, hMid - 1, 1, 2); F(sh(1.3), cx - 3, hMid + 2, 6, 1); break;
+      case 'vents': for (const x of [cx - 5, cx - 4, cx + 3, cx + 4]) F('#16161e', x, hMid - 1, 1, 3); break;
+      case 'aero': F('#24242c', cx - 6, A.hB - 2, 3, 2); F('#24242c', cx + 3, A.hB - 2, 3, 2); F('#44444e', cx - 6, A.hB - 2, 3, 1); F('#44444e', cx + 3, A.hB - 2, 3, 1); break;
+      case 'bulge': F(sh(1.3), cx - 2, A.hT + 1, 1, A.hB - A.hT - 1); F(sh(1.1), cx - 1, A.hT + 1, 2, A.hB - A.hT - 1); F(sh(0.7), cx + 1, A.hT + 1, 1, A.hB - A.hT - 1); break;
+      case 'bullbar': { const [l, r] = rowW(A.top + 1); F('#2a2a32', l - 1, -2, r - l + 3, 2); F('#8a8c98', l, -2, r - l + 1, 1); F('#2a2a32', l + 2, 0, 1, 2); F('#2a2a32', r - 2, 0, 1, 2); break; }
+    }
+    const wing = (y, l, r, col, hi) => { F('#101018', l, y - 1, r - l + 1, 3); F(col, l, y - 1, r - l + 1, 2); F(hi, l, y - 1, r - l + 1, 1); F('#101018', l, y - 2, 1, 4); F('#101018', r, y - 2, 1, 4); };
+    const carbonRow = (y, l, r) => { for (let x = l; x <= r; x++) F((x + y) & 1 ? '#2c2c34' : '#4a4a54', x, y, 1, 1); };
+    const dMid = Math.round((A.dT + A.dB) / 2);
+    switch (st.rear) {
+      case 'lip': { const [l, r] = rowW(A.dB - 1); F(sh(0.55), l, A.dB - 1, r - l + 1, 1); break; }
+      case 'duck': { const [l, r] = rowW(A.dB - 2); F(sh(1.35), l, A.dB - 2, r - l + 1, 1); F(sh(0.55), l, A.dB - 1, r - l + 1, 1); break; }
+      case 'wing': { const [l, r] = rowW(dMid); wing(dMid + 1, l - 1, r + 1, '#24242c', '#52525e'); break; }
+      case 'roof': { const [l, r] = rowW(A.cB); F('#14141c', l + 1, A.cB - 1, r - l - 1, 2); F(sh(0.9), l + 1, A.cB - 2, r - l - 1, 1); break; }
+      case 'rally': { const [l, r] = rowW(A.dB); wing(A.dB - 1, l - 2, r + 2, sh(0.85), sh(1.3)); break; }
+      case 'gt': { const [l, r] = rowW(dMid); wing(dMid + 1, l - 1, r + 1, '#24242c', '#5a5a66'); F('#101018', cx - 4, dMid - 2, 1, 2); F('#101018', cx + 3, dMid - 2, 1, 2); break; }
+      case 'swan': { const [l, r] = rowW(A.dB); wing(A.dB, l - 2, r + 2, '#24242c', '#5a5a66'); F('#101018', cx - 3, A.dB - 4, 1, 3); F('#101018', cx + 2, A.dB - 4, 1, 3); break; }
+      case 'clip': { const [l, r] = rowW(A.dB - 1); carbonRow(A.dB - 1, l, r); break; }
+      case 'active': {
+        const [l, r] = rowW(dMid);
+        if (up) { F('rgba(0,0,0,0.35)', l, dMid + 2, r - l + 1, 1); wing(dMid + 1, l - 1, r + 1, '#2c2c34', sh(1.3)); }
+        else F(sh(0.55), l + 1, dMid, r - l - 1, 1);
+        break;
+      }
+      case 'cgt': { const [l, r] = rowW(dMid); wing(dMid + 1, l - 2, r + 2, '#24242c', '#5a5a66'); carbonRow(dMid, l - 1, r + 1); break; }
+      case 'rack': { const [l, r] = rowW(A.rT); F('#24242c', l + 1, A.rT, 1, A.rB - A.rT + 1); F('#24242c', r - 1, A.rT, 1, A.rB - A.rT + 1); for (let y = A.rT + 1; y < A.rB; y += 4) F('#5a5a66', l + 1, y, r - l - 1, 1); break; }
+      case 'box': { const [l, r] = rowW(A.rT), t = A.rT + 1, h = Math.max(4, A.rB - A.rT - 1); F('#101018', l + 1, t, r - l - 1, h); F('#34343e', l + 2, t + 1, r - l - 3, h - 2); F('#5a5a66', l + 2, t + 1, r - l - 3, 1); F('#24242c', cx - 1, t + 2, 2, h - 4); break; }
+      case 'lights': { const [l, r] = rowW(A.rT); F('#14141c', l, A.rT, r - l + 1, 2); for (let x = l + 1; x < r; x += 2) F('#f8f8d0', x, A.rT, 1, 1); break; }
+      case 'cover': { const [l, r] = rowW(A.dT + 1); F('#26262e', l + 1, A.dT + 1, r - l - 1, A.dB - A.dT - 2); for (let y = A.dT + 3; y < A.dB - 1; y += 3) F('#3e3e48', l + 1, y, r - l - 1, 1); break; }
+      case 'toolbox': { const [l, r] = rowW(A.dT + 1); F('#4e5058', l, A.dT + 1, r - l + 1, 4); F('#b8bcc6', l, A.dT + 1, r - l + 1, 3); for (let x = l + 1; x < r; x += 2) F('#8a8e98', x, A.dT + 2, 1, 1); break; }
+      case 'rollbar': { const [l, r] = rowW(A.dT + 1); F('#16161e', l - 1, A.dT + 1, r - l + 3, 2); F('#4a4a54', l - 1, A.dT + 1, r - l + 3, 1); for (const x of [l + 1, cx - 2, cx + 1, r - 1]) F('#f8f8d0', x, A.dT + 1, 1, 1); break; }
+    }
+    CS_CACHE.set(ck, cv);
+    return cv;
+  }
+  const csUp = (c) => !!c && c.style && c.style.rear === 'active' && Math.abs(c.speed || 0) > 55;
+  /** The picture to draw for car c (its look, or the stock sprite). st: try a look on (the shop's preview). */
+  function csSprite(c, st) {
+    st = st || c.style;
+    const cls = csClassOf(c), im = IMG[c.K.img];
+    if (!cls || !csHas(st) || !im || !im.width) return im;
+    return csCompose(c.K.img, im, cls, st, st === c.style ? csUp(c) : true);
+  }
+  /** The shop's small picture of the car (facing right, like carbuyDrawCar), wearing its look. */
+  function csDrawCar(c, cx, cy) {
+    const im = csImg(c);
+    if (!im || !im.width) return;
+    ctx.save(); ctx.translate(Math.round(cx), Math.round(cy)); ctx.rotate(Math.PI / 2);
+    ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(im), -Math.floor(im.width / 2) - 1, -Math.floor(im.height / 2) + 1); ctx.globalAlpha = 1;
+    ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
+    ctx.restore();
+  }
+  /** The car's picture for the garage room views (stock if it has no look). */
+  function csImg(c) { try { return csSprite(c) || IMG[c.K.img]; } catch (e) { return IMG[c.K.img]; } }
+  function csGlowRGB(id, t) {
+    if (id === 'rainbow') id = CS_RAINBOW[Math.floor((t || 0) * 1.5) % CS_RAINBOW.length];
+    const g = CS_GLOWS.find((q) => q[0] === id);
+    return g && g[2] ? g[2] : [60, 140, 255];
+  }
+  /** Underglow: light on the ground round the car, under it. */
+  function csGlowAt(c, X, Y, a, scale, k, hole) {
+    const rgb = csGlowRGB(c.style.glow, T), w = c.w * scale, h = c.h * scale, pulse = 0.85 + 0.15 * Math.sin(T * 3);
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(a);
+    if (hole) {                                                     // only the ground round the car (not its roof)
+      ctx.beginPath(); ctx.rect(-w, -h, w * 2, h * 2); ctx.rect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2); ctx.clip('evenodd');
+    }
+    for (const [p, al] of [[6, 0.1], [4, 0.14], [2, 0.2]]) {           // soft stepped rings, like the lamps' pools
+      ctx.fillStyle = 'rgba(' + rgb.join(',') + ',' + (al * pulse * k).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(0, scale, w / 2 + p * scale - scale, h / 2 + p * scale - scale, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  drawCar = ((f) => function (c) {
+    if (!c || c.dead || !c.style || !c.K || !csHas(c.style)) return f.apply(this, arguments);
+    let im;
+    try { im = csSprite(c); } catch (e) { im = null; }
+    if (!im || im === IMG[c.K.img]) return f.apply(this, arguments);
+    try {
+      if (c.style.glow) {
+        const free = RS > 1, X = free ? Math.round((c.x - CX) * RS) / RS : Math.round(c.x - CX), Y = free ? Math.round((c.y - CY) * RS) / RS : Math.round(c.y - CY);
+        if (X > -60 && X < VW + 60 && Y > -60 && Y < VH + 60) csGlowAt(c, X, Y, c.a, 1, 1);
+      }
+    } catch (e) { /* no glow this frame */ }
+    drawRot(im, 0, 0, im.width, im.height, c.x, c.y, c.a, [2, 3]);
+  })(drawCar);
+  // the underglow lights up the dark at night (a glow like the lamps'), on cars in view
+  for (const [id, , rgb] of CS_GLOWS) if (rgb) GLOW_RGB['cs_' + id] = rgb.join(',');
+  drawNight = ((f) => function () {
+    const add = [];
+    try {
+      if (Array.isArray(cars) && SC === CITY) for (const c of cars) {
+        if (c.dead || c.gone || !c.style || !c.style.glow || c.x < CX - 80 || c.x > CX + VW + 80 || c.y < CY - 80 || c.y > CY + VH + 80) continue;
+        let id = c.style.glow;
+        if (id === 'rainbow') id = CS_RAINBOW[Math.floor(T * 1.5) % CS_RAINBOW.length];
+        add.push({ x: c.x, y: c.y, rx: c.hl + 3, ry: c.hl + 3, c: 'cs_' + id, k: 0.55, car: c });
+      }
+    } catch (e) { add.length = 0; }
+    for (const G of add) GLOWS.push(G);
+    try { return f.apply(this, arguments); } finally {
+      if (add.length) GLOWS.splice(GLOWS.length - add.length, add.length);
+      try {                                                           // the neon itself, added on top in the dark
+        const sky = wxSky(skyAt(clock)), L = clamp((sky.a - LIGHTS_ON) / 0.3, 0, 1);
+        if (L > 0 && add.length) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (const G of add) csGlowAt(G.car, Math.round(G.car.x - CX), Math.round(G.car.y - CY), G.car.a, 1, 1.2 * L, true);
+          ctx.restore();
+        }
+      } catch (e) { /* no neon this frame */ }
+    }
+  })(drawNight);
+
+  // ---- saving with the car (beside HH-BODYSHOP's mods and parts)
+  parkAtHome = ((f) => function (c) {
+    const r = f.apply(this, arguments);
+    try { if (c && c.home && GARAGE[c.home]) { const g = GARAGE[c.home]; if (c.style) g.style = csSave(c.style); else delete g.style; saveGarage(); } } catch (e) { /* saved without a look */ }
+    return r;
+  })(parkAtHome);
+  placeGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { for (const c of cars) { const g = c.home && GARAGE[c.home]; if (g && g.style) csLoad(c, g.style); } } catch (e) { /* stock looks */ }
+    return r;
+  })(placeGarage);
+  tickGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { for (const c of cars) { const g = c.home && GARAGE[c.home]; if (g && c.style) g.style = c.style; } } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickGarage);
+  svWhere = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const c = player.car; if (r && r.car && c && c.style) r.car.style = csSave(c.style); } catch (e) { /* saved stock */ }
+    return r;
+  })(svWhere);
+  // the VEHICLES tab: a repainted car goes by its new colour, a styled one says CUSTOM
+  vehRows = ((f) => function () {
+    const rows = f.apply(this, arguments);
+    try {
+      for (const v of rows) {
+        const c = SC === CITY ? vehCarOf(v.door) : null, g = GARAGE[v.door], s = (c && c.style) || (g && g.style);
+        if (!csHas(s)) continue;
+        const cls = csClassOf(c || { kind: v.kind, K: CAR_KINDS[v.kind] });
+        if (!cls) continue;
+        const p = s.paint && CS_PAINT_BY[s.paint];
+        v.name = (p ? p[1] + ' ' + CS_CLASS[cls][0] : v.name) + ' (CUSTOM)';
+      }
+    } catch (e) { /* plain names */ }
+    return rows;
+  })(vehRows);
+
+  // ---- the STYLE tab in the body shop menu
+  const CS = { cat: null, top: 0, catSel: 0 };
+  const csTabs = (c) => ['REPAIR', 'UPGRADES', 'STYLE'];
+  function csRows(c) {
+    const cls = csClassOf(c);
+    if (!cls) return [];
+    const cats = csCats(cls);
+    if (!CS.cat) return cats;
+    const C = cats.find((q) => q.id === CS.cat);
+    if (!C) { CS.cat = null; return cats; }
+    return [{ id: '', name: C.stock, price: 0, what: 'BACK TO HOW IT CAME' }].concat(C.opts);
+  }
+  const csCur = (c, cat) => (c.style && c.style[cat]) || '';
+  const csOwned = (c, cat, id) => !id || !!(c.style && c.style.own && c.style.own.includes(cat + ':' + id));
+  function csBack() { if (!CS.cat) return false; const cats = csCats(csClassOf(BODY.car)); BODY.sel = Math.max(0, cats.findIndex((q) => q.id === CS.cat)); CS.cat = null; CS.top = 0; BODY.msg = null; SFX.play('menu_move'); return true; }
+  function csPick(c, row) {
+    const cls = csClassOf(c);
+    if (!cls) return bodyMsg('THIS ONE CAN\'T BE STYLED.');
+    if (!CS.cat) { CS.cat = row.id; BODY.sel = 0; CS.top = 0; BODY.msg = null; const cur = csCur(c, row.id); const rows = csRows(c); const k = rows.findIndex((o) => o.id === cur); if (k > 0) BODY.sel = k; SFX.play('menu_move'); return; }
+    const cat = CS.cat, cur = csCur(c, cat);
+    if (row.id === cur) return bodyMsg(row.id ? 'ALREADY ON YOUR CAR.' : 'THAT\'S HOW IT IS NOW.');
+    const owned = csOwned(c, cat, row.id), price = owned ? 0 : csPrice(cls, row);
+    if (price > 0 && (!bodyCanPay(price) || !bodyPay(price, row.name))) return bodyMsg('NOT ENOUGH MONEY.');
+    const st = Object.assign({}, c.style || {});
+    if (row.id) st[cat] = row.id; else delete st[cat];
+    if (row.id && !owned) st.own = (st.own || []).concat(cat + ':' + row.id);
+    c.style = st;
+    try { if (c.home && GARAGE[c.home]) { GARAGE[c.home].style = csSave(st); saveGarage(); } } catch (e) { /* saved when parked */ }
+    BODY.did = true;
+    if (price > 0) { SFX.play('cash'); floatText('-' + bodyMoney(price), player.x - 18, player.y - 16, 'red'); }
+    else SFX.play('menu_move');
+    bodyMsg(row.id ? (price > 0 ? 'FITTED: ' : 'BACK ON: ') + row.name : 'BACK TO STOCK.', true);
+    if (row.id) { try { taskDone('carstyle'); } catch (e) { /* no tasks */ } }
+  }
+  function csDraw(c, R, touch) {
+    const B = BODY, cls = csClassOf(c);
+    // the back button steps out of a parts list first
+    for (const q of R) if (q.f === bodyClose) q.f = () => { if (!csBack()) bodyClose(); };
+    const PX = VW - 88, PW = 82;
+    if (!cls) {
+      let y = 44;
+      for (const ln of twrap('white', 'ONLY CARS, SPORTS CARS, EXOTICS, SUVS AND PICKUPS CAN BE STYLED. BUSES, VANS, TAXIS AND WORK OR SERVICE VEHICLES CAN\'T.', VW - 20)) { drawText('white', ln, 10, y); y += 10; }
+      drawText('white', 'CASH ' + bodyMoney(player.money) + '  BANK ' + bodyMoney(player.bank), 8, 146);
+      return;
+    }
+    const rows = csRows(c), n = rows.length, LW = VW - 94, rh = touch ? 11 : 10, y0 = 37;
+    const vis = Math.max(3, Math.floor((126 - y0) / rh));
+    if (B.sel >= n) B.sel = n - 1;
+    if (B.sel < CS.top) CS.top = B.sel;
+    if (B.sel >= CS.top + vis) CS.top = B.sel - vis + 1;
+    CS.top = Math.max(0, Math.min(CS.top, Math.max(0, n - vis)));
+    const cats = csCats(cls);
+    for (let k = 0; k < vis; k++) {
+      const i = CS.top + k, r = rows[i];
+      if (!r) break;
+      const y = y0 + k * rh, on = i === B.sel, box = [6, y - 1, LW, rh];
+      if (on) { ctx.fillStyle = '#2a2a60'; ctx.fillRect(box[0], box[1], box[2], box[3]); ctx.fillStyle = '#f8d038'; ctx.fillRect(box[0], box[1], 1, box[3]); }
+      R.push({ r: box, f: () => { if (B.sel === i) bodyOk(); else { B.sel = i; B.msg = null; SFX.play('menu_move'); } } });
+      let p, pc, nm = r.name, col = 'white';
+      if (!CS.cat) {
+        const C = r, cur = csCur(c, C.id), o = C.opts.find((q) => q.id === cur);
+        col = 'aqua';
+        p = o ? o.name : 'STOCK'; pc = o ? 'green' : 'white';
+        if (textW(pc, p) > LW - 8 - textW(col, nm) - 6) p = o ? 'FITTED' : 'STOCK';
+      } else {
+        const cur = csCur(c, CS.cat), own = csOwned(c, CS.cat, r.id);
+        if (r.id === cur) { p = 'ON'; pc = 'green'; }
+        else if (own) { p = r.id ? 'OWNED' : 'FREE'; pc = 'green'; }
+        else { p = bodyMoney(csPrice(cls, r)); pc = 'gold'; }
+        if (CS.cat === 'paint' && r.id) { const rgb = CS_PAINT_BY[r.id][2]; ctx.fillStyle = '#08080c'; ctx.fillRect(10, y, 7, 7); ctx.fillStyle = 'rgb(' + rgb.join(',') + ')'; ctx.fillRect(11, y + 1, 5, 5); }
+        if (CS.cat === 'glow' && r.id) { const rgb = csGlowRGB(r.id, T); ctx.fillStyle = '#08080c'; ctx.fillRect(10, y, 7, 7); ctx.fillStyle = 'rgb(' + rgb.join(',') + ')'; ctx.fillRect(11, y + 2, 5, 3); }
+      }
+      const nx = (CS.cat === 'paint' || CS.cat === 'glow') && r.id ? 20 : 10;
+      drawText(col, nm, nx, y + 1);
+      drawText(pc, p, 6 + LW - 1 - textW(pc, p), y + 1);
+    }
+    // the car, wearing what the picked row would give it (a try-on), right
+    const sel = rows[B.sel];
+    let st = Object.assign({}, c.style || {});
+    if (CS.cat && sel) { if (sel.id) st[CS.cat] = sel.id; else delete st[CS.cat]; }
+    rrect(PX, 36, PW, 90, 3, '#1a1c38');
+    try {
+      const im = csHas(st) ? csCompose(c.K.img, IMG[c.K.img], cls, st, true) : IMG[c.K.img];
+      const k = 2, cxp = PX + (PW >> 1), cyp = 64;
+      if (st.glow) csGlowAt({ w: IMG[c.K.img].width, h: IMG[c.K.img].height, style: st }, cxp, cyp, Math.PI / 2, k, 1);
+      ctx.save(); ctx.translate(cxp, cyp); ctx.rotate(Math.PI / 2); ctx.scale(k, k);
+      ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(im), -Math.floor(im.width / 2) - 1, -Math.floor(im.height / 2) + 1); ctx.globalAlpha = 1;
+      ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
+      ctx.restore();
+    } catch (e) { /* no picture */ }
+    // more rows above / below: small arrows in the picture's left corners (tap to scroll the list)
+    const ax = PX + 6;
+    if (CS.top > 0) { ctx.fillStyle = '#f8d038'; for (let i = 0; i < 4; i++) ctx.fillRect(ax - i, 40 + i, 1 + i * 2, 1); R.push({ r: [PX, 36, 16, 14], f: () => { B.sel = Math.max(0, CS.top - 1); B.msg = null; SFX.play('menu_move'); } }); }
+    if (CS.top + vis < n) { ctx.fillStyle = '#f8d038'; for (let i = 0; i < 4; i++) ctx.fillRect(ax - i, 121 - i, 1 + i * 2, 1); R.push({ r: [PX, 112, 16, 14], f: () => { B.sel = Math.min(n - 1, CS.top + vis); B.msg = null; SFX.play('menu_move'); } }); }
+    // what's on it now, under the picture
+    const on = CS_KEYS.filter((k) => c.style && c.style[k]).length;
+    const s1 = CS.cat ? (cats.find((q) => q.id === CS.cat) || {}).name || '' : on ? on + ' CUSTOM PART' + (on > 1 ? 'S' : '') : 'ALL STOCK';
+    drawText('pager', s1, PX + ((PW - textW('pager', s1)) >> 1), 96);
+    const s2 = CS_CLASS[cls][0];
+    drawText('pager', s2, PX + ((PW - textW('pager', s2)) >> 1), 108);
+    // the line under the list, the money and the button
+    const fit = (a, b) => textW('white', a) <= VW - 16 ? a : b;
+    if (B.msg) drawText(B.msgOk ? 'green' : 'red', B.msg, 8, 130);
+    else if (sel) {
+      let s;
+      if (!CS.cat) s = fit(ctl('E: SEE ' + sel.name + ' OPTIONS', 'TAP AGAIN FOR ' + sel.name + ' OPTIONS', 'A: SEE ' + sel.name + ' OPTIONS'), sel.name);
+      else s = fit(sel.what || sel.name, sel.name);
+      drawText('white', s, 8, 130);
+    }
+    drawText('white', 'CASH ' + bodyMoney(player.money) + '  BANK ' + bodyMoney(player.bank), 8, 146);
+    const lab = !CS.cat ? ctl('E OPEN', 'OPEN', 'A OPEN') : sel && csOwned(c, CS.cat, sel.id) ? ctl('E FIT', 'FIT', 'A FIT') : ctl('E BUY', 'BUY', 'A BUY');
+    const ra = drawActBtn(VW - 8, 142, lab);
+    if (ra) R.push({ r: ra, f: bodyOk });
+  }
+  window.HH_CARSTYLE = { CS, CLASS: CS_CLASS, PAINTS: CS_PAINTS, cats: csCats, classOf: csClassOf, compose: csCompose, sprite: csSprite, analyze: csAnalyze,
+    load: csLoad, clean: csClean, pick: csPick, rows: csRows, back: csBack, price: csPrice, img: csImg, CACHE: CS_CACHE };
+  // ==== end HH-CARSTYLE ====
   // ==== HH-HOUSEGARAGE ====
   // Houses with a garage. The HOUSE interior (int_house) has a garage room (bottom right, its roll-up door on the
   // front wall), so every house door that opens on it gets a garage wing outside to match (GAR_GEO, worked out from
@@ -38748,7 +40481,7 @@ window.RetroSFX = (() => {
     garCleanImg();
     const c = G.car || garCarIn(G);
     if (c && c.K && IMG[c.K.img]) {                               // the car in the garage, as it stands out there
-      const im = IMG[c.K.img], a = c.a - G.a;
+      const im = csImg(c), a = c.a - G.a;                          // (HH-CARSTYLE: with its look)
       drawRot(im, 0, 0, im.width, im.height, GAR_IN.car[0], GAR_IN.car[1], a, [2, 3]);
     }
     const [sx, sy, sw, sh] = GAR_IN.strip, k = G.open;
@@ -39101,7 +40834,7 @@ window.RetroSFX = (() => {
     bgCleanImg();
     const c = bgCarIn();
     if (c && c.K && IMG[c.K.img]) {                                 // the car in the bay, where it stands out there
-      const im = IMG[c.K.img];
+      const im = csImg(c);                                          // (HH-CARSTYLE: with its look)
       const ix = clamp(BG_IN.car[0] + (c.x - BG.park[0]) * 2, 24, 74), iy = clamp(BG_IN.car[1] + (c.y - BG.park[1]) * 2, 118, 168);
       drawRot(im, 0, 0, im.width, im.height, ix, iy, c.a, [2, 3]);
     }
@@ -39266,7 +40999,7 @@ window.RetroSFX = (() => {
     for (let y = 0; y < H; y++) {
       const r = v3dRow(H - 1 - y, H);
       for (let u = 0; u < len; u++) {
-        const c = v3dTexel(L, u, r, u === 0 || u === len - 1, dr || null, !!front, !!dr), o = (y * len + u) * 4;
+        const c = v3dTexel(L, u, r, u === 0 || u === len - 1, dr || null, !!front, !!dr, [0, len - 1]), o = (y * len + u) * 4;
         d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
       }
     }
@@ -39497,6 +41230,73 @@ window.RetroSFX = (() => {
   })(tickBody);
   window.HH_SMELL = { level: smellLevel, LINES: SMELL_LINES, open: (n, who) => openTalk(n, who), soc, npcs: () => NPCS };
   // ==== end HH-SMELL ====
+  // ==== HH-BARECOMMENT (2.1.3, user) ====
+  // Out without a shirt or without pants (HH-BARE: the top or bottom slot empty), people notice, the way they notice
+  // the smell (HH-SMELL): a named person you talk to says something about it first (by personality), a stranger's
+  // one-liner is now and then about it, and every so often someone you walk past says something in a speech bubble.
+  // No refusals and no friendship cost. Not at your own home, not on the phone, and the smell comes first when both.
+  const BARE_LINES = {
+    sunny: 'OH! HI! YOU FORGOT TO PUT {ON} ON, BUT HEY, NICE DAY FOR IT!',
+    grumpy: 'GO PUT {ON} ON. FINE, WHAT DO YOU WANT?',
+    shy: 'OH! I, UM... I\'LL JUST LOOK OVER HERE. W-WHAT IS IT?',
+    smooth: 'NO {N}? BOLD. I RESPECT IT. WHAT\'S GOOD?',
+    nerdy: 'YOU SEEM TO HAVE MISPLACED YOUR {N}. IS THIS SOME KIND OF EXPERIMENT?',
+    tough: 'PUT {ON} ON BEFORE SOMEBODY CALLS THE COPS. WHAT?',
+    gentle: 'OH, DEAR, YOU\'LL CATCH A CHILL. DO YOU NEED TO BORROW {ON}?',
+    wild: 'HAHA! NO {N}! LEGEND! WHAT\'S UP?',
+    proper: 'GOOD HEAVENS. PLEASE PUT {ON} ON. NOW, WHAT IS IT?',
+    dreamy: 'WHOA... FREE AS A BIRD, HUH? NO {N}. COOL. WHAT\'S UP?',
+  };
+  const BARE_STRANGER = ['PUT {ON} ON!', 'UM, WHERE ARE YOUR CLOTHES?', 'NICE OUTFIT. OR... NOT.', 'GET DRESSED, WEIRDO.', 'MY EYES!'];
+  const BARE_PASS = ['UH... WHERE ARE YOUR CLOTHES?', 'PUT {ON} ON!', 'WHOA, COVER UP!', 'MY EYES!', 'IS THAT EVEN LEGAL?'];
+  /** What you're missing: null when you're dressed (or at home), else { ON: 'A SHIRT' ..., N: 'SHIRT' ... }. */
+  function bareNow() {
+    if (!player || !outfit) return null;
+    const top = outfit.top === '', bot = outfit.bottom === '';
+    if (!top && !bot) return null;
+    if (state.inside && state.inside.door && state.inside.door.interior === 'myhome') return null;
+    return top && bot ? { ON: 'SOME CLOTHES', N: 'CLOTHES' } : top ? { ON: 'A SHIRT', N: 'SHIRT' } : { ON: 'SOME PANTS', N: 'PANTS' };
+  }
+  const bareFill = (s, b) => s.replace('{ON}', b.ON).replace('{N}', b.N);
+  openTalk = ((f) => function (n, who) {
+    let first = false;
+    try { first = !!n && !soc(n).met; } catch (e) { first = false; }
+    const r = f.apply(this, arguments);
+    try {
+      const b = bareNow(), t = state.talk;
+      if (!b || !n || !t || t.n !== n || t.phone || t.smell || soc(n).rel < 15) return r;
+      say2(t, bareFill(BARE_LINES[n.personality] || BARE_LINES.sunny, b) + (first ? ' I\'M ' + introName(n) + '.' : ''));
+      t.bare = 1;
+    } catch (e) { /* the usual hello */ }
+    return r;
+  })(openTalk);
+  talkTo = ((f) => function (n, kind, staff) {
+    const r = f.apply(this, arguments);
+    try {
+      const b = bareNow();
+      if (b && !staff && !smellLevel() && Math.random() < 0.6) { speech = speech.filter((q) => q.who !== n); say(n, bareFill(pick(BARE_STRANGER), b)); }
+    } catch (e) { /* as it was */ }
+    return r;
+  })(talkTo);
+  let barePassT = 6;
+  tickBody = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      const b = bareNow();
+      if (b && !player.car && state.mode === 'play' && !state.talk) {
+        barePassT -= dt;
+        if (barePassT <= 0) {
+          barePassT = 12 + Math.random() * 14;
+          const list = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
+          const p = list.find((q) => q && !q.cop && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 30 && !speech.some((s) => s.who === q));
+          if (p) say(p, bareFill(pick(BARE_PASS), b), 2.4);
+        }
+      } else if (!b) barePassT = Math.max(barePassT, 6);
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickBody);
+  window.HH_BARE = { now: bareNow, LINES: BARE_LINES };
+  // ==== end HH-BARECOMMENT ====
   // ==== HH-REPAIR ====
   // Home repairs. Every appliance in a home you own wears out: each use counts, and after 30 to 60 uses (a fresh
   // number each time) it breaks. A broken appliance's row turns into FIX <NAME>; that needs the spare part that fits
@@ -41434,7 +43234,7 @@ window.RetroSFX = (() => {
     if (onRoof !== S > 0) return;
     const [X, Y] = roofAt(player.x, player.y, S), near = clamp(1 - (RZ.z - S) / 160, 0, 1), k = 1 + S / FLY.D;
     ctx.save(); ctx.globalAlpha = 0.16 + 0.24 * near; ctx.fillStyle = '#000000';
-    ctx.beginPath(); ctx.ellipse(X, Y, (3 + 2.5 * near) * k, (2.4 + 2 * near) * k, 0, 0, TAU); ctx.fill(); ctx.restore();
+    pxEllipse(ctx, X, Y, (3 + 2.5 * near) * k, (2.4 + 2 * near) * k); ctx.restore();   // (HH-PIXFILL)
   }
   /** The wind rushing past you in the falling animation (drawn round you, at your size). */
   function roofWind() {
@@ -41778,12 +43578,44 @@ window.RetroSFX = (() => {
     return z;
   })(viewZ);
   // ---- drawing: lifted toward the top of the screen and one step bigger, your shadow left below
+  // HH-JUMPUNDER (2.1.3, user): a jump isn't high enough to clear a traffic light (its head and mast arm) or a street
+  // lamp (its arm), so under one you stay under it: the lift up the screen (JMP.LIFT) shrinks to JU.UNDER of itself
+  // while your feet are under one (eased in and out), so the light or lamp drawn over you still covers you; and with 3D
+  // VIEW on the signal heads and arms are drawn after you while you're up in a jump (V3D_TLD) instead of before.
+  const JU = { k: 1, t: -1, UNDER: 0.2 };
+  /** Is city point (x, y) under a traffic light's head or mast arm, or a street lamp's arm? */
+  function jumpUnder(x, y) {
+    for (const L of LIGHTS) {
+      if (x < L.x - 40 || x > L.x + L.w + 40 || y < L.y - 40 || y > L.y + L.h + 40) continue;
+      for (const h of lightHeads(L)) {
+        if (h.out) continue;
+        if (x >= h.hx - 6 && x <= h.hx + 6 && y >= h.hy - 10 && y <= h.hy + 9) return true;
+        if (x >= Math.min(h.px, h.hx) - 3 && x <= Math.max(h.px, h.hx) + 3 && y >= Math.min(h.py, h.hy) - 3 && y <= Math.max(h.py, h.hy) + 3) return true;
+      }
+    }
+    let hit = false;
+    v3dProps(x - 24, y - 24, x + 24, y + 24, (p) => {
+      if (!hit && p.kind === 'L' && !p.gone && p.o && x >= p.o[0] - 3 && x <= p.o[2] + 3 && y >= p.o[1] - 3 && y <= p.o[3] + 3) hit = true;
+    });
+    return hit;
+  }
+  /** How much of a jump's lift shows now (1: all of it; JU.UNDER under a light or lamp). */
+  function jumpUnderK() {
+    if (JU.t === T) return JU.k;
+    let want = 1;
+    try { if (SC === CITY && RZ.jump && JMP.zs < 1 && jumpUnder(player.x, player.y)) want = JU.UNDER; } catch (e) { want = 1; }
+    const dt = JU.t < 0 ? 1 : T - JU.t;
+    JU.t = T;
+    if (dt > 0.25 || dt < 0) JU.k = want;                           // a new jump: as it is there
+    else JU.k = want < JU.k ? Math.max(want, JU.k - dt * 12) : Math.min(want, JU.k + dt * 5);
+    return JU.k;
+  }
   const jumpBig = (h) => 1 + JMP.BIG * clamp(h / 3, 0, 1);
   const jumpUp = () => { const a = viewA(); return [Math.sin(a), -Math.cos(a)]; };
   roofDrawPlayer = ((f) => function () {
     if (!RZ.jump && !JMP.ease) return f.apply(this, arguments);
     const air = RZ.fall, h = Math.max(0, RZ.z - JMP.zs);          // HH-JUMPARC: at the view's height, lifted by the rest
-    const k = 1 + JMP.zs / FLY.D, s = k * jumpBig(h), off = h * JMP.LIFT * k, [ux, uy] = jumpUp();
+    const k = 1 + JMP.zs / FLY.D, s = k * jumpBig(h), off = h * JMP.LIFT * k * jumpUnderK(), [ux, uy] = jumpUp();   // (HH-JUMPUNDER)
     const [X, Y] = roofAt(player.x, player.y, JMP.zs), px = player.x - CX, py = player.y - CY;
     ctx.save(); ctx.translate(X + ux * off, Y + uy * off); ctx.scale(s, s); ctx.translate(-px, -py);
     if (air) FLY.inAir = true;
@@ -41796,7 +43628,7 @@ window.RetroSFX = (() => {
     if (onRoof !== S > 0) return;
     const [X, Y] = roofAt(player.x, player.y, S), near = clamp(1 - (RZ.z - S) / 24, 0.35, 1), k = 1 + JMP.zs / FLY.D;
     ctx.save(); ctx.globalAlpha = 0.18 + 0.22 * near; ctx.fillStyle = '#000000';
-    ctx.beginPath(); ctx.ellipse(X, Y + 1, (2.5 + 2.5 * near) * k, (2 + 1.8 * near) * k, 0, 0, TAU); ctx.fill(); ctx.restore();
+    pxEllipse(ctx, X, Y + 1, (2.5 + 2.5 * near) * k, (2 + 1.8 * near) * k); ctx.restore();   // (HH-PIXFILL)
   })(roofShadow);
   playerFrame = ((f) => function () {
     try {
@@ -41821,7 +43653,7 @@ window.RetroSFX = (() => {
       if (SC !== CITY && JMP.ih > 0 && state.mode !== 'title' && player && !(player.hurtT > 0 && ((T * 16) | 0) % 2)) {
         const near = clamp(1 - JMP.ih / 24, 0.35, 1);
         ctx.save(); ctx.globalAlpha = 0.18 + 0.22 * near; ctx.fillStyle = '#000000';
-        ctx.beginPath(); ctx.ellipse(player.x - CX, player.y - CY + 1, 2.5 + 2.5 * near, 2 + 1.8 * near, 0, 0, TAU); ctx.fill(); ctx.restore();
+        pxEllipse(ctx, player.x - CX, player.y - CY + 1, 2.5 + 2.5 * near, 2 + 1.8 * near); ctx.restore();   // (HH-PIXFILL)
       }
       return g.apply(this, arguments);
     };
@@ -41848,10 +43680,15 @@ window.RetroSFX = (() => {
   })(lookAhead);
   /** Where you're drawn in a jump: [x, y, scale] on the screen (tests). */
   function jumpDrawAt() {
-    const h = Math.max(0, RZ.z - JMP.zs), k = 1 + JMP.zs / FLY.D, [ux, uy] = jumpUp(), off = h * JMP.LIFT * k, [X, Y] = roofAt(player.x, player.y, JMP.zs);
+    const h = Math.max(0, RZ.z - JMP.zs), k = 1 + JMP.zs / FLY.D, [ux, uy] = jumpUp(), off = h * JMP.LIFT * k * jumpUnderK(), [X, Y] = roofAt(player.x, player.y, JMP.zs);
     return [X + ux * off, Y + uy * off, k * jumpBig(h)];
   }
-  window.HH_JUMP = { JMP, start: jumpStart, low: jumpLow, can: jumpCan, drawAt: jumpDrawAt, liftAt: jumpLiftAt };
+  window.HH_JUMP = { JMP, start: jumpStart, low: jumpLow, can: jumpCan, drawAt: jumpDrawAt, liftAt: jumpLiftAt, under: jumpUnder, JU };
+  drawRaised = ((f) => function (L) {                               // HH-JUMPUNDER: 3D: the signal heads you're under, over you
+    const r = f.apply(this, arguments);
+    if (L === LAYER.ROOF && V3D_TLD.list.length) { try { if (V3D.on && SC === CITY) v3dDrawOps(V3D_TLD.list); } catch (e) { /* skip a frame */ } V3D_TLD.list.length = 0; }
+    return r;
+  })(drawRaised);
   // ==== end HH-JUMP ====
   // ==== HH-ZRULES (2.0, user): your height counts for lights, doors and things you can reach ====
   // Your height (zrPz): FLY.z flying, RZ.z on a roof, on top of a car or a bench, or in a jump or a fall; 0 on the street
@@ -42322,7 +44159,7 @@ window.RetroSFX = (() => {
   const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort));
   const cutOther = () => !!((typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
-  const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
+  const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || !!CUT.ext || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
   const cutBusy = () => state.mode === 'play' && (CUT.on || CUT.k > 0);          // bars on screen: the HUD and its taps are away
   const cutEase = (k) => k * k * (3 - 2 * k);
 
@@ -42798,6 +44635,204 @@ window.RetroSFX = (() => {
   updateSpeech = ((f) => (dt) => { f(dt); try { rideAskTick(dt); } catch (e) { if (RIDE.ask) rideLetGo(RIDE.ask); } })(updateSpeech);
   window.HH_RIDE = { RIDE, LINES: RIDE_LINES, under: rideCarUnder, on: rideOnCar, speech: () => speech };
   // ==== end HH-CARRIDE ====
+  // ==== HH-JAIL (2.1.3, user): a short stay in a cell after too many arrests ====
+  // Get arrested JAIL_N times within JAIL_WIN in-game hours and, instead of being let straight out in front of the
+  // police station (HH-BUSTOUT), you spend about 20 s in the empty right-hand cell inside the station. It can happen at
+  // most once every JAIL_GAP in-game hours, so it stays rare. The sequence: the ARRESTED banner, the screen fades to
+  // black, then fades in on a cutscene (HH-CUTSCENE's black bars, HUD away, via CUT.ext): you're in the cell and an
+  // officer stands outside the bars, says a line (JAIL_LINES), turns and walks off down the hall; the bars slide away
+  // and the HUD comes back. You can walk about the cell (no punching or shooting, no actions); a notice says when you're
+  // let out. Then the screen fades to black and back in, and you're outside the station's doors as after any arrest.
+  // Saving while you're in the cell is refused, and any save made then (closing the tab) puts you outside the station.
+  // Get out of the cell some other way (or anything else takes you away) and the stay simply ends where you are.
+  // Saved in its own key hh_jail: { a: arrest times (in-game hours), last: last stay, n: stays, ln: last line }.
+  const JAIL_N = 3, JAIL_WIN = 48, JAIL_GAP = 72, JAIL_STAY = 20;
+  const JAIL_CELL = { x0: 52, y0: 160, x1: 99, y1: 235, px: 76, py: 182, ox: 76, oy: 150 };   // the right-hand cell; officer outside the bars
+  const JAIL_LINES = ['If you can\'t do the time, don\'t do the crime.', 'Make yourself comfortable. You\'re not going anywhere.',
+    'Crime doesn\'t pay. Trust me, I\'ve seen your wallet.', 'Sit tight and think about your choices.',
+    'You have the right to remain silent. I suggest you use it.', 'The food\'s bad and the bed\'s worse. Enjoy your stay.',
+    'Three arrests? We\'re going to name this cell after you.', 'Cool off in there. The streets will still be there.'];
+  const JAIL_AGAIN = 'Welcome back. We kept your spot warm.';
+  const JAIL = { want: false, on: false, ph: null, t: 0, cop: null, line: '', fade: 0, act: null, said: false, walk: false, told: false };
+  const jailNow = () => (typeof day === 'number' ? day : 0) * 24 + (typeof clock === 'number' ? clock : 0);
+  function jailData() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem('hh_jail') || 'null'); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') d = {};
+    if (!Array.isArray(d.a)) d.a = [];
+    d.a = d.a.filter((x) => typeof x === 'number' && isFinite(x));
+    if (typeof d.last !== 'number' || !isFinite(d.last)) d.last = -1e9;
+    if (typeof d.n !== 'number') d.n = 0;
+    return d;
+  }
+  function jailWrite(d) { try { localStorage.setItem('hh_jail', JSON.stringify(d)); } catch (e) { /* no room: not kept */ } }
+  /** An arrest just happened: is this the one that puts you in a cell? */
+  function jailCheck() {
+    const d = jailData(), now = jailNow();
+    d.a = d.a.filter((x) => x > now - JAIL_WIN && x <= now + 0.01);
+    d.a.push(now);
+    let go = false;
+    if (d.a.length >= JAIL_N && now - d.last >= JAIL_GAP && BUST_DOOR && INTERIORS.police) {
+      go = true; d.a = []; d.last = now; d.n++;
+      const L = d.n > 1 && Math.random() < 0.3 ? [JAIL_AGAIN] : JAIL_LINES.filter((s) => s !== d.ln);
+      d.ln = pick(L);
+    }
+    jailWrite(d);
+    return go ? d.ln : null;
+  }
+  const jailLock = () => JAIL.on && (JAIL.ph === 'in' || JAIL.ph === 'out');    // the scene and the fades: you stand still
+  const jailInCell = () => !!(state.inside && state.inside.it && state.inside.it.id === 'police' && player &&
+    player.x >= JAIL_CELL.x0 - 2 && player.x <= JAIL_CELL.x1 + 2 && player.y >= JAIL_CELL.y0 - 2 && player.y <= JAIL_CELL.y1 + 2);
+  function jailHold(on) {
+    if (on) { if (!player.act || player.act !== JAIL.act) { JAIL.act = player.act = { kind: 'cutup', t: 0, cut: true }; } player.moving = false; }
+    else if (JAIL.act) { if (player.act === JAIL.act) player.act = null; JAIL.act = null; }
+  }
+  function jailEnd() {                                            // over (let out, or it ended some other way)
+    jailHold(false);
+    JAIL.on = false; JAIL.ph = null; JAIL.fade = 0; JAIL.want = false;
+    if (CUT) CUT.ext = false;
+    if (JAIL.cop) jailCopGo();
+    JAIL.cop = null;
+  }
+  function jailCopGo() {                                          // the officer heads off down the hall and is one of the station's officers from then on
+    const o = JAIL.cop;
+    if (!o || o.stc) return;
+    o.a0 = o.a; o.speed = o.speed || 20; o.step = o.step || 0; o.nav = null;
+    o.stc = { at: null, go: [98, 118], wait: 0, t: 0 };
+  }
+  /** After the arrest (respawn has already put you outside the station): into the cell, with the screen still black. */
+  function jailStart() {
+    const ins0 = state.inside;
+    if (ins0) { try { onExitInterior(); } catch (e) { /* (respawn clears it) */ } }
+    enterInterior(BUST_DOOR);
+    const ins = state.inside;
+    if (!ins) { JAIL.want = false; return; }
+    ins.nameT = 0;
+    player.x = JAIL_CELL.px; player.y = JAIL_CELL.py; player.a = 0; player.moving = false;
+    snapCamera();
+    const o = { kind: 'cop', cop: true, look: lookFor('cop'), x: JAIL_CELL.ox, y: JAIL_CELL.oy, a: Math.PI, a0: Math.PI, turnT: 99, callT: 99,
+      inside: ins, slot: -1, speed: 20, step: 0, jail: true };
+    try { if (!ins.stc) stcFill(ins); } catch (e) { /* the extra officers come later */ }
+    ins.npcs = ins.npcs.filter((q) => !(q.stc && !q.stc.sit && dist(q.x, q.y, o.x, o.y) < 45));   // (no other officer hanging about by the bars)
+    ins.npcs.push(o);
+    JAIL.cop = o; JAIL.on = true; JAIL.ph = 'in'; JAIL.t = 0; JAIL.fade = 1; JAIL.said = false; JAIL.walk = false; JAIL.told = false;
+    CUT.ext = true; CUT.k = 1; CUT.hud = 0;                      // the bars are already there as the picture comes up
+    jailHold(true);
+    try { SFX.play('car_lock'); } catch (e) { /* quiet */ }
+  }
+  /** Out: in front of the station's doors, as after any arrest. */
+  function jailRelease() {
+    const door = BUST_DOOR;
+    try { onExitInterior(); } catch (e) { /* the room goes anyway */ }
+    try { closeTalk(); } catch (e) { /* nothing open */ }
+    useScene(CITY); state.inside = null; state.justLeft = door;
+    player.x = door.out[0]; player.y = door.out[1]; player.a = door.out[2]; player.moving = false;
+    snapCamera();
+    JAIL.cop = null;
+  }
+  function jailTick(dt) {
+    if (!JAIL.on) return;
+    if (state.mode !== 'play') { jailEnd(); return; }
+    JAIL.t += dt;
+    const t = JAIL.t, o = JAIL.cop;
+    if (JAIL.ph === 'in') {
+      jailHold(true);
+      JAIL.fade = t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.8);
+      if (o && !JAIL.walk) { o.a = Math.PI; o.moving = false; }
+      if (state.inside) for (const q of state.inside.npcs) {        // the officers on rounds keep away from the cells for the scene
+        const G = q !== o && q.stc && !q.stc.sit && q.stc.go;
+        if (G && dist(G[0], G[1], JAIL_CELL.ox, JAIL_CELL.oy) < 45) { q.stc.go = null; q.stc.wait = 3; q.moving = false; }
+      }
+      if (!JAIL.said && t >= 1.6) { JAIL.said = true; if (o) say(o, JAIL.line || JAIL_LINES[0], 3.4); }
+      if (!JAIL.walk && t >= 5.2) { JAIL.walk = true; jailCopGo(); }
+      if (t >= 6.8) { JAIL.ph = 'cell'; CUT.ext = false; jailHold(false); }
+      return;
+    }
+    if (JAIL.ph === 'cell') {
+      JAIL.fade = 0;
+      if (!jailInCell()) { jailEnd(); return; }                   // got out some other way: it's over where you are
+      if (!JAIL.told && t >= 7.6) { JAIL.told = true; notice('YOU\'LL BE LET OUT IN ' + Math.max(1, Math.round(JAIL_STAY + 1.6 - t)) + ' SECONDS.'); }
+      if (t >= JAIL_STAY + 1.6) { JAIL.ph = 'out'; JAIL.t2 = 0; }
+      return;
+    }
+    if (JAIL.ph === 'out') {
+      jailHold(true);
+      JAIL.t2 += dt;
+      const u = JAIL.t2;
+      if (u < 0.6) JAIL.fade = u / 0.6;
+      else if (u < 1.0) {
+        JAIL.fade = 1;
+        if (!JAIL.moved && u >= 0.8) { JAIL.moved = true; jailRelease(); try { SFX.play('unlock'); } catch (e) { /* quiet */ } }
+      } else JAIL.fade = Math.max(0, 1 - (u - 1.0) / 0.6);
+      if (u >= 1.6) { JAIL.moved = false; jailEnd(); notice('YOU\'RE FREE TO GO. STAY OUT OF TROUBLE.'); }
+    }
+  }
+  // the arrest decides; respawn (after the ARRESTED banner) takes you in
+  bust = ((f) => function () {
+    const was = state.mode;
+    const r = f.apply(this, arguments);
+    try {
+      if (state.mode === 'busted' && was !== 'busted') {
+        const line = jailCheck();
+        JAIL.want = !!line; JAIL.line = line || '';
+      }
+    } catch (e) { JAIL.want = false; }
+    return r;
+  })(bust);
+  die = ((f) => function () { JAIL.want = false; if (JAIL.on) jailEnd(); return f.apply(this, arguments); })(die);
+  respawn = ((f) => function () {
+    const go = JAIL.want;
+    if (JAIL.on) jailEnd();
+    const r = f.apply(this, arguments);
+    JAIL.want = false;
+    if (go) { try { jailStart(); } catch (e) { JAIL.on = false; CUT.ext = false; jailHold(false); } }
+    return r;
+  })(respawn);
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      if (state.mode === 'busted' && JAIL.want) JAIL.fade = clamp((0.75 - (state.busted || 0)) / 0.6, 0, 1);   // the last moment of the banner: to black
+      else if (!JAIL.on) JAIL.fade = 0;
+      if (JAIL.on && !state.paused) jailTick(dt);
+    } catch (e) { try { jailEnd(); } catch (e2) { /* never break the frame */ } }
+    return r;
+  })(update);
+  pollPad = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (JAIL.on && state.mode === 'play') {
+      if (jailLock()) { for (const k of [...pressed]) if (k !== 'pause' && k !== 'mute') pressed.delete(k); }
+      else { pressed.delete('fire'); pressed.delete('jump'); keys.delete('fire'); }   // in the cell: no punching or shooting
+    }
+    return r;
+  })(pollPad);
+  gatherActions = ((f) => function () { return JAIL.on ? [] : f.apply(this, arguments); })(gatherActions);
+  tickSuspect = ((f) => function () { if (JAIL.on) return; return f.apply(this, arguments); })(tickSuspect);
+  stsTick = ((f) => function () { if (JAIL.on) return; return f.apply(this, arguments); })(stsTick);
+  svWhyNot = ((f) => function () { if (JAIL.on || JAIL.want) return 'YOU CAN\'T SAVE IN A CELL.'; return f.apply(this, arguments); })(svWhyNot);
+  svWhere = ((f) => function () {
+    if ((JAIL.on || JAIL.want) && BUST_DOOR) {                    // (a save as the tab closes) you'd wake up outside the station
+      const o = BUST_DOOR.out;
+      return { sc: 'city', x: svR(o[0]), y: svR(o[1]), a: svR(o[2]), layer: 0, car: null };
+    }
+    return f.apply(this, arguments);
+  })(svWhere);
+  // the fades: black over everything (the pause menu stays readable on top)
+  render = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const a = JAIL.fade;
+      if (a > 0.001 && (JAIL.on || JAIL.want)) {
+        ctx.save();
+        ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, a).toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2);
+        if (state.paused) narrow(svMenuDraw, 'rgba(16,12,40,0.6)');
+        ctx.restore();
+      }
+    } catch (e) { try { ctx.restore(); } catch (e2) { /* never break the frame */ } }
+    return r;
+  })(render);
+  window.HH_JAIL = { JAIL, JAIL_CELL, JAIL_LINES, data: jailData, check: jailCheck, now: jailNow, N: JAIL_N, WIN: JAIL_WIN, GAP: JAIL_GAP, STAY: JAIL_STAY };
+  // ==== end HH-JAIL ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
