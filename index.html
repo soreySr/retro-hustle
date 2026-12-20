@@ -37410,6 +37410,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.5', date: 'DEC 20 2026', items: [
+      'PAVED PATHS UP TO BUILDING DOORS.',
+    ] },
     { v: '2.4.2', date: 'DEC 20 2026', items: [
       'SLOWER FALL FROM THE HELICOPTER.',
       'HOSPITAL ROOF STAIRS NOW INSIDE.',
@@ -49239,6 +49242,102 @@ window.RetroSFX = (() => {
   })(svPlace);
   window.HH_HELI = { HELI, car: heliCar, board: heliBoard, jump: heliJumpOut, support: heliSupport, save: heliSave, load: heliLoad, spawn: heliSpawn };
   // ==== end HH-HELI ====
+  // ==== HH-DOORPATH (2.5, user): every building door you can walk into has paving or a path up to it. These doors
+  // opened onto grass, so a short walk is painted onto the ground pieces as they load (map art is left as it is on
+  // disk), from the door to the nearest sidewalk, lot, path or trail, in the look of what it joins: city sidewalk
+  // tiles (8 px squares on the same grid as every sidewalk), plain pale concrete like the plazas and garden paths, the
+  // dark paving of the trap house strip, or the three-stone gravel of the forest trails and village yards (LOT_GRAVEL).
+  // Only grass is painted over (a pixel of grass green, which has less blue than red, unlike the green awnings, or a
+  // flower speck with grass all round it), so awnings, tables, benches, fire pits and kerbs stay;
+  // grass in shade becomes path in shade. CITY.surf under each walk becomes concrete (gravel, asphalt for the strip)
+  // where it was grass, dirt or leaves, so footsteps, cars and repainting (HH-SMASH, HH-ROADKEEP) take it as the path
+  // it looks like. No building or door moves; buildings and doors that already had
+  // paving and the farm and woods yards (dirt) are unchanged. The two beach shops, whose doors face the sea, get a
+  // wooden plank walk in the boardwalk's own boards (4 px boards, a dark seam, staggered joints, a dark rim where they
+  // meet sand) round the side of the shop from a landing at the door up to the boardwalk; their sand becomes wood. ====
+  const DOORPATH = [                                               // [x0, y0, x1, y1, style], x1 and y1 exclusive
+    [4900, 3253, 4978, 3262, 'walk'],                              // College Park Rec Center: under its awning, west to the sidewalk
+    [3540, 3537, 3628, 3546, 'walk'],                              // Science Building: under its awning, west to the sidewalk
+    [4675, 3249, 4686, 3261, 'walk'],                              // University Hall: its doorstep down to the sidewalk
+    [5072, 3656, 5085, 3697, 'plain'],                             // Harbor General's garden door: across the lawn to its path
+    [4900, 1740, 5146, 1758, 'walk'],                              // Luigi's Pizza, Sharp Cuts, Lucky Pawn, Threads: a shopfront sidewalk
+    [1560, 1406, 1586, 1428, 'plain'],                             // City Parking: its apron out to the sidewalk
+    [4625, 5010, 4636, 5021, 'plain'],                             // Wharf Gallery: its plaza down to the sidewalk
+    [3635, 3255, 3646, 3261, 'walk'],                              // Maple Court Apts: the lot out to the sidewalk
+    [1560, 4514, 1580, 4540, 'band'],                              // Southside trap house: its strip out to the sidewalk
+    [1938, 517, 1949, 527, 'gravel'],                              // Pinewood cabins: porch to the trail
+    [2066, 489, 2076, 497, 'gravel'],                              //   (east of the fire pit)
+    [2178, 471, 2189, 478, 'gravel'],
+    [2114, 500, 2125, 508, 'gravel'],                              //   (the north-facing one)
+    [3336, 5161, 3378, 5170, 'plank'],                             // Snack Shack: a landing under the awning's edge
+    [3370, 5124, 3378, 5161, 'plank'],                             //   and up its east side (past the table) to the boardwalk
+    [4048, 5167, 4073, 5171, 'plank'],                             // Reel Deal Fishing: the step out from under the awning
+    [4021, 5171, 4073, 5177, 'plank'],                             //   a landing below the rod rack
+    [4021, 5124, 4029, 5171, 'plank'],                             //   and up its west side to the boardwalk
+  ];
+  const DOORPATH_SURF = { walk: 1, plain: 1, band: 0, gravel: 12, plank: 2 };
+  (function doorPathSurf() {
+    const W = CITY.w, SF = CITY.surf, M = CITY.mask;
+    for (const [x0, y0, x1, y1, st] of DOORPATH) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * W + x;
+      if (M[i] === 0 && (SF[i] === 3 || SF[i] === 5 || SF[i] === 13 || (st === 'plank' && SF[i] === 4))) SF[i] = DOORPATH_SURF[st];
+    }
+  })();
+  function doorPathColor(st, x, y) {
+    if (st === 'walk') return (x & 7) === 4 || (y & 7) === 4 ? [152, 144, 136] : [192, 176, 160];   // tile and joint
+    if (st === 'plain') return [176, 168, 160];
+    if (st === 'band') return [104, 96, 96];
+    if (st === 'plank') {                                          // the boardwalk's boards, running across
+      const b = y >> 2, r = y & 3;
+      if (r === 3) return [96, 72, 48];
+      if ((x + b * 5) % 14 === 0) return [96, 72, 48];             // a butt joint, staggered board to board
+      return r === 0 && lotHash(x + ':' + y) % 3 ? [184, 144, 104] : [160, 112, 64];
+    }
+    const h = lotHash(x + ',' + y) % 100;
+    return LOT_GRAVEL[h < 64 ? 0 : h < 82 ? 1 : 2];
+  }
+  function doorPathChunk(key, e) {
+    if (key[0] !== 'g') return;
+    const S = CHUNKS.size, m = /^g(\d+)_(\d+)$/.exec(key);
+    if (!m) return;
+    const ox = +m[1] * S, oy = +m[2] * S;
+    const hit = DOORPATH.filter((r) => r[0] < ox + S && r[2] > ox && r[1] < oy + S && r[3] > oy);
+    if (!hit.length) return;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d');
+      g.drawImage(e.img, 0, 0);
+      const M = CITY.mask, W = CITY.w;
+      for (const [x0, y0, x1, y1, st] of hit) {
+        const ax = Math.max(x0, ox) - 1, ay = Math.max(y0, oy) - 1, bx = Math.min(x1, ox + S) + 1, by = Math.min(y1, oy + S) + 1;
+        const X0 = Math.max(ax, ox), Y0 = Math.max(ay, oy), X1 = Math.min(bx, ox + S), Y1 = Math.min(by, oy + S), w = X1 - X0;
+        const id = g.getImageData(X0 - ox, Y0 - oy, w, Y1 - Y0), a = id.data, src = a.slice();
+        const green = (x, y) => { if (x < X0 || y < Y0 || x >= X1 || y >= Y1) return -1; const i = ((y - Y0) * w + x - X0) * 4; return src[i + 1] > src[i] + 12 && src[i + 1] > src[i + 2] + 12 && src[i + 2] < src[i] ? 0.3 * src[i] + 0.59 * src[i + 1] + 0.11 * src[i + 2] : -1; };
+        for (let y = Math.max(y0, Y0); y < Math.min(y1, Y1); y++) for (let x = Math.max(x0, X0); x < Math.min(x1, X1); x++) {
+          if (M[y * W + x] !== 0) continue;
+          if (st === 'plank') {                                     // boards over the sand: every open pixel, sand's shade kept
+            const j = ((y - Y0) * w + x - X0) * 4, l = 0.3 * src[j] + 0.59 * src[j + 1] + 0.11 * src[j + 2];
+            const inP = (px, py) => DOORPATH.some((q) => q[4] === 'plank' && px >= q[0] && px < q[2] && py >= q[1] && py < q[3]);
+            const S2 = CITY.surf, edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !inP(x + dx, y + dy) && S2[(y + dy) * W + x + dx] === 4);
+            const c = edge ? [72, 48, 40] : doorPathColor(st, x, y), k = l < 150 ? 0.7 : 1;
+            a[j] = Math.round(c[0] * k); a[j + 1] = Math.round(c[1] * k); a[j + 2] = Math.round(c[2] * k); a[j + 3] = 255;
+            continue;
+          }
+          let n = 0, lum = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const l = green(x + dx, y + dy); if (l >= 0) { n++; lum += l; } }
+          if (green(x, y) < 0 && n < 7) continue;                   // not grass: a table, bench, kerb or paving stays
+          const c = doorPathColor(st, x, y), k = lum / n < 100 ? 0.7 : 1, i = ((y - Y0) * w + x - X0) * 4;
+          a[i] = Math.round(c[0] * k); a[i + 1] = Math.round(c[1] * k); a[i + 2] = Math.round(c[2] * k); a[i + 3] = 255;
+        }
+        g.putImageData(id, X0 - ox, Y0 - oy);
+      }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); doorPathChunk(key, e); })(sportsChunk);
+  window.HH_DOORPATH = { DOORPATH, chunk: doorPathChunk, color: doorPathColor };
+  // ==== end HH-DOORPATH ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
