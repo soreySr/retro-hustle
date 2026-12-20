@@ -13824,8 +13824,8 @@ window.RetroSFX = (() => {
       const hit = Math.floor(A.ph - 0.3);
       if (hit !== A.hit && A.ph > 0.3) { A.hit = hit; SFX.play('punch', { x: m.bx, y: m.by }); }
     }
-    player.hunger = Math.max(0, player.hunger - 0.06 * dt);
-    player.hygiene = Math.max(0, player.hygiene - 0.12 * dt);
+    player.hunger = Math.max(0, player.hunger - 0.03 * dt);     // 2.4.1: half the old 0.06
+    player.hygiene = Math.max(0, player.hygiene - 0.06 * dt);   // 2.4.1: half the old 0.12
     A.set += dt;
     if (A.set >= GYM_SET[m.t]) { A.set = 0; gymSetDone(A); }
     if (player.hunger < 8 || player.sleep < 6) { endHomeAct(); say(player, player.hunger < 8 ? 'I NEED TO EAT SOMETHING.' : 'I NEED SOME SLEEP.', 2); return false; }
@@ -13850,8 +13850,10 @@ window.RetroSFX = (() => {
   // lakes leave you grubby (hygiene drops while you're in the water). Eat food (inventory: tap it, EAT) to fill
   // up; showers (the beach rinse-offs, the one at home) wash you clean. Rates are per real second.
   // ===================================================================
-  const HUNGER_RATE = { idle: 0.035, move: 0.03, swim: 0.05, fight: 0.05 };
-  const HYGIENE_RATE = { idle: 0.02, move: 0.025, fight: 0.05, wade: 0.1, swim: 0.25 };
+  // 2.4.1 (user): both drain half as fast as before (was idle 0.035/move 0.03/swim 0.05/fight 0.05 and
+  // idle 0.02/move 0.025/fight 0.05/wade 0.1/swim 0.25).
+  const HUNGER_RATE = { idle: 0.0175, move: 0.015, swim: 0.025, fight: 0.025 };
+  const HYGIENE_RATE = { idle: 0.01, move: 0.0125, fight: 0.025, wade: 0.05, swim: 0.125 };
   const STARVE_DMG = 0.2, SHOWER_GAIN = 6, SHOWER_R = 7;
   function tickBody(dt) {
     if (!player || state.mode !== 'play' || (player.act && player.act.kind === 'sleep')) return;
@@ -37272,6 +37274,11 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.4.1', date: 'DEC 20 2026', items: [
+      'TALK TO HIRO WHILE SEATED.',
+      'HUNGER AND HYGIENE DRAIN SLOWER.',
+      'FLY THE HOSPITAL HELICOPTER.',
+    ] },
     { v: '2.4', date: 'DEC 20 2026', items: [
       'FISH FROM A STOPPED BOAT.',
       'BOATS STEER WITH TOUCH CONTROLS.',
@@ -47222,8 +47229,13 @@ window.RetroSFX = (() => {
   addActionSource((px, py) => {
     if (SC === CITY || !state.inside || SC.id !== 'sushi' || !player.act || player.act.kind !== 'sit' || !STORES.sushi) return [];
     if (rectDist([70, 34, 132, 26], px, py) > 6) return [];          // the stools along the counter
-    if (!isOpen('sushi') || !(state.inside.npcs || []).some((o) => o.staff && !o.gone)) return [];   // the chef is in, and it's open
-    return [{ id: 'browse:sushi:seat', label: 'ORDER SUSHI', x: px, y: py, r: 99, pri: 8, mark: 6, run: () => openStore('sushi') }];
+    const out = [];
+    // HH-SUSHITALK (2.4.1, user): from the stool you can talk to the chef too (the usual TALK TO only reaches 30 px)
+    for (const n of state.inside.npcs || []) if (n.staff && n.who && !n.gone && dist(px, py, n.x, n.y) > 30)
+      out.push({ id: 'npc' + n.who.id, label: 'TALK TO ' + n.who.name, icon: 'talk', x: px, y: py, r: 99, pri: 7, mark: 7, run: () => openTalk(n.who, n) });
+    if (isOpen('sushi') && (state.inside.npcs || []).some((o) => o.staff && !o.gone))   // the chef is in, and it's open
+      out.push({ id: 'browse:sushi:seat', label: 'ORDER SUSHI', x: px, y: py, r: 99, pri: 8, mark: 6, run: () => openStore('sushi') });
+    return out;
   });
   // ==== end HH-SUSHI ====
   // ==== HH-CLOSEWARN (2.3.1, user): closing time while you're in a shop. When a shop with opening hours (HOURS) is
@@ -48257,6 +48269,540 @@ window.RetroSFX = (() => {
   window.HH_COOK = { COOK, COOKWARE, COOK_INGR, COOK_RECIPES, COOK_BOOKS, COOK_DISHES, COOK_STATIONS, cookStation, plan: ckPlan, open: cookOpen,
     press: cookPress, read: cookReadBook, save: cookSave, load: cookLoad, known: ckKnown, setKey: ckSetKey, STAND: CK_STAND };
   // ==== end HH-COOK ====
+  // ==== HH-HELI (2.4.1, user): the air ambulance on Harbor General's helipad ====
+  // A helicopter stands on the round H pad on the hospital roof (32 high). TAKE STAIRS TO ROOF (by the hospital's front
+  // doors) and TAKE STAIRS DOWN (by the stair hut on the roof) get you up and down; FLY HELICOPTER beside it gets you in.
+  // Getting in starts it: the blades spin up slowly (HELI.SPOOL s), it lifts a little (HELI.LIFT px), then it's yours.
+  // It steers with the car controls (gas / brake, steering keys, the touch slider, a controller's triggers and stick)
+  // and its height is HH-FLY's FLY.z, so the city zooms out under it as you climb. UP / DOWN: the touch buttons in a
+  // column right of ITEM and FIRE (PUNCH on foot), Page Up / Page Down or + / - on the keyboard, the right stick up /
+  // down or the D-pad on a controller. Buildings taller than you are walls (HH-ROOFS's roofH); come down on a roof that
+  // fits the whole helicopter, or on clear ground, and it lands (anywhere else: CAN'T LAND HERE.). Landed, you get out
+  // beside it (on the roof, or the street). Up in the air USE / EXIT jumps out: you fall (HH-ROOFS's fall) while the
+  // helicopter hovers a moment, its blades wind down and it drops, faster and faster, and blows up where it hits, a
+  // bigger blast than a car's. A wreck clears away as cars' do and a new one waits on the pad (once it's out of sight).
+  // Saved in hh_heli: { x, y, a, hz (the height it's parked at), hp, air, z } (air: you saved while flying it).
+  const HELI = { SPOOL: 2.4, LIFT: 14, LIFTV: 11, RATE: 75, MAX: 150, PAD: { x: 5074, y: 3522, a: 0 }, PAD_Z: 32,
+    ST_UP: { x: 5017, y: 3662 }, ST_RF: { x: 5026, y: 3514 },
+    phase: 'fly', landed: true, liftTo: 0, kUp: false, kDn: false, tUp: false, tDn: false, warnT: 0, syncT: 0, booms: [], late: false,
+    rec: null, resume: null, on: false, hintT: 0 };
+  // ---- the picture: a white air ambulance, nose up like the cars, drawn in code with the game's dark edge
+  function heliCanvas(w, h, fn) {
+    const cv = document.createElement('canvas'); cv.width = w + 2; cv.height = h + 2;
+    const g = cv.getContext('2d');
+    fn((x, y, col, ww = 1, hh = 1) => { g.fillStyle = col; g.fillRect(x + 1, y + 1, ww, hh); });
+    const d = g.getImageData(0, 0, cv.width, cv.height).data, W = cv.width, Hh = cv.height, o = [];
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      if (d[(y * W + x) * 4 + 3]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < Hh && d[(Y * W + X) * 4 + 3]) { o.push([x, y]); break; } }
+    }
+    g.fillStyle = '#181428'; for (const [x, y] of o) g.fillRect(x, y, 1, 1);
+    return cv;
+  }
+  IMG.heli_med = heliCanvas(15, 30, (F) => {
+    const WH = '#eef0f6', SH = '#c4c8d6', RD = '#d83030', GL = '#4a90d0', SK = '#6a6e7c';
+    F(0, 3, SK, 1, 11); F(14, 3, SK, 1, 11);                       // skids
+    F(1, 5, SK, 1, 1); F(13, 5, SK, 1, 1); F(1, 11, SK, 1, 1); F(13, 11, SK, 1, 1);
+    const rows = [[4, 7], [3, 9], [2, 11], [1, 13], [1, 13], [1, 13], [1, 13], [1, 13], [1, 13], [1, 13], [1, 13], [1, 13], [2, 11], [3, 9], [4, 7], [5, 5]];
+    rows.forEach(([x, w], y) => { F(x, y, WH, w, 1); F(x + w - 2, y, SH, 2, 1); });
+    F(4, 1, GL, 7, 3); F(3, 3, GL, 9, 1); F(5, 1, '#a8d8f8', 2, 1);   // windscreen
+    F(1, 9, RD, 13, 1);                                             // a red band
+    F(6, 11, RD, 3, 1); F(7, 10, RD, 1, 3);                           // the cross
+    F(6, 16, WH, 3, 11); F(8, 16, SH, 1, 11); F(7, 18, RD, 1, 6);     // the tail boom
+    F(3, 25, RD, 9, 2); F(6, 27, SH, 3, 2);                           // tail plane, tail end
+  });
+  IMG.heliw_med = (() => {                                          // the burnt-out wreck
+    const im = IMG.heli_med, c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(40,34,44,0.84)'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = 'rgba(16,12,20,0.9)'; for (let i = 0; i < 30; i++) g.fillRect((Math.random() * c.width) | 0, (Math.random() * c.height) | 0, 2, 1);
+    return c;
+  })();
+  CAR_KINDS.heli = { img: 'heli_med', wreck: 'heliw_med', max: HELI.MAX, heli: { name: 'AIR AMBULANCE' } };
+  DURABILITY.heli = 300;
+  NO_FUEL.add('heli');
+  const isHeli = (c) => !!(c && c.K && c.K.heli);
+  const heliCar = () => (Array.isArray(cars) ? cars.find((c) => isHeli(c) && !c.gone && !c.dead) || null : null);
+  const heliPiloting = () => !!(player && player.car && isHeli(player.car) && SC === CITY);
+  /** Its height: yours (FLY.z) while you fly it, else where it's parked or falling. */
+  const heliZ = (c) => (c === player.car ? FLY.z : c.hz || 0);
+  /** Where a point h high is drawn (3D VIEW: in perspective up to roof heights). */
+  const heliAt = (x, y, h) => roofAt(x, y, Math.min(Math.max(0, h), RZ.MAXH));
+  /** The highest roof under any part of it that isn't above z (0: the street). */
+  function heliSupport(c, z) {
+    let S = 0;
+    for (const p of carPoints(c, c.x, c.y, c.a)) { const h = roofH(p[0], p[1]); if (h > S && h <= z + 0.5) S = h; }
+    return S;
+  }
+  const heliFitsRoof = (c, S) => carPoints(c, c.x, c.y, c.a).every((p) => roofH(p[0], p[1]) === S);
+  function heliFitsGround(c) {
+    if (flyHitsFlat(c, c.x, c.y, c.a)) return false;
+    return !cars.some((o) => o !== c && !o.gone && !(o.hz > 0) && Math.hypot(o.x - c.x, o.y - c.y) < (o.hl + c.hl) * 0.8);
+  }
+  // ---- saving
+  function heliSave() {
+    try {
+      const c = heliCar();
+      if (heliPiloting()) {
+        const p = player.car;
+        HELI.rec = { x: p.x, y: p.y, a: p.a, hp: p.health, hz: HELI.landed ? FLY.z : 0, air: !HELI.landed || HELI.phase !== 'fly', z: FLY.z };
+      } else if (c && !c.crash) HELI.rec = { x: c.x, y: c.y, a: c.a, hp: c.health, hz: c.hz || 0 };
+      else if (!c) HELI.rec = null;
+      const r = HELI.rec;
+      if (r) localStorage.setItem('hh_heli', JSON.stringify({ v: 1, x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, a: Math.round(r.a * 1000) / 1000,
+        hz: r.hz, hp: Math.round(r.hp), air: r.air ? 1 : 0, z: Math.round(r.z || 0) }));
+      else localStorage.removeItem('hh_heli');
+    } catch (e) { /* private mode */ }
+  }
+  function heliLoad() {
+    try { const o = JSON.parse(localStorage.getItem('hh_heli') || 'null'); if (o && [o.x, o.y, o.a, o.hz].every(Number.isFinite)) return o; } catch (e) { /* none */ }
+    return null;
+  }
+  /** Put the helicopter into the world: where you left it, or on the pad. */
+  function heliSpawn(r) {
+    const P = HELI.PAD, c = spawnCar('heli', P.x, P.y, P.a, null);
+    c.hz = HELI.PAD_Z; c.layer = LAYER.ROOF; c.spin = 0; c.rot = 0; c.fuel = 1;
+    if (r && !r.air) {
+      const x0 = c.x, y0 = c.y, a0 = c.a; c.x = r.x; c.y = r.y; c.a = r.a;
+      const ok = r.hz > 0 ? heliFitsRoof(c, r.hz) : !flyHitsFlat(c, c.x, c.y, c.a);
+      if (ok) { c.hz = r.hz > 0 ? r.hz : 0; c.layer = c.hz > 0 ? LAYER.ROOF : 0; } else { c.x = x0; c.y = y0; c.a = a0; }
+    }
+    if (r && Number.isFinite(+r.hp)) c.health = Math.max(1, Math.min(c.maxHp, +r.hp));
+    c.lx = c.x; c.ly = c.y;
+    return c;
+  }
+  placeGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { const rec = heliLoad(); HELI.resume = rec && rec.air ? rec : null; cars = cars.filter((c) => !isHeli(c) || c === player.car); heliSpawn(rec); HELI.booms.length = 0; } catch (e) { /* no helicopter this time */ }
+    return r;
+  })(placeGarage);
+  // ---- getting in and out
+  function heliBoard(c) {
+    if (!c || player.car || c.driver || c.dead || c.burn > 0 || c.gone || c.crash) return false;
+    const z = c.hz || 0;
+    roofClear();
+    c.driver = 'player'; c.route = null; c.hadDrv = true;
+    player.car = c; player.x = c.x; player.y = c.y; player.a = c.a; player.moving = false; player.water = 0;
+    FLY.z = z; c.hz = 0; c.layer = 0;
+    HELI.landed = true; HELI.phase = (c.spin || 0) >= 1 ? 'lift' : 'spool'; HELI.liftTo = z + HELI.LIFT;
+    if (HELI.phase === 'lift') HELI.landed = false;
+    notice('THE BLADES ARE SPINNING UP.');
+    try { loveCar(true, c); } catch (e) { /* no date along */ }
+    SFX.play('door', { x: c.x, y: c.y });
+    return true;
+  }
+  /** Landed on a roof: out beside it, standing on the roof. */
+  function heliOutOnRoof(c, S) {
+    const rx = Math.cos(c.a), ry = Math.sin(c.a), fx = hx(c.a), fy = hy(c.a);
+    let at = null;
+    for (const d of [c.hw + 6, c.hw + 10, c.hw + 16, c.hw + 24]) {
+      for (const [lx, ly] of [[-d, 0], [d, 0], [-d, -6], [d, -6], [-d, 6], [d, 6], [0, c.hl + d - c.hw]]) {
+        const x = c.x + rx * lx + fx * ly, y = c.y + ry * lx + fy * ly;
+        if (roofFits(x, y, S) && roofSupport(x, y, S) === S) { at = { x, y }; break; }
+      }
+      if (at) break;
+    }
+    if (!at) at = { x: c.x - rx * (c.hw + 6), y: c.y - ry * (c.hw + 6) };
+    player.car = null; c.driver = null; c.siren = false;
+    FLY.z = 0; c.hz = S; c.layer = LAYER.ROOF; c.speed = 0; c.vx = c.vy = 0;
+    player.x = at.x; player.y = at.y; player.a = c.a;
+    roofStand(S);
+    SFX.play('door', { x: player.x, y: player.y });
+    try { loveCar(false, c); } catch (e) { /* no date along */ }
+  }
+  /** Up in the air: you jump, it carries on without you (and crashes). */
+  function heliJumpOut(c) {
+    const z = FLY.z, rx = Math.cos(c.a), ry = Math.sin(c.a);
+    player.car = null; c.driver = null; c.siren = false;
+    FLY.z = 0; c.hz = z; c.layer = LAYER.ROOF;
+    c.crash = { t: 0, vz: 0, vx: c.vx, vy: c.vy, yaw: 0 };
+    c.vx = c.vy = 0; c.speed = 0;
+    let x = c.x - rx * (c.hw + 5), y = c.y - ry * (c.hw + 5);
+    if (roofH(x, y) > z) { x = c.x; y = c.y; }
+    player.x = clamp(x, 6, WW - 6); player.y = clamp(y, 6, WH - 6); player.a = c.a;
+    roofFall(z, c.crash.vx * 0.5, c.crash.vy * 0.5);
+    SFX.play('door', { x: player.x, y: player.y });
+    floatText('JUMP!', player.x - 14, player.y - 20, 'gold');
+    try { loveCar(false, c); } catch (e) { /* no date along */ }
+    heliSave();
+  }
+  exitCar = ((f) => function (force) {
+    const c = player && player.car;
+    if (!isHeli(c) || SC !== CITY) return f.apply(this, arguments);
+    if (!HELI.landed) { heliJumpOut(c); return; }
+    if (FLY.z > 0) { heliOutOnRoof(c, FLY.z); heliSave(); return; }
+    const r = f.apply(this, arguments);
+    if (player.car !== c) { c.hz = 0; c.layer = 0; heliSave(); }
+    return r;
+  })(exitCar);
+  parkAtHome = ((f) => function (c) { if (isHeli(c)) return; return f.apply(this, arguments); })(parkAtHome);
+  bust = ((f) => function () {                                     // nobody on the street can reach you up there
+    if (heliPiloting() && FLY.z > 0 && state.mode === 'play') { state.bustT = 0; return; }
+    return f.apply(this, arguments);
+  })(bust);
+  // ---- the action rows: get in, and the stairs
+  addActionSource((px, py) => {
+    if (SC !== CITY || player.car) return [];
+    const out = [];
+    for (const c of cars) {
+      if (!isHeli(c) || c.driver || c.dead || c.burn > 0 || c.gone || c.crash) continue;
+      const r = Math.max(c.hl, c.hw) + 12;
+      if (Math.abs(c.x - px) > r + 4 || Math.abs(c.y - py) > r + 4) continue;
+      out.push({ id: 'heli' + c.id, label: 'FLY HELICOPTER', x: c.x, y: c.y, r, pri: 3, mark: Math.max(c.hw, c.hl) + 2, z: c.hz || 0, run: () => heliBoard(c) });
+    }
+    const U = HELI.ST_UP, R = HELI.ST_RF;
+    if (Math.abs(px - U.x) < 30 && Math.abs(py - U.y) < 30) out.push({ id: 'helistairup', label: 'TAKE STAIRS TO ROOF', x: U.x, y: U.y, r: 16, pri: 2, mark: 6, z: 0,
+      run: () => { roofClear(); player.x = R.x; player.y = R.y; player.a = Math.PI; roofStand(roofH(R.x, R.y) || HELI.PAD_Z); SFX.play('door', { x: R.x, y: R.y }); } });
+    if (Math.abs(px - R.x) < 30 && Math.abs(py - R.y) < 30) out.push({ id: 'helistairdn', label: 'TAKE STAIRS DOWN', x: R.x, y: R.y, r: 14, pri: 2, mark: 6, z: roofH(R.x, R.y) || HELI.PAD_Z,
+      run: () => { roofClear(); player.x = U.x; player.y = U.y; player.a = Math.PI; if (!canStand(player.x, player.y)) { const s = findFreeSpot(U.x, U.y, 40); if (s) { player.x = s.x; player.y = s.y; } } SFX.play('door', { x: player.x, y: player.y }); } });
+    return out;
+  });
+  gatherActions = ((f) => function () {
+    const out = f.apply(this, arguments);
+    try {
+      if (SC !== CITY || !out || !out.length) return out;
+      const ids = new Set(); for (const c of cars) if (isHeli(c)) ids.add('car' + c.id);
+      return ids.size ? out.filter((a) => !ids.has(a.id)) : out;
+    } catch (e) { return out; }
+  })(gatherActions);
+  // ---- flying
+  function heliInput() {
+    let d = (HELI.kUp || HELI.tUp ? 1 : 0) - (HELI.kDn || HELI.tDn ? 1 : 0);
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const gp of pads || []) {
+        if (!gp || !gp.connected) continue;
+        const ry = gp.axes[3] || 0, b = gp.buttons, dn = (i) => !!b[i] && (b[i].pressed || b[i].value > 0.5), few = !(menu && menu.list && menu.list.length > 1);
+        if (ry < -0.5 || (few && dn(12))) d = 1; else if (ry > 0.5 || (few && dn(13))) d = -1;
+        break;
+      }
+    } catch (e) { /* no controller */ }
+    return d;
+  }
+  function heliPilot(c, dt) {
+    if (state.mode !== 'play') {                                     // wrecked or busted with it up in the air: it goes down on its own
+      if (FLY.z > 0 && !HELI.landed) { const z = FLY.z; player.car = null; c.driver = null; FLY.z = 0; c.hz = z; c.layer = LAYER.ROOF; c.crash = { t: 0, vz: 0, vx: c.vx, vy: c.vy, yaw: 0 }; c.vx = c.vy = 0; }
+      return;
+    }
+    if (state.talk) return;
+    const d = heliInput();
+    c.spin = c.spin || 0;
+    if (HELI.phase === 'spool') {                                    // the blades start slow and pick up speed
+      c.spin = Math.min(1, c.spin + dt / HELI.SPOOL);
+      if (c.spin >= 1) { HELI.phase = 'lift'; HELI.landed = false; HELI.liftTo = FLY.z + HELI.LIFT; }
+      return;
+    }
+    c.spin = 1;
+    if (HELI.phase === 'lift') {                                     // up a little on its own
+      FLY.z = Math.min(HELI.liftTo, FLY.z + HELI.LIFTV * dt);
+      if (FLY.z >= HELI.liftTo - 0.01) {
+        HELI.phase = 'fly';
+        notice(ctl('PAGE UP / PAGE DOWN: CLIMB AND DESCEND.', 'UP / DOWN BUTTONS: CLIMB AND DESCEND.', 'RIGHT STICK UP / DOWN: CLIMB AND DESCEND.'));
+      }
+      return;
+    }
+    if (HELI.landed) { if (d > 0) { HELI.landed = false; FLY.z += 0.5; } return; }
+    if (d > 0) { FLY.z = Math.min(FLY.MAX, FLY.z + HELI.RATE * dt); return; }
+    if (d < 0) {
+      const nz = FLY.z - HELI.RATE * dt, S = heliSupport(c, FLY.z);
+      if (nz > S) { FLY.z = nz; return; }
+      if (S > 0 ? heliFitsRoof(c, S) : heliFitsGround(c)) {
+        FLY.z = S; HELI.landed = true; c.speed = 0; c.vx = c.vy = 0;
+        SFX.play('bump', { x: c.x, y: c.y, vol: 0.5 });
+        if (S === 0) scare(c.x, c.y, 40);
+        heliSave();
+      } else {
+        FLY.z = Math.max(nz, S + 3);
+        if (HELI.warnT <= 0) { notice("CAN'T LAND HERE."); HELI.warnT = 3; }
+      }
+    }
+  }
+  /** On its own: hovers a moment, the blades wind down, then it drops faster and faster and blows up where it hits. */
+  function heliCrashTick(c, dt) {
+    const k = c.crash;
+    k.t += dt;
+    if (c.dead || k.t > 3.4) { k.vz = Math.min(320, k.vz + 170 * dt); k.yaw = Math.min(3, k.yaw + dt * 1.5); c.spin = Math.max(0, (c.spin || 0) - dt * 0.5); }
+    else if (k.t > 1.8) { c.spin = Math.max(0.2, 1 - (k.t - 1.8) / 1.6 * 0.8); k.vz += 18 * dt; k.yaw = Math.min(1.2, k.yaw + dt); }
+    else c.spin = 1;
+    const dr = Math.min(1, 0.7 * dt); k.vx -= k.vx * dr; k.vy -= k.vy * dr;
+    const z0 = c.hz, nx = clamp(c.x + k.vx * dt, 8, WW - 8), ny = clamp(c.y + k.vy * dt, 8, WH - 8);
+    if (roofH(nx, c.y) > z0) k.vx = 0; else c.x = nx;
+    if (roofH(c.x, ny) > z0) k.vy = 0; else c.y = ny;
+    c.a += k.yaw * dt;
+    const S = heliSupport(c, z0);
+    c.hz = z0 - k.vz * dt;
+    if (c.hz <= S) heliTouchdown(c, S);
+  }
+  function heliTouchdown(c, S) {
+    c.hz = S; c.layer = S > 0 ? LAYER.ROOF : 0; c.crash = null; c.spin = 0;
+    c.boomNow = true; c.burn = 0;
+    try { explodeCar(c); } finally { c.boomNow = false; }
+  }
+  /** The bigger blast: a ring of explosions round it, and it reaches further than a car's. */
+  function heliBlast(c) {
+    const x = c.x, y = c.y, z = c.hz || 0, by = !!c.blamePlayer;
+    for (let k = 0; k < 9; k++) {
+      const a = k * TAU / 6 + (k > 5 ? 0.5 : 0), r = k > 5 ? 30 : 17;
+      HELI.booms.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, at: T + 0.06 + k * 0.06, snd: k === 2 || k === 7 });
+    }
+    shake = 0.9;
+    for (const o of cars) if (o !== c && !o.gone && !o.dead && !(o.hz > 0) && dist(o.x, o.y, x, y) < 70) damageCar(o, 30 + 50 * (1 - dist(o.x, o.y, x, y) / 70), by);
+    if (z <= 0) for (const p of peds) if (p.state !== 'down' && dist(p.x, p.y, x, y) < 64 && dist(p.x, p.y, x, y) >= 26) knockDown(p, x, y, 'hit', 80, by);
+    const pz = roofActive() ? RZ.z : 0, pd = dist(player.x, player.y, x, y);
+    if (!player.car && state.mode === 'play' && Math.abs(pz - z) < 16 && pd < 90 && pd >= BLAST_R) {
+      hurtPlayer(Math.round(8 + 30 * (1 - pd / 90)), 0.8, true);
+      floatText('BLAST!', player.x - 12, player.y - 18, 'red');
+    }
+    if (z <= 0) {
+      const dc = decalAt(x, y);
+      dc.g.fillStyle = 'rgba(16,12,24,0.35)'; dc.g.beginPath(); dc.g.ellipse(x - dc.ox, y - dc.oy, 26, 22, 0, 0, TAU); dc.g.fill();
+    }
+    scare(x, y, 200);
+  }
+  explodeCar = ((f) => function (c) {
+    if (!isHeli(c)) return f.apply(this, arguments);
+    const air = c === player.car ? FLY.z > 0 && !HELI.landed : !!c.crash;
+    if (air && !c.boomNow) {                                         // blown up in the air: it comes down burning
+      if (c === player.car) { heliJumpOut(c); hurtPlayer(40, 0.8, true); }
+      c.dead = true; c.burn = 0; c.speed = 0; c.vx = c.vy = 0; c.siren = false; c.boomT = T; c.fadeT = null;
+      if (!c.crash) c.crash = { t: 0, vz: 0, vx: 0, vy: 0, yaw: 0 };
+      explosion(c.x, c.y);
+      return;
+    }
+    const r = f.apply(this, arguments);
+    c.crash = null;
+    try { heliBlast(c); } catch (e) { /* the car's blast only */ }
+    HELI.rec = null; try { localStorage.removeItem('hh_heli'); } catch (e) { /* private mode */ }
+    return r;
+  })(explodeCar);
+  drive = ((f) => function (c, thr, steer, hb, dt) {
+    if (!isHeli(c) || SC !== CITY) return f.apply(this, arguments);
+    if (c !== player.car) return;                                    // parked or falling: it doesn't roll about
+    if (SWSTEER.active && !swPadInUse() && !document.body.classList.contains('menuup')) steer = SWSTEER.x;   // (the touch slider, as for boats)
+    if (HELI.phase !== 'fly' || HELI.landed || FLY.z <= 0) { c.speed = 0; c.vx = c.vy = 0; c.slip = 0; return; }
+    const max = c.K.max;
+    let sp = c.speed || 0;
+    if (thr > 0.05) sp += (sp < -2 ? 160 : 95 * (1 - 0.5 * Math.max(0, sp) / max)) * thr * dt;
+    else if (thr < -0.05) sp -= (sp > 2 ? 140 : 70) * -thr * dt;
+    else sp -= Math.sign(sp) * Math.min(Math.abs(sp), (20 + Math.abs(sp) * 0.35) * dt);
+    if (hb) sp -= Math.sign(sp) * Math.min(Math.abs(sp), 80 * dt);
+    sp = clamp(sp, -max * 0.4, max);
+    const na = c.a + steer * 2.4 * dt;                               // it turns on the spot, at any speed
+    if (!carHitsWorld(c, c.x, c.y, na)) c.a = na;
+    const g = Math.min(1, 2.6 * dt);                                 // and glides through the turns
+    c.vx += (hx(c.a) * sp - c.vx) * g; c.vy += (hy(c.a) * sp - c.vy) * g;
+    c.speed = sp; c.slip = 0;
+    moveCar(c, dt);
+  })(drive);
+  carHitsWorld = ((f) => function (c, x, y, a) {                    // in the air, buildings taller than it are walls
+    if (!isHeli(c) || SC !== CITY) return f.apply(this, arguments);
+    const z = heliZ(c);
+    if (!(z > 0)) return f.apply(this, arguments);
+    for (const p of carPoints(c, x, y, a)) {
+      if (p[0] < 6 || p[1] < 6 || p[0] > WW - 6 || p[1] > WH - 6) return true;
+      if (roofH(p[0], p[1]) > z + 0.5) return true;
+    }
+    return false;
+  })(carHitsWorld);
+  carCollisions = ((f) => function () {                              // up on a roof or in the air it's clear of the traffic
+    const all = cars;
+    if (!all || !all.some((c) => isHeli(c) && c !== player.car && (c.hz > 0 || c.crash))) return f.apply(this, arguments);
+    cars = all.filter((c) => !(isHeli(c) && c !== player.car && (c.hz > 0 || c.crash)));
+    try { return f.apply(this, arguments); } finally { cars = all; }
+  })(carCollisions);
+  moveCar = ((f) => function (c) { if (isHeli(c) && c.crash) return; return f.apply(this, arguments); })(moveCar);   // (falling: heliCrashTick moves it)
+  flyTick = ((f) => function (dt) { if (heliPiloting()) return; return f.apply(this, arguments); })(flyTick);
+  function heliTick(dt) {
+    if (!player || !Array.isArray(cars)) return;
+    const on = heliPiloting() && state.mode === 'play';
+    if (on !== HELI.on) {
+      HELI.on = on; document.body.classList.toggle('inheli', on);
+      if (!on) { HELI.tUp = HELI.tDn = false; document.querySelectorAll('.btns .heli').forEach((b) => b.classList.remove('down')); }
+      try { padRoom(); } catch (e) { /* the next fitView measures it */ }
+    }
+    if (SC !== CITY || state.paused || state.map || state.trans || overlayUp()) return;
+    if (HELI.warnT > 0) HELI.warnT -= dt;
+    for (let i = HELI.booms.length - 1; i >= 0; i--) {
+      const b = HELI.booms[i];
+      if (T < b.at) continue;
+      HELI.booms.splice(i, 1);
+      fx.push({ x: b.x, y: b.y, t: 0 });
+      for (let k = 0; k < 10; k++) { const a = rnd(0, TAU), v = rnd(20, 80); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.4, 1.1), t: 0, kind: k < 6 ? 'fire' : 'spark' }); }
+      if (b.snd) SFX.play('explosion', { x: b.x, y: b.y });
+    }
+    for (const c of cars) {
+      if (!isHeli(c) || c.gone) continue;
+      c.rot = ((c.rot || 0) + dt * 30 * Math.pow(c.spin || 0, 1.3)) % TAU;
+      if (c === player.car) heliPilot(c, dt);
+      else if (c.crash) heliCrashTick(c, dt);
+      else c.spin = Math.max(0, (c.spin || 0) - dt / 3.5);
+    }
+    HELI.syncT -= dt;
+    if (HELI.syncT <= 0) {
+      HELI.syncT = 2;
+      heliSave();
+      const P = HELI.PAD;
+      if (!heliCar() && !cars.some((c) => isHeli(c) && !c.gone && c.crash) && !onScreen(P.x, P.y, 80) && dist(player.x, player.y, P.x, P.y) > 200) { heliSpawn(null); heliSave(); }
+    }
+  }
+  update = ((f) => function (dt) { try { heliTick(dt); } catch (e) { /* never break the frame */ } return f.apply(this, arguments); })(update);
+  resetWorld = ((f) => function () {
+    HELI.phase = 'fly'; HELI.landed = true; HELI.tUp = HELI.tDn = false; HELI.booms.length = 0;
+    return f.apply(this, arguments);
+  })(resetWorld);
+  // ---- drawing
+  /** The rotor (and the little tail rotor), over the body, in the car's own drawing frame. */
+  function heliRotor(c) {
+    if (c.dead) return;
+    const sp = c.spin || 0, X = c.x - CX, Y = c.y - CY;
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(c.a);
+    ctx.translate(0, -c.hl + 8.5);
+    if (sp > 0.45) { ctx.fillStyle = 'rgba(36,36,54,' + (0.08 + 0.12 * sp).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(0, 0, 18, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = sp > 0.45 ? 'rgba(30,30,44,' + (0.9 - 0.55 * sp).toFixed(3) + ')' : '#2a2c38'; ctx.lineWidth = 1.5;
+    for (const off of [0, Math.PI / 2]) {
+      const a = (c.rot || 0) + off;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * -18, Math.sin(a) * -18); ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a3e4c'; ctx.fillRect(-1, -1, 2, 2);
+    ctx.translate(2.5, c.hl * 2 - 12.5);                             // the tail rotor, on the boom's side
+    ctx.fillStyle = sp > 0.45 ? 'rgba(30,30,44,0.45)' : '#2a2c38';
+    if (sp > 0.45) ctx.fillRect(-0.5, -3, 1, 6); else { const t = Math.sin(c.rot || 0) * 3; ctx.fillRect(-0.5, -Math.abs(t), 1, Math.max(1, Math.abs(t) * 2)); }
+    ctx.restore();
+  }
+  drawCar = ((f) => function (c) {
+    if (!isHeli(c)) return f.apply(this, arguments);
+    const piloted = c === player.car, z = heliZ(c);
+    if (!piloted && z > 0.01) {                                      // parked on a roof, or falling: at its height and its own size
+      if (z >= V3D.HTREE && !HELI.late) return;                     // (higher than the tree tops: drawn over them, in flyDraw)
+      const [X, Y] = heliAt(c.x, c.y, z), s = 1 + z / FLY.D, px = c.x - CX, py = c.y - CY, ia = FLY.inAir;
+      ctx.save(); ctx.translate(X, Y); ctx.scale(s, s); ctx.translate(-px, -py); FLY.inAir = true;
+      try { f.apply(this, arguments); heliRotor(c); } finally { FLY.inAir = ia; ctx.restore(); }
+      return;
+    }
+    if (piloted && FLY.inAir && V3D.on && z > 0) {                   // 3D VIEW: up in perspective with the roofs
+      const [X, Y] = heliAt(c.x, c.y, z), s = 1 + z / FLY.D;
+      ctx.save(); ctx.translate((X - (c.x - CX)) / s, (Y - (c.y - CY)) / s);
+      try { f.apply(this, arguments); heliRotor(c); } finally { ctx.restore(); }
+      return;
+    }
+    f.apply(this, arguments); heliRotor(c);
+  })(drawCar);
+  /** Its shadow on what's under it: onRoof, the pass for a roof under it, else the street's. */
+  function heliShadows(onRoof) {
+    if (SC !== CITY || state.mode === 'title' || !Array.isArray(cars)) return;
+    for (const c of cars) {
+      if (!isHeli(c) || c.gone || (c.dead && !c.crash)) continue;
+      const z = heliZ(c);
+      if (!(z > 0.01)) continue;
+      const S = heliSupport(c, z);
+      if (onRoof !== S > 0) continue;
+      const [X, Y] = heliAt(c.x, c.y, S), h = z - S, off = Math.min(36, h * 0.12), k = clamp(1 - h / 320, 0, 1), s = 1 + S / FLY.D;
+      ctx.save(); ctx.fillStyle = '#000000';
+      ctx.globalAlpha = 0.14 + 0.26 * k; pxEllipse(ctx, X + off, Y + off, (c.hw + 0.5) * s, (c.hl - 2) * s, c.a);
+      if ((c.spin || 0) > 0.45) { ctx.globalAlpha = (0.05 + 0.08 * k) * c.spin; pxEllipse(ctx, X + off + hx(c.a) * (c.hl - 8.5) * s, Y + off + hy(c.a) * (c.hl - 8.5) * s, 18 * s, 18 * s); }
+      ctx.restore();
+    }
+  }
+  flyShadow = ((f) => function () { if (heliPiloting()) return; return f.apply(this, arguments); })(flyShadow);
+  drawAnimals = ((f) => function () { const r = f.apply(this, arguments); try { heliShadows(false); } catch (e) { /* no shadow */ } return r; })(drawAnimals);
+  drawRaised = ((f) => function (L) { if (L === LAYER.ROOF) { try { heliShadows(true); } catch (e) { /* no shadow */ } } return f.apply(this, arguments); })(drawRaised);
+  flyDraw = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      if (SC === CITY && state.mode !== 'title' && Array.isArray(cars)) for (const c of cars) {
+        if (!isHeli(c) || c.gone || c === player.car || !((c.hz || 0) >= V3D.HTREE)) continue;
+        HELI.late = true; try { drawCar(c); } finally { HELI.late = false; }
+      }
+    } catch (e) { /* skip a frame */ }
+    return r;
+  })(flyDraw);
+  // ---- the height counter (where the flying test's is) and no flying-test arrows in the helicopter
+  flyHud = ((f) => function () { if (heliPiloting()) return; return f.apply(this, arguments); })(flyHud);
+  drawHUD = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      if (heliPiloting() && state.mode === 'play' && !state.paused && !state.map && !state.trans && !state.talk && !overlayUp() && !PHONE.open && !INV.open && !STATUS.open) {
+        const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 58;
+        const s = HELI.phase === 'spool' ? 'STARTING' : 'ALT ' + Math.round(FLY.z), fnt = HELI.phase === 'spool' ? 'white' : FLY.z > 0 ? 'gold' : 'white';
+        const cw = textW(fnt, s) + 7;
+        drawPanel(x0, y0, cw, 12); drawText(fnt, s, x0 + 4, y0 + 3);
+      }
+    } catch (e) { /* never break the HUD */ }
+    return r;
+  })(drawHUD);
+  // ---- sound: the rotor (the police helicopter's loop), no car engine
+  engineSound = ((f) => function (dt, c) { if (isHeli(c)) return f.call(this, dt, null); return f.apply(this, arguments); })(engineSound);
+  updateAudio = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      if (!heli && LOOPS.heli && SC === CITY && Array.isArray(cars)) {
+        const c = cars.find((q) => isHeli(q) && !q.gone && (q.spin || 0) > 0.02);
+        if (c) LOOPS.heli.set({ gain: Math.min(1, c.spin), rate: 0.6 + 0.4 * c.spin, x: c.x, y: c.y });
+      }
+    } catch (e) { /* quiet */ }
+    return r;
+  })(updateAudio);
+  // ---- controls: UP / DOWN touch buttons, keys
+  (() => {
+    const st = document.createElement('style');
+    st.textContent = '.btns .heli { display: none; }\n' +
+      'body.touchui.incar.inheli .btns .heli { display: block; }\n' +
+      'body.touchui.incar.inheli .btns { width: calc(var(--p) * 148); }\n' +
+      'body.touchui.incar.inheli .btns #btn-hup { right: calc(var(--p) * 53); bottom: calc(var(--p) * 26); }\n' +
+      'body.touchui.incar.inheli .btns #btn-hdn { right: calc(var(--p) * 53); bottom: calc(var(--p) * 3); }\n' +
+      'body.touchui.incar.inheli .btns #btn-fire { right: calc(var(--p) * 76); }\n' +
+      'body.touchui.incar.inheli .btns #btn-swap { right: calc(var(--p) * 78); bottom: calc(var(--p) * 28); }\n' +
+      'body.touchui.incar.inheli .btns #btn-act { right: calc(var(--p) * 103); }\n' +
+      'body.touchui.incar.inheli .btns #btn-horn { right: calc(var(--p) * 104); bottom: calc(var(--p) * 25); }\n' +
+      'body.touchui.incar.inheli .btns #btn-lock { right: calc(var(--p) * 128); }\n';
+    document.head.appendChild(st);
+    const box = document.querySelector('.btns');
+    if (!box) return;
+    for (const [id, txt, k] of [['btn-hup', 'Up', 'tUp'], ['btn-hdn', 'Down', 'tDn']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = id; b.className = 'heli'; b.textContent = txt; b.setAttribute('aria-label', 'Helicopter ' + txt.toLowerCase());
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { audio(); } catch (er) { /* sound may not be ready */ } HELI[k] = true; b.classList.add('down'); });
+      const up = () => { HELI[k] = false; b.classList.remove('down'); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+      box.appendChild(b);
+    }
+  })();
+  const HELI_KEYS = { PageUp: 'kUp', Equal: 'kUp', NumpadAdd: 'kUp', PageDown: 'kDn', Minus: 'kDn', NumpadSubtract: 'kDn' };
+  window.addEventListener('keydown', (e) => {
+    const k = HELI_KEYS[e.code], t = e.target;
+    if (!k || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+    HELI[k] = true;
+    if (heliPiloting()) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { const k = HELI_KEYS[e.code]; if (k) HELI[k] = false; });
+  window.addEventListener('blur', () => { HELI.kUp = HELI.kDn = HELI.tUp = HELI.tDn = false; });
+  // ---- saves: in the helicopter, you're back in it (flying, if you were)
+  svWhere = ((f) => function () {
+    const w = f.apply(this, arguments);
+    try { if (w && w.car && heliPiloting()) { w.car.kind = 'heli'; w.car.heli = 1; heliSave(); } } catch (e) { /* plain */ }
+    return w;
+  })(svWhere);
+  svPlace = ((f) => function (w) {
+    if (!(w && w.sc === 'city' && w.car && w.car.kind === 'heli')) return f.apply(this, arguments);
+    const r = f.call(this, Object.assign({}, w, { car: null }));
+    try {
+      const c = heliCar(), C = w.car, R = HELI.resume;
+      if (c && SC === CITY && !player.car) {
+        if (R) { c.x = R.x; c.y = R.y; c.a = R.a; c.hz = 0; }
+        else if (Number.isFinite(C.x) && Math.hypot(C.x - c.x, C.y - c.y) > 2) { /* (it's where its own record says) */ }
+        roofClear();
+        c.driver = 'player'; c.route = null; player.car = c; c.spin = 1;
+        FLY.z = R ? Math.max(1, +R.z || HELI.LIFT) : c.hz || 0; c.hz = 0; c.layer = 0;
+        HELI.phase = 'fly'; HELI.landed = !R;
+        player.x = c.x; player.y = c.y; player.a = c.a;
+        snapCamera();
+      }
+    } catch (e) { /* on foot */ }
+    HELI.resume = null;
+    return r;
+  })(svPlace);
+  window.HH_HELI = { HELI, car: heliCar, board: heliBoard, jump: heliJumpOut, support: heliSupport, save: heliSave, load: heliLoad, spawn: heliSpawn };
+  // ==== end HH-HELI ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
