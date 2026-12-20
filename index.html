@@ -1982,6 +1982,16 @@ window.RetroSFX = (() => {
         ...INST.click(2.3, 1500, 0.4, 0.01),
       ],
     },
+    cook_sizzle: {
+      // HH-COOK: the burner clicks on, then fat sizzles and the pot bubbles while you stir
+      label: 'Cooking', group: 'World', dur: 3.7, vol: 0.3, echo: 0.05, chip: { rate: 22050 },
+      layers: [
+        ...INST.click(0, 1400, 0.35, 0.012),
+        { type: 'noise', color: 'white', filter: { type: 'highpass', freq: 3600 }, start: 0.12, am: { rate: 23, depth: 0.85 }, env: [[0, 0], [0.35, 0.5], [3.2, 0.5], [3.5, 0]], gain: 0.32 },
+        { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 1800, q: 1.2 }, start: 0.12, env: [[0, 0], [0.4, 0.3], [3.2, 0.3], [3.5, 0]], gain: 0.28 },
+        ...bubbles(77, 24, 0.3, 3.0, 300, 720, 0.22),
+      ],
+    },
     couch_sit: {
       // sinking into a cushion: a soft thump and the springs creak
       label: 'Sit on couch', group: 'World', dur: 0.5, vol: 0.4, echo: 0.04,
@@ -9274,7 +9284,7 @@ window.RetroSFX = (() => {
   // the inventory screen's slots ({ kind: 'equip' | 'pack' | 'slot' | 'store', i }): counts, and moving stacks between them
   const slotArr = (s) => (s.kind === 'slot' ? inv().slots : s.kind === 'store' ? storeSlots() : null);
   const slotCountAt = (s) => { const A = slotArr(s); return A ? stackN(A, s.i) : getSlot(s) != null ? 1 : 0; };
-  const storeSave = () => { if (INV.store === 'drawer') saveDrawer(); };   // the home drawer saves on every change
+  const storeSave = () => { if (INV.store === 'drawer') saveDrawer(); else if (INV.store === 'cook') cookSave(); };   // the home drawer saves on every change
   function slotTake(s, n = 1) {                                // use up / drop n from that slot
     const A = slotArr(s);
     if (A) { const q = stackTakeAt(A, s.i, n); if (s.kind === 'store') storeSave(); return q; }
@@ -9738,7 +9748,7 @@ window.RetroSFX = (() => {
     SFX.play(store === 'fridge' ? 'fridge_open' : 'map_open');
   }
   function closeInventory() { INV.open = false; INV.drag = null; SFX.play(INV.store === 'fridge' ? 'fridge_close' : 'map_close'); INV.store = null; }
-  const storeSlots = () => INV.store === 'bait' ? fishBaitSlots() : INV.store === 'fridge' ? player.fridge : INV.store === 'drawer' ? drawerSlots(INV.drawer) : INV.store === 'loot' ? lootSlots() : null;   // HH-DRAWER, HH-LOOT
+  const storeSlots = () => INV.store === 'cook' ? cookSlots() : INV.store === 'bait' ? fishBaitSlots() : INV.store === 'fridge' ? player.fridge : INV.store === 'drawer' ? drawerSlots(INV.drawer) : INV.store === 'loot' ? lootSlots() : null;   // HH-DRAWER, HH-LOOT
   /** Slot rects: the equip + backpack slots stay where the weapon panel is; the grid fills the rest and scales to fit. */
   function invLayout() {
     const n = slotCount(), cols = n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6, rows = Math.ceil(n / cols), gap = 3;
@@ -10026,7 +10036,7 @@ window.RetroSFX = (() => {
       const B = L.sbox;
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
       ctx.fillStyle = '#7884b0'; ctx.fillRect(B[0], B[1], B[2], 1);
-      drawText('aqua', INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? 'DRAWER' : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
+      drawText('aqua', INV.store === 'cook' ? ckStation().name : INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? 'DRAWER' : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
       L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); } });
     }
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
@@ -37050,13 +37060,106 @@ window.RetroSFX = (() => {
       pickups.push({ type: item, item: true, again: true, x: s.x, y: s.y, t: rnd(0, 6), gone: 0 });
     }
   })(placeItems);
-  // the shop preview says who it's for
-  const giftList = (it) => (it.giftFor || []).filter((k, i, a) => a.indexOf(k) === i);
+  // HH-GIFTDESC: the shop preview describes each new item itself (it used to say who it was a gift for)
+  const GIFT_ABOUT = {
+    bbq_sauce: 'SMOKY, SWEET SAUCE FOR RIBS',
+    hot_sauce: 'A FIERY RED PEPPER SAUCE',
+    spice_set: 'A RACK OF SPICES FOR THE KITCHEN',
+    truffle_oil: 'A FANCY OIL FOR FINE PLATES',
+    vanilla: 'PURE VANILLA FOR CAKES',
+    apple_pie: 'A WARM PIE WITH A LATTICE TOP',
+    heirloom_apples: 'OLD APPLE KINDS, CRISP AND RARE',
+    coffee_beans: 'FRESH ROASTED WHOLE BEANS',
+    fine_tea: 'LOOSE LEAF TEA IN A TIN',
+    craft_beer: 'A SMALL-BATCH AMBER ALE',
+    old_whiskey: 'AGED IN OAK FOR YEARS',
+    herbal_tea: 'A CALMING CHAMOMILE BLEND',
+    salsa_record: 'HOT DANCE HITS ON VINYL',
+    opera_record: 'GREAT ARIAS ON VINYL',
+    soul_record: 'CLASSIC SOUL ON VINYL',
+    dancehall_record: 'ISLAND DANCE RIDDIMS ON VINYL',
+    gospel_record: 'A FULL CHOIR ON VINYL',
+    punk_record: 'LOUD, FAST PUNK ON VINYL',
+    country_record: 'COUNTRY HITS ON VINYL',
+    guitar_picks: 'A PACK OF PICKS FOR STRUMMING',
+    old_movie: 'A BLACK AND WHITE CLASSIC',
+    stage_light: 'A LITTLE LAMP FOR THE STAGE',
+    game_cart: 'AN 8-BIT GAME, STILL WORKS',
+    comic_book: 'A SUPERHERO ISSUE IN COLOR',
+    chess_set: 'A WOODEN BOARD AND PIECES',
+    dominoes: 'A FULL SET OF BONE TILES',
+    puzzle_book: 'A HUNDRED PUZZLES TO SOLVE',
+    board_game: 'A FAMILY GAME FOR GAME NIGHT',
+    football: 'SIGNED BY A STAR PLAYER',
+    city_guide: 'MAPS AND FUN FACTS ABOUT TOWN',
+    crime_novel: 'A REAL CASE, TOLD IN FULL',
+    poetry_book: 'SHORT POEMS IN A SMALL BOOK',
+    law_book: 'A THICK BOOK OF CASE LAW',
+    gossip_mag: 'THIS WEEK\'S CELEB NEWS',
+    fancy_pen: 'A SMOOTH INK PEN WITH A GOLD NIB',
+    stamps: 'OLD STAMPS IN A CLEAR SLEEVE',
+    postcards: 'PICTURE CARDS OF THE TOWN',
+    travel_journal: 'A LEATHER NOTEBOOK FOR TRIPS',
+    snow_globe: 'SHAKE IT AND WATCH IT SNOW',
+    old_map: 'A HAND-DRAWN MAP, YELLOW WITH AGE',
+    old_timetable: 'TRAIN TIMES FROM YEARS AGO',
+    model_train: 'A SMALL ENGINE WITH CARS',
+    model_car: 'A TINY CHROME CLASSIC CAR',
+    car_magazine: 'CAR NEWS, SPECS AND PHOTOS',
+    pump_sign: 'A RUSTY SIGN FROM AN OLD PUMP',
+    robot_kit: 'BUILD A SMALL ROBOT AT HOME',
+    welding_gloves: 'THICK GLOVES FOR WELDING',
+    chisel_set: 'SHARP CHISELS FOR CARVING WOOD',
+    multitool: 'PLIERS, BLADES AND MORE IN ONE',
+    toy_tractor: 'A LITTLE GREEN FARM TRACTOR',
+    horse_treats: 'CRUNCHY OAT BITES FOR HORSES',
+    dog_treats: 'CHEWY SNACKS FOR A GOOD DOG',
+    field_guide: 'PICTURES OF LOCAL BIRDS AND BEASTS',
+    binoculars: 'SEE FAR-OFF THINGS UP CLOSE',
+    hawk_feather: 'A LONG STRIPED FEATHER',
+    birdseed: 'MIXED SEED FOR BIRDS',
+    wild_mushrooms: 'PICKED FRESH IN THE WOODS',
+    seed_packets: 'FLOWER AND VEGGIE SEEDS',
+    garden_trowel: 'A SMALL SPADE FOR PLANTING',
+    grass_seed: 'FOR A THICK GREEN LAWN',
+    telescope: 'A BRASS SCOPE FOR THE STARS',
+    design_mag: 'STYLISH ROOMS ON EVERY PAGE',
+    paint_set: 'TUBES OF PAINT AND A BRUSH',
+    sketchbook: 'BLANK PAGES FOR DRAWING',
+    clay_pot: 'AN OLD HAND-MADE CLAY POT',
+    pocket_watch: 'A WIND-UP WATCH ON A CHAIN',
+    yarn: 'SOFT WOOL FOR KNITTING',
+    fabric: 'BRIGHT SQUARES FOR A QUILT',
+    skate_wheels: 'SMOOTH NEW SKATEBOARD WHEELS',
+    surf_wax: 'KEEPS YOUR FEET ON THE BOARD',
+    swim_goggles: 'CLEAR EYES IN THE WATER',
+    sand_bucket: 'FOR BUILDING SANDCASTLES',
+    seashell: 'A PRETTY SHELL FROM THE BEACH',
+    sunset_print: 'THE SUN SETTING OVER THE SEA',
+    sunscreen: 'KEEPS THE SUN OFF YOUR SKIN',
+    volleyball: 'A BALL FOR THE BEACH COURT',
+    frisbee: 'A FLYING DISC FOR THE PARK',
+    energy_gel: 'QUICK ENERGY FOR A LONG RUN',
+    pedometer: 'COUNTS EVERY STEP YOU TAKE',
+    boxing_gloves: 'PADDED GLOVES FOR THE RING',
+    grip_trainer: 'SQUEEZE IT FOR STRONG HANDS',
+    hockey_puck: 'A HARD RUBBER PUCK',
+    cricket_ball: 'A RED LEATHER BALL',
+    golf_balls: 'A SLEEVE OF WHITE GOLF BALLS',
+    lawn_bowl: 'A HEAVY BALL FOR THE GREEN',
+    climb_chalk: 'KEEPS HANDS DRY ON THE ROCK',
+    fishing_lure: 'A SHINY LURE THAT CATCHES EYES',
+    sneaker_kit: 'MAKES SNEAKERS LOOK NEW',
+    pomade: 'FOR A SLICK, SHINY HAIRDO',
+    knockoff_watch: 'LOOKS PRICEY. IT ISN\'T.',
+    roses: 'TWELVE RED ROSES',
+    chocolates: 'A HEART BOX OF CHOCOLATES',
+    perfume: 'A SMALL BOTTLE OF SCENT',
+  };
+  for (const [id, s] of Object.entries(GIFT_ABOUT)) if (ITEMS[id] && ITEMS[id].giftFor && !ITEMS[id].about) ITEMS[id].about = s;
   itemLines = ((f) => function (it) {
     const out = f.apply(this, arguments);
-    if (!it) return out;
-    if (it.gen) out.push('A GIFT ANYONE', 'WOULD LIKE');
-    else if (giftList(it).length) out.push('GIFT FOR FANS OF', ...giftList(it).slice(0, 3));
+    if (it && it.about) out.push(it.about);
     return out;
   })(itemLines);
   const giftFavs = (n) => GIFT_FAV[n.interest] || [];
@@ -37169,6 +37272,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.3.2', date: 'DEC 20 2026', items: [
+      'STOVE COOKING AND RECIPE BOOKS.',
+      'GIFT ITEMS HAVE DESCRIPTIONS.',
+    ] },
     { v: '2.3.1', date: 'DEC 20 2026', items: [
       'MAP PLACES LIST: ONE TAP MARKS A PLACE FOR NAVIGATION.',
       'SHOPS WARN YOU AT CLOSING TIME, THEN CALL THE COPS IF YOU STAY.',
@@ -47085,13 +47192,14 @@ window.RetroSFX = (() => {
   // cashier still lists the whole shop. The shop's people (cashier post 0, a shopper, the stockroom worker) keep their spots.
   // ===================================================================
   const GROC_SECS = [
-    ['BROWSE DAIRY', ['milk', 'cheese']], ['BROWSE DELI + MEAT', ['sandwich']], ['BROWSE BAKERY', ['bread']],
+    ['BROWSE DAIRY', ['milk', 'cheese', 'eggs', 'butter']], ['BROWSE DELI + MEAT', ['sandwich', 'ground_beef', 'steak', 'chicken', 'pork_chop', 'bacon', 'sausage', 'shrimp']], ['BROWSE BAKERY', ['bread', 'tortillas']],
     ['BROWSE FROZEN FOODS', ['ice_cream']], ['BROWSE CEREAL + BREAKFAST', ['cereal']], ['BROWSE COFFEE + TEA', ['coffee_beans', 'fine_tea']],
-    ['BROWSE CANNED GOODS', ['beans']], ['BROWSE SAUCES + OILS', ['bbq_sauce', 'hot_sauce', 'truffle_oil']],
-    ['BROWSE SPICES + BAKING', ['spice_set', 'vanilla']], ['BROWSE PETS + HOUSEHOLD', ['dog_treats'], true],
+    ['BROWSE CANNED GOODS', ['beans', 'broth', 'pasta', 'rice']], ['BROWSE SAUCES + OILS', ['bbq_sauce', 'hot_sauce', 'truffle_oil', 'cooking_oil']],
+    ['BROWSE SPICES + BAKING', ['spice_set', 'vanilla', 'flour', 'honey']], ['BROWSE PETS + HOUSEHOLD', ['dog_treats'], true],
     ['BROWSE CANDY + SNACKS', ['chocolates']], ['BROWSE DRINKS', ['soda', 'water']], ['BROWSE DRINK SPECIALS', ['soda', 'water']],
-    ['BROWSE PRODUCE', ['apple', 'banana', 'berries', 'corn']], ['BROWSE FLOWERS', ['roses']],
+    ['BROWSE PRODUCE', ['apple', 'banana', 'berries', 'corn', 'potato', 'onion', 'tomato', 'carrot', 'garlic', 'bell_pepper', 'lemon']], ['BROWSE FLOWERS', ['roses']],
     ['BROWSE MAGAZINES + CANDY', ['gossip_mag', 'design_mag', 'chocolates']],
+    ['BROWSE RECIPE BOOKS', ['book_home', 'book_supper', 'book_angler']], ['BROWSE COOKWARE', ['pot', 'skillet']],   // HH-COOK
   ];
   const GROC = (function grocSetup() {
     const it = INTERIORS.grocery;
@@ -47421,6 +47529,597 @@ window.RetroSFX = (() => {
   }
   window.HH_GROCERY = { GROC, GROC_SECS, grocPaint };
   // ==== end HH-GROCERY ====
+  // ==== HH-COOK (2.3.2, user): cooking. The stove in the kitchen of every home you own opens the cooking menu: the bag
+  // with a STOVE box under it (INV.store 'cook'): the top slot takes the cookware (COOKING POT or SKILLET), the five slots
+  // under it take ingredients (one kind each, up to 5). COOK (tap, or Space / X) checks the cookware and the kinds of
+  // ingredient against COOK_RECIPES (30: 15 for the pot, 15 for the skillet): one of each ingredient is used, the player
+  // stirs at the stove a few seconds (the cookware on a burner, steam, bubbles or sizzle) and a card shows the dish, which
+  // goes in the bag (on the floor if it's full). Dishes are food: EAT them like any other, keep them in the fridge.
+  // A mix that is no recipe still cooks: MYSTERY STEW (pot) or MYSTERY HASH (skillet), a small meal.
+  // What's left in the stove's slots goes back to the bag when the menu closes (or after cooking); anything that doesn't
+  // fit stays in the stove (saved). The menu names the dish once you know it: cooked it before, or read a book with it.
+  // The Corner Grocery sells the cookware and three RECIPE BOOKS (10 recipes each) at a new stand between aisle 4 and the
+  // checkout (BROWSE RECIPE BOOKS, BROWSE COOKWARE), and 22 new ingredients in their sections (meat, dairy, produce...).
+  // READ a book from the bag: its 10 dishes, each with the cookware and the ingredients (green: in your bag).
+  // More cooking stations: cookStation(id, { name, cookware: [ids], spots: () => [{ x, y, a, cx, cy }] }) adds one; the
+  // action COOK shows at its spots (x, y, a: where you stand and face; cx, cy: the burner the cookware sits on).
+  // Saved in localStorage hh_cook: { v: 1, slots: [[id, n] | null x 6], cooked: { dish id: n }, read: [book ids] }. ====
+  const COOK_TIME = 3.6;
+  const COOKWARE = {   // [name, price, look]
+    pot: ['COOKING POT', 25, 'pot'],
+    skillet: ['SKILLET', 20, 'skillet'],
+  };
+  // new ingredients: [name, price, grocery section, food if it can be eaten as it is (0: no), icon look]
+  const COOK_INGR = {
+    ground_beef: ['GROUND BEEF', 6, 'meat', 0, 'mince'], steak: ['BEEF STEAK', 12, 'meat', 0, 'steak'], chicken: ['CHICKEN BREAST', 7, 'meat', 0, 'chicken'],
+    pork_chop: ['PORK CHOP', 8, 'meat', 0, 'chop'], bacon: ['BACON', 5, 'meat', 0, 'bacon'], sausage: ['SAUSAGE', 5, 'meat', 0, 'sausage'],
+    shrimp: ['SHRIMP', 10, 'meat', 0, 'shrimp'],
+    eggs: ['EGGS', 4, 'dairy', 0, 'eggs'], butter: ['BUTTER', 3, 'dairy', 0, 'butter'],
+    potato: ['POTATO', 1, 'produce', 0, 'potato'], onion: ['ONION', 1, 'produce', 0, 'onion'], tomato: ['TOMATO', 1, 'produce', 6, 'tomato'],
+    carrot: ['CARROT', 1, 'produce', 5, 'carrot'], garlic: ['GARLIC', 1, 'produce', 0, 'garlic'], bell_pepper: ['BELL PEPPER', 2, 'produce', 5, 'pepper'],
+    lemon: ['LEMON', 1, 'produce', 0, 'lemon'],
+    tortillas: ['TORTILLAS', 3, 'bakery', 8, 'tortillas'],
+    broth: ['CHICKEN BROTH', 2, 'canned', 0, 'broth'], pasta: ['PASTA', 2, 'canned', 0, 'pasta'], rice: ['RICE', 3, 'canned', 0, 'rice'],
+    cooking_oil: ['COOKING OIL', 4, 'sauces', 0, 'oil'], flour: ['FLOUR', 3, 'baking', 0, 'flour'],
+  };
+  // things already in the game that cook too (and every fish)
+  const COOK_OLD_INGR = ['apple', 'banana', 'berries', 'corn', 'bread', 'milk', 'cheese', 'beans', 'honey', 'hot_sauce', 'bbq_sauce'];
+  // dishes: [name, cookware, food, ingredients, look: [style, colours...]]
+  const COOK_RECIPES = {
+    // ---- the skillet
+    scrambled_eggs: ['SCRAMBLED EGGS', 'skillet', 30, ['eggs', 'butter', 'milk'], ['blobs', '#f8e060', '#f8f0a8']],
+    bacon_eggs: ['BACON AND EGGS', 'skillet', 45, ['bacon', 'eggs', 'bread'], ['bacon_eggs']],
+    berry_pancakes: ['BERRY PANCAKES', 'skillet', 50, ['flour', 'eggs', 'milk', 'berries', 'butter'], ['stack', '#d8a058', '#6a3a8a']],
+    cheeseburger: ['CHEESEBURGER', 'skillet', 60, ['ground_beef', 'bread', 'cheese', 'tomato', 'onion'], ['burger']],
+    grilled_cheese: ['GRILLED CHEESE', 'skillet', 35, ['bread', 'cheese', 'butter'], ['toast', '#d89848', '#f8c830']],
+    steak_onions: ['STEAK + ONIONS', 'skillet', 65, ['steak', 'onion', 'garlic', 'butter'], ['steak', '#7a3a24', '#e8c890']],
+    fajitas: ['CHICKEN FAJITAS', 'skillet', 55, ['chicken', 'bell_pepper', 'onion', 'tortillas'], ['strips', '#d8a868', '#48a040', '#e84030']],
+    beef_tacos: ['BEEF TACOS', 'skillet', 55, ['ground_beef', 'tortillas', 'cheese', 'tomato', 'hot_sauce'], ['taco', '#8a4a28', '#f8c830']],
+    pork_apples: ['PORK CHOP + APPLES', 'skillet', 55, ['pork_chop', 'apple', 'onion', 'butter'], ['steak', '#c88860', '#e8d070']],
+    pan_trout: ['PAN-FRIED TROUT', 'skillet', 45, ['fish_trout', 'butter', 'lemon'], ['fillet', '#e8b080', '#f8e848']],
+    blackened_catfish: ['BLACKENED CATFISH', 'skillet', 45, ['fish_catfish', 'hot_sauce', 'garlic', 'cooking_oil'], ['fillet', '#5a3020', '#48a040']],
+    fish_tacos: ['FISH TACOS', 'skillet', 50, ['fish_perch', 'tortillas', 'lemon', 'tomato'], ['taco', '#f0e0c0', '#e84030']],
+    seared_tuna: ['SEARED TUNA', 'skillet', 70, ['fish_tuna', 'garlic', 'lemon', 'cooking_oil'], ['fillet', '#c84858', '#f8e848']],
+    fried_bluegill: ['FRIED BLUEGILL', 'skillet', 40, ['fish_bluegill', 'flour', 'eggs', 'cooking_oil'], ['fillet', '#d89040', '#f8e848']],
+    garlic_shrimp: ['GARLIC SHRIMP', 'skillet', 45, ['shrimp', 'garlic', 'butter', 'lemon'], ['shrimp']],
+    // ---- the pot
+    beef_stew: ['BEEF STEW', 'pot', 70, ['steak', 'potato', 'carrot', 'onion', 'broth'], ['bowl', '#7a4020', '#f08830', '#e8d8a0']],
+    chicken_soup: ['CHICKEN NOODLE SOUP', 'pot', 60, ['chicken', 'pasta', 'carrot', 'onion', 'broth'], ['bowl', '#e8c860', '#f08830', '#f8f0d0']],
+    spaghetti: ['SPAGHETTI BOLOGNESE', 'pot', 65, ['pasta', 'ground_beef', 'tomato', 'garlic', 'onion'], ['pasta', '#f0d888', '#c83020']],
+    mac_cheese: ['MAC + CHEESE', 'pot', 50, ['pasta', 'cheese', 'milk', 'butter'], ['bowl', '#f8b830', '#f8d860', '#f8e8a0']],
+    chili: ['CHILI', 'pot', 65, ['ground_beef', 'beans', 'tomato', 'onion', 'hot_sauce'], ['bowl', '#a03018', '#6a2010', '#f8c830']],
+    tomato_soup: ['TOMATO SOUP', 'pot', 35, ['tomato', 'onion', 'garlic', 'broth'], ['bowl', '#d84028', '#f8f0e0', '#e86040']],
+    potato_soup: ['LOADED POTATO SOUP', 'pot', 55, ['potato', 'milk', 'bacon', 'cheese', 'onion'], ['bowl', '#e8e0c8', '#c84838', '#f8c830']],
+    corn_chowder: ['CORN CHOWDER', 'pot', 45, ['corn', 'potato', 'milk', 'butter', 'onion'], ['bowl', '#f0e0b0', '#f8d030', '#e8e8d0']],
+    fish_chowder: ['FISH CHOWDER', 'pot', 60, ['fish_cod', 'potato', 'milk', 'onion', 'butter'], ['bowl', '#f0ead8', '#f8f8f0', '#c8b890']],
+    gumbo: ['SEAFOOD GUMBO', 'pot', 70, ['shrimp', 'sausage', 'rice', 'bell_pepper', 'broth'], ['bowl', '#8a4a20', '#f08890', '#48a040']],
+    mackerel_rice: ['MACKEREL RICE BOWL', 'pot', 50, ['fish_mackerel', 'rice', 'garlic', 'lemon'], ['bowl', '#f8f8f0', '#5a7890', '#f8e848']],
+    applesauce: ['APPLESAUCE', 'pot', 25, ['apple', 'honey', 'lemon'], ['bowl', '#e8d080', '#d8b860', '#f8e8b0']],
+    baked_beans: ['BAKED BEANS', 'pot', 45, ['beans', 'bacon', 'bbq_sauce', 'onion'], ['bowl', '#a04820', '#c86030', '#e8a060']],
+    fish_stew: ["FISHERMAN'S STEW", 'pot', 60, ['fish_seabass', 'tomato', 'garlic', 'potato', 'broth'], ['bowl', '#d05030', '#f8f0e0', '#e8d090']],
+    poached_flounder: ['POACHED FLOUNDER', 'pot', 45, ['fish_flounder', 'lemon', 'butter', 'broth'], ['fillet', '#f8f0e0', '#f8e848']],
+  };
+  const COOK_MYSTERY = { pot: ['mystery_stew', 'MYSTERY STEW', ['bowl', '#8a7a58', '#a89868', '#6a5a40']], skillet: ['mystery_hash', 'MYSTERY HASH', ['blobs', '#a88058', '#6a5038']] };
+  const COOK_BOOKS = {   // [name, price, cover colour, emblem, dishes]
+    book_home: ['HOME COOKING BOOK', 12, '#c83838', '#f8e8b0',
+      ['scrambled_eggs', 'bacon_eggs', 'berry_pancakes', 'grilled_cheese', 'cheeseburger', 'tomato_soup', 'mac_cheese', 'applesauce', 'baked_beans', 'spaghetti']],
+    book_supper: ['HEARTY SUPPERS BOOK', 15, '#386898', '#f8c830',
+      ['beef_stew', 'chicken_soup', 'chili', 'potato_soup', 'corn_chowder', 'gumbo', 'steak_onions', 'fajitas', 'beef_tacos', 'pork_apples']],
+    book_angler: ["ANGLER'S COOKBOOK", 18, '#2a7a58', '#a8e0f0',
+      ['pan_trout', 'blackened_catfish', 'fish_tacos', 'seared_tuna', 'fried_bluegill', 'garlic_shrimp', 'fish_chowder', 'fish_stew', 'poached_flounder', 'mackerel_rice']],
+  };
+  const COOK_SHORT = { book_home: 'HOME COOKING', book_supper: 'HEARTY SUPPERS', book_angler: "ANGLER'S KITCHEN" };
+  const dishId = (k) => 'dish_' + k;
+  // ---- the pictures, drawn in code
+  function ckCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); fn((x, y, w, h, col) => { if (typeof w === 'string') { col = w; w = 1; h = 1; } g.fillStyle = col; g.fillRect(x, y, w, h); }, g); return c; }
+  function ckOutline(c) {                                          // the game's dark edge round a picture's pixels
+    const w = c.width, h = c.height, g = c.getContext('2d'), d = g.getImageData(0, 0, w, h), a = d.data, o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (a[(y * w + x) * 4 + 3]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && a[(Y * w + X) * 4 + 3] > 0) { o[y * w + x] = 1; break; } }
+    }
+    g.fillStyle = '#181428';
+    for (let i = 0; i < w * h; i++) if (o[i]) g.fillRect(i % w, (i / w) | 0, 1, 1);
+    return c;
+  }
+  const ckIcon = (w, h, fn) => ckOutline(ckCanvas(w, h, fn));
+  function ckIngrIcon(look) {
+    const tray = (F) => { F(1, 6, 11, 5, '#f0f0e8'); F(1, 10, 11, 1, '#c8c8c0'); F(2, 6, 9, 1, 'rgba(220,240,255,0.9)'); };
+    switch (look) {
+      case 'mince': return ckIcon(13, 12, (F) => { tray(F); F(2, 7, 9, 3, '#c83848'); for (const [x, y] of [[3, 7], [6, 8], [9, 7], [4, 9], [8, 9]]) F(x, y, 1, 1, '#f08888'); });
+      case 'steak': return ckIcon(13, 11, (F) => { F(1, 2, 11, 7, '#f0e8d8'); F(2, 3, 9, 5, '#b82838'); F(3, 4, 3, 2, '#d84858'); F(8, 3, 1, 5, '#f8f0e0'); F(7, 5, 3, 1, '#f8f0e0'); F(1, 8, 11, 1, '#d8c8b8'); });
+      case 'chicken': return ckIcon(13, 12, (F) => { tray(F); F(2, 5, 8, 5, '#f0b0a0'); F(3, 4, 5, 1, '#f0b0a0'); F(3, 5, 4, 1, '#f8d0c0'); F(9, 7, 2, 2, '#d89080'); });
+      case 'chop': return ckIcon(13, 11, (F) => { F(2, 2, 8, 7, '#f0a8a0'); F(3, 3, 5, 4, '#e88880'); F(1, 3, 1, 5, '#f8f0e0'); F(9, 4, 3, 2, '#f8f0e0'); F(11, 3, 1, 4, '#f8f0e0'); });
+      case 'bacon': return ckIcon(13, 11, (F) => { for (const y of [2, 5, 8]) for (let x = 1; x < 12; x++) { const dy = (x % 4 < 2) ? 0 : 1; F(x, y + dy, 1, 1, '#c83030'); F(x, y + dy + 1, 1, 1, x % 3 ? '#f8d8c8' : '#c83030'); } });
+      case 'sausage': return ckIcon(13, 10, (F) => { F(1, 2, 5, 3, '#a05028'); F(6, 3, 1, 1, '#e8d8b8'); F(7, 2, 5, 3, '#a05028'); F(2, 2, 3, 1, '#c87848'); F(8, 2, 3, 1, '#c87848'); F(2, 6, 9, 3, '#a05028'); F(3, 6, 7, 1, '#c87848'); });
+      case 'shrimp': return ckIcon(12, 11, (F) => { F(3, 2, 5, 2, '#f08868'); F(7, 3, 2, 3, '#f08868'); F(5, 5, 3, 2, '#f08868'); F(3, 6, 3, 2, '#f8a888'); F(1, 6, 2, 3, '#e87050'); F(4, 2, 3, 1, '#f8c0a8'); F(7, 2, 1, 1, '#181428'); });
+      case 'eggs': return ckIcon(13, 10, (F) => { F(1, 4, 11, 5, '#b8a888'); F(1, 4, 11, 1, '#d8c8a8'); for (const x of [2, 5, 8]) { F(x, 2, 3, 3, '#f8f4e8'); F(x, 2, 1, 1, '#ffffff'); } });
+      case 'butter': return ckIcon(13, 9, (F) => { F(1, 2, 11, 5, '#f8f0c0'); F(2, 3, 9, 3, '#f8e070'); F(1, 2, 3, 5, '#e8e8f0'); F(1, 4, 3, 1, '#3868b8'); });
+      case 'potato': return ckIcon(12, 10, (F) => { F(2, 2, 8, 6, '#b88848'); F(3, 1, 6, 1, '#b88848'); F(3, 8, 6, 1, '#a07838'); F(3, 3, 3, 1, '#d0a060'); F(4, 5, 1, 1, '#7a5428'); F(7, 4, 1, 1, '#7a5428'); F(8, 6, 1, 1, '#7a5428'); });
+      case 'onion': return ckIcon(11, 11, (F) => { F(3, 3, 5, 6, '#c8a070'); F(2, 4, 7, 4, '#c8a070'); F(4, 3, 1, 5, '#e0c090'); F(5, 1, 1, 2, '#88a048'); F(4, 9, 3, 1, '#a08050'); });
+      case 'tomato': return ckIcon(11, 11, (F) => { F(2, 3, 7, 6, '#e03828'); F(3, 2, 5, 8, '#e03828'); F(3, 4, 2, 2, '#f87860'); F(4, 1, 3, 2, '#48a038'); F(5, 1, 1, 1, '#2a7020'); });
+      case 'carrot': return ckIcon(12, 12, (F) => { for (let k = 0; k < 7; k++) F(2 + k, 9 - k, Math.max(1, 3 - (k >> 1)), 2, '#f08828'); F(9, 1, 2, 2, '#48a038'); F(10, 0, 1, 2, '#48a038'); F(8, 1, 1, 1, '#2a7020'); });
+      case 'garlic': return ckIcon(11, 11, (F) => { F(2, 4, 7, 5, '#f0ece0'); F(3, 3, 5, 1, '#f0ece0'); F(4, 2, 3, 1, '#e8e0d0'); F(5, 1, 1, 1, '#c8c0a8'); F(4, 4, 1, 4, '#d8d0c0'); F(6, 4, 1, 4, '#d8d0c0'); F(3, 9, 5, 1, '#c8c0a8'); });
+      case 'pepper': return ckIcon(11, 11, (F) => { F(2, 3, 7, 6, '#38a038'); F(3, 9, 5, 1, '#38a038'); F(3, 4, 2, 3, '#60c858'); F(5, 1, 1, 2, '#2a6020'); F(5, 3, 1, 6, '#287828'); });
+      case 'lemon': return ckIcon(12, 10, (F) => { F(2, 2, 8, 6, '#f8e040'); F(1, 4, 10, 2, '#f8e040'); F(0, 4, 1, 2, '#e8c820'); F(11, 4, 1, 2, '#e8c820'); F(3, 3, 3, 1, '#fff8a0'); });
+      case 'tortillas': return ckIcon(13, 10, (F) => { F(1, 2, 11, 7, 'rgba(230,240,250,0.9)'); for (const y of [3, 5, 7]) { F(2, y, 9, 2, '#e8c888'); F(3, y, 2, 1, '#c89858'); F(8, y + 1, 1, 1, '#c89858'); } });
+      case 'broth': return ckIcon(10, 13, (F) => { F(1, 2, 8, 10, '#f0d860'); F(2, 1, 4, 1, '#e8e0c8'); F(1, 5, 8, 4, '#f8f0e0'); F(3, 6, 4, 2, '#d89040'); F(1, 11, 8, 1, '#c8a838'); });
+      case 'pasta': return ckIcon(12, 12, (F) => { F(1, 3, 10, 8, '#3868b8'); F(3, 4, 6, 4, '#f8f0e0'); for (const x of [4, 5, 6, 7]) F(x, 1, 1, 7, '#f0d888'); F(1, 10, 10, 1, '#284888'); });
+      case 'rice': return ckIcon(11, 12, (F) => { F(1, 2, 9, 9, '#f0ece0'); F(2, 1, 7, 1, '#d8d0c0'); F(1, 5, 9, 3, '#c83838'); for (const [x, y] of [[3, 3], [6, 3], [4, 9], [7, 9]]) F(x, y, 1, 1, '#c8c0b0'); });
+      case 'oil': return ckIcon(9, 13, (F) => { F(3, 0, 3, 2, '#48a048'); F(2, 2, 5, 2, 'rgba(240,240,200,0.9)'); F(1, 4, 7, 8, '#e8c830'); F(2, 5, 1, 5, '#f8f0a0'); F(1, 7, 7, 2, '#3a8a3a'); });
+      case 'flour': return ckIcon(11, 12, (F) => { F(1, 3, 9, 8, '#f0e8d8'); F(2, 1, 7, 2, '#e0d8c8'); F(3, 2, 5, 1, '#c8c0b0'); F(3, 5, 5, 3, '#3868b8'); F(4, 6, 3, 1, '#f8f8f0'); });
+    }
+    return ckIcon(10, 10, (F) => F(2, 2, 6, 6, '#c8c8c8'));
+  }
+  function ckWareIcon(look) {
+    if (look === 'pot') return ckIcon(16, 12, (F) => {
+      F(3, 3, 10, 8, '#8890a0'); F(3, 3, 10, 1, '#c0c8d8'); F(4, 4, 8, 2, '#383c48'); F(4, 4, 8, 1, '#282830');   // the body and its dark mouth
+      F(4, 7, 1, 3, '#b0b8c8'); F(1, 4, 2, 2, '#585c68'); F(13, 4, 2, 2, '#585c68'); F(3, 10, 10, 1, '#606878');
+    });
+    return ckIcon(16, 12, (F) => {
+      F(1, 3, 10, 7, '#303038'); F(2, 4, 8, 5, '#48484f'); F(2, 4, 8, 1, '#606068'); F(3, 6, 3, 1, '#5a5a62');   // the pan, from above
+      F(11, 5, 4, 2, '#5a3820'); F(14, 5, 1, 2, '#3a2010'); F(1, 3, 10, 1, '#585860');
+    });
+  }
+  function ckBookIcon(B) {
+    return ckIcon(11, 13, (F) => {
+      F(1, 1, 9, 11, B[2]); F(1, 1, 1, 11, 'rgba(0,0,0,0.25)'); F(9, 2, 1, 10, '#f8f8f0'); F(1, 11, 9, 1, '#f0ece0');
+      F(3, 3, 5, 5, B[3]); F(4, 4, 3, 3, B[2]); F(5, 5, 1, 1, B[3]); F(3, 9, 5, 1, B[3]);
+    });
+  }
+  function ckDishIcon(L) {
+    const [st, c1 = '#c8a060', c2 = '#f8e848', c3 = '#ffffff'] = L;
+    if (st === 'bowl') return ckIcon(14, 12, (F) => {
+      F(1, 4, 12, 6, '#f0ece0'); F(2, 10, 10, 1, '#c8c0b0'); F(4, 11, 6, 1, '#a8a090');   // the bowl
+      F(2, 3, 10, 3, c1); F(3, 2, 8, 1, c1);                                                 // what's in it
+      for (const [x, y, c] of [[3, 3, c2], [7, 2, c3], [9, 4, c2], [5, 4, c3], [10, 3, c3]]) F(x, y, 1, 1, c);
+      F(2, 6, 10, 1, '#d8d0c0');
+    });
+    const plate = (F) => { F(1, 3, 13, 8, '#f8f8f0'); F(0, 5, 15, 4, '#f8f8f0'); F(2, 10, 11, 1, '#c8c8c0'); F(3, 4, 9, 6, '#e8e8e0'); };
+    return ckIcon(15, 12, (F) => {
+      plate(F);
+      if (st === 'blobs') { F(3, 4, 4, 3, c1); F(7, 5, 4, 3, c1); F(5, 7, 4, 2, c1); F(4, 5, 1, 1, c2); F(8, 6, 2, 1, c2); }
+      else if (st === 'bacon_eggs') { F(3, 4, 4, 4, '#f8f8f0'); F(4, 5, 2, 2, '#f8c820'); F(8, 4, 4, 1, '#c83030'); F(8, 6, 4, 1, '#c83030'); F(8, 8, 4, 1, '#d8a060'); F(8, 5, 4, 1, '#f0c0b0'); }
+      else if (st === 'stack') { for (const y of [6, 5, 4]) F(3, y, 9, 2, c1); F(3, 4, 9, 1, '#e8b870'); F(5, 3, 1, 1, c2); F(7, 3, 2, 1, c2); F(10, 3, 1, 1, c2); }
+      else if (st === 'burger') { F(4, 3, 7, 2, '#d89848'); F(4, 5, 7, 1, '#48a038'); F(4, 6, 7, 1, '#f8c830'); F(4, 7, 7, 1, '#6a3018'); F(4, 8, 7, 1, '#d89848'); F(5, 3, 2, 1, '#f0c070'); }
+      else if (st === 'toast') { F(3, 4, 5, 5, c1); F(7, 5, 5, 5, c1); F(4, 5, 3, 3, c2); F(8, 6, 3, 3, c2); }
+      else if (st === 'steak') { F(3, 4, 8, 5, c1); F(4, 5, 2, 1, '#a86040'); F(7, 6, 3, 1, '#a86040'); F(10, 5, 2, 3, c2); F(3, 8, 3, 1, c2); }
+      else if (st === 'strips') { F(3, 4, 4, 1, c1); F(4, 6, 5, 1, c1); F(7, 4, 4, 1, c2); F(3, 8, 4, 1, c3); F(8, 8, 3, 1, c1); F(9, 6, 3, 1, c3); F(2, 5, 3, 1, '#e8c888'); }
+      else if (st === 'taco') { for (const x of [3, 8]) { F(x, 4, 4, 5, '#e8c070'); F(x + 1, 4, 2, 4, c1); F(x + 1, 4, 2, 1, c2); F(x + 1, 6, 1, 1, '#48a038'); } }
+      else if (st === 'fillet') { F(3, 5, 9, 3, c1); F(4, 4, 6, 1, c1); F(4, 8, 6, 1, c1); F(5, 5, 4, 1, 'rgba(255,255,255,0.35)'); F(11, 4, 2, 2, c2); F(2, 7, 2, 1, '#48a038'); }
+      else if (st === 'shrimp') { for (const [x, y] of [[3, 4], [7, 4], [5, 7], [9, 7]]) { F(x, y, 3, 1, '#f08868'); F(x + 2, y + 1, 1, 1, '#f08868'); F(x, y + 1, 1, 1, '#e87050'); } F(11, 5, 1, 1, '#48a038'); }
+      else if (st === 'pasta') { F(3, 4, 9, 5, c1); for (const [x, y] of [[4, 5], [6, 4], [8, 6], [10, 5], [5, 7]]) F(x, y, 1, 1, '#d8b860'); F(5, 5, 5, 3, c2); F(6, 4, 3, 1, c2); F(7, 6, 1, 1, '#f8f8f0'); }
+    });
+  }
+  // ---- the items
+  for (const [id, W_] of Object.entries(COOKWARE)) {
+    if (ITEMS[id]) continue;
+    ITEMS[id] = { name: W_[0], icon: 'it_' + id, cookware: id, stack: 1 };
+    IMG['it_' + id] = ckWareIcon(W_[2]); IMG['icon_' + id] = IMG['it_' + id];
+  }
+  for (const [id, G] of Object.entries(COOK_INGR)) {
+    if (ITEMS[id]) continue;
+    ITEMS[id] = Object.assign({ name: G[0], icon: 'it_' + id, ingr: true }, G[3] ? { food: G[3] } : {});
+    IMG['it_' + id] = ckIngrIcon(G[4]); IMG['icon_' + id] = IMG['it_' + id];
+  }
+  for (const id of COOK_OLD_INGR) if (ITEMS[id]) ITEMS[id].ingr = true;
+  for (const id of Object.keys(ITEMS)) if (ITEMS[id].fish) ITEMS[id].ingr = true;
+  const COOK_DISHES = {};                                          // dish item id -> { key, name, ware, food, ingr }
+  for (const [k, R] of Object.entries(COOK_RECIPES)) {
+    const id = dishId(k);
+    COOK_DISHES[id] = { key: k, name: R[0], ware: R[1], food: R[2], ingr: R[3] };
+    if (ITEMS[id]) continue;
+    ITEMS[id] = { name: R[0], icon: 'it_' + id, food: R[2], dish: k };
+    IMG['it_' + id] = ckDishIcon(R[4]); IMG['icon_' + id] = IMG['it_' + id];
+  }
+  for (const [ware, M] of Object.entries(COOK_MYSTERY)) {
+    const id = dishId(M[0]);
+    if (ITEMS[id]) continue;
+    ITEMS[id] = { name: M[1], icon: 'it_' + id, food: 20, dish: M[0], mystery: ware };
+    IMG['it_' + id] = ckDishIcon(M[2]); IMG['icon_' + id] = IMG['it_' + id];
+  }
+  for (const [id, B] of Object.entries(COOK_BOOKS)) {
+    if (ITEMS[id]) continue;
+    ITEMS[id] = { name: B[0], icon: 'it_' + id, book: id, stack: 1 };
+    IMG['it_' + id] = ckBookIcon(B); IMG['icon_' + id] = IMG['it_' + id];
+  }
+  // a recipe is one cookware and a set of kinds of ingredient
+  const ckSetKey = (ware, ids) => ware + ':' + [...new Set(ids)].sort().join(',');
+  const COOK_BY_SET = {};
+  for (const [k, R] of Object.entries(COOK_RECIPES)) COOK_BY_SET[ckSetKey(R[1], R[3])] = k;
+  // ---- the Corner Grocery sells it all (each in its section: GROC_SECS in HH-GROCERY names them)
+  if (STORES.grocery) {
+    const add = (id, p) => { if (ITEMS[id] && !STORES.grocery.items.some((r) => r[0] === id)) STORES.grocery.items.push([id, p]); };
+    for (const [id, G] of Object.entries(COOK_INGR)) add(id, G[1]);
+    add('honey', 6);
+    for (const [id, W_] of Object.entries(COOKWARE)) add(id, W_[1]);
+    for (const [id, B] of Object.entries(COOK_BOOKS)) add(id, B[1]);
+  }
+  // the stand: books on the left, pots and pans on the right, between aisle 4 and the checkout
+  const CK_STAND = [130, 108, 162, 120];
+  if (typeof GROC !== 'undefined' && GROC && GROC.it) {
+    const it = GROC.it, M = it.mask, [x0, y0, x1, y1] = CK_STAND;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) M[y * 256 + x] = 2;
+    it.browse.push([x0, y0, 16, y1 - y0, 'BROWSE RECIPE BOOKS', null], [x0 + 16, y0, x1 - x0 - 16, y1 - y0, 'BROWSE COOKWARE', null]);
+    GROC.P.cook = CK_STAND;
+  }
+  function ckPaintStand(c) {
+    const g = c.getContext('2d'), F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const [x0, y0, x1, y1] = CK_STAND, OL = '#201828';
+    F(x1, y0 + 1, 1, y1 - y0, 'rgba(0,0,0,0.16)'); F(x0 + 1, y1, x1 - x0, 1, 'rgba(0,0,0,0.16)');
+    F(x0, y0, x1 - x0, y1 - y0, OL); F(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2, '#7a4a22'); F(x0 + 16, y0, 1, y1 - y0, OL);
+    const cols = ['#c83838', '#386898', '#2a7a58', '#f0c030', '#8a4ab0', '#e87830'];
+    for (const [ry, k0] of [[y0 + 1, 0], [y0 + 6, 3]]) {                          // books, two shelves of spines
+      for (let k = 0; k < 7; k++) { const x = x0 + 1 + k * 2; F(x, ry, 2, 5, cols[(k + k0) % cols.length]); F(x, ry, 1, 5, 'rgba(255,255,255,0.18)'); F(x, ry + 1, 2, 1, '#f8f0d8'); }
+    }
+    F(x0 + 17, y0 + 1, x1 - x0 - 18, y1 - y0 - 2, '#c8b898');                    // a pegboard with pots and pans
+    for (let y = y0 + 2; y < y1 - 1; y += 2) for (let x = x0 + 18; x < x1 - 1; x += 2) F(x, y, 1, 1, '#a89878');
+    const pot = (x, y) => { F(x, y, 6, 5, '#8890a0'); F(x + 1, y + 1, 4, 2, '#383c48'); F(x, y, 6, 1, '#c0c8d8'); F(x - 1, y + 1, 1, 1, '#585c68'); F(x + 6, y + 1, 1, 1, '#585c68'); };
+    const pan = (x, y) => { F(x, y, 5, 5, '#303038'); F(x + 1, y + 1, 3, 3, '#48484f'); F(x + 5, y + 2, 3, 1, '#5a3820'); };
+    pot(x0 + 19, y0 + 1); pan(x0 + 26, y0 + 2); pan(x0 + 19, y0 + 6); pot(x0 + 26, y0 + 7);
+    // a sign over it: COOKING
+    const GL = { C: '.###..#..#...##', O: '.#.#.##.##.#.#.', K: '#.##.###.#.##.#', I: '###.#..#..#.###', N: '##.#.##.##.##.#', G: '.###..#.##.#.##' };
+    const s = 'COOKING', w = s.length * 4 - 1 + 4, sx = Math.round((x0 + x1) / 2 - w / 2), sy = y0 - 8;
+    F(sx - 1, sy - 1, w + 2, 9, OL); F(sx, sy, w, 7, '#f0e0b0'); F(sx, sy, w, 1, 'rgba(255,255,255,0.35)');
+    let tx = sx + 2;
+    for (const ch of s) { const q = GL[ch]; for (let i = 0; i < 15; i++) if (q[i] === '#') F(tx + (i % 3), sy + 1 + ((i / 3) | 0), 1, 1, '#a03820'); tx += 4; }
+  }
+  loadAll = ((f) => function () {
+    return f.apply(this, arguments).then((r) => {
+      try { if (IMG.int_grocery && IMG.int_grocery.getContext && typeof GROC !== 'undefined' && GROC) ckPaintStand(IMG.int_grocery); } catch (e) { /* the old picture */ }
+      return r;
+    });
+  })(loadAll);
+  // ---- saved state
+  const COOK = { slots: [null, null, null, null, null, null], cooked: {}, read: [], st: null, busy: false, card: null };
+  function cookLoad() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem('hh_cook') || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return;
+    try {
+      const S = stackUnpack(Array.isArray(o.slots) ? o.slots.slice(0, 6) : [], 6);
+      for (let i = 0; i < 6; i++) { const id = S[i]; stackSet(COOK.slots, i, id && ITEMS[id] ? id : null, id && ITEMS[id] ? stackN(S, i) : 0); }
+    } catch (e) { /* an empty stove */ }
+    if (o.cooked && typeof o.cooked === 'object') for (const [k, n] of Object.entries(o.cooked)) if (Number.isFinite(+n) && +n > 0) COOK.cooked[k] = Math.floor(+n);
+    if (Array.isArray(o.read)) COOK.read = o.read.filter((b) => COOK_BOOKS[b]);
+  }
+  function cookSave() {
+    try { localStorage.setItem('hh_cook', JSON.stringify({ v: 1, slots: stackPack(COOK.slots), cooked: COOK.cooked, read: COOK.read })); } catch (e) { /* private mode */ }
+  }
+  cookLoad();
+  function cookSlots() { return COOK.slots; }
+  const ckKnown = (k) => !!(COOK.cooked[k] || COOK.read.some((b) => COOK_BOOKS[b][4].includes(k)));
+  // ---- cooking stations (the stove at home; more can be added with cookStation)
+  const COOK_STATIONS = {};
+  function cookStation(id, def) { COOK_STATIONS[id] = Object.assign({ id, name: 'STOVE', cookware: Object.keys(COOKWARE), spots: () => [] }, def); return COOK_STATIONS[id]; }
+  const ckAtHome = () => SC !== CITY && !!SC.home && !!state.inside && !!state.inside.it && state.inside.it.id === 'myhome';
+  cookStation('stove', { name: 'STOVE', cookware: ['pot', 'skillet'],
+    spots: () => (ckAtHome() ? [{ x: 189, y: 97, a: Math.PI / 2, cx: 198.5, cy: 97.5 }] : []) });
+  const ckStation = () => COOK_STATIONS[COOK.st] || COOK_STATIONS.stove;
+  addActionSource((px, py) => {
+    if (SC === CITY || player.car || player.act || COOK.busy) return [];
+    const out = [];
+    for (const S of Object.values(COOK_STATIONS)) {
+      let spots = [];
+      try { spots = S.spots() || []; } catch (e) { spots = []; }
+      spots.forEach((p, i) => out.push({ id: 'cook_' + S.id + i, label: 'COOK', x: p.x + 2, y: p.y, mx: p.cx, my: p.cy, r: 15, pri: 5, mark: 8,
+        can: () => (state.wanted > 0 ? 'NOT WITH THE COPS AFTER ME.' : true), run: () => cookOpen(S.id, p) }));
+    }
+    return out;
+  });
+  function cookOpen(stId, spot) {
+    if (INV.open) closeInventory();
+    COOK.st = stId; COOK.spot = spot || (ckStation().spots()[0] || null);
+    openInventory('cook');
+    if (!INV.open) return false;
+    const k = inv().slots.findIndex((q) => q && ITEMS[q] && (ITEMS[q].cookware || ITEMS[q].ingr));
+    if (k >= 0) INV.cur = { kind: 'slot', i: k };
+    return true;
+  }
+  // ---- what the stove makes of what's in it
+  const ckWare = () => (COOK.slots[0] && ITEMS[COOK.slots[0]] && ITEMS[COOK.slots[0]].cookware ? COOK.slots[0] : null);
+  const ckIngr = () => COOK.slots.slice(1).filter((q) => q && ITEMS[q]);
+  function ckPlan() {
+    const ware = ckWare(), ids = ckIngr();
+    if (!ware) return { ok: false, why: 'ADD A POT OR SKILLET' };
+    if (!ckStation().cookware.includes(ware)) return { ok: false, why: 'THAT DOESN\'T GO ON THIS ' + ckStation().name };
+    if (!ids.length) return { ok: false, why: 'ADD SOME INGREDIENTS', ware };
+    const k = COOK_BY_SET[ckSetKey(ware, ids)];
+    if (k) return { ok: true, ware, ids, key: k, dish: dishId(k), name: COOK_RECIPES[k][0], known: ckKnown(k) };
+    const M = COOK_MYSTERY[ware] || COOK_MYSTERY.pot;
+    return { ok: true, ware, ids, key: M[0], dish: dishId(M[0]), name: M[1], mystery: true, known: true };
+  }
+  // ---- the cooking menu: the bag with the stove under it (top slot: cookware; 5 slots: ingredients)
+  canDrop = ((f) => function (from, to, id) {
+    const it = ITEMS[id];
+    if (to && to.kind === 'store' && INV.store === 'cook' && it) {
+      if (to.i === 0 && !it.cookware) return 'COOKWARE ONLY';
+      if (to.i > 0 && !it.ingr) return it.cookware ? 'PUT IT IN THE TOP SLOT' : 'INGREDIENTS ONLY';
+      if (to.i === 0 && !ckStation().cookware.includes(id)) return 'NOT FOR THIS ' + ckStation().name;
+      if (to.i > 0 && COOK.slots.some((q, i) => i > 0 && q === id && i !== to.i && !(from.kind === 'store' && from.i === i))) return 'ALREADY IN';
+    }
+    const r = f.apply(this, arguments);
+    if (r === 'FOOD ONLY' && it && it.ingr) return true;          // the fridge keeps raw ingredients too
+    return r;
+  })(canDrop);
+  function ckReturnAll() {                                         // what's in the stove back to the bag (what fits)
+    let left = 0;
+    for (let i = 0; i < 6; i++) {
+      const id = COOK.slots[i]; if (!id) continue;
+      const n = stackN(COOK.slots, i), got = addItems(id, n);
+      if (got) stackTakeAt(COOK.slots, i, got);
+      if (COOK.slots[i]) left++;
+    }
+    try { syncEquip(); } catch (e) { /* nothing held */ }
+    cookSave();
+    return left;
+  }
+  closeInventory = ((f) => function () {
+    const was = INV.store;
+    const r = f.apply(this, arguments);
+    if (was === 'cook' && !COOK.busy) { if (ckReturnAll()) say(player, 'SOME THINGS ARE STILL ON THE STOVE.', 2.2); }
+    return r;
+  })(closeInventory);
+  invLayout = ((f) => function () {
+    const L = f.apply(this, arguments);
+    if (INV.store !== 'cook' || !L.sgrid || !L.sgrid[0]) return L;
+    const ax = 44, aw = VW - ax - 8, S2 = 20, gap = 3, sy = L.sgrid[0][1], x0 = ax + 6;
+    L.sgrid = [[x0, sy, S2, S2]];
+    for (let i = 0; i < 5; i++) L.sgrid.push([x0 + i * (S2 + gap), sy + S2 + 4, S2, S2]);
+    L.sbox = [ax, sy - 14, aw, 2 * S2 + 4 + 20];
+    const top = L.box[1], bx0 = Math.min(L.box[0], ax - 6), bx1 = Math.max(L.box[0] + L.box[2], ax + aw + 6);
+    L.box = [bx0, top, bx1 - bx0, sy + 2 * S2 + 4 + 6 - top];
+    return L;
+  })(invLayout);
+  const ckBtnLabel = () => 'COOK', ckBtnKey = () => ctl('SPACE', '', 'X');
+  function ckCookRect() {
+    const L = invLayout(), S = L.sgrid[5], lab = ckBtnLabel(), w = textW('gold', lab) + 14;
+    return [Math.max(S[0] + S[2] + 10, Math.round((S[0] + S[2] + VW - 8) / 2 - w / 2)), S[1] + 1, w, 15];
+  }
+  drawInventory = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (INV.store !== 'cook' || INV.menu) return r;
+    try {
+      const L = invLayout(), S = L.sgrid[0], x = S[0] + S[2] + 6, P = ckPlan(), ware = ckWare(), maxW = VW - 12 - x;
+      const fit = (font, s) => { while (s.length > 3 && textW(font, s) > maxW) s = s.slice(0, -1); return s; };
+      drawText(ware ? 'gold' : 'pager', fit(ware ? 'gold' : 'pager', ware ? ITEMS[ware].name : 'PUT A POT OR SKILLET HERE'), x, S[1] - 1);
+      const line = !ware ? 'THEN ADD INGREDIENTS BELOW' : !P.ok ? P.why : P.mystery ? 'NO RECIPE: ' + P.name : 'MAKES ' + (P.known ? P.name : '???');
+      const fnt = !P.ok ? 'pager' : P.mystery ? 'orange' : 'green';
+      drawText(fnt, fit(fnt, line), x, S[1] + 10);
+      const R = ckCookRect(), lab = ckBtnLabel();
+      ctx.fillStyle = '#181428'; ctx.fillRect(R[0] - 1, R[1] - 1, R[2] + 2, R[3] + 2);
+      ctx.fillStyle = P.ok ? '#c85828' : '#3a3c58'; ctx.fillRect(R[0], R[1], R[2], R[3]);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(R[0], R[1], R[2], 1);
+      drawText(P.ok ? 'gold' : 'white', lab, R[0] + 7, R[1] + 3);
+      const kh = ckBtnKey(); if (kh) drawText('lcd', kh, R[0] + Math.round((R[2] - textW('lcd', kh)) / 2), R[1] + R[3] + 2);   // the key that cooks
+      ctx.fillStyle = '#f0c040'; ctx.fillRect(S[0] - 1, S[1] - 1, S[2] + 2, 1);       // the cookware slot's gold edge
+    } catch (e) { /* the screen stays as drawn */ }
+    return r;
+  })(drawInventory);
+  invPointer = ((f) => function (type, gx, gy) {
+    if (type === 'down' && INV.store === 'cook' && !INV.menu && !INV.drag && inRect(ckCookRect(), gx, gy)) { cookPress(); return; }
+    return f.apply(this, arguments);
+  })(invPointer);
+  function ckAddToStove(s, id) {
+    const it = ITEMS[id];
+    let k = -1;
+    if (it.cookware) k = 0;
+    else { k = COOK.slots.findIndex((q, i) => i > 0 && q === id); if (k < 0) k = COOK.slots.findIndex((q, i) => i > 0 && !q); }
+    if (k < 0) { invSay('THE STOVE IS FULL', s); return; }
+    const to = { kind: 'store', i: k }, ok = canDrop(s, to, id);
+    if (ok === true) { moveStack(s, to, id); SFX.play('menu_move'); cookSave(); }
+    else invSay(ok === 'TAKEN' ? 'TAKE THE ' + ITEMS[COOK.slots[0]].name + ' OFF FIRST' : ok, s);
+  }
+  itemOptions = ((f) => function (s, id) {
+    const out = f.apply(this, arguments), it = ITEMS[id];
+    if (!it) return out;
+    if (INV.store === 'cook' && s.kind !== 'store' && (it.cookware || it.ingr)) out.unshift({ label: it.cookware ? 'PUT ON STOVE' : 'ADD TO STOVE', run: () => ckAddToStove(s, id) });
+    if (INV.store === 'cook' && s.kind === 'store') {
+      out.unshift({ label: 'TAKE OUT', run: () => {
+        const n = slotCountAt(s), got = addItems(id, n);
+        if (!got) { invSay('NO ROOM', s); return; }
+        slotTake(s, got); syncEquip(); SFX.play('menu_move'); cookSave();
+      } });
+      out.unshift({ label: 'COOK', run: () => cookPress() });
+    }
+    if (it.book && COOK_BOOKS[it.book]) out.unshift({ label: 'READ', run: () => { closeInventory(); cookReadBook(it.book); } });
+    return out;
+  })(itemOptions);
+  itemLines = ((f) => function (it) {
+    const out = f.apply(this, arguments);
+    try {
+      if (it.cookware) out.push('COOKWARE', 'COOK WITH IT', 'AT A STOVE');
+      else if (it.book && COOK_BOOKS[it.book]) out.push('RECIPE BOOK', '10 RECIPES', 'READ IT FROM', 'YOUR BAG');
+      else if (it.dish) out.push(it.mystery ? 'WHO KNOWS?' : 'HOME COOKED');
+      else if (it.ingr && !it.fish) out.push('FOR COOKING');
+    } catch (e) { /* plain lines */ }
+    return out;
+  })(itemLines);
+  // ---- cooking
+  function cookPress() {
+    if (COOK.busy) return;
+    const P = ckPlan(), s0 = { kind: 'store', i: 0 };
+    if (!P.ok) { invSay(P.why, P.why === 'ADD SOME INGREDIENTS' ? { kind: 'store', i: 1 } : s0); return; }
+    if (state.wanted > 0) { invSay('NOT WITH THE COPS AFTER ME.', s0); return; }
+    for (let i = 1; i < 6; i++) if (COOK.slots[i]) stackTakeAt(COOK.slots, i, 1);   // one of each kind goes in
+    cookSave();
+    COOK.busy = true;
+    closeInventory();
+    INV.menu = null;
+    const sp = COOK.spot || ckStation().spots()[0] || { x: player.x, y: player.y, a: player.a, cx: player.x + hx(player.a) * 9, cy: player.y + hy(player.a) * 9 };
+    player.act = { kind: 'cook', t: 0, stand: [player.x, player.y], plan: P, spot: sp, snd: 0 };
+    player.x = sp.x; player.y = sp.y; player.a = sp.a; player.moving = false;
+    SFX.play('cook_sizzle', { x: sp.cx, y: sp.cy });
+  }
+  function cookFinish(A) {
+    if (!A || A.done) return;
+    A.done = true;
+    const P = A.plan;
+    COOK.busy = false;
+    const first = !P.mystery && !COOK.cooked[P.key];
+    COOK.cooked[P.key] = (COOK.cooked[P.key] || 0) + 1;
+    let where = 'bag';
+    if (!addItems(P.dish, 1)) {                                   // no room: on the floor at your feet
+      let x = player.x + hx(player.a + Math.PI) * 8, y = player.y + hy(player.a + Math.PI) * 8;
+      if (!canStand(x, y, 2)) { const s = findFreeSpot(x, y, 24); if (s) { x = s.x; y = s.y; } else { x = player.x; y = player.y + 2; } }
+      DROPS.push({ n: ++dropN, id: P.dish, q: 1, x, y, sc: SC, t: 0 }); where = 'ground';
+    }
+    ckReturnAll();
+    cookSave();
+    COOK.card = { id: P.dish, first, mystery: !!P.mystery, where, t: 0 };
+    SFX.play('mission_complete');
+    try { xpReward(P.mystery ? 2 : 6); } catch (e) { /* no xp */ }
+  }
+  tickHomeAct = ((f) => function (dt) {
+    const A = player.act;
+    if (!A || A.kind !== 'cook') return f.apply(this, arguments);
+    A.t += dt;
+    player.moving = false;
+    if (A.t >= COOK_TIME) { cookFinish(A); player.act = null; if (A.stand) { player.x = A.stand[0]; player.y = A.stand[1]; } return false; }
+    return true;
+  })(tickHomeAct);
+  endHomeAct = ((f) => function () {
+    const A = player.act;
+    const r = f.apply(this, arguments);
+    if (A && A.kind === 'cook' && !A.done) cookFinish(A);         // knocked away from the stove: the dish is done anyway
+    return r;
+  })(endHomeAct);
+  playerFrame = ((f) => function () {
+    if (player.act && player.act.kind === 'cook' && state.mode !== 'dead' && !(player.downT > 0)) return ((T * 4) | 0) % 2 ? POSE.wash1 : POSE.wash0;
+    return f.apply(this, arguments);
+  })(playerFrame);
+  // the cookware on the burner, the flame under it, steam, and bubbles (pot) or sizzle (skillet)
+  function ckDrawStove() {
+    const A = player.act;
+    if (!A || A.kind !== 'cook' || !A.spot) return;
+    const sp = A.spot, cx = Math.round(sp.cx - CX), cy = Math.round(sp.cy - CY), P = A.plan, ware = P.ware;
+    const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    const disc = (r, c, dy0 = 0) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy))); R(cx - hw, cy + dy + dy0, hw * 2 + 1, 1, c); } };
+    for (let k = 0; k < 12; k++) {                                                    // the gas flame licking round the edge
+      const a = k / 12 * Math.PI * 2 + T * 0.6, on = ((T * 12 + k * 1.7) | 0) % 3;
+      if (on === 2) continue;
+      R(Math.round(cx + Math.cos(a) * 6), Math.round(cy + Math.sin(a) * 6), 1, 1, on ? '#f8a030' : '#5890f8');
+    }
+    const D = COOK_RECIPES[P.key], col = D ? (D[4][1] || '#c8a060') : (COOK_MYSTERY[ware] || COOK_MYSTERY.pot)[2][1];
+    if (ware === 'pot') {
+      R(cx - 7, cy - 1, 3, 2, '#181428'); R(cx + 5, cy - 1, 3, 2, '#181428'); R(cx - 6, cy - 1, 2, 1, '#686c78'); R(cx + 5, cy - 1, 2, 1, '#686c78');   // handles
+      disc(5, '#181428'); disc(4, '#8890a0'); disc(3, '#c0c8d8', -1); disc(3, col);
+      for (let k = 0; k < 4; k++) { const ph = (T * 2.6 + k * 0.29) % 1; if (ph < 0.5) R(cx - 2 + ((k * 3 + ((T * 4) | 0)) % 5), cy - 2 + ((k * 2 + ((T * 3) | 0)) % 5), 1, 1, 'rgba(255,255,255,0.8)'); }   // it bubbles
+    } else {
+      R(cx - 1, cy - 11, 3, 7, '#181428'); R(cx, cy - 10, 1, 6, '#6a4020');                                     // the handle, to the back
+      disc(5, '#181428'); disc(4, '#303038'); disc(3, '#48484f');
+      R(cx - 2, cy - 1, 3, 2, col); R(cx + 1, cy, 2, 2, col); R(cx - 1, cy + 2, 2, 1, col);
+      for (let k = 0; k < 8; k++) {                                                    // fat spitting from the pan
+        if (((T * 15 + k * 2.7) | 0) % 3) continue;
+        const a = k * 2.3 + ((T * 3) | 0), d = 4 + ((T * 9 + k) % 4);
+        R(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.8 - 1), 1, 1, k % 2 ? '#f8e070' : '#ffffff');
+      }
+    }
+    for (let k = 0; k < 10; k++) {                                                     // steam rising
+      const ph = (T * 0.8 + k / 10) % 1, s = 1 + Math.round(ph * 2.4), al = 0.8 * (1 - ph) * Math.min(1, A.t * 1.5);
+      const x = Math.round(cx + Math.sin(k * 1.9 + T * 2.1) * (1 + ph * 4) + ((k % 3) - 1) * 2), y = Math.round(cy - 3 - ph * 22);
+      R(x, y, s, s, 'rgba(244,244,252,' + al.toFixed(2) + ')');
+    }
+  }
+  drawWashDrops = ((f) => function () { const r = f.apply(this, arguments); try { ckDrawStove(); } catch (e) { /* nothing drawn */ } return r; })(drawWashDrops);
+  // ---- the card when it's ready
+  function ckDrawCard() {
+    const C = COOK.card;
+    if (!C || !ITEMS[C.id] || ckOtherUp()) return;
+    const name = ITEMS[C.id].name, sub = C.mystery ? 'NO RECIPE MATCHED' : C.first ? 'NEW RECIPE!' : '';
+    const where = C.where === 'bag' ? 'ADDED TO YOUR BAG' : 'BAG FULL: IT\'S ON THE FLOOR';
+    const w = Math.max(textW('gold', name), textW('white', sub), textW('pager', where), textW('aqua', 'YOU COOKED')) + 16, h = sub ? 70 : 61, x = Math.round((VW - w) / 2), y = 24;
+    drawPanel(x, y, w, h);
+    drawText('aqua', 'YOU COOKED', x + Math.round((w - textW('aqua', 'YOU COOKED')) / 2), y + 4);
+    const im = IMG[ITEMS[C.id].icon];
+    if (im) ctx.drawImage(im, Math.round(x + (w - im.width * 2) / 2), y + 14, im.width * 2, im.height * 2);
+    drawText('gold', name, x + Math.round((w - textW('gold', name)) / 2), y + 40);
+    if (sub) drawText(C.mystery ? 'orange' : 'green', sub, x + Math.round((w - textW(C.mystery ? 'orange' : 'green', sub)) / 2), y + 50);
+    drawText(C.where === 'bag' ? 'pager' : 'red', where, x + Math.round((w - textW('pager', where)) / 2), y + h - 10);
+  }
+  drawHUD = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { ckDrawCard(); } catch (e) { /* never break the HUD */ }
+    return r;
+  })(drawHUD);
+  const ckOtherUp = () => !!(state.talk || state.map || state.profile || state.paused || INV.open || PHONE.open || SHOP.open || STORE.open || ATM.open || STATUS.open);
+  update = ((u) => function (dt) {
+    try {
+      if (INV.open && INV.store === 'cook' && !INV.menu && !INV.carry && pressed.has('fire')) { pressed.delete('fire'); cookPress(); }
+      else if (COOK.card && (pressed.has('act') || pressed.has('fire')) && !ckOtherUp()) { COOK.card = null; pressed.delete('fire'); pressed.delete('act'); }
+    } catch (e) { /* cooking never stops the game */ }
+    const r = u.apply(this, arguments);
+    if (COOK.card) { COOK.card.t += dt; if (COOK.card.t > 4.5) COOK.card = null; }
+    if (COOK.busy && !(player.act && player.act.kind === 'cook')) COOK.busy = false;   // (never stuck)
+    return r;
+  })(update);
+  // ---- reading a recipe book: the shop menu, in book mode (STORE.book): the 10 dishes; the selected one's cookware and
+  // ingredients on the right (green: you have it in your bag); a check mark on what you've cooked before
+  function cookReadBook(id) {
+    const B = COOK_BOOKS[id];
+    if (!B) return false;
+    STORES['ck_' + id] = { title: COOK_SHORT[id] || B[0], items: B[4].map((k) => [dishId(k), 0]) };
+    if (!openStore('ck_' + id)) return false;
+    STORE.book = id; STORE.steal = false; STORE.holdup = false;
+    if (!COOK.read.includes(id)) { COOK.read.push(id); cookSave(); }
+    return true;
+  }
+  openStore = ((f) => function () { STORE.book = null; return f.apply(this, arguments); })(openStore);
+  closeStore = ((f) => function () { const r = f.apply(this, arguments); STORE.book = null; return r; })(closeStore);
+  buyRow = ((f) => function (r) {
+    if (STORE.book) { storeMsg('COOK IT AT A STOVE.'); SFX.play('menu_move'); return; }
+    return f.apply(this, arguments);
+  })(buyRow);
+  function ckDrawBook() {
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', STORE.title, TITLE_X(), 9);
+    STORE.rects = [{ r: drawBackBtn(BACK_RX(), 6, STORE.bk), kind: 'close' }];
+    const LX = 6, LY = 22, LW = Math.min(124, Math.round((VW - 12) * 0.5)), ROWS = 9;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(LX, LY - 1, LW, ROWS * 11 + 2);
+    let y = LY;
+    for (let i = STORE.top; i < STORE.rows.length && i < STORE.top + ROWS; i++) {
+      const r = STORE.rows[i], sel = i === STORE.sel && !STORE.bk, D = COOK_DISHES[r.id];
+      if (sel) { ctx.fillStyle = 'rgba(248,208,56,0.28)'; ctx.fillRect(LX, y, LW, 11); ctx.fillStyle = '#f8d038'; ctx.fillRect(LX, y, 2, 11); }
+      const done = D && COOK.cooked[D.key];
+      let name = r.name;
+      while (name.length > 3 && textW('pager', name) > LW - 6 - (done ? 12 : 0)) name = name.slice(0, -1);
+      drawText(sel ? 'gold' : 'pager', name, LX + 3, y + 2);
+      if (done) drawWornCheck(LX + LW - 11, y + 2);
+      STORE.rects.push({ r: [LX, y, LW, 11], i });
+      y += 11;
+    }
+    if (STORE.top > 0) { drawText('white', '^', LX + LW - 8, LY - 10); STORE.rects.push({ r: [LX + LW - 16, LY - 12, 16, 11], kind: 'up' }); }
+    if (STORE.top + ROWS < STORE.rows.length) { drawText('white', 'V', LX + LW / 2 - 2, LY + ROWS * 11 + 1); STORE.rects.push({ r: [LX, LY + ROWS * 11, LW, 10], kind: 'down' }); }
+    const PX = LX + LW + 4, PW = VW - 6 - PX, r = STORE.rows[STORE.sel];
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(PX, LY - 1, PW, ROWS * 11 + 2);
+    const D = r && COOK_DISHES[r.id];
+    if (D) {
+      const im = IMG[ITEMS[r.id].icon];
+      if (im) ctx.drawImage(im, PX + 3, LY + 2);
+      const nl = fitWrap('gold', D.name, PW - (im ? im.width : 0) - 10).slice(0, 2);
+      nl.forEach((s, k) => drawText('gold', s, PX + (im ? im.width : 0) + 7, LY + 2 + k * 9 + (nl.length === 1 ? 3 : 0)));
+      let ly = LY + 22;
+      const wl = 'IN A ' + COOKWARE[D.ware][0] + ':';
+      drawText(hasItem(D.ware) || COOK.slots[0] === D.ware ? 'green' : 'aqua', fitWrap('pager', wl, PW - 6)[0], PX + 3, ly); ly += 12;
+      for (const g of D.ingr) {
+        const have = countItem(g) > 0, nm = ITEMS[g] ? ITEMS[g].name : g;
+        let s = '- ' + nm;
+        while (s.length > 3 && textW('pager', s) > PW - 6) s = s.slice(0, -1);
+        drawText(have ? 'green' : 'pager', s, PX + 3, ly); ly += 10;
+      }
+      drawText('white', '+' + D.food + ' HUNGER', PX + 3, Math.min(ly + 2, LY + ROWS * 11 - 9));
+    }
+    const fy = LY + ROWS * 11 + 12, hint = STORE.msg || 'GREEN: IN YOUR BAG';
+    drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), fy + 3);
+  }
+  drawStore = ((f) => function () {
+    if (!STORE.book) return f.apply(this, arguments);
+    try { ckDrawBook(); } catch (e) { return f.apply(this, arguments); }
+  })(drawStore);
+  window.HH_COOK = { COOK, COOKWARE, COOK_INGR, COOK_RECIPES, COOK_BOOKS, COOK_DISHES, COOK_STATIONS, cookStation, plan: ckPlan, open: cookOpen,
+    press: cookPress, read: cookReadBook, save: cookSave, load: cookLoad, known: ckKnown, setKey: ckSetKey, STAND: CK_STAND };
+  // ==== end HH-COOK ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
