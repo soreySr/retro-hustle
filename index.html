@@ -16227,6 +16227,7 @@ window.RetroSFX = (() => {
         if (drivesNow(n, st)) here = false;                                 // drivers are out on the road
       }
       { const lh = loveHere(n, ins); if (lh !== null) here = lh; }
+      if (!here && n.ent && n.ent.inside === ins && cwKeep(n.ent, ins)) here = true;   // HH-CLOSEWARN: the worker stays until you leave
       const inRoom = n.ent && n.ent.inside === ins && !n.ent.raid;     // (officers who came in after you: POLICE INDOORS)
       if (here && !n.ent) { addToRoom(n, ins, post); if (ins.synced && n.ent && n.ent.inside === ins) roomWalkIn(ins, n.ent); }   // HH-ENTRY: in by the door
       else if (!here && inRoom) {
@@ -16493,7 +16494,7 @@ window.RetroSFX = (() => {
     return out;
   }
   /** The door holds them? Your own home does; others not if they're open to you, someone let you in, or you forced it. */
-  const policeDoorShut = (ins) => !ins.intruder && (ins.door.interior === 'myhome' || homeDoorLocked(ins.door) || shopLocked(ins.door));   // your own place: you lock it behind you
+  const policeDoorShut = (ins) => !ins.intruder && !ins.cwLetIn && (ins.door.interior === 'myhome' || homeDoorLocked(ins.door) || shopLocked(ins.door));   // your own place: you lock it behind you
   function policeShout(ins, s) {
     const P = roomDoorPt(ins.it), voice = { x: P.x, y: P.y - 4 };
     say(voice, s, 2.2);
@@ -37168,6 +37169,12 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.3.1', date: 'DEC 20 2026', items: [
+      'MAP PLACES LIST: ONE TAP MARKS A PLACE FOR NAVIGATION.',
+      'SHOPS WARN YOU AT CLOSING TIME, THEN CALL THE COPS IF YOU STAY.',
+      'THE GROCERY STORE IS REBUILT WITH REAL AISLES AND SECTIONS BY TYPE.',
+      'BASKETBALL COURTS HAVE 3D HOOPS: UPRIGHT BACKBOARDS AND RIMS FACING UP.',
+    ] },
     { v: '2.3', date: 'DEC 20 2026', items: [
       'NAMI SUSHI: ORDER FROM YOUR SEAT AT THE COUNTER.',
       'NAMI SUSHI MOVED ACROSS THE ROAD, WITH ITS OWN PARKING LOT.',
@@ -42835,8 +42842,13 @@ window.RetroSFX = (() => {
     M.pl = null; M.hm = null;
     M.x = clamp(L.x, 0, CITY.w); M.y = clamp(L.y, 0, CITY.h);
     if (!(M.zz && M.zz <= MAP_Z[0])) { M.z = 0; M.zz = null; }   // the near map (or nearer, if pinched closer)
-    M.hl = L; M.found = { id: L.id, t: 0 };
-    SFX.play('pickup_item');
+    M.hl = null; M.found = null;
+    // HH-MAPLIST1: a pick in the list acts like a tap on that place's icon: one of your homes opens its TRAVEL TO /
+    // MARK menu, anything else is marked for navigation (its name shows). A place already marked stays marked.
+    pressed.delete('act');
+    if (L.own && L.door && DOOR_BY[L.door]) { ftOpen(L); return; }
+    if (!(MARK && MARK.id === L.id)) setMark(L); else SFX.play('menu_move');
+    M.hl = L;
   }
   function plUpdate(M, dt) {
     const P = M.pl, n = P.list.length, G = plGeom();
@@ -45348,6 +45360,142 @@ window.RetroSFX = (() => {
   })(roofFits);
   window.HH_FLAGS3D = { FL, ropeZ: flRopeZ, under: flUnder, ops: flOps, ground: flGround, flat: flFlat };
   // ==== end HH-FLAGS3D ====
+  // ==== HH-HOOPS3D (2.3.1, user) ====
+  // The basketball hoops at the courts (QUARRY COURTS, and the two courts by the pool) are real hoops now: a pole just
+  // behind each baseline, an arm out to an upright backboard (white, with a dark edge and the red shooter's square), and
+  // the orange rim lying flat and facing up in front of it, with its net hanging under it. They used to be painted flat
+  // on the ground (a dark board on the baseline); that is painted out as the map piece loads (hpChunk) and they're drawn
+  // each frame instead: in the flat view seen from above, over you (like the flag lines), their shadow on the court; with
+  // 3D VIEW on the pole stands up, the board stands upright from HP.B0 to HP.B1 (a slice a pixel of lean, so its face
+  // shows as the view leans) and the rim floats at HP.RIM, all in perspective, the shadow cast by height. Everything is
+  // above every jump (JMP.H), so you walk and jump under a hoop (the lift shrinks there, HH-JUMPUNDER, and in 3D it's
+  // drawn after you). The poles don't stop people, like lamp posts. Nothing is saved.
+  const HP = { B0: 14, B1: 22, RIM: 15, ARM: 18, LEN: 10,
+    POLE: '#5a6272', POLED: '#2e3440', INK: '#1c2030', BOARD: '#f4f2ea', SQ: '#d83a30', RIMC: '#e8641c', RIMD: '#9a3a10', NET: '#d8d8d0',
+    // each court: first and last column of its orange floor, and the backboards' top row (city px)
+    COURTS: [{ x0: 1315, x1: 1412, by: 2661, key: 'g2_4' }, { x0: 4913, x1: 5010, by: 3035, key: 'g7_4' }, { x0: 5021, x1: 5118, by: 3035, key: 'g7_4' }],
+    LIST: [], PIC: {} };
+  for (const c of HP.COURTS) for (const d of [1, -1]) {             // a hoop at each end, facing the middle of the court
+    const bx = d > 0 ? c.x0 - 1 : c.x1 + 1;                         // the baseline
+    const h = { d, by: c.by, bx, c,
+      bd: d > 0 ? c.x0 + 1 : c.x1 - 1,                              // the board (1 px thick, LEN px long, across the court)
+      px: d > 0 ? bx - 3 : bx + 2, py: c.by + 4,                    // the pole (2 x 2 px)
+      rx: d > 0 ? c.x0 + 2 : c.x1 - 7, ry: c.by + 2 };              // the rim (6 x 6 px)
+    h.ax0 = Math.min(h.px, h.bd); h.ax1 = Math.max(h.px + 1, h.bd);  // the arm, from the pole to the back of the board
+    h.x0 = Math.min(h.px, h.rx) - 1; h.x1 = Math.max(h.px + 1, h.rx + 5) + 1; h.y0 = c.by - 1; h.y1 = c.by + HP.LEN;
+    HP.LIST.push(h);
+  }
+  const hpHere = () => SC === CITY && !state.inside && state.mode !== 'title';
+  const hpSeen = (h, m) => !(h.x1 + m < CX || h.x0 - m > CX + VW || h.y1 + m < CY || h.y0 - m > CY + VH);
+  /** A picture from rows of characters ('.' clear), coloured by map m. */
+  function hpPix(rows, m) {
+    const k = rows.join('/') + JSON.stringify(m);
+    return HP.PIC[k] || (HP.PIC[k] = v3dMk(rows[0].length, rows.length, (g) => {
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (m[r[x]]) { g.fillStyle = m[r[x]]; g.fillRect(x, y, 1, 1); } });
+    }));
+  }
+  const HP_RING = ['..oo..', '.o..o.', 'o....o', 'o....o', '.o..o.', '..oo..'];
+  const hpRim = () => hpPix(HP_RING, { o: HP.RIMC });
+  const hpNet = (n) => n === 6 ? hpPix(['..n...', '.....n', 'n.....', '.....n', 'n.....', '...n..'], { n: HP.NET })
+    : hpPix(['.n.n', 'n..n', 'n..n', '.n.n'], { n: HP.NET });
+  /** One slice of the backboard at row r (0 its bottom edge, B1 - B0 its top edge): what its face shows at that height. */
+  function hpSlice(r) {
+    const top = HP.B1 - HP.B0, s = [];
+    for (let y = 0; y < HP.LEN; y++) {
+      let c = 'w';
+      if (r === 0 || r === top || y === 0 || y === HP.LEN - 1) c = 'k';
+      else if (r >= 1 && r <= 4 && (y === 3 || y === 6 || r === 1 || r === 4) && y >= 3 && y <= 6) c = 'r';
+      s.push(c);
+    }
+    return hpPix(s, { k: HP.INK, w: HP.BOARD, r: HP.SQ });
+  }
+  /** The shadows on the court (after the ground pieces): cast by height in 3D, close under them flat. */
+  function hpGround() {
+    if (!hpHere()) return;
+    const on3 = V3D.on, at = (z) => on3 ? [Math.round(z * 0.25), Math.round(z * 0.35)] : [2, 3];
+    ctx.fillStyle = on3 ? 'rgba(16,12,40,0.3)' : 'rgba(16,12,40,0.2)';
+    for (const h of HP.LIST) {
+      if (!hpSeen(h, 30)) continue;
+      const px = new Set(), add = (x, y) => px.add(x + ',' + y);
+      for (let z = HP.B0; z <= HP.B1; z++) { const [dx, dy] = at(z); for (let y = 0; y < HP.LEN; y++) add(h.bd + dx, h.by + y + dy); }
+      { const [dx, dy] = at(HP.RIM); HP_RING.forEach((r, y) => { for (let x = 0; x < 6; x++) if (r[x] === 'o') add(h.rx + x + dx, h.ry + y + dy); }); }
+      { const [dx, dy] = at(HP.ARM); for (let x = h.ax0; x <= h.ax1; x++) { add(x + dx, h.py + dy); add(x + dx, h.py + 1 + dy); } }
+      if (on3) for (let i = 0; i <= 10; i++) { const z = HP.ARM * i / 10, [dx, dy] = at(z); add(h.px + dx, h.py + dy); add(h.px + 1 + dx, h.py + 1 + dy); }
+      for (const k of px) { const [x, y] = k.split(','); ctx.fillRect(x - CX, y - CY, 1, 1); }
+    }
+  }
+  /** Flat view: each hoop seen from above, drawn over everything on the street. */
+  function hpFlat() {
+    if (!hpHere() || V3D.on) return;
+    for (const h of HP.LIST) {
+      if (!hpSeen(h, 20)) continue;
+      const F = (x, y, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(x - CX, y - CY, w, hh); };
+      F(h.ax0, h.py, h.ax1 - h.ax0 + 1, 2, HP.POLED);                          // the arm
+      F(h.px - 1, h.py - 1, 4, 4, HP.INK); F(h.px, h.py, 2, 2, HP.POLE);       // the pole's top
+      F(h.bd - 1, h.by - 1, 3, HP.LEN + 2, HP.INK); F(h.bd, h.by, 1, HP.LEN, HP.BOARD);   // the board, edge on
+      ctx.drawImage(hpNet(4), h.rx + 1 - CX, h.ry + 1 - CY);                    // the net inside the rim, the rim round it
+      ctx.drawImage(hpRim(), h.rx - CX, h.ry - CY);
+    }
+  }
+  /** 3D VIEW (V3D.extra): the pole as a box, the arm, the board standing up a slice at a time, the rim and its net. */
+  function hpOps(C, ops) {
+    if (!hpHere()) return;
+    let up = false;                                                // on the street, in a jump or on a car under it: drawn after you
+    try { up = roofActive() && RZ.z < HP.RIM - 3; } catch (e) { up = false; }
+    const into = up ? V3D_TLD.list : ops;
+    for (const h of HP.LIST) {
+      if (!hpSeen(h, 60)) continue;
+      v3dBoxOps(C, ops, v3dPostBox(h.px, h.py, HP.ARM, HP.POLE, HP.POLED), null, null);
+      into.push([HP.ARM, 1, { x: h.ax0, y: h.py }, hpPix([Array(h.ax1 - h.ax0 + 2).join('a'), Array(h.ax1 - h.ax0 + 2).join('b')], { a: HP.POLE, b: HP.POLED }), null]);
+      const s = C.cam / (C.cam - HP.B1), ax = h.bd - CX - C.cx, ay = h.by - CY - C.cy;
+      const lean = Math.max(Math.abs(ax), Math.abs(ax + 1), Math.abs(ay), Math.abs(ay + HP.LEN)) * (s - 1);
+      const top = HP.B1 - HP.B0, n = Math.min(V3D.NMAX, Math.max(top, Math.ceil(lean))), at = { x: h.bd, y: h.by };
+      for (let k = 0; k <= n; k++) { const z = HP.B0 + top * k / n; into.push([z, 0, at, hpSlice(Math.round(z - HP.B0)), null]); }
+      into.push([HP.RIM - 3, 1, { x: h.rx + 1, y: h.ry + 1 }, hpNet(4), null]);
+      into.push([HP.RIM - 2, 1, { x: h.rx + 1, y: h.ry + 1 }, hpNet(4), null]);
+      into.push([HP.RIM - 1, 1, { x: h.rx, y: h.ry }, hpNet(6), null]);
+      into.push([HP.RIM, 1, { x: h.rx, y: h.ry }, hpRim(), null]);
+    }
+  }
+  V3D.extra.push(hpOps);
+  drawChunks = ((f) => function (prefix, frame) {
+    const r = f.apply(this, arguments);
+    if (frame === undefined && (prefix === 'g' || prefix === 'o')) {
+      try { if (prefix === 'g') hpGround(); else hpFlat(); } catch (e) { /* never break the frame */ }
+    }
+    return r;
+  })(drawChunks);
+  /** The old flat hoops painted out of the ground piece: the court floor (or baseline) from the row above, the grass or
+   *  the court's edge beside it from 14 rows up. */
+  function hpChunk(key, e) {
+    if (!HP.COURTS.some((c) => c.key === key)) return;
+    try {
+      const S = CHUNKS.size, [ci, cj] = key.slice(1).split('_').map(Number), ox = ci * S, oy = cj * S;
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'); g.drawImage(e.img, 0, 0);
+      for (const h of HP.LIST) {
+        if (h.c.key !== key) continue;
+        const xa = h.d > 0 ? h.c.x0 : h.c.x1 - 3, xb = h.d > 0 ? h.c.x0 + 8 : h.c.x1 + 5;
+        for (let x = xa; x <= xb; x++) {
+          const onCourt = x >= h.c.x0 - 1 && x <= h.c.x1 + 1;
+          for (let y = h.by; y <= h.by + 13; y++) {
+            const sy = onCourt ? h.by - 1 : y - 14;
+            g.drawImage(e.img, x - ox, sy - oy, 1, 1, x - ox, y - oy, 1, 1);
+          }
+        }
+      }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); hpChunk(key, e); })(sportsChunk);
+  /** Is city point (x, y) under a hoop (its arm, board or rim)? */
+  function hpUnder(x, y) {
+    for (const h of HP.LIST) if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) return true;
+    return false;
+  }
+  jumpUnder = ((f) => function (x, y) { return f(x, y) || hpUnder(x, y); })(jumpUnder);
+  window.HH_HOOPS3D = { HP, under: hpUnder, ops: hpOps, ground: hpGround, flat: hpFlat, chunk: hpChunk };
+  // ==== end HH-HOOPS3D ====
   // ==== HH-FISH (2.2, user): fishing. REEL DEAL FISHING (Skip Mallory, 6 AM to 6 PM) is a new shop on the beach east of
   // Gull Point, by the sea (building 4030-4094 x 5130-5162, solid in CITY.mask from the line by `const INTERIORS`; door,
   // room and owner from the HH-FISH data script; its roof is painted onto map piece g6_8 as it loads, fsChunk). It sells
@@ -46834,6 +46982,445 @@ window.RetroSFX = (() => {
     return [{ id: 'browse:sushi:seat', label: 'ORDER SUSHI', x: px, y: py, r: 99, pri: 8, mark: 6, run: () => openStore('sushi') }];
   });
   // ==== end HH-SUSHI ====
+  // ==== HH-CLOSEWARN (2.3.1, user): closing time while you're in a shop. When a shop with opening hours (HOURS) is
+  // about to close and you're inside (not broken in, not your own business), a worker on duty tells you so, then
+  // stays at their post until you leave (syncInterior asks cwKeep). Many shops stay open after the last shift ends:
+  // while you're in, the last worker on duty stays on, and if nobody's there as closing nears, the shop's worker
+  // (the latest shift) walks back in to close up (cwCallIn). Still there when it closes, they ask you to go;
+  // stay on and the third warning is a call to the police (1 star; they come in through the door the worker opens).
+  // Timing in game minutes: the first warning CW_FIRST before closing time, the second at closing time (and at least
+  // CW_GAP after the first), the call CW_CALL after the second. One real minute is one game hour at normal speed.
+  // State is per visit (state.inside.cw), not saved: walking out ends it.
+  // ==================================================================
+  const CW_FIRST = 30, CW_GAP = 5, CW_CALL = 20;
+  const CW_LINES = [
+    ['HEADS UP, WE\'RE ABOUT TO CLOSE.', 'WE\'RE CLOSING SOON, JUST SO YOU KNOW.', 'LAST CALL! WE CLOSE IN A FEW MINUTES.', 'WE\'RE ABOUT TO CLOSE UP, FOLKS.'],
+    ['WE\'RE CLOSED NOW. TIME TO HEAD OUT.', 'SORRY, WE\'RE CLOSED. PLEASE LEAVE.', 'WE\'RE CLOSED. I NEED YOU TO GO NOW.', 'IT\'S CLOSING TIME. OUT YOU GO, PLEASE.'],
+    ['THAT\'S IT. I\'M CALLING THE COPS!', 'I ASKED YOU TWICE. I\'M CALLING THE POLICE!', 'LAST TIME I ASK. HELLO, POLICE?', 'YOU WON\'T LEAVE? I\'M CALLING THE COPS.'],
+  ];
+  /** The visit this applies to: inside a shop with hours, as a customer. */
+  function cwVisit() {
+    const ins = state.inside;
+    if (!ins || SC === CITY || !ins.door || !HOURS[ins.door.id] || ins.intruder || ins.it.id === 'myhome') return null;
+    try { if (ownOwns(ins.door.id)) return null; } catch (e) { /* no owners */ }
+    return ins;
+  }
+  /** Game minutes until closing time (negative once closed: minutes since). */
+  function cwMinsToClose(id) {
+    const H = HOURS[id], h = ((clock % 24) + 24) % 24;
+    if (isOpen(id)) return ((H.close - (h < H.open ? h + 24 : h)) * 60);
+    return -((((h - H.close) % 24) + 24) % 24) * 60;
+  }
+  const cwWorkers = (ins) => (ins.npcs || []).filter((o) => o.who && o.staff && !o.gone && !o.raid && !(o.roomWalk && o.roomWalk.out) && !o.who.dead);
+  /** syncInterior: a worker stays in the room while the closing warnings run (until you walk out). */
+  function cwKeep(o, ins) {
+    if (!o || !o.staff || !o.who || o.raid || ins !== state.inside || cwVisit() !== ins) return false;
+    if (ins.cw || cwMinsToClose(ins.door.id) <= CW_FIRST) return true;
+    return !cwWorkers(ins).some((q) => q !== o);                     // the last one on duty minds the shop while you're in it
+  }
+  /** Nobody on duty as closing time nears: the shop's worker (the latest shift) comes back in to close up. */
+  function cwCallIn(ins) {
+    const id = ins.door.id;
+    const S = NPCS.filter((n) => n.job && n.job.place === id && !n.ent && available(n) && n.job.post != null).sort((a, b) => b.job.end - a.job.end);
+    for (const n of S) {
+      const k = n.job.post, P = ins.it.npcs[k];
+      if (!P || ins.slots.has(k)) continue;
+      const o = { kind: 'named', who: n, look: npcLook(n), x: P.x, y: P.y, a: P.a, a0: P.a, turnT: rnd(2, 6), callT: 99, inside: ins, slot: k, staff: true,
+        patient: false, bed: null, love: null, sit: false };
+      ins.npcs.push(o); ins.slots.add(k); n.ent = o;
+      roomWalkIn(ins, o);
+      return o;
+    }
+    return null;
+  }
+  function cwSay(o, s) {
+    say(o, s, 3.2);
+    if (dist(o.x, o.y, player.x, player.y) > 110) notice(s);        // the worker's across a big room: the line shows up top too
+  }
+  let cwT = 0;
+  function cwTick(dt) {
+    if ((cwT -= dt) > 0) return;
+    cwT = 0.25;
+    if (state.mode !== 'play' || state.trans) return;
+    const ins = cwVisit();
+    if (!ins) return;
+    const id = ins.door.id, m = cwMinsToClose(id), W = ins.cw;
+    if (W && W.n >= 3) return;                                       // the police are called
+    if (!W && m > CW_FIRST) return;
+    let who = cwWorkers(ins);
+    if (!who.length && !W) { const c = cwCallIn(ins); if (c) { ins.cwIn = c; return; } }   // walks in first, speaks once at the post
+    if (ins.cwIn && ins.cwIn.roomWalk) return;
+    const o = who.sort((a, b) => dist(a.x, a.y, player.x, player.y) - dist(b.x, b.y, player.x, player.y))[0];
+    if (!o) return;                                                  // nobody on duty to say it
+    const H = nowH(), since = W ? (H - W.at) * 60 : 0;
+    let k = -1;
+    if (!W) k = m > 0 ? 0 : 1;                                       // (a save loaded in a shop that's already closed: straight to "we're closed")
+    else if (W.n === 1 && m <= 0 && since >= CW_GAP) k = 1;
+    else if (W.n === 2 && m <= 0 && since >= CW_CALL) k = 2;
+    if (k < 0) return;
+    const C = ins.cw = ins.cw || { n: 0, at: H, by: o };
+    C.n = k + 1; C.at = H; C.by = o;
+    const L = CW_LINES[k];
+    cwSay(o, L[(hashStr(id) + day + k) % L.length]);
+    if (k === 2) {
+      ins.called = true; ins.cwLetIn = true;                         // the worker opens the door for the police
+      policeCalled(1, ins.door.out[0], ins.door.out[1]);
+    }
+  }
+  updateSpeech = ((f) => (dt) => { f(dt); try { cwTick(dt); } catch (e) { /* no warning this time */ } })(updateSpeech);
+  window.HH_CLOSEWARN = { CW_FIRST, CW_GAP, CW_CALL, CW_LINES, keep: cwKeep, mins: cwMinsToClose, visit: cwVisit, tick: cwTick };
+  // ==== end HH-CLOSEWARN ====
+  // ===================================================================
+  // HH-GROCERY (2.3.1): the Corner Grocery laid out like a real supermarket, each section holding one kind of thing.
+  //   back wall (signs on the wall band): DAIRY glass-door coolers, the DELI service case, the MEAT case; the stockroom
+  //     behind it (pallet racks, a strip curtain in the doorway)
+  //   left wall: BAKERY bread racks; right wall: FROZEN glass-door freezers
+  //   four two-sided aisles, a number sign over each: 1 cereal + breakfast | coffee + tea, 2 canned goods | sauces + oils,
+  //     3 spices + baking | pets + household, 4 candy + snacks | drinks; a soda pallet display on the sales floor
+  //   front: PRODUCE (a wet rack of greens, two fruit + veg tables), cut FLOWERS, the cart corral, the checkout lane
+  //     (belt, scanner, register, bags) and a magazine + candy rack.
+  // The room is painted here (IMG.int_grocery, once the pictures have loaded) from the same rects as its collision map
+  // (INTERIORS.grocery mask / surf, rewritten in place). Every BROWSE spot lists only its own section (GROC_SECS by
+  // label); anything the grocery stocks later that no section names shows under PETS + HOUSEHOLD. Ordering from the
+  // cashier still lists the whole shop. The shop's people (cashier post 0, a shopper, the stockroom worker) keep their spots.
+  // ===================================================================
+  const GROC_SECS = [
+    ['BROWSE DAIRY', ['milk', 'cheese']], ['BROWSE DELI + MEAT', ['sandwich']], ['BROWSE BAKERY', ['bread']],
+    ['BROWSE FROZEN FOODS', ['ice_cream']], ['BROWSE CEREAL + BREAKFAST', ['cereal']], ['BROWSE COFFEE + TEA', ['coffee_beans', 'fine_tea']],
+    ['BROWSE CANNED GOODS', ['beans']], ['BROWSE SAUCES + OILS', ['bbq_sauce', 'hot_sauce', 'truffle_oil']],
+    ['BROWSE SPICES + BAKING', ['spice_set', 'vanilla']], ['BROWSE PETS + HOUSEHOLD', ['dog_treats'], true],
+    ['BROWSE CANDY + SNACKS', ['chocolates']], ['BROWSE DRINKS', ['soda', 'water']], ['BROWSE DRINK SPECIALS', ['soda', 'water']],
+    ['BROWSE PRODUCE', ['apple', 'banana', 'berries', 'corn']], ['BROWSE FLOWERS', ['roses']],
+    ['BROWSE MAGAZINES + CANDY', ['gossip_mag', 'design_mag', 'chocolates']],
+  ];
+  const GROC = (function grocSetup() {
+    const it = INTERIORS.grocery;
+    if (!it || it.w !== 256 || it.h !== 160 || !it.mask || !it.surf) return null;
+    const W = 256, H = 160;
+    // ---- the floor plan: [x0, y0, x1, y1] (x1 / y1 exclusive)
+    const P = {
+      racks: [[10, 8, 40, 34], [50, 8, 80, 34], [90, 8, 120, 34], [130, 8, 160, 34]], pallets: [172, 8, 202, 22],
+      dairy: [4, 44, 76, 54], deli: [82, 44, 150, 54], meat: [156, 44, 210, 54], door: [216, 38, 232, 44],
+      bakery: [4, 60, 14, 102], freezer: [236, 56, 252, 138], gond: [30, 70, 110, 150].map((x) => [x, 64, x + 12, 102]),
+      soda: [188, 72, 214, 94], wet: [4, 112, 13, 150], tabA: [24, 114, 56, 128], tabB: [66, 114, 100, 128],
+      flowers: [26, 145, 50, 156], carts: [58, 147, 96, 156], counter: [160, 138, 212, 148], rack: [214, 138, 224, 148],
+    };
+    const M = it.mask, S = it.surf;
+    const R = (r, m, s) => { for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) { const i = y * W + x; if (m != null) M[i] = m; if (s != null) S[i] = s; } };
+    R([0, 0, W, H], 2, 16); R([4, 4, 252, 156], 0, 11);
+    R([4, 4, 252, 38], 0, 1); R([4, 38, 252, 44], 2, 16); R(P.door, 0, 1);     // stockroom (concrete) and its wall
+    R([4, 106, 112, 156], 0, 2);                                                 // the produce corner's wood floor
+    R([116, 146, 140, 156], 0, 9); R([120, 156, 136, 160], 0, 9);                // mat, the way out
+    for (const r of [...P.racks, P.pallets, P.dairy, P.deli, P.meat, P.bakery, P.freezer, ...P.gond, P.soda, P.wet, P.tabA, P.tabB,
+      P.flowers, P.carts, P.counter, P.rack]) R(r, 2);
+    const g = P.gond;
+    it.browse = [[4, 44, 72, 10, 'BROWSE DAIRY', null], [82, 44, 128, 10, 'BROWSE DELI + MEAT', null], [4, 60, 10, 42, 'BROWSE BAKERY', null],
+      [236, 56, 16, 82, 'BROWSE FROZEN FOODS', null],
+      [g[0][0], 64, 6, 38, 'BROWSE CEREAL + BREAKFAST', null], [g[0][0] + 6, 64, 6, 38, 'BROWSE COFFEE + TEA', null],
+      [g[1][0], 64, 6, 38, 'BROWSE CANNED GOODS', null], [g[1][0] + 6, 64, 6, 38, 'BROWSE SAUCES + OILS', null],
+      [g[2][0], 64, 6, 38, 'BROWSE SPICES + BAKING', null], [g[2][0] + 6, 64, 6, 38, 'BROWSE PETS + HOUSEHOLD', null],
+      [g[3][0], 64, 6, 38, 'BROWSE CANDY + SNACKS', null], [g[3][0] + 6, 64, 6, 38, 'BROWSE DRINKS', null],
+      [188, 72, 26, 22, 'BROWSE DRINK SPECIALS', null],
+      [4, 112, 9, 38, 'BROWSE PRODUCE', null], [24, 114, 32, 14, 'BROWSE PRODUCE', null], [66, 114, 34, 14, 'BROWSE PRODUCE', null],
+      [26, 145, 24, 11, 'BROWSE FLOWERS', null], [214, 138, 10, 10, 'BROWSE MAGAZINES + CANDY', null]];
+    if (STORES.grocery && !STORES.grocery.items.some((r) => r[0] === 'ice_cream')) STORES.grocery.items.push(['ice_cream', 3]);
+    return { it, P };
+  })();
+  // ---- each BROWSE spot: only its section
+  if (GROC) {
+    const secOf = {}, named = new Set();
+    for (const [lab, ids, rest] of GROC_SECS) { secOf[browseWords(lab).join(' ')] = { ids: new Set(ids), rest: !!rest }; ids.forEach((i) => named.add(i)); }
+    let cur = null;
+    const grocOpen = openStore;
+    openStore = function (id, opts) {
+      const s = id === 'grocery' && opts && opts.only ? secOf[opts.only.join(' ')] : null;
+      if (!s) return grocOpen.apply(this, arguments);
+      cur = s;
+      try { return grocOpen.apply(this, arguments); } finally { cur = null; }
+    };
+    const grocFits = browseFits;
+    browseFits = function (r, words) {
+      if (!cur) return grocFits(r, words);
+      return !!r && (cur.ids.has(r.id) || (cur.rest && !named.has(r.id)));
+    };
+  }
+  // ---- the picture
+  function grocPaint() {
+    const P = GROC.P, W = 256, H = 160;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), F = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    let seed = 20261220;
+    const rnd1 = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const pk = (a) => a[(rnd1() * a.length) | 0];
+    const OL = '#201828';
+    // a 3 x 5 letter set for the signs
+    const GL = { A: '.#.#.#####.##.#', B: '##.#.###.#.###.', C: '.###..#..#...##', D: '##.#.##.##.###.', E: '####..##.#..###', F: '####..##.#..#..', I: '###.#..#..#.###', K: '#.##.###.#.##.#', L: '#..#..#..#..###', M: '#.########.##.#', N: '##.#.##.##.##.#', O: '.#.#.##.##.#.#.', P: '##.#.###.#..#..', R: '##.#.###.#.##.#', S: '.###...#...###.', T: '###.#..#..#..#.', U: '#.##.##.##.####', W: '#.##.########.#', Y: '#.##.#.#..#..#.', Z: '###..#.#.#..###', 1: '.#.##..#..#.###', 2: '##...#.#.#..###', 3: '##...#.#...###.', 4: '#.##.####..#..#' };
+    GL.M = '#...###.###.#.##...##...#'; GL.W = '#...##...##.#.###.###...#';       // M and W are 5 wide
+    const gw = (ch) => (GL[ch] && GL[ch].length === 25 ? 5 : 3);
+    const glyph = (ch, x, y, col) => { const s = GL[ch]; if (!s) return; const w = gw(ch); g.fillStyle = col; for (let i = 0; i < s.length; i++) if (s[i] === '#') g.fillRect(x + (i % w), y + ((i / w) | 0), 1, 1); };
+    const txtW = (s) => [...s].reduce((a, ch) => a + gw(ch) + 1, -1);
+    const txt = (s, x, y, col) => { for (const ch of s) { glyph(ch, x, y, col); x += gw(ch) + 1; } };
+    const sign = (s, cx, y, bg, fg) => { const w = txtW(s) + 4, x = Math.round(cx - w / 2); F(x - 1, y - 1, w + 2, 9, OL); F(x, y, w, 7, bg); F(x, y, w, 1, 'rgba(255,255,255,0.25)'); txt(s, x + 2, y + 1, fg); };
+    const shadow = (r) => { F(r[2], r[1] + 1, 1, r[3] - r[1], 'rgba(0,0,0,0.16)'); F(r[0] + 1, r[3], r[2] - r[0], 1, 'rgba(0,0,0,0.16)'); };
+    const frame = (r, fill) => { F(r[0], r[1], r[2] - r[0], r[3] - r[1], OL); F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, r[3] - r[1] - 2, fill); };
+    // ---- walls and floors
+    F(0, 0, W, H, '#c8bca8'); F(3, 3, W - 6, H - 6, OL);
+    for (let y = 4; y < 156; y += 8) for (let x = 4; x < 252; x += 8) {            // vinyl tiles
+      F(x, y, 8, 8, ((x + y) / 8) % 2 ? '#e4e0d6' : '#d8d4ca'); F(x, y, 8, 1, '#ece8e0'); F(x, y + 7, 8, 1, '#cbc6bb');
+    }
+    for (let y = 106; y < 156; y += 5) {                                            // the produce corner: wood planks
+      const k = (y - 106) / 5;
+      F(4, y, 108, 5, k % 2 ? '#b08a5e' : '#a8835a'); F(4, y + 4, 108, 1, '#8a6a46');
+      for (let x = 4 + (k % 3) * 13; x < 112; x += 37) F(x, y, 1, 4, '#8a6a46');
+    }
+    F(112, 106, 1, 50, '#7a5a3a');
+    F(4, 4, 248, 34, '#9a9aa0');                                                    // the stockroom's concrete
+    for (let i = 0; i < 520; i++) F(4 + ((rnd1() * 248) | 0), 4 + ((rnd1() * 34) | 0), 1, 1, rnd1() < 0.5 ? '#8c8c92' : '#a8a8ae');
+    for (let x = 6; x < 250; x += 6) F(x, 35, 4, 1, '#d8b838');                    // the safety line along the racks
+    F(4, 4, 248, 2, 'rgba(0,0,0,0.2)');
+    F(3, 38, 250, 6, OL); F(4, 38, 248, 5, '#c8bca8'); F(4, 38, 248, 1, '#d8ccb8');   // the stockroom wall, its sign band
+    const band = (x0, x1, col, s) => { F(x0, 39, x1 - x0, 5, col); F(x0, 39, x1 - x0, 1, 'rgba(255,255,255,0.18)'); txt(s, Math.round((x0 + x1) / 2 - txtW(s) / 2), 39, '#f8f4e8'); };
+    band(4, 76, '#2a5aa0', 'DAIRY'); band(82, 150, '#b02a2a', 'DELI'); band(156, 210, '#7a1e1e', 'MEAT');
+    F(P.door[0], 38, 16, 6, '#9a9aa0'); F(P.door[0] - 1, 38, 1, 6, '#505058'); F(P.door[2], 38, 1, 6, '#505058');
+    for (let x = P.door[0]; x < P.door[2]; x += 2) { F(x, 38, 1, 6, 'rgba(210,236,246,0.6)'); F(x, 43, 1, 1, 'rgba(255,255,255,0.7)'); }   // strip curtain
+    for (let x = 4; x < 252; x += 1) {                                              // the storefront glass along the front
+      if (x >= 118 && x < 138) continue;
+      F(x, 156, 1, 4, (x - 4) % 22 === 0 ? '#6a7a88' : '#9cc4dc');
+    }
+    F(4, 157, 114, 1, 'rgba(255,255,255,0.45)'); F(138, 157, 114, 1, 'rgba(255,255,255,0.45)');
+    F(116, 146, 24, 10, '#4a4a54'); for (let x = 117; x < 139; x += 2) F(x, 147, 1, 8, '#5c5c66');   // mat
+    F(120, 156, 16, 4, '#302838'); F(118, 156, 2, 4, '#6a7a88'); F(136, 156, 2, 4, '#6a7a88');    // the doors out
+    // ---- stockroom
+    const box = (x, y, w, h) => { const cc = pk(['#b48a58', '#c49a68', '#a87c4c', '#bc9260']); F(x, y, w, h, '#6a4a28'); F(x + 1, y + 1, w - 2, h - 2, cc); F(x + 1, y + ((h / 2) | 0), w - 2, 1, '#e8d8a8'); };
+    for (const r of P.racks) {
+      F(r[0], r[1], r[2] - r[0], r[3] - r[1], '#5a5a62');
+      for (let x = r[0]; x < r[2]; x += 10) for (const y of [r[1] + 1, r[1] + 13]) {
+        F(x + 1, y, 8, 11, '#a07c50'); for (let k = 0; k < 3; k++) F(x + 1, y + 1 + k * 4, 8, 1, '#7a5a34');   // pallets
+        if (rnd1() < 0.85) { box(x + 1, y, 4, 5); box(x + 5, y, 4, 5); box(x + 1, y + 5, 8, 6); }
+        if (rnd1() < 0.3) F(x + 1, y, 8, 11, 'rgba(200,214,224,0.35)');            // shrink wrap
+      }
+      F(r[0], r[1], r[2] - r[0], 1, '#e06818'); F(r[0], r[1] + 12, r[2] - r[0], 1, '#e06818'); F(r[0], r[3] - 1, r[2] - r[0], 1, '#e06818');
+      for (let x = r[0]; x <= r[2] - 2; x += 10) { F(x, r[1], 2, r[3] - r[1], '#3050a0'); F(x, r[1], 1, r[3] - r[1], '#4a6ac0'); }
+      F(r[2] - 2, r[1], 2, r[3] - r[1], '#3050a0');
+      shadow(r);
+    }
+    { const r = P.pallets; F(r[0], r[1], r[2] - r[0], r[3] - r[1], '#7a5a34'); F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, r[3] - r[1] - 2, '#a07c50');
+      for (let x = r[0] + 2; x < r[2] - 4; x += 5) for (let y = r[1] + 2; y < r[3] - 3; y += 4) { const cc = pk(['#c82828', '#2858b8', '#30a050']); F(x, y, 4, 3, cc); F(x, y + 1, 4, 1, '#f0f0f0'); }
+      F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, r[3] - r[1] - 2, 'rgba(210,224,234,0.3)'); F(r[0] + 2, r[1] + 2, 1, r[3] - r[1] - 5, 'rgba(255,255,255,0.5)'); shadow(r); }
+    F(206, 24, 8, 1, '#808088'); F(206, 28, 8, 1, '#808088'); F(214, 24, 2, 5, '#c83028'); F(216, 25, 3, 3, '#202028');   // pallet jack
+    F(240, 8, 8, 10, '#3a6a3a'); F(241, 9, 6, 8, '#4a8a4a'); F(242, 9, 4, 1, '#6aaa6a');   // a recycling bin
+    // ---- back wall: dairy coolers
+    { const r = P.dairy; frame(r, '#d4d8e0'); F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, 1, '#f0f8ff');
+      const kinds = ['milk', 'milk', 'juice', 'eggs', 'cheese', 'yogurt'];
+      for (let d = 0; d < 6; d++) {
+        const x = r[0] + 1 + d * 12, y = r[1] + 2;
+        F(x, y, 11, 7, '#8890a0'); F(x + 1, y + 1, 9, 5, '#a8c8dc');
+        const k = kinds[d];
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+          const px = x + 1 + i * 2 + (j ? 1 : 0), py = y + 1 + j * 3;
+          if (k === 'milk') { F(px, py, 2, 2, '#f4f4f0'); F(px + (j ? 1 : 0), py, 1, 1, pk(['#d03030', '#3060c0', '#30a040'])); }
+          else if (k === 'juice') { F(px, py, 2, 2, '#f09020'); F(px, py, 1, 1, '#f8d070'); }
+          else if (k === 'eggs') { F(px, py, 2, 2, '#e8dcc0'); F(px + 1, py + 1, 1, 1, '#f8f4ec'); }
+          else if (k === 'cheese') { F(px, py, 2, 2, pk(['#f0c030', '#e88a20', '#f4e070'])); }
+          else { F(px, py, 2, 2, pk(['#f4f4f8', '#f0a8c0', '#c8d8f8'])); F(px, py, 1, 1, '#ffffff'); }
+        }
+        F(x + 10, y + 2, 1, 3, '#404858');                                          // handle
+        F(x + 2, y + 1, 1, 1, 'rgba(255,255,255,0.6)'); F(x + 3, y + 2, 1, 1, 'rgba(255,255,255,0.4)');
+      }
+      F(r[0] + 1, r[3] - 1, r[2] - r[0] - 2, 1, '#505868'); shadow(r); }
+    // the deli: service counter, glass case of meats, cheeses and sandwiches
+    { const r = P.deli; frame(r, '#b8bec8');
+      F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, 2, '#c8ccd4'); F(r[0] + 4, r[1] + 1, 4, 2, '#606068'); F(r[0] + 5, r[1] + 1, 2, 1, '#58c878');   // scale
+      F(r[0] + 14, r[1] + 1, 4, 2, '#d0d0d8'); F(r[0] + 15, r[1] + 1, 2, 2, '#c83030');    // slicer
+      F(r[0] + 1, r[1] + 3, r[2] - r[0] - 2, 1, '#c8e4f0');                          // glass
+      const tr = [['#e89a9a', '#f4c8c8'], ['#ecd4b4', '#f8e8d0'], ['#8a2828', '#d88888'], ['#9a4a3a', '#c07060'], ['#f0d050', '#f8e890'],
+        ['#f4e8a0', '#d8c880'], ['#f0e8b0', '#e0d090'], ['sand', 0], ['#e89a9a', '#f4c8c8'], ['#f0d050', '#d8b030'], ['sand', 0]];
+      for (let i = 0; i < 11; i++) {
+        const x = r[0] + 2 + i * 6, y = r[1] + 4;
+        F(x, y, 5, 5, '#f4f4f4'); const [a, b] = tr[i];
+        if (a === 'sand') { F(x + 1, y + 1, 3, 3, '#e0b070'); F(x + 1, y + 2, 3, 1, '#58a838'); F(x + 1, y + 3, 3, 1, '#e89a9a'); }
+        else { F(x + 1, y + 1, 3, 3, a); F(x + 1, y + 1, 1, 1, b); F(x + 3, y + 3, 1, 1, b); }
+      }
+      F(r[0] + 1, r[3] - 1, r[2] - r[0] - 2, 1, '#6a4a3a'); shadow(r); }
+    // the meat case: an open case of packs on foam trays
+    { const r = P.meat; frame(r, '#e8ecf0'); F(r[0] + 2, r[1] + 1, r[2] - r[0] - 4, r[3] - r[1] - 3, '#3a4048');
+      const mt = [['#b83038', '#e8b0b0'], ['#f0c49c', '#f8e0c8'], ['#d06070', '#e8a0a8'], ['#e09090', '#f0c0c0'], ['#a04838', '#c87060']];
+      for (const y of [r[1] + 2, r[1] + 5]) for (let x = r[0] + 3; x < r[2] - 5; x += 5) {
+        const [a, b] = pk(mt); F(x, y, 4, 2, '#f4f4f4'); F(x + 1, y, 2, 2, a); F(x + 1, y, 1, 1, b);
+      }
+      F(r[0] + 1, r[3] - 1, r[2] - r[0] - 2, 1, '#a8b0b8'); for (let x = r[0] + 4; x < r[2] - 3; x += 8) F(x, r[3] - 1, 2, 1, '#f8f8f8'); shadow(r); }
+    // ---- left wall: the bakery's bread racks
+    { const r = P.bakery; frame(r, '#9a6838');
+      for (let y = r[1] + 1; y < r[3] - 1; y += 1) if ((y - r[1]) % 7 === 0) F(r[0] + 1, y, r[2] - r[0] - 2, 1, '#5a3418');
+      for (let y = r[1] + 2; y < r[3] - 3; y += 7) {
+        const k = ((y - r[1]) / 7) % 5;
+        if (k === 0) for (let x = r[0] + 1; x < r[2] - 3; x += 4) { F(x, y, 3, 4, '#c8843c'); F(x + 1, y + 1, 1, 1, '#e8b070'); F(x + 1, y + 3, 1, 1, '#e8b070'); }
+        else if (k === 1) for (let j = 0; j < 3; j++) { F(r[0] + 1, y + j * 2, 8, 1, '#d8a058'); F(r[0] + 1, y + j * 2, 8, 1, j % 2 ? '#d8a058' : '#e0aa64'); }
+        else if (k === 2) for (let x = r[0] + 1; x < r[2] - 2; x += 3) { F(x, y, 2, 2, '#c88a48'); F(x, y + 3, 2, 2, '#b87a3a'); F(x, y, 1, 1, '#e8b880'); }
+        else if (k === 3) for (let x = r[0] + 1; x < r[2] - 3; x += 4) { F(x, y, 3, 5, '#f2ecdc'); F(x, y + 1, 3, 1, pk(['#3070c0', '#d04040', '#40a050'])); }
+        else for (let x = r[0] + 1; x < r[2] - 2; x += 3) { F(x, y + 1, 2, 2, '#7a4a2a'); F(x, y + 3, 2, 1, '#f0e8d8'); }
+      }
+      shadow(r); }
+    // ---- right wall: glass-door freezers
+    { const r = P.freezer; frame(r, '#c8ccd4');
+      const fz = ['ice', 'ice', 'pizza', 'veg', 'dinner', 'ice', 'pizza', 'waffle', 'veg', 'ice'];
+      for (let d = 0; d < 10; d++) {
+        const y = r[1] + 1 + d * 8, x = r[0] + 1;
+        F(x, y, 14, 8, '#7a8292'); F(x + 2, y + 1, 12, 6, '#b4d4ec');
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+          const px = x + 3 + i * 4, py = y + 1 + j * 3, k = fz[d];
+          if (k === 'ice') { F(px, py, 3, 2, pk(['#f0b0c0', '#8a5a3a', '#f4ecd0', '#a8e0b8'])); F(px, py, 1, 1, '#ffffff'); }
+          else if (k === 'pizza') { F(px, py, 3, 2, '#c83a2a'); F(px + 1, py, 1, 1, '#f8e8c0'); }
+          else if (k === 'veg') { F(px, py, 3, 2, '#3a9a48'); F(px + 2, py + 1, 1, 1, '#f0f0f0'); }
+          else if (k === 'waffle') { F(px, py, 3, 2, '#f0c838'); F(px, py + 1, 3, 1, '#c89020'); }
+          else { F(px, py, 3, 2, '#2858a8'); F(px + 1, py, 1, 1, '#f0f0f0'); }
+        }
+        F(x + 1, y + 3, 1, 2, '#303848');                                           // handle
+        F(x + 5, y + 1, 1, 1, 'rgba(255,255,255,0.7)'); F(x + 6, y + 2, 1, 1, 'rgba(255,255,255,0.5)');
+      }
+      F(r[0], r[1] + 1, 1, r[3] - r[1] - 2, '#f0f8ff'); shadow(r); }
+    // ---- the aisles: two-sided gondolas, a number sign over each
+    const PROD = {
+      cereal: ['box', ['#e04030', '#f0c030', '#3070d0', '#40a040', '#f08020', '#a040a0']],
+      coffee: ['bag', ['#6a4028', '#8a5a38', '#3a6a3a', '#c8a040', '#2a2a30']],
+      canned: ['can', ['#c83030', '#30a040', '#e08020', '#3060c0']],
+      sauce: ['bottle', ['#902818', '#d03010', '#c8a828', '#5a7a28', '#7a3018']],
+      spice: ['jar', ['#c83020', '#a06020', '#307030', '#e0c030', '#7a3a8a', '#d86818']],
+      pets: ['bag', ['#c87830', '#3060a0', '#d8d8e0', '#e06020', '#40a0c0', '#a03030']],
+      candy: ['bag', ['#f0d020', '#e03030', '#3070e0', '#e070b0', '#40b040']],
+      drinks: ['bottle', ['#40a050', '#a8d8f0', '#c82828', '#2858b8', '#f0a020']],
+    };
+    const face = (x, y0, y1, kind) => {                                          // one side of a gondola: rows of facings, shelf edges
+      const [st, cols] = PROD[kind], h = st === 'box' || st === 'bag' ? 3 : 2;
+      F(x, y0, 4, y1 - y0, '#8a909a');
+      for (let y = y0; y + h <= y1;) {
+        const col = pk(cols), col2 = pk(cols);
+        for (let n = 1 + ((rnd1() * 3) | 0); n > 0 && y + h <= y1; n--, y += h) {
+          if (st === 'box') { F(x, y, 4, 2, col); F(x, y, 4, 1, 'rgba(255,255,255,0.3)'); F(x + 1, y + 1, 2, 1, col2); }
+          else if (st === 'bag') { F(x + 1, y, 2, 3, col); F(x, y + 1, 4, 1, col); F(x + 1, y, 1, 1, 'rgba(255,255,255,0.5)'); }
+          else if (st === 'can') { F(x, y, 2, 2, '#b0b4bc'); F(x + 2, y, 2, 2, '#b0b4bc'); F(x, y + 1, 4, 1, col); F(x, y, 1, 1, '#e8ecf2'); F(x + 2, y, 1, 1, '#e8ecf2'); }
+          else if (st === 'jar') { F(x, y, 2, 2, col); F(x + 2, y, 2, 2, col2); F(x, y, 1, 1, '#f8f8f8'); F(x + 2, y, 1, 1, '#f8f8f8'); }
+          else { F(x, y, 2, 2, col); F(x + 2, y, 2, 2, col); F(x + 1, y, 1, 1, '#f4f4f4'); F(x + 3, y, 1, 1, '#f4f4f4'); }
+        }
+      }
+      for (let y = y0 + 9; y < y1 - 2; y += 10) F(x, y, 4, 1, '#e4e6ea');               // shelf edges
+    };
+    const kinds = [['cereal', 'coffee'], ['canned', 'sauce'], ['spice', 'pets'], ['candy', 'drinks']];
+    P.gond.forEach((r, i) => {
+      F(r[0], r[1], 12, r[3] - r[1], OL);
+      face(r[0] + 1, r[1] + 4, r[3] - 4, kinds[i][0]); face(r[0] + 7, r[1] + 4, r[3] - 4, kinds[i][1]);
+      F(r[0] + 5, r[1] + 1, 2, r[3] - r[1] - 2, '#8890a0'); F(r[0] + 5, r[1] + 1, 1, r[3] - r[1] - 2, '#a0a8b8');   // the spine
+      for (let y = r[1] + 4; y < r[3] - 4; y += 9) { F(r[0], y, 1, 1, '#f8e040'); F(r[0] + 11, y + 4, 1, 1, '#f8e040'); }   // shelf tags
+      for (const y of [r[1] + 1, r[3] - 4]) {                                       // end caps: a featured stack and a sale tag
+        F(r[0] + 1, y, 10, 3, '#d8dce4');
+        for (let x = r[0] + 1; x < r[0] + 11; x += 2) F(x, y, 2, 3, pk(PROD[kinds[i][1 - (y === r[1] + 1 ? 1 : 0)]][1]));
+        F(r[0] + 1, y, 10, 1, 'rgba(255,255,255,0.3)');
+      }
+      F(r[0] + 9, r[3] - 2, 2, 2, '#e02828');
+      shadow(r);
+      const cx = r[0] + 6; F(cx - 4, 55, 9, 8, OL); F(cx - 3, 56, 7, 6, '#2a4a8a'); F(cx - 3, 56, 7, 1, '#4a6aaa');   // the aisle sign
+      glyph(String(i + 1), cx - 1, 57, '#f8f4e8'); F(cx - 3, 54, 1, 1, '#505058'); F(cx + 3, 54, 1, 1, '#505058');
+    });
+    for (const x of [16, 56, 96, 136, 176]) for (const y of [70, 88]) F(x + 2, y, 6, 8, 'rgba(255,255,255,0.10)');   // ceiling lights on the floor
+    // ---- the soda pallet display
+    { const r = P.soda; F(r[0], r[1], r[2] - r[0], r[3] - r[1], '#7a5a34'); F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, r[3] - r[1] - 2, '#a07848');
+      for (let x = r[0] + 2; x < r[2] - 2; x += 6) for (let y = r[1] + 2; y < r[3] - 2; y += 4) {
+        const cc = pk([['#c82828', '#f0f0f0'], ['#2858b8', '#c8d0d8'], ['#30a050', '#f0f0f0']]);
+        F(x, y, 5, 3, cc[0]); F(x, y + 1, 5, 1, cc[1]); F(x, y + 2, 5, 1, 'rgba(0,0,0,0.25)');
+      }
+      const sx = r[0] + 5; F(sx - 1, r[1] + 7, 18, 9, OL); F(sx, r[1] + 8, 16, 7, '#f8d838'); txt('SALE', sx + 1, r[1] + 9, '#c81818');
+      shadow(r); }
+    // ---- produce: the wet rack of greens, two fruit + veg tables
+    { const r = P.wet; frame(r, '#2a3a2a');
+      for (let y = r[1] + 1; y < r[3] - 1; y += 4) {
+        const k = ((y - r[1]) / 4 | 0) % 5;
+        for (let x = r[0] + 1; x < r[2] - 2; x += 3) {
+          if (k === 0) { F(x, y, 3, 3, '#5aa83a'); F(x + 1, y + 1, 1, 1, '#90d060'); }
+          else if (k === 1) { F(x, y, 2, 3, '#4a9a30'); F(x, y, 1, 3, '#78c050'); }
+          else if (k === 2) { F(x, y, 3, 3, '#2f7a38'); F(x, y, 1, 1, '#5aa860'); F(x + 2, y + 2, 1, 1, '#5aa860'); }
+          else if (k === 3) { F(x, y + 1, 1, 2, '#f08020'); F(x + 1, y + 1, 1, 2, '#e07018'); F(x, y, 2, 1, '#4a9a30'); }
+          else { F(x, y, 2, 3, '#b0d880'); F(x, y, 2, 1, '#78b040'); }
+        }
+      }
+      for (let y = r[1] + 3; y < r[3]; y += 8) F(r[2] - 2, y, 1, 1, '#e0f0ff');        // misters
+      shadow(r); }
+    const fruit = (x, y, w, h, kind) => {
+      const dot = (px, py, a, b) => { F(px, py, 2, 2, a); F(px, py, 1, 1, b); };
+      for (let yy = y; yy < y + h - 1; yy += 2) for (let xx = x + ((yy - y) / 2 % 2); xx < x + w - 1; xx += 2) {
+        if (kind === 'apple') dot(xx, yy, '#c82828', '#f06060');
+        else if (kind === 'green') dot(xx, yy, '#78b838', '#b0e070');
+        else if (kind === 'orange') dot(xx, yy, '#f08820', '#f8c060');
+        else if (kind === 'lemon') dot(xx, yy, '#f0e040', '#f8f4a0');
+        else if (kind === 'tomato') dot(xx, yy, '#d83020', '#f07050');
+        else if (kind === 'potato') dot(xx, yy, '#a87848', '#c89868');
+        else if (kind === 'onion') dot(xx, yy, '#c89860', '#e8c890');
+        else if (kind === 'grape') { F(xx, yy, 2, 2, '#6a2a7a'); F(xx, yy, 1, 1, '#a060b0'); }
+        else if (kind === 'pepper') dot(xx, yy, pk(['#d02820', '#30a030', '#f0c020']), '#ffffff');
+        else if (kind === 'avocado') dot(xx, yy, '#2a4a20', '#4a7a30');
+      }
+      if (kind === 'banana') for (let yy = y; yy < y + h - 1; yy += 2) { F(x, yy, w - 1, 1, '#f0d040'); F(x + 1, yy + 1, w - 2, 1, '#d8b028'); F(x, yy, 1, 1, '#5a4018'); }
+      if (kind === 'corn') for (let yy = y; yy < y + h - 1; yy += 2) { F(x, yy, w - 2, 1, '#f0d050'); F(x + w - 2, yy, 1, 1, '#58a038'); F(x, yy + 1, w - 1, 1, '#78b048'); }
+      if (kind === 'berry') for (let xx = x; xx < x + w - 2; xx += 3) for (let yy = y; yy < y + h - 1; yy += 3) {
+        F(xx, yy, 3, 2, '#d8e8f0'); F(xx, yy, 1, 1, pk(['#30307a', '#c82838', '#802050'])); F(xx + 1, yy + 1, 1, 1, pk(['#30307a', '#c82838', '#802050']));
+      }
+    };
+    const table = (r, bins) => {
+      F(r[0], r[1], r[2] - r[0], r[3] - r[1], '#4a2a12'); F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, r[3] - r[1] - 2, '#7a4a22');
+      const bw = Math.floor((r[2] - r[0] - 2) / 4), bh = Math.floor((r[3] - r[1] - 2) / 2);
+      bins.forEach((k, i) => {
+        const x = r[0] + 1 + (i % 4) * bw, y = r[1] + 1 + ((i / 4) | 0) * bh;
+        F(x, y, bw, bh, '#5a3418'); fruit(x + 1, y + 1, bw - 1, bh - 1, k);
+        F(x + 1, y + bh - 1, 2, 1, '#f8f8f0');                                        // price card
+      });
+      F(r[0] + 1, r[1] + bh + 1, r[2] - r[0] - 2, 1, 'rgba(255,255,255,0.25)');       // the ridge of the tilted display
+      shadow(r);
+    };
+    table(P.tabA, ['apple', 'green', 'orange', 'lemon', 'banana', 'banana', 'grape', 'berry']);
+    table(P.tabB, ['tomato', 'pepper', 'avocado', 'onion', 'potato', 'potato', 'corn', 'corn']);
+    // cut flowers in buckets, against the front window
+    { const r = P.flowers; F(r[0], r[1], r[2] - r[0], r[3] - r[1], '#2a2a30');
+      for (let x = r[0] + 1; x < r[2] - 4; x += 6) for (const y of [r[1] + 1, r[1] + 6]) {
+        F(x, y, 5, 4, '#2a4a3a'); F(x, y, 5, 4, '#3a8a3a');
+        const f = pk([['#d02838', '#901828'], ['#f080a0', '#c05070'], ['#f0c020', '#7a4a18'], ['#f8f8f8', '#e0d870'], ['#a060d0', '#6030a0']]);
+        F(x + 1, y, 1, 1, f[0]); F(x + 3, y + 1, 1, 1, f[0]); F(x + 2, y + 2, 1, 1, f[1]); F(x + 1, y + 3, 1, 1, f[0]); F(x + 3, y + 3, 1, 1, f[0]);
+      }
+      F(r[0] + 1, r[1] + 1, r[2] - r[0] - 2, 1, 'rgba(232,240,244,0.35)'); shadow(r); }
+    sign('FLOWERS', 38, 136, '#f0e8f0', '#a02050');
+    sign('BAKERY', 17, 55, '#8a5a2a', '#f8f0dc'); sign('PRODUCE', 61, 105, '#2a7a3a', '#f0f8e0'); sign('FROZEN', 236, 46, '#2a5aa0', '#e8f4ff');
+    // the cart corral and a stack of hand baskets by the way in
+    { const r = P.carts;
+      for (let k = 0; k < 6; k++) {
+        const x = r[0] + k * 4, y = r[1] + 1;
+        F(x, y, 11, 7, '#8890a0'); F(x + 1, y + 1, 9, 5, '#d8d4ca');
+        for (let i = 1; i < 10; i += 2) F(x + i, y + 1, 1, 5, '#a8b0b8');
+        F(x + 1, y + 3, 9, 1, '#a8b0b8'); F(x, y, 1, 7, '#c82828');
+      }
+      F(r[2] - 8, r[1] + 1, 7, 8, '#801818'); F(r[2] - 7, r[1] + 2, 5, 6, '#c83030'); F(r[2] - 7, r[1] + 4, 5, 1, '#202028'); shadow(r); }
+    // ---- the checkout: belt, scanner, register, card reader, bags; a magazine + candy rack
+    { const r = P.counter; frame(r, '#d8d0c0'); F(r[0] + 1, r[3] - 2, r[2] - r[0] - 2, 1, '#a89878');
+      F(r[0] + 2, r[1] + 2, 25, 6, '#2a2a32'); for (let x = r[0] + 3; x < r[0] + 27; x += 3) F(x, r[1] + 2, 1, 6, '#3a3a44');
+      F(r[0] + 12, r[1] + 2, 1, 6, '#c8c8d0');                                       // the divider bar
+      F(r[0] + 5, r[1] + 3, 2, 2, '#c82828'); F(r[0] + 8, r[1] + 4, 2, 3, '#f4f4f0'); F(r[0] + 16, r[1] + 3, 3, 3, '#f0c030'); F(r[0] + 21, r[1] + 4, 2, 2, '#3a9a48');
+      F(r[0] + 28, r[1] + 2, 5, 5, '#203040'); F(r[0] + 29, r[1] + 4, 3, 1, '#ff3030');   // scanner
+      F(r[0] + 34, r[1] + 1, 8, 5, '#303038'); F(r[0] + 35, r[1] + 2, 6, 2, '#58c878'); F(r[0] + 35, r[1] + 6, 6, 2, '#505058');   // register
+      F(r[0] + 43, r[1] + 6, 2, 3, '#202028'); F(r[0] + 43, r[1] + 6, 1, 1, '#58c878');   // card reader
+      F(r[0] + 45, r[1] + 1, 6, 8, '#a8a8b0'); F(r[0] + 46, r[1] + 2, 4, 3, 'rgba(250,250,250,0.85)'); F(r[0] + 46, r[1] + 5, 4, 3, '#c8a070');   // bags
+      F(r[0] - 2, r[1] - 3, 2, 4, '#505058'); F(r[0] - 3, r[1] - 5, 4, 3, '#f0e060'); glyph('1', r[0] - 2, r[1] - 10, '#2a4a8a');   // lane light
+      shadow(r); }
+    { const r = P.rack; frame(r, '#404048');
+      for (let x = r[0] + 1; x < r[2] - 2; x += 3) { const cc = pk(['#d04060', '#3070c0', '#40a060', '#f0a020', '#8040a0']); F(x, r[1] + 1, 3, 4, cc); F(x, r[1] + 1, 3, 1, '#f8f8f8'); }
+      for (let x = r[0] + 1; x < r[2] - 1; x += 2) F(x, r[1] + 6, 2, 2, pk(['#7a3a18', '#e03030', '#f0d020', '#3060c0']));
+      shadow(r); }
+    return c;
+  }
+  if (GROC) {
+    const grocLoad = loadAll;
+    loadAll = function () {
+      return grocLoad.apply(this, arguments).then((r) => { try { IMG.int_grocery = grocPaint(); } catch (e) { /* the old picture */ } return r; });
+    };
+  }
+  window.HH_GROCERY = { GROC, GROC_SECS, grocPaint };
+  // ==== end HH-GROCERY ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
