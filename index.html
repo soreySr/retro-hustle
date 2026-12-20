@@ -799,7 +799,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   }
 })();
 </script>
-<script>/* HH-SUSHI data: NAMI SUSHI, a Japanese sushi house on the beach just west of Reel Deal Fishing (building 3920-4000, 5130-5166; its own room, int_sushi), and its chef HIRO NAKAMURA, added to GAME_DATA */
+<script>/* HH-SUSHI data: NAMI SUSHI, a Japanese sushi house on the old construction lot across the beach road (2.3, HH-SUSHILOT: building 3980-4060, 4632-4668, with its own parking lot; its own room, int_sushi), and its chef HIRO NAKAMURA, added to GAME_DATA */
 (function () {
   const D = window.GAME_DATA;
   if (!D || !D.interiors || D.interiors.sushi) return;
@@ -807,16 +807,14 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   D.interiors.sushi = { id: 'sushi', name: 'NAMI SUSHI', w: 224, h: 144,
     npcs: [{ kind: 'shopkeeper', x: 140, y: 20, a: 3.14159 }, { kind: 'tourist', x: 96, y: 58, a: 0 }, { kind: 'woman', x: 172, y: 112, a: 0 }, { kind: 'suit', x: 30, y: 90, a: 1.5708 }],
     locked: [], dark: [], ambience: 'store', radio: null, exit: { x0: 104, y0: 137, x1: 120, y1: 144 }, spawn: [112, 126, 0],
-    browse: [[78, 34, 116, 8, 'LOOK AT THE SUSHI CASE', null]],
+    browse: [[78, 34, 116, 20, 'LOOK AT THE SUSHI CASE', null]],   // HH-SUSHISEAT: reaches back past the counter stools
     chairs: [[76, 52, 0], [96, 52, 0], [116, 52, 0], [136, 52, 0], [156, 52, 0], [176, 52, 0], [196, 52, 0], [11, 67, 1.5708], [46, 67, -1.5708], [11, 107, 1.5708], [46, 107, -1.5708], [162, 80, 3.14159], [162, 105, 0], [186, 80, 3.14159], [186, 105, 0]], tables: [[17, 60, 24, 14], [17, 100, 24, 14], [152, 86, 44, 14]],
     img: 'int_sushi', mask: 'AoQHAAYCIgAMAjgABgIiAAgCNgAGAggABgIiAAwCOAAGAiIACAI2AAYCCAAGAiIADAI4AAYCIgAIAjYABgIIAAYCIgAMAjgABgIiAAgCNgAGAggABgIiAAwCOAAGAiIACAI2AAYCCAAGAiIADAI4AAYCIgAIAjYABgIIAAYCIgAMAjgABgIiAEQCCAAGAiIADAI4AGwCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCADYAQIIANgBAggA2AECCADYAQIIAMgBAgwABAIIAMgBAgwABAIIAMgBAgwABAIIAMgBAgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAmwAEALQAQAQAtABABAC0AEAEAJo', surf: 'CrQHCKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKiBwJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgoqCCAKZAkyCioIIApkCTIKKgggCmQJMgoqCCAKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKwAEIBwkSCAcKwAEIIArAAQggCsABCCAK4Ac=' };
-  D.city.meta.doors.push({ id: 'sushi', name: 'NAMI SUSHI', interior: 'sushi', x0: 3954, y0: 5158, x1: 3966, y1: 5166, out: [3960, 5176, 3.14159] });
-  D.city.meta.landmarks.push({ id: 'sushi', name: 'NAMI SUSHI', x: 3960, y: 5146, icon: 'mm_diner' });
-  const B = D.city.meta.beach;                                   // nobody lays a towel where the house now stands
-  if (B && Array.isArray(B.spots)) B.spots = B.spots.filter((s) => s[0] < 3912 || s[0] > 4006 || s[1] < 5124 || s[1] > 5172);
+  D.city.meta.doors.push({ id: 'sushi', name: 'NAMI SUSHI', interior: 'sushi', x0: 4014, y0: 4660, x1: 4026, y1: 4668, out: [4020, 4678, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'sushi', name: 'NAMI SUSHI', x: 4020, y: 4650, icon: 'mm_diner' });
   const P = D.people;
   if (P && P.places && !P.places.sushi) {
-    P.places.sushi = { name: 'NAMI SUSHI', door: 'sushi', interior: 'sushi', spot: [3960, 5176] };
+    P.places.sushi = { name: 'NAMI SUSHI', door: 'sushi', interior: 'sushi', spot: [4020, 4678] };
     P.npcs.push({ job: { place: 'sushi', title: 'SUSHI CHEF', start: 11, end: 22, post: 0 }, beach: null, id: 'hiro', name: 'HIRO NAKAMURA',
       gender: 'M', heritage: 'JAPANESE-AMERICAN', age: 57, look: { skin: 'light', hair: 'short_black', top: 'apron', bottom: 'slacks', shoes: 'sneakers_black' },
       personality: 'proper', interest: 'FRESH FISH', places: ['sushi', 'cafe', 'gallery'], home: { door: 'apts', unit: 'APT 2B' },
@@ -2700,8 +2698,8 @@ window.RetroSFX = (() => {
   for (let k = 0; k <= 12; k++) for (let y = 5124; y < 5200; y++) { CITY.mask.fill(0, y * CITY.w + 4640 + 36 * k, y * CITY.w + 4648 + 36 * k); CITY.surf.fill(2, y * CITY.w + 4640 + 36 * k, y * CITY.w + 4648 + 36 * k); }
   for (let y = 5128; y < 5172; y++) CITY.mask.fill(2, y * CITY.w + 4504, y * CITY.w + 4600);
   for (let y = 5164; y < 5172; y++) CITY.mask.fill(0, y * CITY.w + 4546, y * CITY.w + 4558);
-  for (let y = 5130; y < 5166; y++) CITY.mask.fill(2, y * CITY.w + 3920, y * CITY.w + 4000);   // HH-SUSHI: Nami Sushi (its doorway below)
-  for (let y = 5158; y < 5166; y++) CITY.mask.fill(0, y * CITY.w + 3955, y * CITY.w + 3965);
+  for (let y = 4632; y < 4668; y++) { CITY.mask.fill(2, y * CITY.w + 3980, y * CITY.w + 4060); CITY.surf.fill(1, y * CITY.w + 3980, y * CITY.w + 4060); }   // HH-SUSHI(LOT): Nami Sushi (its doorway below)
+  for (let y = 4660; y < 4668; y++) CITY.mask.fill(0, y * CITY.w + 4015, y * CITY.w + 4025);
   // HH-LAMPWALK (1.6): a street lamp's post is a 3x3 solid patch in CITY.mask, centred on [l[2], l[3]] of each
   // META.lamps entry. It stays solid to cars and bullets (blocked(), cellAt), but people on foot (canStand: the player,
   // walkers, police, everyone) now walk through it instead of getting caught on it.
@@ -23742,7 +23740,7 @@ window.RetroSFX = (() => {
     ['boatbuy', 'BUY A BOAT', 'BUY ONE AT BAYSIDE MARINE. IT WAITS FOR YOU AT THE MARINA DOCKS NEXT DOOR.', false, () => window.HH_BOATS && window.HH_BOATS.BT.recs.length > 0],
     ['boatsea', 'TAKE A BOAT OUT TO SEA', 'DRIVE YOUR BOAT AWAY FROM THE DOCKS, FAR OUT PAST THE BEACH.'],
     // HH-SUSHI: the sushi house
-    ['sushibuy', 'ORDER SUSHI', 'NAMI SUSHI ON THE BEACH, NEXT TO THE FISHING STORE, SERVES SUSHI FROM 11 AM.'],
+    ['sushibuy', 'ORDER SUSHI', 'NAMI SUSHI, ACROSS THE ROAD FROM THE BEACH, SERVES SUSHI FROM 11 AM.'],
     ['fishsell', 'SELL FISH TO NAMI SUSHI', 'ASK THE CHEF AT NAMI SUSHI IF THEY NEED FISH. SOME DAYS THEY DO, SOME NOT.'],
     ['fixit', 'FIX A BROKEN APPLIANCE', 'BUY THE PART A BROKEN APPLIANCE NEEDS (HARDWARE STORE OR FIXIT APP), THEN FIX IT.'],
     ['smelly', 'GET TOLD YOU SMELL', 'LET YOUR HYGIENE DROP UNDER 25, THEN TALK TO SOMEONE. WASH TO FIX IT.', true],
@@ -25409,6 +25407,11 @@ window.RetroSFX = (() => {
     { id: 'usedcars', at: ['usedcars'], style: 'city', pave: [[3900, 1100, 4140, 1185], [3900, 1185, 3951, 1345], [4088, 1185, 4140, 1345], [3900, 1345, 4140, 1420], [4140, 1394, 4156, 1418]],   // HH-USEDCARS: the plaza (spaces either side of the door)
       rows: [[3912, 1367, 4, 22, 0, 0], [4062, 1367, 4, 22, 0, 0]], aisle: [[4156, 1404], [3906, 1404]], anchor: [4168, 1404] },
     { id: 'bait', at: ['bait'], style: 'gravel', d: 40, pave: [[1066, 730, 1110, 772]], rows: [[1077, 751, 2, 22, 0, 0]] },   // no road reaches the lake: yours alone
+    // HH-SUSHILOT (2.3): the old construction lot across the beach road is Nami Sushi's lot. One way in from the beach road at the
+    // east side, up a lane to two aisles; 'sushi' has the two rows by the upper aisle, 'sushi2' the two by the lower one.
+    { id: 'sushi', at: ['sushi'], style: 'city', pave: [[3900, 4620, 4140, 4632], [3900, 4632, 3980, 4668], [4060, 4632, 4140, 4668], [3900, 4668, 4140, 5020], [4088, 5020, 4132, 5036]],
+      rows: [[3921, 4708, 7, 22, 0, 0], [3921, 4804, 7, 22, 0, Math.PI]], aisle: [[4110, 5036], [4110, 4756], [3912, 4756]], anchor: [4110, 5048], decor: 2 },
+    { id: 'sushi2', at: ['sushi'], style: 'city', rows: [[3921, 4848, 7, 22, 0, 0], [3921, 4944, 7, 22, 0, Math.PI]], aisle: [[4110, 5036], [4110, 4896], [3912, 4896]], anchor: [4110, 5048], decor: 1 },
   ];
   const LOTS = [], LOTS_AT = {}, LOT_PICK = new Map(), LOT_OLD = {};
   const lotU = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
@@ -37165,6 +37168,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.3', date: 'DEC 20 2026', items: [
+      'NAMI SUSHI: ORDER FROM YOUR SEAT AT THE COUNTER.',
+      'NAMI SUSHI MOVED ACROSS THE ROAD, WITH ITS OWN PARKING LOT.',
+    ] },
     { v: '2.2', date: 'DEC 19 2026', items: [
       'BOATS: BUY ONE AT BAYSIDE MARINE, DRIVE IT AND KEEP IT AT THE DOCKS.',
       'NAMI SUSHI: A SUSHI HOUSE ON THE BEACH THAT BUYS THE FISH YOU CATCH.',
@@ -46539,16 +46546,23 @@ window.RetroSFX = (() => {
     place: btPlaceAll, load: btLoad, save: btSave, sync: btSync, exitSpot: btExitSpot, rows: btRows, away: btAway, returnAll: btReturnAll, man: btMan, talk: btTalk,
     menuDraw: btMenuDraw, chunk: btChunk, room: btRoom, isBoat, door: () => DOOR_BY.boatsales };
   // ==== end HH-BOATS ====
-  // ==== HH-SUSHI (2.2, user): NAMI SUSHI, a Japanese sushi house on the beach just west of REEL DEAL FISHING (building
-  // 3920-4000 x 5130-5166, solid in CITY.mask from the line by `const INTERIORS`; door, room (int_sushi, drawn for it) and the
-  // chef HIRO NAKAMURA (11 AM to 10 PM) from the HH-SUSHI data script; its tiled roof is painted onto map piece g6_8 as it
+  // ==== HH-SUSHI (2.2, user): NAMI SUSHI, a Japanese sushi house. HH-SUSHILOT (2.3, user): moved off the beach to the old
+  // construction lot across the beach road (building 3980-4060 x 4632-4668, solid in CITY.mask from the line by `const INTERIORS`;
+  // the rest of the lot is its parking lot, HH-LOTS 'sushi' and 'sushi2'); door, room (int_sushi, drawn for it) and the
+  // chef HIRO NAKAMURA (11 AM to 10 PM) from the HH-SUSHI data script; its tiled roof is painted onto map piece g6_7 as it
   // loads, suChunk). It sells sushi (STORES.sushi, food: order from the chef or look at the sushi case).
   // Selling fish: in the chef's conversation, DO YOU NEED ANY FISH TODAY? Once a game day the answer is rolled and saved:
   // 70% yes, with a cap of 3 to 10 fish for that day; no: "come back tomorrow". Yes: SHOW MY FISH opens the shop menu in
   // sell mode (STORE.sell): every kind of fish in your bag with its count and price (SU_PAY), SELL sells one. At the
   // cap the menu closes and the chef says it's enough for today and thanks you; asking again that day gets "come back tomorrow".
   // Saved in localStorage hh_sushi: { v: 1, day, need, cap, sold, earned, total }. Tasks: sushibuy, fishsell. ====
-  const SU_B = [3920, 5130, 4000, 5166];
+  const SU_B = [3980, 4632, 4060, 4668];
+  const SU_PLAZA = [3900, 4620, 4140, 4686], SU_BED = [3904, 4972, 4082, 5016];   // the concrete walk in front, the planting bed at the bottom
+  (function suGround() {                                          // their surfaces (the lot made them asphalt): concrete and grass
+    const W = CITY.w, SF = CITY.surf, M = CITY.mask, inB = (x, y) => x >= SU_B[0] && x < SU_B[2] && y >= SU_B[1] && y < SU_B[3];
+    for (let y = SU_PLAZA[1]; y < SU_PLAZA[3]; y++) for (let x = SU_PLAZA[0]; x < SU_PLAZA[2]; x++) if (!inB(x, y) && M[y * W + x] !== 2) SF[y * W + x] = 1;
+    for (let y = SU_BED[1]; y < SU_BED[3]; y++) for (let x = SU_BED[0]; x < SU_BED[2]; x++) SF[y * W + x] = 3;
+  })();
   const SU_FOOD = {   // [name, price, what it does]
     sushi_salmon: ['SALMON NIGIRI', 4, { food: 14 }], sushi_tuna: ['TUNA NIGIRI', 5, { food: 16 }],
     sushi_cali: ['CALIFORNIA ROLL', 6, { food: 24 }], sushi_spicy: ['SPICY TUNA ROLL', 7, { food: 26 }],
@@ -46720,16 +46734,33 @@ window.RetroSFX = (() => {
     } catch (e) { /* plain lines */ }
     return out;
   })(itemLines);
-  // ---- the house on the beach: a tiled roof painted onto g6_8, a sign, the curtain and lanterns at the door, on the maps too, a 3D front
+  // ---- the house on the lot: a concrete walk, a tiled roof painted onto g6_7, a sign, the curtain and lanterns at the door,
+  // a planting bed at the bottom of the lot, on the maps too, a 3D front
   const SU_FONT = { S: ['###', '#..', '###', '..#', '###'], U: ['#.#', '#.#', '#.#', '#.#', '###'], H: ['#.#', '#.#', '###', '#.#', '#.#'], I: ['###', '.#.', '.#.', '.#.', '###'] };
   function suChunk(key, e) {
-    if (key !== 'g6_8') return;
+    if (key !== 'g6_7') return;
     try {
       const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
-      const g = cv.getContext('2d'), ox = 3840, oy = 5120, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      const g = cv.getContext('2d'), ox = 3840, oy = 4480, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
       const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) F(cx + x, cy + y, 1, 1, c); };
       g.drawImage(e.img, 0, 0);
       const [x0, y0, x1, y1] = SU_B, w = x1 - x0, h = y1 - y0, OUT = '#181428';
+      {                                                                                    // the concrete walk: slabs and a kerb
+        const [px0, py0, px1, py1] = SU_PLAZA;
+        F(px0, py0, px1 - px0, py1 - py0, '#c0b0a0');
+        for (let y = py0 + 8; y < py1 - 2; y += 16) F(px0, y, px1 - px0, 1, '#988f88');
+        for (let x = px0 + 16; x < px1; x += 16) F(x, py0, 1, py1 - py0 - 2, '#988f88');
+        F(px0, py1 - 2, px1 - px0, 1, 'rgb(176,168,160)'); F(px0, py1 - 1, px1 - px0, 1, '#6a6268');
+        for (const bx of [px0 + 6, px1 - 36]) {                                            // a planter of bamboo at each end
+          F(bx, py0 + 18, 30, 22, OUT); F(bx + 1, py0 + 19, 28, 20, '#8a6a4a'); F(bx + 3, py0 + 21, 24, 16, '#4a3a2a');
+          for (let k = 0; k < 6; k++) { const sx = bx + 5 + k * 4; F(sx, py0 + 15 + (k % 3), 1, 20 - (k % 3), '#3a7a2a'); F(sx + 1, py0 + 18 + (k % 2) * 6, 2, 1, '#5aa040'); F(sx - 2, py0 + 22 + (k % 3) * 4, 2, 1, '#5aa040'); }
+          F(bx, py0 + 40, 30, 2, 'rgba(0,0,0,0.25)');
+        }
+        const [qx0, qy0, qx1, qy1] = SU_BED;                                              // the planting bed: grass and shrubs
+        F(qx0 - 2, qy0 - 2, qx1 - qx0 + 4, qy1 - qy0 + 4, 'rgb(176,168,160)'); F(qx0, qy0, qx1 - qx0, qy1 - qy0, '#4a8a3a');
+        for (let x = qx0; x < qx1; x += 3) for (let y = qy0 + ((x >> 1) % 4); y < qy1; y += 5) F(x, y, 1, 1, '#5a9a44');
+        for (let x = qx0 + 14; x < qx1 - 8; x += 24) { disc(x + 2, qy0 + 24, 7, 'rgba(0,0,0,0.25)'); disc(x, qy0 + 22, 7, '#1e4a22'); disc(x, qy0 + 21, 6, '#2e6a2e'); disc(x - 2, qy0 + 19, 3, '#4a9a40'); }
+      }
       F(x0 + 4, y0 + 4, w, h, 'rgba(0,0,0,0.28)');                                         // the shadow
       F(x0 - 2, y0 - 2, w + 4, h + 3, OUT);                                                // the eaves stick out a little
       F(x0 - 1, y0 - 1, w + 2, h + 1, '#3e4656');                                          // dark clay tiles in rows
@@ -46742,25 +46773,24 @@ window.RetroSFX = (() => {
       for (const ex of [x0 - 2, x1 - 4]) { F(ex, ym - 2, 6, 8, OUT); F(ex + 1, ym - 1, 4, 6, '#9aa2b0'); F(ex + 1, ym - 1, 4, 1, '#c8ccd4'); }
       F(x0 - 1, y1 - 3, w + 2, 1, '#7a8498'); F(x0 - 1, y1 - 2, w + 2, 1, '#1e2230');     // the front edge
       F(x0 - 2, y1 - 1, w + 4, 1, OUT);
-      F(3955, y1 - 7, 10, 6, '#3a2418'); F(3955, y1 - 7, 10, 1, '#5a3a24'); F(3956, y1 - 6, 8, 5, '#1c120c');   // the doorway
+      F(x0 + 35, y1 - 7, 10, 6, '#3a2418'); F(x0 + 35, y1 - 7, 10, 1, '#5a3a24'); F(x0 + 36, y1 - 6, 8, 5, '#1c120c');   // the doorway
       // the sign on the roof: a nigiri and SUSHI in red on a pale wooden board
-      const sx = 3944, sy = y0 + 3;
+      const sx = x0 + 24, sy = y0 + 3;
       F(sx - 1, sy - 1, 34, 11, OUT); F(sx, sy, 32, 9, '#f4ecd8'); F(sx, sy, 32, 1, '#ffffff'); F(sx, sy + 8, 32, 1, '#c8b890');
       F(sx + 2, sy + 4, 7, 3, '#f8f4ec'); F(sx + 2, sy + 2, 7, 2, '#f08850'); F(sx + 3, sy + 2, 1, 2, '#f8c8a0'); F(sx + 6, sy + 2, 1, 2, '#f8c8a0');
       let tx = sx + 11;
       for (const ch of 'SUSHI') { SU_FONT[ch].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') F(tx + i, sy + 2 + j, 1, 1, '#c83030'); }); tx += 4; }
       F(sx - 1, sy + 10, 34, 2, 'rgba(0,0,0,0.25)');
       // the curtain over the door, a red paper lantern on each side
-      F(3952, y1, 16, 5, '#1a2448'); F(3953, y1, 14, 4, '#2a3a6a');
-      for (const x of [3956, 3960, 3964]) F(x, y1 + 1, 1, 4, '#1a2448');
-      F(3954, y1 + 2, 1, 1, '#e8e4d8'); F(3958, y1 + 2, 1, 1, '#e8e4d8'); F(3962, y1 + 2, 1, 1, '#e8e4d8'); F(3966, y1 + 2, 1, 1, '#e8e4d8');
-      F(3952, y1 + 5, 16, 1, 'rgba(0,0,0,0.25)');
-      for (const lx of [3946, 3974]) { disc(lx, y1 + 3, 3, OUT); disc(lx, y1 + 3, 2, '#d83030'); F(lx - 2, y1 + 3, 5, 1, '#f0c040'); F(lx - 1, y1 - 1, 3, 1, OUT); F(lx + 2, y1 + 5, 2, 1, 'rgba(0,0,0,0.25)'); }
-      // stepping stones down to the sand, a stone lantern and bamboo at the corners
-      for (const [x, y] of [[3959, y1 + 9], [3962, y1 + 14], [3958, y1 + 19]]) { disc(x, y, 2, '#6a665e'); disc(x, y, 1, '#a8a49a'); }
-      F(3926, y1 + 2, 7, 8, OUT); F(3927, y1 + 3, 5, 6, '#9a968c'); F(3928, y1 + 5, 3, 2, '#f0d878'); F(3927, y1 + 3, 5, 1, '#c8c4ba');
-      for (const bx of [3986, 3990, 3993]) { F(bx, y1 + 1, 1, 8, '#3a7a2a'); F(bx, y1 + 3, 1, 1, '#2a5a1e'); F(bx + 1, y1 + 2, 2, 1, '#5aa040'); F(bx - 2, y1 + 5, 2, 1, '#5aa040'); }
-      F(3985, y1 + 9, 10, 1, 'rgba(0,0,0,0.25)');
+      F(x0 + 32, y1, 16, 5, '#1a2448'); F(x0 + 33, y1, 14, 4, '#2a3a6a');
+      for (const x of [x0 + 36, x0 + 40, x0 + 44]) F(x, y1 + 1, 1, 4, '#1a2448');
+      for (const x of [x0 + 34, x0 + 38, x0 + 42, x0 + 46]) F(x, y1 + 2, 1, 1, '#e8e4d8');
+      F(x0 + 32, y1 + 5, 16, 1, 'rgba(0,0,0,0.25)');
+      for (const lx of [x0 + 26, x0 + 54]) { disc(lx, y1 + 3, 3, OUT); disc(lx, y1 + 3, 2, '#d83030'); F(lx - 2, y1 + 3, 5, 1, '#f0c040'); F(lx - 1, y1 - 1, 3, 1, OUT); F(lx + 2, y1 + 5, 2, 1, 'rgba(0,0,0,0.25)'); }
+      // a stone lantern and bamboo at the front corners
+      F(x0 + 6, y1 + 2, 7, 8, OUT); F(x0 + 7, y1 + 3, 5, 6, '#9a968c'); F(x0 + 8, y1 + 5, 3, 2, '#f0d878'); F(x0 + 7, y1 + 3, 5, 1, '#c8c4ba');
+      for (const bx of [x0 + 66, x0 + 70, x0 + 73]) { F(bx, y1 + 1, 1, 8, '#3a7a2a'); F(bx, y1 + 3, 1, 1, '#2a5a1e'); F(bx + 1, y1 + 2, 2, 1, '#5aa040'); F(bx - 2, y1 + 5, 2, 1, '#5aa040'); }
+      F(x0 + 65, y1 + 9, 10, 1, 'rgba(0,0,0,0.25)');
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
   }
@@ -46779,9 +46809,30 @@ window.RetroSFX = (() => {
       return r;
     });
   })(loadAll);
+  let suCarT = 0;
+  updateSpeech = ((f) => (dt) => {                                // HH-SUSHILOT: an old save's car where the shop now stands goes to a free space
+    f(dt);
+    if ((suCarT -= dt) > 0 || SC !== CITY) return;
+    suCarT = 1;
+    try {
+      for (const c of cars) {
+        if (c.gone || c.x < SU_B[0] - 6 || c.x > SU_B[2] + 6 || c.y < SU_B[1] - 6 || c.y > SU_B[3] + 4 || Math.abs(c.speed || 0) > 1 || c === player.car) continue;
+        let st = null;
+        for (const L of LOTS) if (L.at.includes('sushi')) for (const s of L.stalls) if (!st && lotFree(s, c)) st = s;
+        if (st) { c.x = st.x; c.y = st.y; c.a = st.a; } else { c.x = 4110; c.y = 4830; c.a = 0; }
+      }
+    } catch (e) { /* left where it is */ }
+  })(updateSpeech);
   V3D_FRONT.sushi = { m: 'boards', w: '#5a3a2a', t: '#1e1410', g: 'shop', b: '#c83030', b2: '#f4ecd8', d: 'wood' };
   V3D_KIND.sushi = 'town';
   window.HH_SUSHI = { SU, SU_B, SU_PAY, SU_FOOD, today: suToday, rows: suRows, ask: suAsk, open: suOpenSell, sell: suSell, save: suSave, load: suLoad, door: () => DOOR_BY.sushi };
+  // HH-SUSHISEAT (2.3, user): sitting on a counter stool, ORDER SUSHI opens the menu without getting up (open, with the chef in)
+  addActionSource((px, py) => {
+    if (SC === CITY || !state.inside || SC.id !== 'sushi' || !player.act || player.act.kind !== 'sit' || !STORES.sushi) return [];
+    if (rectDist([70, 34, 132, 26], px, py) > 6) return [];          // the stools along the counter
+    if (!isOpen('sushi') || !(state.inside.npcs || []).some((o) => o.staff && !o.gone)) return [];   // the chef is in, and it's open
+    return [{ id: 'browse:sushi:seat', label: 'ORDER SUSHI', x: px, y: py, r: 99, pri: 8, mark: 6, run: () => openStore('sushi') }];
+  });
   // ==== end HH-SUSHI ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
