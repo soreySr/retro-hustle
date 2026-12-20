@@ -37272,6 +37272,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.4', date: 'DEC 20 2026', items: [
+      'FISH FROM A STOPPED BOAT.',
+      'BOATS STEER WITH TOUCH CONTROLS.',
+    ] },
     { v: '2.3.2', date: 'DEC 20 2026', items: [
       'STOVE COOKING AND RECIPE BOOKS.',
       'GIFT ITEMS HAVE DESCRIPTIONS.',
@@ -45618,6 +45622,7 @@ window.RetroSFX = (() => {
   // A bite uses one bait; a cast uses one of the pole's uses (a snapped line three); at none left the pole breaks.
   // Lakes, ponds and rivers hold 8 freshwater fish, the sea (south of y 5100) 7 others; each bait changes the odds.
   // Walking, swimming, getting in a car or putting the pole away pulls the line in (a hooked fish gets away).
+  // From your own stopped boat: FISH in the action menu (HH-BOATFISH, FS.boat; casts go out from the hull, the way you aim).
   // Saved in localStorage hh_fish: { v: 1, hook: [[bait id, n]] | [null], dur: { pole id: uses left }, caught: { fish id: n },
   // best: { fish id: lb }, total }. Tasks: fishshop, fishcast, fishcatch, fishkinds. ====
   const FS_B = [4030, 5130, 4094, 5162], FS_SEA_Y = 5100;
@@ -45762,7 +45767,7 @@ window.RetroSFX = (() => {
   })(itemLines);
   // ---- saved state
   const FS = { st: 'idle', t: 0, hook: [null], dur: {}, caught: {}, best: {}, total: 0, p: 0, tx: 0, ty: 0, bx: 0, by: 0, fish: null, card: null,
-    prog: 0, ten: 0, surge: 0, nextSurge: 0, off: 0, wait: 0, swingA: 0, hint: false, lastEq: null };
+    prog: 0, ten: 0, surge: 0, nextSurge: 0, off: 0, wait: 0, swingA: 0, hint: false, lastEq: null, boat: null, ba: 0 };   // (boat, ba: fishing from a boat and where you aim, HH-BOATFISH)
   function fsLoad() {
     let o = null;
     try { o = JSON.parse(localStorage.getItem('hh_fish') || 'null'); } catch (e) { o = null; }
@@ -45783,8 +45788,18 @@ window.RetroSFX = (() => {
   const fsUses = (id) => (FS.dur[id] != null ? FS.dur[id] : FS_POLES[id] ? FS_POLES[id][5] : 0);
   /** A pole out, on foot, outside, on the ground, playing: CAST works. */
   function fsReady() {
+    if (fsBoatOn()) return !!(fsHeld() && state.mode === 'play' && !state.trans);   // HH-BOATFISH: fishing from your boat
     return !!(fsHeld() && state.mode === 'play' && SC === CITY && !player.car && !player.layer && player.water !== 2 && !(player.downT > 0) && !player.act && !state.trans);
   }
+  /** HH-BOATFISH: fishing from the boat you're in (FS.boat). */
+  const fsBoatOn = () => !!(FS.boat && player && player.car === FS.boat && SC === CITY);
+  /** HH-BOATFISH: how far the hull reaches from the boat's middle the way you aim (0 on foot): casts start there. */
+  function fsEdge() {
+    if (!fsBoatOn()) return 0;
+    const c = FS.boat, d = FS.ba - c.a, al = Math.abs(Math.cos(d)), ac = Math.abs(Math.sin(d));
+    return Math.min(al > 0.01 ? c.hl / al : 1e9, ac > 0.01 ? c.hw / ac : 1e9);
+  }
+  let fsHelm = (c) => ({ x: c.x, y: c.y });                     // HH-BOATFISH: where you sit in a boat (it sets this)
   function fsOtherUp() {
     return !!(state.talk || state.map || state.profile || state.paused || INV.open || PHONE.open || SHOP.open || STORE.open || ATM.open ||
       (typeof DL !== 'undefined' && DL.open) || (typeof CARBUY !== 'undefined' && CARBUY.open) || (typeof BODY !== 'undefined' && BODY.open) ||
@@ -45792,11 +45807,12 @@ window.RetroSFX = (() => {
       (typeof TVX !== 'undefined' && TVX.open) || (typeof TUT !== 'undefined' && TUT.open) || (typeof DECO !== 'undefined' && DECO && DECO.open) || STATUS.open);
   }
   const fsWater = (x, y) => SC === CITY && cellAt(x, y) === 3;
-  const fsDir = () => [hx(player.a), hy(player.a)];
+  const fsDir = () => { const a = fsBoatOn() ? FS.ba : player.a; return [hx(a), hy(a)]; };   // (HH-BOATFISH: in a boat, where you aim)
   /** Is there water in front of you, within this pole's reach? */
   function fsWaterAhead(range) {
     const [ux, uy] = fsDir();
-    for (let d = 14; d <= range; d += 3) if (fsWater(player.x + ux * d, player.y + uy * d)) return true;
+    const e = fsEdge();                                            // (HH-BOATFISH: from the hull's edge)
+    for (let d = e ? e + 4 : 14; d <= range + e; d += 3) if (fsWater(player.x + ux * d, player.y + uy * d)) return true;
     return false;
   }
   // ---- the bait screen: the bag with one BAIT slot (the hook) under it
@@ -45915,7 +45931,7 @@ window.RetroSFX = (() => {
     if (FS.st === 'power') {
       const ph = (FS.t / 1.1) % 2;
       FS.p = ph < 1 ? ph : 2 - ph;
-      const d = P.range * (0.25 + 0.75 * FS.p), [ux, uy] = fsDir();
+      const d = fsEdge() + P.range * (0.25 + 0.75 * FS.p), [ux, uy] = fsDir();
       FS.tx = player.x + ux * d; FS.ty = player.y + uy * d; FS.st = 'swing'; FS.t = 0; FS.swingA = player.a;
       if (FS.p > 0.94) floatText('PERFECT CAST!', player.x - 26, player.y - 26, 'gold');
       SFX.play('punch', { x: player.x, y: player.y });
@@ -45951,7 +45967,7 @@ window.RetroSFX = (() => {
     FS.caught[f.id] = (FS.caught[f.id] || 0) + 1; FS.total++;
     if (rec) FS.best[f.id] = f.lb;
     let where = 'bag';
-    if (!addItems(f.id, 1)) {                                    // no room: on the sand at your feet
+    if (!addItems(f.id, 1)) if (fsBoatOn()) where = 'sea'; else {   // no room: on the sand at your feet (HH-BOATFISH: in a boat you let it go)
       let x = player.x + hx(player.a + Math.PI) * 8, y = player.y + hy(player.a + Math.PI) * 8;
       if (!canStand(x, y, 2)) { const s = findFreeSpot(x, y, 24); if (s) { x = s.x; y = s.y; } else { x = player.x; y = player.y + 2; } }
       DROPS.push({ n: ++dropN, id: f.id, q: 1, x, y, sc: SC, t: 0 }); where = 'ground';
@@ -45965,14 +45981,16 @@ window.RetroSFX = (() => {
   function fsTick(dt) {
     if (FS.card) { FS.card.t += dt; if (FS.card.t > 4.5) FS.card = null; }
     const eq = fsHeld();
+    if (FS.boat && (!eq || player.car !== FS.boat || SC !== CITY || FS.boat.dead || FS.boat.gone)) FS.boat = null;   // HH-BOATFISH: out of the boat, no pole: done
     if (eq !== FS.lastEq) {                                      // a pole just came out: say how to cast, once
       FS.lastEq = eq;
       if (eq && !FS.hint && state.mode === 'play') { FS.hint = true; try { HH_PROMPT('FISHING POLE OUT. FACE THE WATER AND ' + ctl('PRESS SPACE', 'TAP CAST', 'PRESS X') + ' TO CAST.', 4.5); } catch (e) { /* no prompt */ } }
     }
     if (FS.st === 'idle') return;
-    if (!eq || state.mode !== 'play' || SC !== CITY || player.car || player.layer || player.water === 2 || player.downT > 0 || player.moving || player.act) {
+    const inBoat = fsBoatOn();                                     // HH-BOATFISH: fishing from your boat
+    if (!eq || state.mode !== 'play' || SC !== CITY || (player.car && !inBoat) || (!inBoat && (player.layer || player.water === 2 || player.downT > 0 || player.moving || player.act))) {
       if (FS.st !== 'back') fsStop(FS.st === 'reel' || FS.st === 'bite' ? 'IT GOT AWAY.' : false);
-      if (!eq || SC !== CITY || player.car) { FS.st = 'idle'; return; }
+      if (!eq || SC !== CITY || (player.car && !inBoat)) { FS.st = 'idle'; return; }
     }
     if (fsOtherUp()) return;                                       // a menu is up: the fish waits too
     FS.t += dt;
@@ -46025,7 +46043,7 @@ window.RetroSFX = (() => {
   })(playerFrame);
   // the touch fire button: CAST with a pole out (outside, on foot), REEL with a fish on
   fireLabel = ((f) => function () {
-    try { if (player && !player.car && fsHeld() && SC === CITY && !(typeof zgActive === 'function' && zgActive())) return FS.st === 'bite' || FS.st === 'reel' ? 'Reel' : 'Cast'; } catch (e) { /* as before */ }
+    try { if (player && (!player.car || fsBoatOn()) && fsHeld() && SC === CITY && !(typeof zgActive === 'function' && zgActive())) return FS.st === 'bite' || FS.st === 'reel' ? 'Reel' : 'Cast'; } catch (e) { /* as before */ }   // (HH-BOATFISH: in your boat too)
     return f.apply(this, arguments);
   })(fireLabel);
   // ---- drawing: the rod in your hand, the line, the bobber
@@ -46035,8 +46053,8 @@ window.RetroSFX = (() => {
     for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1);
   }
   function fsTip() {                                               // the rod's tip and hand, world px
-    const a = player.a, fx = hx(a), fy = hy(a), rx = Math.cos(a), ry = Math.sin(a);
-    const hxp = player.x + rx * 3 + fx * 2, hyp = player.y + ry * 3 + fy * 2;
+    const inB = fsBoatOn(), a = inB ? FS.ba : player.a, fx = hx(a), fy = hy(a), rx = Math.cos(a), ry = Math.sin(a);   // (HH-BOATFISH: from the helm, where you aim)
+    const at = inB ? fsHelm(FS.boat) : player, hxp = at.x + rx * 3 + fx * 2, hyp = at.y + ry * 3 + fy * 2;
     let ra = a + 0.45, L = 10;                                       // resting: up and a little to the right
     if (FS.st === 'power') ra = a - 0.25 + Math.sin(T * 3) * 0.05;
     else if (FS.st === 'swing') { const k = Math.min(1, FS.t / 0.3); ra = k < 0.45 ? a + Math.PI * 0.8 * (k / 0.45) : a + Math.PI * 0.8 * (1 - (k - 0.45) / 0.55); L = 13; }
@@ -46058,7 +46076,7 @@ window.RetroSFX = (() => {
   }
   function fsDrawWorld() {
     const id = fsHeld();
-    if (!id || player.car || player.water === 2 || (player.act && player.act.kind !== 'sit') || state.mode === 'dead' || player.downT > 0) return;
+    if (!id || (player.car && !fsBoatOn()) || player.water === 2 || (player.act && player.act.kind !== 'sit') || state.mode === 'dead' || player.downT > 0) return;   // (HH-BOATFISH: drawn over your boat)
     if (player.hurtT > 0 && ((T * 16) | 0) % 2) return;
     const P = fsPole(id), R = fsTip();
     const X = (x) => x - CX, Y = (y) => y - CY;
@@ -46121,7 +46139,7 @@ window.RetroSFX = (() => {
       if (im) ctx.drawImage(im, Math.round(x + (w - im.width * 2) / 2), y + 14, im.width * 2, im.height * 2);
       drawText('gold', name, x + Math.round((w - textW('gold', name)) / 2), y + 34);
       drawText('white', sub, x + Math.round((w - textW('white', sub)) / 2), y + 44);
-      const where = C.where === 'bag' ? 'ADDED TO YOUR BAG' : 'BAG FULL: IT\'S ON THE GROUND';
+      const where = C.where === 'bag' ? 'ADDED TO YOUR BAG' : C.where === 'sea' ? 'BAG FULL: YOU LET IT GO' : 'BAG FULL: IT\'S ON THE GROUND';
       drawText(C.where === 'bag' ? 'pager' : 'red', where, x + Math.round((w - textW('pager', where)) / 2), y + 53);
     }
   }
@@ -46801,6 +46819,125 @@ window.RetroSFX = (() => {
     place: btPlaceAll, load: btLoad, save: btSave, sync: btSync, exitSpot: btExitSpot, rows: btRows, away: btAway, returnAll: btReturnAll, man: btMan, talk: btTalk,
     menuDraw: btMenuDraw, chunk: btChunk, room: btRoom, isBoat, door: () => DOOR_BY.boatsales };
   // ==== end HH-BOATS ====
+  // ==== HH-BOATFISH (2.4, user): fishing from your own boat. Once the boat has been fully stopped for a moment
+  // (BF_STILL s: no speed, no drift), the action menu shows GET OUT (first, so E / EXIT still get you out as before)
+  // and FISH. FISH needs a fishing pole in your hand or bag (the best one in the bag comes out) and bait on the hook or
+  // in the bag; it starts the normal fishing sequence (HH-FISH): the bait screen if the hook is empty, else the power
+  // bar, then the cast, the bite and the reel, with the cast going out from the side of the hull. While you fish the
+  // boat is anchored: the throttle does nothing (a reminder floats up), LEFT / RIGHT (the steering) turn where you aim
+  // between casts (dots off the hull show it), and FIRE is CAST / REEL as on foot. Sea or lake fish go by where the
+  // bobber lands (HH-FISH: south of y 5100 is the sea). STOP FISHING (E) pulls the line in (a hooked fish gets away)
+  // and gives you the wheel back; getting out of the boat any other way, the pole breaking or being put away ends it
+  // too. A fish caught with a full bag is let go (there's no ground out there). Not saved: a loaded game is never mid-cast. ====
+  const BF_STILL = 0.35;
+  const BF = { still: 0, warnT: -99, hint: false };
+  const bfBoat = () => (SC === CITY && player && player.car && isBoat(player.car) && player.car.btOwn && !player.car.dead && !player.car.gone ? player.car : null);
+  const bfStopped = (c) => Math.abs(c.speed || 0) < 0.5 && Math.hypot(c.vx || 0, c.vy || 0) < 1.5;
+  /** The pole in your hand, else the best one in the bag (null: none). */
+  function bfPole() {
+    if (fsHeld()) return fsHeld();
+    let best = null;
+    for (const id of inv().slots) if (id && FS_POLES[id] && (!best || FS_POLES[id][1] > FS_POLES[best][1])) best = id;
+    return best;
+  }
+  const bfHasBait = () => !!fsBait() || inv().slots.some((q) => q && ITEMS[q] && ITEMS[q].bait);
+  function bfCan() {
+    if (!bfPole()) return 'I NEED A FISHING POLE.';
+    if (!bfHasBait()) return 'I NEED SOME BAIT.';
+    return true;
+  }
+  // where you sit: the head drawn at the helm (HH-BOATS), so the rod comes out of your hands
+  const BF_HELM = { boat_dinghy: 0.6, boat_jetski: 0.05, boat_skiff: 0.7, boat_pontoon: 0.45, boat_bowrider: 0.2, boat_speed: 0.3, boat_yacht: -0.1 };
+  fsHelm = (c) => { const k = BF_HELM[c.kind] ?? 0.3; return { x: c.x - hx(c.a) * c.hl * k, y: c.y - hy(c.a) * c.hl * k }; };
+  /** FISH: the pole comes out, the boat is anchored, and the first CAST runs (bait screen or power bar). */
+  function bfStart() {
+    const c = bfBoat();
+    if (!c || FS.boat || !bfStopped(c)) return;
+    if (bfCan() !== true) { say(player, bfCan(), 1.8); SFX.play('deny'); return; }
+    if (!fsHeld()) { const k = inv().slots.indexOf(bfPole()); if (k >= 0) equipFrom({ kind: 'slot', i: k }); }
+    if (!fsHeld()) { say(player, 'I NEED A FISHING POLE.', 1.8); SFX.play('deny'); return; }
+    c.speed = 0; c.vx = 0; c.vy = 0;
+    FS.boat = c; FS.st = 'idle'; FS.t = 0;
+    const R = fsPole(fsHeld()).range;
+    FS.ba = c.a + Math.PI / 2;                                    // off the right side, else wherever there's water
+    for (const off of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { FS.ba = c.a + off; if (fsWaterAhead(R)) break; }
+    if (!BF.hint) { BF.hint = true; try { HH_PROMPT('FISHING FROM YOUR BOAT. STEER LEFT OR RIGHT TO AIM, ' + ctl('SPACE', 'CAST', 'X') + ' TO CAST. STOP FISHING TO DRIVE AGAIN.', 5); } catch (e) { /* no prompt */ } }
+    fsFire();                                                     // the normal sequence from here
+  }
+  /** STOP FISHING: the line comes in and the wheel is yours again. */
+  function bfEnd() {
+    if (!FS.boat) return;
+    if (FS.st !== 'idle') fsStop(FS.st === 'reel' || FS.st === 'bite' ? 'IT GOT AWAY.' : false);
+    FS.boat = null;
+    SFX.play('menu_move');
+  }
+  // anchored while you fish: no throttle; the steering turns your aim instead
+  drive = ((f) => function (c, thr, steer, hb, dt) {
+    if (FS.boat && c === FS.boat && c === player.car && SC === CITY) {
+      if ((FS.st === 'idle' || FS.st === 'power') && Math.abs(steer || 0) > 0.05 && dt > 0) FS.ba += clamp(steer, -1, 1) * 1.8 * dt;
+      if (Math.abs(thr || 0) > 0.3 && T - BF.warnT > 2.5) { BF.warnT = T; floatText('STOP FISHING TO DRIVE', player.x - 40, player.y - 30, 'aqua'); }
+      c.speed = 0; c.vx = 0; c.vy = 0; c.engThr = 0; c.slip = 0;
+      return;
+    }
+    return f.apply(this, arguments);
+  })(drive);
+  // the prompt: FISH (and GET OUT) in a stopped boat, STOP FISHING while you fish
+  gatherActions = ((f) => function () {
+    const out = f.apply(this, arguments);
+    try {
+      const c = bfBoat();
+      if (!c || state.mode !== 'play' || state.trans || state.map || state.paused || state.talk || state.profile || player.downT > 0) return out;
+      const m = Math.max(c.hw, c.hl) + 2;
+      if (FS.boat === c) { out.push({ id: 'bfstop', label: 'STOP FISHING', x: c.x, y: c.y, r: 1e9, d: 0, pri: 9, mark: m, run: bfEnd }); return out; }
+      if (BF.still < BF_STILL) return out;
+      out.push({ id: 'bfout', label: 'GET OUT', x: c.x, y: c.y, r: 1e9, d: 0, pri: 9, mark: m, run: () => exitCar(false) });
+      out.push({ id: 'bffish', label: 'FISH', x: c.x, y: c.y, r: 1e9, d: 0, pri: 8, mark: m, can: bfCan, run: bfStart });
+    } catch (e) { /* the menu as it was */ }
+    return out;
+  })(gatherActions);
+  update = ((u) => function (dt) {
+    try {
+      const c = bfBoat();
+      if (c && bfStopped(c) && state.mode === 'play') BF.still += dt || 0; else BF.still = 0;
+      if (FS.boat && FS.boat !== c) FS.boat = null;              // out of the boat some other way
+    } catch (e) { BF.still = 0; }
+    return u.apply(this, arguments);
+  })(update);
+  // the touch USE button: EXIT on GET OUT (as in any car), USE on FISH / STOP FISHING
+  useLabel = ((f) => function () {
+    try { if (player && player.car && (menu.sel === 'bfstop' || menu.sel === 'bffish') && menu.list.some((a) => a.id === menu.sel)) return 'Use'; } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(useLabel);
+  // the rod, line and bobber over the boat, and a few dots off the hull showing where the next cast goes
+  drawCar = ((f) => function (c) {
+    const r = f.apply(this, arguments);
+    try {
+      if (c && c === FS.boat && fsBoatOn() && (state.mode === 'play' || state.mode === 'dead')) {
+        if (FS.st === 'idle' && ((T * 3) | 0) % 3 !== 2) {
+          const e = fsEdge(), ux = hx(FS.ba), uy = hy(FS.ba);
+          ctx.fillStyle = 'rgba(248,248,240,0.85)';
+          for (const d of [e + 6, e + 11, e + 16]) ctx.fillRect(Math.round(c.x + ux * d - CX), Math.round(c.y + uy * d - CY), 1, 1);
+        }
+        fsDrawWorld();
+      }
+    } catch (e) { /* no rod drawn */ }
+    return r;
+  })(drawCar);
+  window.HH_BOATFISH = { BF, start: bfStart, end: bfEnd, can: bfCan, pole: bfPole, stopped: bfStopped, boat: bfBoat };
+  // ==== end HH-BOATFISH ====
+  // ==== HH-BOATSTEER (2.4, user): boats steer the way cars do with every control. The touch steering slider
+  // (HH-SWIPESTEER) hands its value to drive() from inside the car's chain, but the boats (HH-BOATS) and fishing from a
+  // boat (HH-BOATFISH) were wrapped round drive() after it and never call down to it, so on a touch screen a boat got
+  // no steering at all (keys and a controller were fine). Here the slider's value is handed on again from outside them,
+  // under the same rule as in a car: your own vehicle, the slider held, no controller in use, no menu up. ====
+  drive = ((f) => function (c, thr, steer, hb, dt) {
+    if (c && c.K && c.K.boat && player && c === player.car && SWSTEER.active && !swPadInUse() && !document.body.classList.contains('menuup')) {
+      const a = Array.prototype.slice.call(arguments); a[2] = SWSTEER.x;
+      return f.apply(this, a);
+    }
+    return f.apply(this, arguments);
+  })(drive);
+  // ==== end HH-BOATSTEER ====
   // ==== HH-SUSHI (2.2, user): NAMI SUSHI, a Japanese sushi house. HH-SUSHILOT (2.3, user): moved off the beach to the old
   // construction lot across the beach road (building 3980-4060 x 4632-4668, solid in CITY.mask from the line by `const INTERIORS`;
   // the rest of the lot is its parking lot, HH-LOTS 'sushi' and 'sushi2'); door, room (int_sushi, drawn for it) and the
