@@ -1742,6 +1742,21 @@ window.RetroSFX = (() => {
         { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: [[0, 700], [0.1, 2600], [0.18, 1200]], q: 1.4 }, env: [[0, 0], [0.07, 1], [0.18, 0.0005]], gain: 0.8 },
       ],
     },
+    bat_swing: {                                         // HH-MELEE: a bat cutting the air, lower and fuller than a punch
+      label: 'Bat swing', group: 'World', dur: 0.24, vol: 0.4, echo: 0.04, variants: 3, pitchVar: 1.5, maxVoices: 2,
+      layers: [
+        { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: [[0, 380], [0.08, 1500], [0.2, 520]], q: 1.6 }, env: [[0, 0], [0.075, 1], [0.21, 0.0005]], gain: 0.9 },
+        { type: 'noise', color: 'brown', filter: { type: 'lowpass', freq: [[0, 260], [0.08, 700], [0.18, 240]] }, env: [[0, 0], [0.08, 1], [0.2, 0.0005]], gain: 0.5 },
+      ],
+    },
+    bat_hit: {                                           // HH-MELEE: the wood's knock and a body thud
+      label: 'Bat hit', group: 'World', dur: 0.3, vol: 0.6, echo: 0.1, variants: 3, pitchVar: 1.5, maxVoices: 3, chip: { drive: 2 },
+      layers: [
+        { type: 'osc', wave: 'triangle', freq: [[0, 980], [0.035, 640]], env: hit(0.001, 0.05), gain: 0.45 },
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: 1900, q: 3 }, env: hit(0.001, 0.03), gain: 0.5 },
+        ...INST.thud(0.004, 160, 60, 0.15, 0.95),
+      ],
+    },
     interior_hum: {
       label: 'Room tone (loop)', group: 'Ambience', dur: 2.0, loop: true, vol: 0.22, echo: 0,
       layers: [
@@ -3354,10 +3369,11 @@ window.RetroSFX = (() => {
   const CAMV = { a: 0, z: 1, back: false };
   // HH-FLY (1.9.2, user; a test): FLY.z is a fake height in world px over the ground (0: on the ground). The higher you
   // are the further the city zooms out round you (viewZ() times 1 + z / D; D is HH-3D's camera height, so 3D VIEW agrees),
-  // while you, or the car you're in, keep your own size (flyDraw). on: SETTINGS > FLYING TEST (hh_settings.fly).
-  // The arrows, counter, keys and landing are in the HH-FLY block at the end.
+  // while you, or the car you're in, keep your own size (flyDraw). The arrows, counter, keys and landing are in the
+  // HH-FLY block at the end. HH-FLYOFF (2.4.2, user): the SETTINGS > FLYING TEST row is gone, so FLY.on stays false for
+  // every player and a saved hh_settings.fly (even 'on') is no longer read: no arrows, no Z counter, the keys do nothing,
+  // and anyone loaded up in the air is put down (flyTick). FLY.z is still the helicopter's height (HH-HELI).
   const FLY = { on: false, z: 0, D: 200, MAX: 400, RATE: 110, CLEAR: 24, SPEED: 80, dir: 0, ptr: null, kUp: false, kDn: false, inAir: false, warnT: 0, rects: null };
-  try { if ((JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).fly === 'on') FLY.on = true; } catch (e) { /* defaults */ }
   /** HH-FLY: up in the air in the city (drawn over the roofs, nothing in the way). */
   function flyUp() { return FLY.z > 0 && SC === CITY; }
   /** HH-FLY: c is the car you're flying. */
@@ -3701,7 +3717,7 @@ window.RetroSFX = (() => {
   function copWhoSees(x, y, r = 110) {
     for (const p of peds) if (p.cop && p.state !== 'down' && dist(p.x, p.y, x, y) < r * 0.8 && lineOfSight(p.x, p.y, x, y)) return p;
     for (const c of cars) if (isCopUnit(c) && dist(c.x, c.y, x, y) < r && lineOfSight(c.x, c.y, x, y)) return c;
-    if (heli && dist(heli.sx, heli.sy, x, y) < 34) return heli;
+    if (heli && dist(heli.sx, heli.sy, x, y) < 34 && !(hideCovered() && dist(x, y, target().x, target().y) < 16)) return heli;   // HH-HELIHIDE
     return null;
   }
   function crime(kind, x = player.x, y = player.y, victim = null, radius = 100, heard = false) {   // heard: no line of sight needed (a blast)
@@ -4876,6 +4892,7 @@ window.RetroSFX = (() => {
 
   function punch() {
     if (player.punchT > 0) return;
+    if (meleeOf()) { meleeSwingCity(meleeOf()); return; }         // HH-MELEE: a bat (any melee weapon) swings instead
     player.punchT = 0.32;
     const a = player.a, fx = player.x + hx(a) * 7, fy = player.y + hy(a) * 7;
     let hit = null, bd = 8;
@@ -4888,6 +4905,20 @@ window.RetroSFX = (() => {
     if (!down) punched(hit);
     scare(hit.x, hit.y, 36, hit);
   }
+  // HH-MELEE (2.4.2, user): melee weapons, swung with the punch button (Space / X / the touch SWING button) on the
+  // street, in the gang houses and in shops and homes; Q cycles to them after the guns. Each one is an item with
+  // { weapon: <MELEE id>, melee: true } and one MELEE entry: dmg [min, max] a blow (a punch is 18-28), reach (px from you
+  // to whoever it hits; a punch reaches about 15), arc (radians either side of the way you face), cd (s between swings;
+  // a punch 0.32), hits (people one swing can catch), push (px a blow shoves them), len (px drawn), col (its colours),
+  // t [wind-up, swing, follow-through, recover] (s; the drawn swing), sound / impact (SFX). The rest is in the HH-MELEE
+  // block (the swing, the drawing, the bat on sale at SUMMIT SPORTS). A new weapon: a MELEE entry, an ITEMS entry with
+  // its icon, MELEE_ORDER and a shop row.
+  const MELEE = {
+    bat: { dmg: [30, 40], reach: 18, arc: 1.05, cd: 0.42, hits: 2, push: 4, len: 11, t: [0.035, 0.08, 0.07, 0.2],
+      sound: 'bat_swing', impact: 'bat_hit', col: { barrel: '#d0a060', hi: '#f0c888', lo: '#986830', grip: '#3c3048', knob: '#5c4838' } },
+  };
+  const MELEE_ORDER = ['bat'];
+  const meleeOf = () => (player && MELEE[player.weapon]) || null;
   // Guns the player can hold: pistol (one shot per press) and assault rifle (automatic while Fire is held).
   const GUNS = {
     pistol: { ammo: 'ammo', dmg: [34, 44], spread: 0.02, rate: 0, sound: 'gunshot', speed: 300 },
@@ -5446,7 +5477,7 @@ window.RetroSFX = (() => {
     calls = calls.filter((c) => c.t > 0 && c.t < 90);
     // carrying a drawn gun around people
     state.brandishT = (state.brandishT || 0) - dt;
-    if (!player.car && player.weapon !== 'fist' && state.brandishT <= 0) { state.brandishT = 0.6; if (state.wanted === 0) crime('weapon', player.x, player.y, null, 60); }
+    if (!player.car && player.weapon !== 'fist' && !MELEE[player.weapon] && state.brandishT <= 0) { state.brandishT = 0.6; if (state.wanted === 0) crime('weapon', player.x, player.y, null, 60); }
     const w = state.wanted;
     if (w <= 0 || !state.heat) {
       state.bustT = 0;
@@ -5458,7 +5489,7 @@ window.RetroSFX = (() => {
     let seen = false;
     for (const c of cars) if (isCopUnit(c) && dist(c.x, c.y, P.x, P.y) < 95 && lineOfSight(c.x, c.y, P.x, P.y)) { spotted(c); seen = true; }
     for (const p of peds) if (p.cop && p.state !== 'down' && dist(p.x, p.y, P.x, P.y) < 80 && lineOfSight(p.x, p.y, P.x, P.y)) { spotted(p); seen = true; }
-    if (heli && !heli.leaving && dist(heli.sx, heli.sy, P.x, P.y) < 30) { spotted(heli); seen = true; }
+    if (heli && !heli.leaving && dist(heli.sx, heli.sy, P.x, P.y) < 30 && !hideCovered()) { spotted(heli); seen = true; }   // HH-HELIHIDE: not under cover
     seen = idTick(dt, P, seen);                              // HH-ID: a reported car carries the heat with it
     const h = state.heat, hot = T - state.lastSeen < 2.5;
     if (seen) {                                              // the heat zone follows a live chase
@@ -5480,10 +5511,11 @@ window.RetroSFX = (() => {
     }
     // slipping out of the heat zone: the zone stays where it is for a while (heatLinger, longer with more stars);
     // stay out of it and out of sight until that runs out and you've lost them. Back inside, or seen, resets it.
-    const out = dist(P.x, P.y, h.x, h.y) - h.r;
-    if (!hot && out > 0 && !idInHotCar()) {               // HH-ID: not while you're still in the car they're after
+    // HH-HELIHIDE: hidden under cover inside the zone, unseen, counts too, as long as hiding in a building there
+    const out = dist(P.x, P.y, h.x, h.y) - h.r, hidIn = out <= 0 && hideCovered();
+    if (!hot && (out > 0 || hidIn) && !idInHotCar()) {    // HH-ID: not while you're still in the car they're after
       state.outT = (state.outT || 0) + dt;
-      if (state.outT > heatLinger(w) + idLinger(w)) { loseCops(); return; }
+      if (state.outT > (out > 0 ? heatLinger(w) : policeHideSecs(w, true)) + idLinger(w)) { loseCops(); return; }
     } else state.outT = 0;
     // units: patrol cars, trucks and SWAT vans by wanted level, plus reinforcements
     const units = cars.filter((c) => c.unit && !c.dead && !c.gone).length;
@@ -5525,25 +5557,131 @@ window.RetroSFX = (() => {
     const a = rnd(0, TAU);
     return { x: P.x + Math.cos(a) * 300, y: P.y + Math.sin(a) * 300, a: 0, sx: P.x, sy: P.y, orbit: rnd(0, TAU), rot: 0, leaving: false };
   }
-  /** The helicopter ignores the streets: it flies straight to you, or circles the heat zone sweeping its spotlight. */
+  /** The helicopter ignores the streets: it flies straight to you, or circles the heat zone sweeping its spotlight.
+   *  HH-HELIHIDE: it follows you only while you're in the open; under cover it searches where you were last seen. */
   function updateHeli(dt, P) {
     if (!heli) return;
-    const hot = T - state.lastSeen < 2.5;
+    if (heli.tick != null && T - heli.tick > 2) { heli.sx = heli.x; heli.sy = heli.y; }   // HH-HELIHIDE: back from indoors
+    heli.tick = T;
+    const ago = T - state.lastSeen, hot = ago < 2.5, track = hot && !hideCovered();       // HH-HELIHIDE
+    const search = !track && !heli.leaving && ago < HIDE.SEARCH && state.seenX != null;
+    if (!heli.leaving && state.wanted > 0) {                        // HH-HELIHIDE: when it lets go of you, and has you again
+      if (heli.lock && !track) {
+        heli.lost = true;
+        if (T - (heli.sayT ?? -99) > HIDE.SAY) { notice('THE CHOPPER LOST SIGHT OF YOU'); heli.sayT = T; }
+      } else if (!heli.lock && track && heli.lost) {
+        heli.lost = false;
+        if (T - (heli.sayT ?? -99) > HIDE.SAY) { notice('THE CHOPPER SPOTTED YOU!'); heli.sayT = T; }
+      }
+    }
+    heli.lock = track;
     let tx, ty;
     if (heli.leaving) { tx = heli.x + Math.cos(heli.orbit) * 1000; ty = heli.y + Math.sin(heli.orbit) * 1000; }
-    else if (hot) { tx = P.x + 24; ty = P.y + 30; }
-    else { const h = state.heat; heli.orbit += dt * 0.35; tx = h.x + Math.cos(heli.orbit) * h.r * 0.5; ty = h.y + Math.sin(heli.orbit) * h.r * 0.5; }
+    else if (track) { tx = P.x + 24; ty = P.y + 30; }
+    else if (search) { heli.orbit += dt * 0.6; tx = state.seenX + Math.cos(heli.orbit) * HIDE.ORBIT; ty = state.seenY + Math.sin(heli.orbit) * HIDE.ORBIT; }
+    else {                                                      // (HH-HELIHIDE: in and out over the zone, so its beam
+      const h = state.heat, rr = h.r * (0.45 + 0.35 * Math.sin(heli.orbit * 0.37));   // passes over all of it in time)
+      heli.orbit += dt * 0.35; tx = h.x + Math.cos(heli.orbit) * rr; ty = h.y + Math.sin(heli.orbit) * rr;
+    }
     const sp = state.wanted >= 5 ? 125 : 105, d = dist(heli.x, heli.y, tx, ty);
     const want = angTo(heli.x, heli.y, tx, ty);
     if (d > 6) { heli.a += clamp(angDiff(heli.a, want), -2.2 * dt, 2.2 * dt); const v = Math.min(sp, d * 2) * dt; heli.x += hx(want) * v; heli.y += hy(want) * v; }
     heli.rot += dt * 26;
-    // spotlight: locked on while it can see you, otherwise sweeping the ground under it
-    let lx = hot ? P.x : heli.x + Math.cos(T * 1.3) * 46, ly = hot ? P.y : heli.y + Math.sin(T * 1.7) * 34;
+    // spotlight: locked on while it can see you; searching round where you were last seen (a widening ring); otherwise
+    // sweeping the ground under it
+    let lx, ly;
+    if (track) { lx = P.x; ly = P.y; }
+    else if (search) {
+      const r = HIDE.R0 + (HIDE.R1 - HIDE.R0) * Math.min(1, ago / HIDE.GROW), a = T * 2.2;
+      lx = state.seenX + Math.cos(a) * r; ly = state.seenY + Math.sin(a * 1.3) * r;
+    } else { lx = heli.x + Math.cos(T * 1.3) * 46; ly = heli.y + Math.sin(T * 1.7) * 34; }
     const reach = dist(heli.x, heli.y, lx, ly);              // the beam can only point so far from the aircraft
     if (reach > 56) { lx = heli.x + (lx - heli.x) * 56 / reach; ly = heli.y + (ly - heli.y) * 56 / reach; }
-    heli.sx += (lx - heli.sx) * Math.min(1, dt * (hot ? 6 : 2)); heli.sy += (ly - heli.sy) * Math.min(1, dt * (hot ? 6 : 2));
+    const k = Math.min(1, dt * (track ? 6 : search ? 3 : 2));
+    heli.sx += (lx - heli.sx) * k; heli.sy += (ly - heli.sy) * k;
     if (heli.leaving && dist(heli.x, heli.y, P.x, P.y) > 420) heli = null;
   }
+  // ==== HH-HELIHIDE (2.4.2, user): the police helicopter can lose you when you hide under something ====
+  // Cover is the overhead layer (the 'o' map pieces: tree tops and the forests, porch roofs, shop awnings, the
+  // hospital's door awnings) over you on the street, or a gas station canopy:
+  //  - on foot: the overhead layer over the middle of you and over at least 3 of the 4 points 2 px round it, so a
+  //    thin lamp arm, sign or signal head doesn't hide you, but tucking in under a big tree top, a forest, an awning
+  //    or a porch roof does;
+  //  - in a car: over its middle and at least 3 of the 4 points halfway to its nose, tail and sides (an awning, a
+  //    porch roof, a big tree);
+  //  - either way: anywhere under a gas station canopy (META.canopies' rect, the one that fades while you're under it).
+  // Never up on a roof, in a jump or a fall, or flying (zrUp), nor in the air ambulance. Inside a building you're out of
+  // the city altogether: the police indoors work as before (HH-ENTRY) and the helicopter waits outside.
+  // Under cover:
+  //  - The helicopter can't see you: its beam on you doesn't spot you (updatePolice) and it doesn't see a crime you
+  //    commit there (copWhoSees). Officers on the ground still see you as before (line of sight), and while one does,
+  //    the chase stays on.
+  //  - It lets go of you ("THE CHOPPER LOST SIGHT OF YOU") and searches where you were last seen (state.seenX/Y): it
+  //    circles that spot HIDE.ORBIT px out and sweeps its beam round it in a ring that widens from HIDE.R0 to HIDE.R1 px
+  //    over HIDE.GROW s, for HIDE.SEARCH s after you were last seen; then it goes back to the wider search, circling the
+  //    heat zone with its beam under it (now in and out, 10% to 80% of the zone's radius, so the beam passes over
+  //    all of it in time; it used to keep to half the radius).
+  //  - Step into the open where its beam is (30 px, as before) and it has you again ("THE CHOPPER SPOTTED YOU!").
+  //  - The stars: as before, you lose them by staying out of the heat zone, unseen, for heatLinger (+ idLinger). Now
+  //    staying hidden under cover inside the zone, unseen, also counts, for policeHideSecs(w, true) (+ idLinger): the
+  //    same time as hiding in a building there (60 s at 5 stars). Seen, or out in the open inside the zone, it starts
+  //    over, as before.
+  // Back from indoors (the helicopter stood still meanwhile), its beam starts under it, not on the door you went in by.
+  const HIDE = { SEARCH: 14, ORBIT: 22, R0: 10, R1: 46, GROW: 8, CHECK: 0.12, SAY: 4 };
+  const HIDE_ST = { t: -99, v: false, cv: null, g: null };
+  /** Are you (on foot or in your car) hidden under cover from the air? Checked at most every HIDE.CHECK s. */
+  function hideCovered() {
+    if (SC !== CITY || !player || state.mode !== 'play') return false;
+    if (HIDE_ST.t <= T && T - HIDE_ST.t < HIDE.CHECK) return HIDE_ST.v;
+    HIDE_ST.t = T;
+    let v = false;
+    try { v = hideCheck(); } catch (e) { v = false; }
+    return (HIDE_ST.v = v);
+  }
+  function hideCheck() {
+    if (zrUp() || layerOf(player) > 0) return false;
+    const c = player.car, f = c || player;
+    if (c && (isHeli(c) || layerOf(c) > 0)) return false;
+    for (const q of CANOPIES) { const [x0, y0, x1, y1] = q.rect; if (f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) return true; }
+    let pts;
+    if (c) {
+      const fx = hx(c.a) * c.hl * 0.5, fy = hy(c.a) * c.hl * 0.5, sx = Math.cos(c.a) * c.hw * 0.5, sy = Math.sin(c.a) * c.hw * 0.5;
+      pts = [[0, 0], [fx, fy], [-fx, -fy], [sx, sy], [-sx, -sy]];
+    } else pts = [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]];
+    const R = c ? Math.ceil(Math.max(c.hl, c.hw) * 0.5) + 2 : 3, n = 2 * R + 1, x0 = Math.floor(f.x) - R, y0 = Math.floor(f.y) - R;
+    const A = hideCut(x0, y0, n, n);
+    if (!A) return false;
+    const at = (dx, dy) => {
+      const x = Math.floor(f.x + dx) - x0, y = Math.floor(f.y + dy) - y0;
+      return x >= 0 && y >= 0 && x < n && y < n && A[(y * n + x) * 4 + 3] > 0;
+    };
+    if (!at(0, 0)) return false;
+    let k = 0;
+    for (const p of pts) if (at(p[0], p[1])) k++;
+    return k >= 4;
+  }
+  /** The overhead layer's pixels (RGBA) in world rectangle x0, y0, w x h; null while a piece of it isn't loaded. */
+  function hideCut(x0, y0, w, h) {
+    if (w > 64 || h > 64) return null;
+    if (!HIDE_ST.g) {
+      HIDE_ST.cv = document.createElement('canvas'); HIDE_ST.cv.width = 64; HIDE_ST.cv.height = 64;
+      HIDE_ST.g = HIDE_ST.cv.getContext('2d', { willReadFrequently: true });
+    }
+    const S = CHUNKS.size, g = HIDE_ST.g;
+    g.clearRect(0, 0, w, h);
+    for (let j = Math.floor(y0 / S); j <= Math.floor((y0 + h - 1) / S); j++) for (let i = Math.floor(x0 / S); i <= Math.floor((x0 + w - 1) / S); i++) {
+      const k = 'o' + i + '_' + j;
+      if (!D.assets[k]) continue;                                    // no overhead piece there: open sky
+      const e = LAZY.get(k);
+      if (!e || !e.ok) return null;                                  // not loaded yet: no cover counted
+      const ax = Math.max(x0, i * S), ay = Math.max(y0, j * S);
+      const bx = Math.min(x0 + w, i * S + Math.min(S, e.img.width)), by = Math.min(y0 + h, j * S + Math.min(S, e.img.height));
+      if (bx > ax && by > ay) g.drawImage(e.img, ax - i * S, ay - j * S, bx - ax, by - ay, ax - x0, ay - y0, bx - ax, by - ay);
+    }
+    return g.getImageData(0, 0, w, h).data;
+  }
+  window.HH_HELIHIDE = { HIDE, covered: hideCovered, check: hideCheck };
+  // ==== end HH-HELIHIDE ====
 
   // ===================================================================
   // update
@@ -6744,14 +6882,11 @@ window.RetroSFX = (() => {
   // HH-3DSTREET: trash cans, news boxes, hydrants, posts and traffic lights stand up too, and things knocked over are drawn
   // in 3D (see HH-3DSTREET, after the hooks).
   // ===================================================================
-  const V3D = { on: false, CAM: 200, FLOOR: 8, FLOORS: [2, 5], HLOW: 8, LOWMAX: 16, HTREE: 20, HTRUNK: 15, HBUSH: 6, HSIGN: 10, NMAX: 48,
+  const V3D = { on: true, CAM: 200, FLOOR: 8, FLOORS: [2, 5], HLOW: 8, LOWMAX: 16, HTREE: 20, HTRUNK: 15, HBUSH: 6, HSIGN: 10, NMAX: 48,
     B: new Map(), O: new Map(), sweep: 0, C: { cx: 0, cy: 0, cam: 200 },
     job: null, BUDGET: 4, SYNC: 6, WARM: 400, extra: [], fr: 0 };   // HH-3DONLY: extra: more boxes (fn(C, ops)), fr: frames drawn in 3D; HH-3DSMOOTH: the piece being made a slice at a time, ms per frame for it, ms for tops made at once, warm-up margin px
-  try { if ((JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).v3d === 'on') V3D.on = true; } catch (e) { /* defaults */ }
-  function setV3d(on) {
-    V3D.on = !!on;
-    try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.v3d = V3D.on ? 'on' : 'off'; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
-  }
+  // HH-3DALWAYS (2.4.2, user): 3D VIEW is the standard view for every player, new games and old saves alike; its
+  // Settings row is gone and a saved hh_settings.v3d (even 'off') is no longer read. V3D.on stays true.
   /** This frame's camera: the middle of the screen in draw coordinates, and its height in world px. */
   function v3dCam() {
     const C = V3D.C, z = TURN.on ? TURN.z || 1 : 1;
@@ -9340,7 +9475,7 @@ window.RetroSFX = (() => {
   /** Q: fists -> pistol -> rifle (whichever you carry), swapping the equipped item with the gun's slot. */
   function cycleWeapon() {
     const I = inv(), cur = I.equip, curGun = cur && ITEMS[cur].weapon ? cur : null;
-    const guns = GUN_ORDER.filter((g) => I.slots.includes(g) || curGun === g);
+    const guns = GUN_ORDER.concat(MELEE_ORDER).filter((g) => I.slots.includes(g) || curGun === g);   // (HH-MELEE: then the bat)
     const seq = ['fist', ...guns];
     for (let step = 1; step < seq.length + 1; step++) {
       const next = seq[(seq.indexOf(curGun || 'fist') + step) % seq.length];
@@ -22345,19 +22480,22 @@ window.RetroSFX = (() => {
   /** Fists: from behind on someone who hasn't seen you, one blow puts them out quietly. */
   function opPunch(op, R) {
     if (player.punchT > 0) return;
-    player.punchT = 0.32;
+    const MW = meleeOf();                                          // HH-MELEE: a bat reaches further and hits harder
+    if (MW) meleeBegin(MW); else player.punchT = 0.32;
     const fx = player.x + hx(player.a) * 7, fy = player.y + hy(player.a) * 7;
     let hit = null, bd = 9;
-    for (const m of R.crew.concat(R.king || [])) { if (!opAlive(m)) continue; const d = dist(m.x, m.y, fx, fy); if (d < bd) { bd = d; hit = m; } }
-    if (!hit) { SFX.play('punch', { x: player.x, y: player.y }); return; }
+    if (MW) hit = meleeTargets(R.crew.concat(R.king || []), MW, opAlive)[0] || null;
+    else for (const m of R.crew.concat(R.king || [])) { if (!opAlive(m)) continue; const d = dist(m.x, m.y, fx, fy); if (d < bd) { bd = d; hit = m; } }
+    if (!hit) { if (!MW) SFX.play('punch', { x: player.x, y: player.y }); return; }
     const unaware = hit.state !== 'gun' && !opSees(hit, R) && !hit.king;
     if (unaware && opHostile(op, R)) {
-      SFX.play('punch', { x: hit.x, y: hit.y });
-      opDown(op, R, hit, 'out', player.x, player.y);
-      floatText('KNOCKED OUT', hit.x - 20, hit.y - 14, 'gold');
+      SFX.play(MW ? MW.impact : 'punch', { x: hit.x, y: hit.y, delay: MW ? meleeHitAt(MW) : 0 });
+      opDown(op, R, hit, MW ? 'dead' : 'out', player.x, player.y);   // (HH-MELEE: a bat from behind is for good)
+      floatText(MW ? 'TAKEN DOWN' : 'KNOCKED OUT', hit.x - 20, hit.y - 14, 'gold');
       return;
     }
-    opHurt(op, R, hit, rnd(18, 28), 'punch', player.x, player.y);
+    if (MW) SFX.play(MW.impact, { x: hit.x, y: hit.y, delay: meleeHitAt(MW) });
+    opHurt(op, R, hit, MW ? rnd(MW.dmg[0], MW.dmg[1]) : rnd(18, 28), MW ? 'melee' : 'punch', player.x, player.y);   // (HH-MELEE: at 0, dead)
   }
   function opNpcShoot(m) {
     const rifle = m.gun === 'rifle', d = dist(m.x, m.y, player.x, player.y);
@@ -22965,18 +23103,21 @@ window.RetroSFX = (() => {
   const HD_PUNCH_CALL = ['I\'M CALLING THE COPS!', 'POLICE? SOMEONE\'S ATTACKING PEOPLE!', 'SOMEBODY CALL 911!', 'HELLO, POLICE? HURRY!'];
   function hdPunch(ins) {
     if (player.punchT > 0) return;
-    player.punchT = 0.32;
+    const MW = meleeOf();                                          // HH-MELEE: a bat reaches further and hits harder
+    if (MW) meleeBegin(MW); else player.punchT = 0.32;
     const a = player.a, fx = player.x + hx(a) * 7, fy = player.y + hy(a) * 7;
     let hit = null, bd = 8;
-    for (const n of ins.npcs) { if (!hdUp(n) || n.love || n.patient) continue; const d = dist(n.x, n.y, fx, fy); if (d < bd) { bd = d; hit = n; } }
-    if (!hit) { SFX.play('punch', { x: player.x, y: player.y }); return; }
-    SFX.play('body_hit', { x: hit.x, y: hit.y });
+    if (MW) hit = meleeTargets(ins.npcs, MW, (n) => hdUp(n) && !n.love && !n.patient)[0] || null;
+    else for (const n of ins.npcs) { if (!hdUp(n) || n.love || n.patient) continue; const d = dist(n.x, n.y, fx, fy); if (d < bd) { bd = d; hit = n; } }
+    if (!hit) { if (!MW) SFX.play('punch', { x: player.x, y: player.y }); return; }
+    SFX.play(MW ? MW.impact : 'body_hit', { x: hit.x, y: hit.y, delay: MW ? meleeHitAt(MW) : 0 });
     if (hit.hdHp == null) hit.hdHp = hit.cop ? (hit.swat ? 120 : 70) : 100;
-    hit.hdHp -= rnd(18, 28); hit.hurtT = T;
+    hit.hdHp -= MW ? rnd(MW.dmg[0], MW.dmg[1]) : rnd(18, 28); hit.hurtT = T;
     if (hit.who && T - (hit.relT || -99) > 5 && typeof changeRel === 'function') { hit.relT = T; changeRel(hit.who, -15, hit); }
     if (hit.who && !hit.cop) hurtRel(hit.who, hit, false);                 // HH-HURTREL
     const K = window.HH_KARMA;
     if (K && typeof K.karma === 'function' && T - (hit.hdKarmaT || -99) > 4) { hit.hdKarmaT = T; K.karma(hit.cop ? 'cop' : 'punch'); }
+    if (MW && hit.hdHp <= 10) { meleeDownInside(ins, hit, a); return; }   // HH-MELEE: a bat leaves them badly hurt or dead
     if (hit.cop) {
       if (T - (state.copHitT || -99) >= 6) { state.copHitT = T; policeCalled(Math.min(5, Math.max(1, (state.wanted || 0) + 1)), ins.door.out[0], ins.door.out[1]); }
       if (hit.hdHp <= 0) {
@@ -32411,7 +32552,6 @@ window.RetroSFX = (() => {
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, RESET)
   function svMenuRows() {
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
-      ['3D VIEW: ' + (V3D.on ? 'ON' : 'OFF'), () => svV3dStep()],   // HH-3D
       ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep()],   // HH-CAMCTRL
       ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
@@ -32436,12 +32576,9 @@ window.RetroSFX = (() => {
   function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
   /** HH-CAMCTRL: CAMERA CONTROL flips ON / OFF (a tap, ENTER, or left / right on the row). */
   function svCamCtrlStep() { setCamCtrl(!CAMF.ctrl); SV.help = false; SFX.play('menu_move'); }
-  /** HH-3D: 3D VIEW flips ON / OFF (a tap, ENTER, or left / right on the row). */
-  function svV3dStep() { setV3d(!V3D.on); SV.help = false; SFX.play('menu_move'); }
-  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 3);         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
+  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 2);         // (HH-3DALWAYS: no 3D VIEW row)         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
   const SV_HELP = ['HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
-    'ON: BUILDINGS, TREES AND LAMPS STAND UP IN 3D. OFF: THE FLAT LOOK. 3D MAY RUN SLOWER.',   // HH-3D
     'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
     'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
     'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.'];
@@ -32463,9 +32600,8 @@ window.RetroSFX = (() => {
     }
     if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < svHelpN() ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
     if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
-    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svV3dStep(); return; }   // HH-3D
-    if (SV.menu === 'settings' && SV.sel === 2 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL
-    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 3 || SV.sel === 4) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 3 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
+    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL (HH-3DALWAYS: row 1 now)
+    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 2 || SV.sel === 3) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 2 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause')) {
@@ -37274,6 +37410,14 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.4.2', date: 'DEC 20 2026', items: [
+      'SLOWER FALL FROM THE HELICOPTER.',
+      'HOSPITAL ROOF STAIRS NOW INSIDE.',
+      'BASEBALL BATS AT SUMMIT SPORTS.',
+      'HIDE UNDER COVER TO LOSE THE CHOPPER.',
+      '3D VIEW IS NOW ALWAYS ON.',
+      'FLYING TEST SETTING REMOVED.',
+    ] },
     { v: '2.4.1', date: 'DEC 20 2026', items: [
       'TALK TO HIRO WHILE SEATED.',
       'HUNGER AND HYGIENE DRAIN SLOWER.',
@@ -42737,6 +42881,246 @@ window.RetroSFX = (() => {
   })(syncPadVis);
   window.HH_FIRELABEL = { label: fireLabel, sync: fireLabelSync };
   // ==== end HH-FIRELABEL ====
+  // ==== HH-MELEE (2.4.2, user): melee weapons, starting with a BASEBALL BAT from SUMMIT SPORTS ====
+  // The weapons' numbers (MELEE, MELEE_ORDER, meleeOf) sit beside GUNS. Put one in your hand (EQUIP in the bag, or Q,
+  // which cycles fists -> guns -> melee weapons) and the punch button swings it: Space, X on a controller, the touch
+  // button (it reads SWING). The press starts the swing and settles who it hits; the blow lands (impact sound) as the
+  // bat passes in front of you, meleeHitAt(M) s later (about 80 ms for the bat). A swing catches up to M.hits people
+  // within M.reach and M.arc of the way you face (lock-on turns you to your target as with fists or guns).
+  //  - On the street a blow works like a punch for everything around it: it's an attack (crime 'punch': a star if
+  //    someone calls it in or an officer sees it, bad karma unless they're a foe, HH-KARMAFOE / HH-HURTREL warnings, -15
+  //    hearts), hitting an officer is assaulting one, and people fight back, run or draw as when punched. Unlike fists
+  //    it can hurt badly: at a tenth of their health they're down injured, at none they're dead (harm(), not a
+  //    knockout). Each blow shoves them back a few px. Carrying it is no crime (only a gun out is, the brandish check).
+  //  - In the gang houses (opPunch) and in shops and homes (hdPunch) it's their punch with the bat's reach, damage and
+  //    timing, and it hurts as badly there as outside (2.4.2, user): a gang member at 0 is dead (a blow from behind
+  //    takes one down for good); in shops and homes, at a tenth of their health or less they're down for good, as when
+  //    shot there (meleeDownInside).
+  //  - On a roof it swings at the air, like fists there reach nobody.
+  // The swing as drawn (meleeAng / meleeHands): the bat hangs at your right side (MEL_REST, 170 degrees: 0 straight
+  // ahead, + to your right), is drawn back and raised to the right (wind-up, M.t[0]), swept across the front to your
+  // left with an ease in and out (M.t[1]: fastest as it passes in front, with a fading smear behind the barrel),
+  // slows past the left (follow-through, M.t[2]) and comes back round over your head to your side (M.t[3]). The body
+  // uses the punch poses (punch0 drawing back, punch1 through the swing), then walks or stands as usual.
+  const MEL = { t0: -99, M: null };
+  const MEL_REST = 170, MEL_COCK = 115, MEL_END = -75, MEL_FOLLOW = -100;
+  const meleeTotal = (M) => M.t[0] + M.t[1] + M.t[2] + M.t[3];
+  const meleeEase = (k) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(k, 0, 1));
+  /** Seconds from the press until the bat is straight in front of you (where the blow lands). */
+  function meleeHitAt(M) { const f = MEL_COCK / (MEL_COCK - MEL_END); return M.t[0] + M.t[1] * Math.acos(1 - 2 * f) / Math.PI; }
+  /** The bat's angle (degrees) k s into a swing. */
+  function meleeAng(M, k) {
+    const [a, b, c, d] = M.t;
+    if (k < a) return MEL_REST + (MEL_COCK - MEL_REST) * meleeEase(k / a);
+    if (k < a + b) return MEL_COCK + (MEL_END - MEL_COCK) * meleeEase((k - a) / b);
+    if (k < a + b + c) { const q = (k - a - b) / c; return MEL_END + (MEL_FOLLOW - MEL_END) * (1 - (1 - q) * (1 - q)); }
+    if (k < a + b + c + d) return MEL_FOLLOW + (MEL_REST - 360 - MEL_FOLLOW) * meleeEase((k - a - b - c) / d);
+    return MEL_REST;
+  }
+  /** Where the hands hold it (px from your middle, unturned: -y is ahead, +x your right). */
+  const meleeHand = (deg) => { const f = clamp(deg / 2, -50, 85) * Math.PI / 180; return [4 * Math.sin(f), -4 * Math.cos(f)]; };
+  function meleeHands(M, k, deg) {
+    const [a, b, c, d] = M.t;
+    if (k >= a + b + c && k < a + b + c + d) {                     // on the way back round: from the left to your side
+      const e = meleeEase((k - a - b - c) / d), p = meleeHand(MEL_FOLLOW), q = meleeHand(MEL_REST);
+      return [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e];
+    }
+    return meleeHand(deg);
+  }
+  /** How far into the swing now (s), or null when it isn't swinging. */
+  const meleeK = () => (MEL.M && T - MEL.t0 >= 0 && T - MEL.t0 < meleeTotal(MEL.M) ? T - MEL.t0 : null);
+  /** Start a swing: the wait before the next one, the drawn swing, the whoosh. */
+  function meleeBegin(M) {
+    player.punchT = M.cd; MEL.t0 = T; MEL.M = M;
+    SFX.play(M.sound, { x: player.x, y: player.y });
+  }
+  /** Who a swing of M catches from this list (nearest and straightest ahead first), at most M.hits of them. */
+  function meleeTargets(list, M, ok) {
+    const out = [];
+    for (const p of list) {
+      if (!p || (ok && !ok(p))) continue;
+      const d = dist(player.x, player.y, p.x, p.y);
+      if (d > M.reach) continue;
+      const off = Math.abs(angDiff(player.a, angTo(player.x, player.y, p.x, p.y)));
+      if (off > M.arc && d > 7) continue;                          // right up against you counts whichever way
+      if (d > 7 && !lineOfSight(player.x, player.y, p.x, p.y)) continue;   // not through a wall
+      out.push([d + off * 6, p]);
+    }
+    return out.sort((q, r) => q[0] - r[0]).slice(0, M.hits).map((e) => e[1]);
+  }
+  /** A blow shoves them back (as far as there's room). */
+  function meleeShove(p, M) {
+    const a = Math.atan2(p.y - player.y, p.x - player.x);
+    for (let s = M.push; s >= 1; s--) { const x = p.x + Math.cos(a) * s, y = p.y + Math.sin(a) * s; if (canStand(x, y)) { p.x = x; p.y = y; return; } }
+  }
+  /** On the street (from punch()). */
+  function meleeSwingCity(M) {
+    meleeBegin(M);
+    const at = meleeHitAt(M);
+    meleeTargets(peds, M, (p) => p.state !== 'down' && !p.ems).forEach((hit, k) => {
+      SFX.play(M.impact, { x: hit.x, y: hit.y, delay: at + k * 0.025 });
+      const down = hurtPed(hit, rnd(M.dmg[0], M.dmg[1]), 'melee', player.x, player.y);
+      if (hit.who && T - (hit.relT || -99) > 5) { hit.relT = T; changeRel(hit.who, -15, hit); }
+      if (hit.cop) { hit.sawT = T; copAttacked(hit); } else crime('punch', hit.x, hit.y, hit);
+      if (!down) { meleeShove(hit, M); punched(hit); }
+      scare(hit.x, hit.y, 36, hit);
+    });
+  }
+  // ---- the body: punch poses through the swing, then your usual stance (no punch poses while the bat comes round)
+  playerFrame = ((f) => function () {
+    const M = meleeOf();
+    if (!M || state.mode === 'dead' || player.downT > 0 || player.act || (SC === CITY && player.water === 2)) return f.apply(this, arguments);
+    const k = meleeK();
+    if (k != null && MEL.M === M) {
+      if (k < M.t[0]) return POSE.punch0;                          // drawing back
+      if (k < M.t[0] + M.t[1] + M.t[2]) return POSE.punch1;        // the swing and its follow-through
+    }
+    const pt = player.punchT; player.punchT = 0;
+    try { return f.apply(this, arguments); } finally { player.punchT = pt; }
+  })(playerFrame);
+  // ---- the bat in your hands, drawn over you
+  function meleeShown() {
+    const M = meleeOf();
+    if (!M || state.mode !== 'play' || player.car || (SC === CITY && player.water === 2) || player.act || player.downT > 0) return null;
+    if (player.hurtT > 0 && ((T * 16) | 0) % 2) return null;      // (blinking with you when hurt)
+    try { if (typeof roofAnim === 'function' && roofAnim()) return null; } catch (e) { /* drawn */ }   // (tumbling off a roof)
+    return M;
+  }
+  /** One bat at deg (degrees) in hands at hand, alpha, or a ghost (one colour, the barrel only) for the smear. */
+  function meleeDrawBat(M, deg, hand, alpha, ghost) {
+    const free = RS > 1;
+    const X = free ? Math.round((player.x - CX) * RS) / RS : Math.round(player.x - CX), Y = free ? Math.round((player.y - CY) * RS) / RS : Math.round(player.y - CY);
+    const L = M.len, C = M.col;
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(player.a); ctx.translate(hand[0], hand[1]); ctx.rotate(deg * Math.PI / 180);
+    ctx.globalAlpha *= alpha;
+    const seg = (s0, s1, w, col) => { ctx.fillStyle = col; ctx.fillRect(-w / 2, -s1, w, s1 - s0); };
+    // along the bat (s: px out from the hands): the knob, the taped grip, the taper, the barrel, its rounded end
+    const P = [[-2.2, -1.4, 2.1, C.knob], [-1.4, 2.5, 1.1, C.grip], [2.5, 4.5, 1.6, C.barrel], [4.5, L - 1.3, 2.4, C.barrel], [L - 1.3, L - 0.6, 1.8, C.barrel]];
+    if (ghost) { for (const [s0, s1, w] of P.slice(2)) seg(s0, s1, w, ghost); ctx.restore(); return; }
+    for (const [s0, s1, w] of P) seg(s0 - 0.6, s1 + 0.6, w + 1.2, '#181428');   // the outline
+    for (const [s0, s1, w, col] of P) seg(s0, s1, w, col);
+    ctx.fillStyle = C.hi; ctx.fillRect(-1.2, -(L - 1.3), 0.8, L - 5.8);          // light down one side of the barrel
+    ctx.fillStyle = C.lo; ctx.fillRect(0.5, -(L - 1.3), 0.7, L - 5.8);           // shade down the other
+    ctx.restore();
+  }
+  function meleeDraw() {
+    const M = meleeShown();
+    if (!M) return;
+    const k = meleeK();
+    if (k == null || MEL.M !== M) { meleeDrawBat(M, MEL_REST, meleeHand(MEL_REST), 1); return; }
+    const [a, b, c] = M.t;
+    if (k > a && k < a + b + c * 0.6) for (let j = 3; j >= 1; j--) {   // the smear: where the barrel was 12, 24, 36 ms ago
+      const kk = Math.max(0, k - j * 0.012), dd = meleeAng(M, kk);
+      meleeDrawBat(M, dd, meleeHands(M, kk, dd), [0.4, 0.24, 0.12][j - 1], '#fff4dc');
+    }
+    const deg = meleeAng(M, k);
+    meleeDrawBat(M, deg, meleeHands(M, k, deg), 1);
+  }
+  drawPlayer = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { meleeDraw(); } catch (e) { /* no bat drawn this frame */ }
+    return r;
+  })(drawPlayer);
+  // the touch fire button says SWING with a melee weapon in hand (on foot)
+  fireLabel = ((f) => function () {
+    try { if (player && !player.car && meleeOf() && !(typeof zgActive === 'function' && zgActive())) return 'Swing'; } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(fireLabel);
+  // ---- the item, its picture, and where to buy it: SUMMIT SPORTS (a bat bin by the ammo shelf, BROWSE BATS; ask
+  // Tessa; the SPORTING GOODS shelf), $45
+  (function meleeArt() {
+    const PAL = { k: '#181428', n: '#5c4838', g: '#3c3048', w: '#d0a060', h: '#f0c888', l: '#986830' };
+    const rows = [
+      '..............kkkkkk..',
+      '..........kkkkhhhhhhk.',
+      'kkk.kkkkkkwhhhwwwwwwwk',
+      'knnkggggggwwwwwwwwwwwk',
+      'kkk.kkkkkklllwllllllwk',
+      '..........kkkklllllllk',
+      '..............kkkkkkk.',
+    ];
+    const c = document.createElement('canvas'); c.width = 22; c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (PAL[r[x]]) { g.fillStyle = PAL[r[x]]; g.fillRect(x, y, 1, 1); } });
+    IMG.icon_bat = c;
+  })();
+  ITEMS.bat = { name: 'BASEBALL BAT', icon: 'icon_bat', weapon: 'bat', melee: true, info: ['MELEE WEAPON', 'NO AMMO NEEDED'] };
+  const MELEE_PRICE = { bat: 45 };
+  STORES.sports_bats = { title: 'SUMMIT SPORTS: BATS', items: [['bat', MELEE_PRICE.bat]] };
+  for (const k of ['sports', 'sports_goods']) if (STORES[k] && !STORES[k].items.some((r) => r[0] === 'bat')) STORES[k].items.push(['bat', MELEE_PRICE.bat]);
+  const BAT_BIN = { x: 172, y: 110 };                              // in the room, below the ammo shelf
+  (function () {
+    const S = INTERIORS.sports;
+    if (!S) return;
+    if (!(S.browse || []).some((b) => b[4] === 'BROWSE BATS')) S.browse = (S.browse || []).concat([[BAT_BIN.x - 7, BAT_BIN.y - 7, 14, 14, 'BROWSE BATS', 'sports_bats']]);
+    for (let y = BAT_BIN.y - 5; y <= BAT_BIN.y + 5; y++) for (let x = BAT_BIN.x - 5; x <= BAT_BIN.x + 5; x++) {
+      const i = y * S.w + x;
+      if ((x - BAT_BIN.x) ** 2 + (y - BAT_BIN.y) ** 2 <= 30 && S.mask[i] === 0) S.mask[i] = 2;   // the bin is solid
+    }
+  })();
+  /** The bat bin on the shop floor: a round barrel with bats standing in it, handles leaning out over the rim. */
+  function meleeDrawBin() {
+    const it = state.inside && state.inside.it;
+    if (!it || it.id !== 'sports') return;
+    const cx = BAT_BIN.x - CX, cy = BAT_BIN.y - CY;
+    const R = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(cx + x), Math.round(cy + y), w, h); };
+    const disc = (r, col, ox = 0, oy = 0) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy))); R(ox - hw, oy + dy, hw * 2 + 1, 1, col); } };
+    ctx.save(); ctx.globalAlpha = 0.3; disc(6, '#000000', 1, 2); ctx.restore();   // its shadow
+    disc(6, '#181428'); disc(5, '#805434'); disc(4, '#2c2438');                    // the rim and the dark inside
+    R(-6, -1, 1, 2, '#a8acb8'); R(6, -1, 1, 2, '#a8acb8');                          // the metal hoop's ends catching light
+    const BATS = [[-2.2, '#5c4838'], [-0.5, '#3c3048'], [1.1, '#a03028'], [2.6, '#5c4838']];
+    for (const [a, grip] of BATS) {                                                  // handles up, leaning on the rim
+      ctx.save(); ctx.translate(cx + 0.5, cy + 0.5); ctx.rotate(a);
+      ctx.fillStyle = '#181428'; ctx.fillRect(-1.1, -8.2, 2.2, 6.2);
+      ctx.fillStyle = '#d0a060'; ctx.fillRect(-0.6, -4, 1.2, 1.6);
+      ctx.fillStyle = grip; ctx.fillRect(-0.6, -6.6, 1.2, 2.6);
+      ctx.fillStyle = '#5c4838'; ctx.fillRect(-0.8, -7.8, 1.6, 1.2);
+      ctx.restore();
+    }
+  }
+  drawDrawerChest = ((f) => function () {
+    try { meleeDrawBin(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDrawerChest);
+  // HH-MELEE indoors (2.4.2, user: "make it badly hurt or kill people inside as well"): in shops and homes a bat blow
+  // that leaves someone at a tenth of their health or less puts them down for good, the way a bullet does there
+  // (hdHit): an officer is OFFICER DOWN (another star, the cop-shooting karma); anyone else lies there hurt, -60
+  // hearts, the attack counts as the shooting kind for the police (one more star on the call) and karma. A named
+  // person at 0 is dead (gone for good, YOU HAVE KILLED ..., as on the street); still breathing, they go to the
+  // hospital for a couple of days. Not in your own home: nobody calls the police there, as before.
+  const MEL_IN_SCREAM = ['AAAH!', 'HELP!', 'OH GOD!', 'PUT THE BAT DOWN!', 'SOMEBODY STOP THEM!'];
+  function meleeDownInside(ins, n, a) {
+    const hd = hdState(ins), dead = n.hdHp <= 0;
+    n.knocked = true; n.hdOutT = 0; n.a0 = a; n.a = a; n.hdGun = false; n.hurtT = T;
+    hdFxBlood(n.x, n.y, a);
+    if (n.cop) {
+      n.raid = 'down';
+      if (typeof policeState === 'function') { const S = policeState(ins); S.room = S.room.filter((q) => q !== n); }
+      floatText('OFFICER DOWN', n.x - 24, n.y - 14, 'red');
+      policeCalled(Math.min(5, (state.wanted || 0) + 1), ins.door.out[0], ins.door.out[1]);
+      hdKarma(-8, 'copshot');
+      return;
+    }
+    if (n.who) {
+      if (typeof changeRel === 'function') changeRel(n.who, -60, n);
+      if (dead) { killNamed(n.who); state.kill = { text: 'YOU HAVE KILLED ' + n.who.name, t: 4 }; SFX.play('wanted_up'); }
+      else hospitalize(n.who);
+    }
+    hd.shot = true; hd.fight = true;
+    hdKarma(-6, 'shot');
+    hdRaise(ins);
+    if (hdHome(ins)) return;
+    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && dist(q.x, q.y, n.x, n.y) < 100 && lineOfSight(q.x, q.y, n.x, n.y));
+    if (!near.length) return;
+    if (!hd.screamT || T - hd.screamT > 2.5) {
+      hd.screamT = T;
+      near.slice(0, 3).forEach((q, k) => later(0.2 + k * 0.4, () => { if (state.inside === ins && !q.knocked) say(q, pick(MEL_IN_SCREAM), 1.8); }));
+    }
+    const caller = near.find((q) => !hdIsStaff(q)) || near[0];
+    hdCall(ins, caller, rnd(1.5, 3.5), pick(HD_PUNCH_CALL));
+  }
+  window.HH_MELEE = { MELEE, MEL, meleeAng, meleeHands, meleeHitAt, meleeTargets, meleeBegin, meleeSwingCity, meleeK, meleeDraw, meleeDrawBin, meleeDownInside, BAT_BIN };
+  // ==== end HH-MELEE ====
   // ==== HH-SWIPESTEER: the floating steering slider (touch screens, in a car) ====
   // In a car the LEFT / RIGHT buttons give way to a slider. Touch anywhere in the steering area (bottom left) and the
   // slider centres on the thumb; how far you slide sets how hard the car turns (-1 full left .. 1 full right, with a
@@ -43341,25 +43725,8 @@ window.RetroSFX = (() => {
   });
   window.addEventListener('keyup', (e) => { const k = FLY_KEYS[e.code]; if (k) FLY[k] = false; });
   window.addEventListener('blur', () => { FLY.kUp = FLY.kDn = false; FLY.dir = 0; FLY.ptr = null; });
-  // ---- the pause menu: SETTINGS > FLYING TEST: ON / OFF, just above BACK (a tap, ENTER, or left / right on the row)
-  function svFlyStep() { setFly(!FLY.on); SV.help = false; SFX.play('menu_move'); }
-  svMenuRows = ((f) => function () {
-    const r = f.apply(this, arguments);
-    if (SV.menu === 'settings' && r.length) r.splice(r.length - 1, 0, ['FLYING TEST: ' + (FLY.on ? 'ON' : 'OFF'), () => svFlyStep()]);
-    return r;
-  })(svMenuRows);
-  svMenuUpdate = ((f) => function () {
-    if (SV.menu === 'settings' && !SV.help && !SV.halt && !SV.overlay && (pressed.has('left') || pressed.has('right')) && SV.sel === svMenuRows().length - 2) {
-      svFlyStep(); pressed.delete('left'); pressed.delete('right');
-    }
-    return f.apply(this, arguments);
-  })(svMenuUpdate);
-  svMenuBox = ((f) => function () {                                // seven settings rows: a little closer, so the box fits the screen
-    const B = f.apply(this, arguments);
-    if (SV.menu !== 'settings' || B.rows.length < 7) return B;
-    const top = 20, rh = 14, H = top + B.rows.length * rh + 3 + 32, Y = Math.max(2, Math.round((VH - H) / 2) - 4);
-    return Object.assign(B, { Y, H, top, rh, rect: (i) => [B.X + 12, Y + top + i * rh, B.W - 24, rh - 2] });
-  })(svMenuBox);
+  // (HH-FLYOFF, 2.4.2, user: the pause menu's SETTINGS > FLYING TEST row, its left / right keys and the closer
+  // spacing for seven settings rows are gone; Settings is PIXEL SCALE, CAMERA CONTROL, (PLAYER CAM, VEHICLE CAM), BACK.)
   window.HH_FLY = { FLY, land: flyLand, set: setFly };
   // ==== end HH-FLY ====
   // ==== HH-ROOFS (2.0, user): building tops are floors with their own height ====
@@ -43551,7 +43918,7 @@ window.RetroSFX = (() => {
     tickLock(dt);
     const FG = GUNS[player.weapon];                                // guns work up here; fists don't reach the street
     if (FG && FG.auto) { if (keys.has('fire') && !talkFire && player.fireT <= 0) shoot(); }
-    else if (pressed.has('fire')) { if (FG) { if (player.fireT <= 0) shoot(); } else eatEquipped(); }
+    else if (pressed.has('fire')) { if (FG) { if (player.fireT <= 0) shoot(); } else if (!eatEquipped() && meleeOf() && !(player.punchT > 0)) meleeBegin(meleeOf()); }   // (HH-MELEE)
     if (roofSupport(player.x, player.y, RZ.base) < RZ.base) roofFall(RZ.base, ux * sp * 0.6, uy * sp * 0.6);   // off the edge
   }
   // ---- drawing
@@ -48270,20 +48637,22 @@ window.RetroSFX = (() => {
     press: cookPress, read: cookReadBook, save: cookSave, load: cookLoad, known: ckKnown, setKey: ckSetKey, STAND: CK_STAND };
   // ==== end HH-COOK ====
   // ==== HH-HELI (2.4.1, user): the air ambulance on Harbor General's helipad ====
-  // A helicopter stands on the round H pad on the hospital roof (32 high). TAKE STAIRS TO ROOF (by the hospital's front
-  // doors) and TAKE STAIRS DOWN (by the stair hut on the roof) get you up and down; FLY HELICOPTER beside it gets you in.
+  // A helicopter stands on the round H pad on the hospital roof (32 high). TAKE STAIRS TO ROOF (at the stairwell door in
+  // the lobby's right wall: HH-HOSPSTAIRS) and TAKE STAIRS DOWN (by the stair hut on the roof, back to that door) get you
+  // up and down; FLY HELICOPTER beside it gets you in.
   // Getting in starts it: the blades spin up slowly (HELI.SPOOL s), it lifts a little (HELI.LIFT px), then it's yours.
   // It steers with the car controls (gas / brake, steering keys, the touch slider, a controller's triggers and stick)
   // and its height is HH-FLY's FLY.z, so the city zooms out under it as you climb. UP / DOWN: the touch buttons in a
   // column right of ITEM and FIRE (PUNCH on foot), Page Up / Page Down or + / - on the keyboard, the right stick up /
   // down or the D-pad on a controller. Buildings taller than you are walls (HH-ROOFS's roofH); come down on a roof that
   // fits the whole helicopter, or on clear ground, and it lands (anywhere else: CAN'T LAND HERE.). Landed, you get out
-  // beside it (on the roof, or the street). Up in the air USE / EXIT jumps out: you fall (HH-ROOFS's fall) while the
+  // beside it (on the roof, or the street). Up in the air USE / EXIT jumps out: you fall (HH-ROOFS's fall, slow at first:
+  // HH-HELIFALL) while the
   // helicopter hovers a moment, its blades wind down and it drops, faster and faster, and blows up where it hits, a
   // bigger blast than a car's. A wreck clears away as cars' do and a new one waits on the pad (once it's out of sight).
   // Saved in hh_heli: { x, y, a, hz (the height it's parked at), hp, air, z } (air: you saved while flying it).
   const HELI = { SPOOL: 2.4, LIFT: 14, LIFTV: 11, RATE: 75, MAX: 150, PAD: { x: 5074, y: 3522, a: 0 }, PAD_Z: 32,
-    ST_UP: { x: 5017, y: 3662 }, ST_RF: { x: 5026, y: 3514 },
+    ST_IN: { x: 308, y: 182, door: [316, 170, 4, 24] }, ST_RF: { x: 5026, y: 3514 },   // (HH-HOSPSTAIRS: ST_IN in the hospital)
     phase: 'fly', landed: true, liftTo: 0, kUp: false, kDn: false, tUp: false, tDn: false, warnT: 0, syncT: 0, booms: [], late: false,
     rec: null, resume: null, on: false, hintT: 0 };
   // ---- the picture: a white air ambulance, nose up like the cars, drawn in code with the game's dark edge
@@ -48421,11 +48790,34 @@ window.RetroSFX = (() => {
     if (roofH(x, y) > z) { x = c.x; y = c.y; }
     player.x = clamp(x, 6, WW - 6); player.y = clamp(y, 6, WH - 6); player.a = c.a;
     roofFall(z, c.crash.vx * 0.5, c.crash.vy * 0.5);
+    HELIFALL.on = true; HELIFALL.z0 = z;                             // (HH-HELIFALL: no JUMP! text, the slower fall)
     SFX.play('door', { x: player.x, y: player.y });
-    floatText('JUMP!', player.x - 14, player.y - 20, 'gold');
     try { loveCar(false, c); } catch (e) { /* no date along */ }
     heliSave();
   }
+  // HH-HELIFALL (2.4.2, user): jumping out of the helicopter shows no JUMP! text, and the fall starts slower and picks
+  // up speed as you go: gravity HELIFALL.G up to HELIFALL.VMAX (the usual fall: RZ.G 160 up to RZ.VMAX 240). Only this
+  // fall (HELIFALL.on from heliJumpOut until you land or anything else moves you); roofs, jumps and the flying test
+  // fall as before. The landing hurts as much as before from the same height: HH-FALLDMG's FALL.t is set to the time
+  // the usual fall from that height takes (heliFallT), so a longer, slower fall isn't worse.
+  const HELIFALL = { G: 70, VMAX: 150, on: false, z0: 0, NG: RZ.G, NV: RZ.VMAX };
+  /** How long the usual fall (from rest, RZ.G up to RZ.VMAX) takes to drop h px. */
+  function heliFallT(h) {
+    if (!(h > 0)) return 0;
+    const G = HELIFALL.NG, V = HELIFALL.NV, tv = V / G, hv = 0.5 * G * tv * tv;
+    return h <= hv ? Math.sqrt(2 * h / G) : tv + (h - hv) / V;
+  }
+  roofFall = ((f) => function () { HELIFALL.on = false; return f.apply(this, arguments); })(roofFall);
+  roofClear = ((f) => function () { HELIFALL.on = false; return f.apply(this, arguments); })(roofClear);
+  roofFallTick = ((f) => function () {
+    if (!HELIFALL.on || RZ.jump) return f.apply(this, arguments);
+    const G = RZ.G, V = RZ.VMAX; RZ.G = HELIFALL.G; RZ.VMAX = HELIFALL.VMAX;
+    try { return f.apply(this, arguments); } finally { RZ.G = G; RZ.VMAX = V; }
+  })(roofFallTick);
+  roofLand = ((f) => function (S) {
+    if (HELIFALL.on) { HELIFALL.on = false; try { FALL.t = heliFallT(HELIFALL.z0 - (S || 0)); } catch (e) { /* as timed */ } }
+    return f.apply(this, arguments);
+  })(roofLand);
   exitCar = ((f) => function (force) {
     const c = player && player.car;
     if (!isHeli(c) || SC !== CITY) return f.apply(this, arguments);
@@ -48450,13 +48842,57 @@ window.RetroSFX = (() => {
       if (Math.abs(c.x - px) > r + 4 || Math.abs(c.y - py) > r + 4) continue;
       out.push({ id: 'heli' + c.id, label: 'FLY HELICOPTER', x: c.x, y: c.y, r, pri: 3, mark: Math.max(c.hw, c.hl) + 2, z: c.hz || 0, run: () => heliBoard(c) });
     }
-    const U = HELI.ST_UP, R = HELI.ST_RF;
-    if (Math.abs(px - U.x) < 30 && Math.abs(py - U.y) < 30) out.push({ id: 'helistairup', label: 'TAKE STAIRS TO ROOF', x: U.x, y: U.y, r: 16, pri: 2, mark: 6, z: 0,
-      run: () => { roofClear(); player.x = R.x; player.y = R.y; player.a = Math.PI; roofStand(roofH(R.x, R.y) || HELI.PAD_Z); SFX.play('door', { x: R.x, y: R.y }); } });
+    const R = HELI.ST_RF;
     if (Math.abs(px - R.x) < 30 && Math.abs(py - R.y) < 30) out.push({ id: 'helistairdn', label: 'TAKE STAIRS DOWN', x: R.x, y: R.y, r: 14, pri: 2, mark: 6, z: roofH(R.x, R.y) || HELI.PAD_Z,
-      run: () => { roofClear(); player.x = U.x; player.y = U.y; player.a = Math.PI; if (!canStand(player.x, player.y)) { const s = findFreeSpot(U.x, U.y, 40); if (s) { player.x = s.x; player.y = s.y; } } SFX.play('door', { x: player.x, y: player.y }); } });
+      run: () => hospStairsDown() });
     return out;
   });
+  // HH-HOSPSTAIRS (2.4.2, user): the way up to the roof is a stairwell door inside Harbor General, in the lobby's right
+  // wall below the front desk (HELI.ST_IN.door: x, y, w, h in the room picture, drawn like the ward's surgery door), not
+  // a spot out front by the doors any more. TAKE STAIRS TO ROOF there takes you out onto the roof by the stair hut
+  // (HELI.ST_RF); TAKE STAIRS DOWN by the stair hut brings you back in through that door. Walking out of the lobby's
+  // front doorway leaves by the main front doors as before.
+  const HOSP_STAIR_DOOR = () => DOOR_BY.hospital2 || DOOR_BY.hospital;
+  const inHospRoom = () => !!(state.inside && state.inside.it && state.inside.it.id === 'hospital');
+  function hospStairsUp() {
+    const door = state.inside.door, R = HELI.ST_RF;
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      onExitInterior(); closeTalk(); useScene(CITY); state.inside = null; state.justLeft = door;
+      roofClear(); player.x = R.x; player.y = R.y; player.a = Math.PI; player.moving = false;
+      roofStand(roofH(R.x, R.y) || HELI.PAD_Z);
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  function hospStairsDown() {
+    const door = HOSP_STAIR_DOOR(), S = HELI.ST_IN;
+    if (!door) return;
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      roofClear();
+      enterInterior(door);
+      player.x = S.x; player.y = S.y; player.a = -Math.PI / 2; player.moving = false;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  }
+  addActionSource((px, py) => {
+    if (SC === CITY || !inHospRoom() || player.car || player.act || state.trans) return [];
+    const S = HELI.ST_IN;
+    if (Math.abs(px - S.x) > 22 || Math.abs(py - S.y) > 18) return [];
+    return [{ id: 'hospstairup', label: 'TAKE STAIRS TO ROOF', x: S.x + 6, y: S.y, r: 16, pri: 2, mark: 6, run: () => hospStairsUp() }];
+  });
+  /** The stairwell door in the lobby's right wall: a wooden door 4 x 24 in the wall, with its knob. */
+  function hospDrawStairDoor() {
+    if (!inHospRoom()) return;
+    const [x, y, w, h] = HELI.ST_IN.door;
+    ctx.fillStyle = '#b08860'; ctx.fillRect(x - CX, y - CY, w, h);
+    ctx.fillStyle = '#c8a880'; ctx.fillRect(x + 1 - CX, y + 12 - CY, 1, 1);
+  }
+  drawDrawerChest = ((f) => function () {
+    try { hospDrawStairDoor(); } catch (e) { /* never break the frame */ }
+    return f.apply(this, arguments);
+  })(drawDrawerChest);
+  window.HH_HOSPSTAIRS = { hospStairsUp, hospStairsDown };
   gatherActions = ((f) => function () {
     const out = f.apply(this, arguments);
     try {
