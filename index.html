@@ -964,6 +964,164 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   }
 })();
 </script>
+<script>/* HH-BOWL data (2.6.2, user): HARBOR LANES, the bowling alley in the empty long building at the top of downtown
+   (building 3544-3675, 1104-1415; door at the bottom on the sidewalk). Its room (int_bowl, 528 x 216) is painted here in code:
+   the lobby with the front desk (shoes, lanes and the snack counter) on the left, then four lanes running right, each with
+   an approach, foul line, arrows, gutters, pin deck, pit and pinsetter, a ball return between each pair of lanes.
+   Front desk: GLORIA BANKS (10 AM to 11 PM). The game itself is HH-BOWL in the game code. Added to GAME_DATA. */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors || D.interiors.bowl) return;
+  const W = 528, H = 216;
+  // the plan (shared with HH-BOWL in the game code, which reads it back from D.interiors.bowl.lanes)
+  const FOUL = 172, LANE_Y = [46, 92, 134, 180], LW = 12, GW = 5.3, HEAD = 300, PIT = 330, RET = [[69, 0, 1], [157, 2, 3]];
+  const APPR = 116, HOOD = [124, 146];
+  // ---- the picture
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const disc = (cx, cy, r, c) => { g.fillStyle = c; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.fillRect(cx + x, cy + y, 1, 1); };
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const DIG = { 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['##.', '..#', '.#.', '#..', '###'], 3: ['##.', '..#', '.#.', '..#', '##.'], 4: ['#.#', '#.#', '###', '..#', '..#'],
+    H: ['#.#', '#.#', '###', '#.#', '#.#'], A: ['.#.', '#.#', '###', '#.#', '#.#'], R: ['##.', '#.#', '##.', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'],
+    O: ['.#.', '#.#', '#.#', '#.#', '.#.'], L: ['#..', '#..', '#..', '#..', '###'], N: ['#.#', '###', '###', '#.#', '#.#'], E: ['###', '#..', '##.', '#..', '###'],
+    S: ['.##', '#..', '.#.', '..#', '##.'], ' ': ['...', '...', '...', '...', '...'] };
+  const text = (s, x, y, c) => { for (const ch of s) { (DIG[ch] || DIG[' ']).forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') F(x + i, y + j, 1, 1, c); }); x += 4; } };
+  // floor: a dark carpet with the old bowling-alley confetti in the lobby, the walls round it
+  F(0, 0, W, H, '#14121e');
+  F(0, 20, 116, H - 20, '#2a1e48');
+  for (let i = 0; i < 900; i++) {
+    const x = (rnd() * 114) | 0, y = 22 + ((rnd() * (H - 24)) | 0), c = ['#e84888', '#48c8e8', '#f0d048', '#6a58c8', '#48e088'][(rnd() * 5) | 0];
+    if (rnd() < 0.5) F(x, y, 1, 1, c); else { F(x, y, 2, 1, c); }
+  }
+  // the top wall: a dark blue wall with a neon stripe, shoe cubbies behind the desk
+  F(0, 0, W, 20, '#1e2448'); F(0, 17, W, 3, '#121630'); F(0, 4, W, 1, '#e84888'); F(0, 6, W, 1, '#48c8e8');
+  F(6, 8, 58, 9, '#3a2a1a');
+  for (let k = 0; k < 7; k++) for (let r = 0; r < 2; r++) { F(7 + k * 8, 9 + r * 4, 7, 3, '#20140a'); F(8 + k * 8, 10 + r * 4, 5, 2, ['#c83030', '#3060c8', '#f0e0c0', '#2a8a4a'][(k + r) % 4]); F(8 + k * 8, 10 + r * 4, 2, 1, '#f0f0f0'); }
+  text('HARBOR LANES', 70, 9, '#f0d048');
+  // the front desk: a counter with a register, shoe-spray can, a snack sign
+  F(4, 47, 62, 12, '#181428'); F(5, 48, 60, 10, '#7a3a2a'); F(5, 48, 60, 2, '#a85a3a'); F(5, 56, 60, 2, '#4a2018');
+  F(10, 49, 7, 5, '#2a2a38'); F(11, 50, 5, 2, '#58e088'); F(30, 49, 3, 5, '#e8e8f0'); F(30, 49, 3, 1, '#c83030');
+  F(44, 49, 16, 6, '#f0d048'); F(45, 50, 14, 4, '#e84838'); F(46, 51, 3, 2, '#f0d048'); F(51, 51, 3, 2, '#f0d048'); F(56, 51, 2, 2, '#f0d048');
+  for (let k = 0; k < 3; k++) { disc(18 + k * 16, 65, 3, '#181428'); disc(18 + k * 16, 65, 2, '#c83030'); F(17 + k * 16, 64, 2, 1, '#e85858'); }   // stools
+  F(2, 21, 68, 26, '#3a3448'); for (let x = 2; x < 70; x += 6) F(x, 21, 1, 26, '#2e2a3a'); for (let y = 26; y < 47; y += 6) F(2, y, 68, 1, '#2e2a3a');   // behind the desk
+  // the ball racks along the settee rail: rows of house balls
+  const BALLC = ['#2a5ac8', '#c83030', '#3aa858', '#e8b830', '#8a3ac8', '#e86818', '#20a8b8', '#d84898'];
+  for (const [y0, y1] of [[60, 104], [120, 196]]) {
+    F(74, y0, 14, y1 - y0, '#181428'); F(75, y0 + 1, 12, y1 - y0 - 2, '#5a5a68'); F(75, y0 + 1, 12, 1, '#8a8a98');
+    for (let y = y0 + 4; y < y1 - 3; y += 6) for (const x of [78, 84]) { disc(x, y, 2, '#181428'); disc(x, y, 2, BALLC[((x + y) / 2 | 0) % BALLC.length]); F(x - 1, y - 1, 1, 1, 'rgba(255,255,255,0.6)'); }
+  }
+  // a couple of round tables with chairs in the lobby (people sit and eat here)
+  for (const [tx, ty] of [[24, 100], [24, 150]]) {
+    for (const [cx, cy] of [[tx - 11, ty], [tx + 11, ty]]) { F(cx - 3, cy - 3, 7, 7, '#181428'); F(cx - 2, cy - 2, 5, 5, '#c83030'); F(cx - 2, cy - 2, 5, 1, '#e85858'); }
+    disc(tx, ty, 6, '#181428'); disc(tx, ty, 5, '#e8e0d0'); disc(tx - 1, ty - 1, 2, '#ffffff');
+  }
+  F(4, 186, 18, 12, '#181428'); F(5, 187, 16, 10, '#2a2a38'); F(6, 188, 14, 6, '#48c8e8'); F(6, 188, 14, 1, '#a8f0ff'); F(8, 195, 10, 1, '#e84888');   // an arcade cabinet in the corner
+  // the settees behind each pair of lanes (sofas facing the lanes)
+  for (const y0 of [34, 102, 122, 190]) { const yy = y0 - 6; F(94, yy, 14, 14, '#181428'); F(95, yy + 1, 12, 12, '#3a58b8'); F(95, yy + 1, 3, 12, '#2a3a88'); F(99, yy + 2, 7, 10, '#4a6ad8'); }
+  // the approaches: light maple, the dots, and the foul line
+  F(APPR - 2, 20, FOUL - APPR + 2, 186, '#181428');
+  F(APPR, 24, FOUL - APPR, 178, '#d8a868');
+  for (let y = 24; y < 202; y += 2) F(APPR, y, FOUL - APPR, 1, (y >> 1) % 3 ? '#d0a060' : '#c8985a');
+  for (let x = APPR; x < FOUL; x += 13) F(x, 24, 1, 178, 'rgba(120,70,30,0.25)');
+  // the lanes, gutters, capping, decks and pits
+  F(FOUL, 20, W - FOUL, 182, '#2a2838');
+  for (let k = 0; k < 4; k++) {
+    const cy = LANE_Y[k], y0 = cy - LW, y1 = cy + LW;
+    F(FOUL, cy - LW - GW, PIT + 2, LW * 2 + GW * 2, '#4a4858');                         // the gutters
+    F(FOUL, cy - LW - GW + 1, PIT + 2, 1, '#6a6878'); F(FOUL, cy + LW + GW - 2, PIT + 2, 1, '#2a2838');
+    F(FOUL, y0, HEAD - 10, LW * 2, '#e0b070');                                         // the lane: maple boards (39 across, drawn as stripes)
+    for (let y = y0; y < y1; y += 2) F(FOUL, y, HEAD - 10, 1, (y >> 1) % 2 ? '#d8a868' : '#e4b878');
+    F(FOUL + 105, y0, HEAD - 115, LW * 2, 'rgba(160,100,40,0.10)');                       // the dry back end
+    F(FOUL + HEAD - 10, y0, PIT - HEAD + 10, LW * 2, '#ecc890');                           // the pin deck
+    for (let y = y0; y < y1; y += 2) F(FOUL + HEAD - 10, y, PIT - HEAD + 10, 1, (y >> 1) % 2 ? '#e8c088' : '#f0d098');
+    for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) { const px = FOUL + HEAD + r * 6, py = cy + (i - r / 2) * 6.94; F(Math.round(px) - 1, Math.round(py) - 1, 2, 2, 'rgba(90,50,20,0.45)'); }
+    for (const [u, step] of [[34, 5], [75, 5]]) for (let b = -3; b <= 3; b++) {          // the dots and the arrows (every 5 boards)
+      const y = Math.round(cy + b * 3.08), x = FOUL + u + Math.abs(b) * (u > 50 ? 3 : 0);
+      if (u > 50) { F(x, y, 4, 1, '#2a1a10'); F(x + 1, y - 1, 1, 3, '#2a1a10'); F(x + 2, y, 1, 1, '#c83030'); } else F(x, y, 1, 1, '#2a1a10');
+    }
+    F(FOUL, cy - LW - GW, 1, LW * 2 + GW * 2, '#c83030'); F(FOUL - 1, cy - LW - GW, 1, LW * 2 + GW * 2, '#181428');   // the foul line
+    for (const [u, b] of [[-14, 0], [-28, 0]]) for (let bb = -2; bb <= 2; bb++) F(FOUL + u, Math.round(cy + bb * 4.6), 1, 1, '#5a3a1a');   // approach dots
+    F(FOUL + PIT, cy - LW - GW - 1, 16, LW * 2 + GW * 2 + 2, '#060608');                    // the pit
+    F(FOUL + PIT, cy - LW - GW - 1, 1, LW * 2 + GW * 2 + 2, '#2a2838');
+    F(FOUL + HEAD - 30, cy - LW - GW - 1, 40, 1, '#7a7888'); F(FOUL + HEAD - 30, cy + LW + GW, 40, 1, '#7a7888');   // the kickback plates
+    F(W - 14, cy - 15, 14, 30, '#181428'); F(W - 13, cy - 14, 12, 28, '#5a2a48'); F(W - 13, cy - 14, 12, 2, '#8a3a68');   // the pinsetter, numbered
+    F(W - 11, cy - 5, 8, 9, '#181428'); text(String(k + 1), W - 8, cy - 3, '#f0d048');
+    F(FOUL + PIT + 16, cy - LW - GW - 1, W - 14 - (FOUL + PIT + 16), LW * 2 + GW * 2 + 2, '#202030');   // the curtain behind the pit
+    for (let y = cy - LW - GW; y < cy + LW + GW; y += 3) F(FOUL + PIT + 16, y, W - 14 - (FOUL + PIT + 16), 1, '#181826');
+  }
+  // the ball returns: a hood on the approach between each pair of lanes, and the track back along the capping
+  for (const [ry] of RET) {
+    F(HOOD[1], ry - 4, FOUL + PIT + 4 - HOOD[1], 9, '#181428'); F(HOOD[1], ry - 3, FOUL + PIT + 4 - HOOD[1], 7, '#3a3848');
+    F(HOOD[1], ry - 1, FOUL + PIT + 4 - HOOD[1], 3, '#121018'); F(HOOD[1], ry - 3, FOUL + PIT + 4 - HOOD[1], 1, '#5a5868');
+    F(HOOD[0] - 1, ry - 8, HOOD[1] - HOOD[0] + 3, 17, '#181428'); F(HOOD[0], ry - 7, HOOD[1] - HOOD[0] + 1, 15, '#c83030');
+    F(HOOD[0] + 1, ry - 6, HOOD[1] - HOOD[0] - 1, 4, '#e85858'); F(HOOD[0] + 2, ry - 2, HOOD[1] - HOOD[0] - 3, 5, '#2a1018');
+    F(HOOD[0] + 2, ry + 4, HOOD[1] - HOOD[0] - 3, 2, '#8a1818');
+  }
+  F(0, 202, W, 14, '#121630'); F(0, 202, W, 1, '#48c8e8');                               // the bottom wall...
+  F(0, 202, 116, 14, '#2a1e48');                                                          // ...open under the lobby
+  F(30, 210, 18, 6, '#4a4058'); F(31, 211, 16, 5, '#14121e');                             // the doorway
+  F(116, 202, 1, 14, '#181428'); F(0, 20, 1, 196, '#181428');
+  D.assets.int_bowl = cv.toDataURL('image/png');
+  // ---- the plan: walls, the desk, the racks, the hoods and the lanes are solid; the lobby is carpet, the approaches maple
+  const M = new Uint8Array(W * H), S = new Uint8Array(W * H);
+  const box = (a, x0, y0, x1, y1, v) => { for (let y = Math.max(0, y0); y < Math.min(H, y1); y++) a.fill(v, y * W + Math.max(0, x0), y * W + Math.min(W, x1)); };
+  box(M, 0, 0, W, H, 2); box(S, 0, 0, W, H, 9);
+  box(M, 2, 22, APPR, 214, 0);                                    // the lobby
+  box(M, APPR, 24, FOUL - 1, 202, 0); box(S, APPR - 2, 20, FOUL, 202, 10);   // the approaches
+  box(M, 30, 210, 48, 216, 0);                                    // the way out
+  box(M, 4, 47, 66, 59, 2); box(S, 2, 22, 70, 47, 11);                                       // the desk
+  box(M, 74, 60, 88, 104, 2); box(M, 74, 120, 88, 196, 2);        // the ball racks
+  for (const [ry] of RET) box(M, HOOD[0] - 1, ry - 8, HOOD[1] + 2, ry + 9, 2);   // the ball returns
+  for (const [tx, ty] of [[24, 100], [24, 150]]) box(M, tx - 5, ty - 5, tx + 6, ty + 6, 2);   // the tables
+  box(M, 4, 186, 22, 198, 2);                                     // the arcade cabinet
+  const rle = (m) => { let o = ''; for (let i = 0; i < m.length;) { const v = m[i]; let j = i; while (j < m.length && m[j] === v) j++; let L = j - i; o += String.fromCharCode(v); do { const c = L & 127; L >>= 7; o += String.fromCharCode(L ? c | 128 : c); } while (L); i = j; } return btoa(o); };
+  // people: [0] the front desk; [1..4] bowling on lanes 1-4; the rest on the settees and in the lobby
+  const npcs = [{ kind: 'shopkeeper', x: 34, y: 40, a: 3.14159 },
+    ...LANE_Y.map((y) => ({ kind: 'civilian', x: 140, y: y + 4, a: 1.5708 })),
+    { kind: 'woman', x: 100, y: 28, a: 1.5708 }, { kind: 'tourist', x: 100, y: 116, a: 1.5708 }, { kind: 'civilian', x: 56, y: 84, a: 0 },
+    { kind: 'suit', x: 46, y: 126, a: -1.5708 }, { kind: 'woman', x: 50, y: 176, a: 3.14159 }];
+  D.interiors.bowl = { id: 'bowl', name: 'HARBOR LANES', w: W, h: H, npcs, locked: [], dark: [], ambience: 'store', radio: { x: 60, y: 22 },
+    exit: { x0: 30, y0: 209, x1: 48, y1: 216 }, spawn: [39, 200, 0], dine: true,
+    chairs: [[13, 100, 1.5708], [35, 100, -1.5708], [13, 150, 1.5708], [35, 150, -1.5708], [100, 28, 1.5708], [100, 96, 1.5708], [100, 116, 1.5708], [100, 184, 1.5708],
+      [18, 65, 0], [34, 65, 0], [50, 65, 0]],
+    tables: [], img: 'int_bowl', mask: rle(M), surf: rle(S),
+    lanes: { foul: FOUL, ys: LANE_Y, lw: LW, gw: GW, head: HEAD, pit: PIT, ret: RET, appr: APPR, hood: HOOD } };
+  // the street door (the doorway is cut into CITY.mask by the line by `const INTERIORS`), the map pin
+  D.city.meta.doors.push({ id: 'bowl', name: 'HARBOR LANES', interior: 'bowl', x0: 3603, y0: 1408, x1: 3617, y1: 1416, out: [3610, 1426, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'bowl', name: 'HARBOR LANES', x: 3610, y: 1300, icon: 'mm_bowl' });
+  {                                                               // the map icon: a pin and a ball
+    const c = document.createElement('canvas'); c.width = 7; c.height = 7; const q = c.getContext('2d'), P = (x, y, w, h, col) => { q.fillStyle = col; q.fillRect(x, y, w, h); };
+    P(0, 0, 7, 7, '#181428'); P(1, 1, 5, 5, '#2a1e48'); P(2, 1, 1, 1, '#f0f0f0'); P(1, 2, 3, 3, '#f0f0f0'); P(1, 3, 3, 1, '#c83030'); P(2, 5, 1, 1, '#f0f0f0');
+    P(4, 3, 2, 3, '#48c8e8'); P(5, 4, 1, 1, '#2a5ac8');
+    D.assets.mm_bowl = c.toDataURL('image/png');
+  }
+  const P = D.people;
+  if (P && P.places && !P.places.bowl) {
+    P.places.bowl = { name: 'HARBOR LANES', door: 'bowl', interior: 'bowl', spot: [3610, 1426] };
+    P.npcs.push({ job: { place: 'bowl', title: 'FRONT DESK', start: 10, end: 23, post: 0 }, beach: null, id: 'gloria', name: 'GLORIA BANKS',
+      gender: 'F', heritage: 'AMERICAN', age: 48, look: { skin: 'medium', hair: 'ponytail', top: 'polo_yellow', bottom: 'slacks', shoes: 'sneakers_white' },
+      personality: 'sunny', interest: 'BOWLING', places: ['bowl', 'diner', 'bar'], home: { door: 'condo', unit: 'UNIT 3D' },
+      car: { body: 'sedan', rgb: [178, 40, 48], desc: 'RED SEDAN' }, inv: ['SHOE SPRAY', 'SCORE PENCIL'], out: 9, back: 24,
+      lines: { greet: { lo: 'WELCOME TO HARBOR LANES! WANT A LANE?', mid: 'HEY, IT\'S YOU! READY TO ROLL A FEW?', hi: 'THERE\'S MY FAVORITE BOWLER! YOUR LANE\'S WAITING.' },
+        bye: { lo: 'ENJOY YOUR DAY.', mid: 'KEEP IT OUT OF THE GUTTER!', hi: 'SEE YOU AT LEAGUE NIGHT, PARTNER!' },
+        small: 'BEST SCORE THIS WEEK WAS A 246. SOMEBODY BEAT IT, PLEASE.', hang: 'YOU\'LL FIND ME AT {place} AFTER A LATE SHIFT.',
+        knock: { in: 'DOOR\'S OPEN. SHOES OFF.', busy: 'I\'M SPRAYING SHOES. LATER.', away: 'NOT TONIGHT, HON.' } },
+      talk: { intro: 'THE SECRET TO BOWLING? AIM FOR THE POCKET, NOT THE HEAD PIN.', replies: [
+        { say: 'BETWEEN THE 1 AND THE 3?', ans: 'THAT\'S IT! YOU\'VE BOWLED BEFORE.', rel: 6 },
+        { say: 'I JUST THROW IT HARD.', ans: 'HA! THAT WORKS TOO, SOMETIMES.', rel: 2 },
+        { say: 'BOWLING IS FOR OLD PEOPLE.', ans: 'THEN WHY ARE YOU HERE, KID?', rel: -5 }] } });
+    if (P.carRects) P.carRects.gloria = (P.carRects.tomas || Object.values(P.carRects)[0]).slice();
+    if (P.homes && P.homes.condo && !P.homes.condo.residents.includes('gloria')) { P.homes.condo.residents.push('gloria'); P.homes.condo.vacant = (P.homes.condo.vacant || []).filter((u) => u !== 'UNIT 3D'); }
+    // regulars who like to bowl (it's one of their hangouts now)
+    for (const id of ['marcus', 'tomas', 'kenji', 'mateo', 'jesse', 'riley', 'kwame', 'maya', 'dmitri', 'talia', 'leo', 'brody', 'moe', 'eddie', 'frank', 'novak']) {
+      const n = P.npcs.find((q) => q.id === id);
+      if (n && Array.isArray(n.places) && !n.places.includes('bowl')) n.places.push('bowl');
+    }
+  }
+})();
+</script>
 <script>
 /*
  * RetroSFX: the sound engine for Retro Hustle.
@@ -1231,6 +1389,87 @@ window.RetroSFX = (() => {
     rain_roof: { label: 'Rain on a car roof (loop)', group: 'Ambience', dur: 5.3, loop: true, seamless: true, vol: 0.4, echo: 0, chip: { rate: 24000, brr: false, smooth: 0 }, gen: RAIN_GEN.roof, layers: [] },
   };
   const SOUND_BANK = {
+    // HH-BOWL (2.6.2, user): Harbor Lanes. A ball rolling down the maple, pins clattering, the pinsetter, the ball return.
+    bowl_roll: {
+      label: 'Bowling ball rolling (loop)', group: 'World', dur: 2.0, loop: true, seamless: true, vol: 0.5, echo: 0.1,
+      layers: [
+        { type: 'noise', color: 'brown', filter: [{ type: 'lowpass', freq: 220 }, { type: 'highpass', freq: 40 }], env: [[0, 1]], gain: 1.0 },
+        { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 420, q: 1.2 }, env: [[0, 1]], gain: 0.18 },
+        { type: 'osc', wave: 'sine', freq: 58, env: [[0, 1]], gain: 0.25 },
+      ],
+    },
+    bowl_pins: {
+      label: 'Pins crashing', group: 'World', dur: 0.9, vol: 0.85, echo: 0.3, variants: 3, pitchVar: 1, maxVoices: 2, cooldown: 0.1, chip: { drive: 1.6 },
+      layers: [
+        ...INST.thud(0, 140, 60, 0.12, 0.8),
+        { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 1800, q: 0.8 }, env: hit(0.002, 0.5), gain: 0.55 },
+        ...[0, 0.03, 0.05, 0.09, 0.12, 0.17, 0.22, 0.29, 0.36, 0.45].map((t, i) => (
+          { type: 'osc', wave: 'sine', freq: 820 + ((i * 337) % 700), fm: { ratio: 1.47, dev: [[0, 900], [0.05, 0]] }, start: t, env: hit(0.001, 0.07 + (i % 3) * 0.02), gain: 0.32 - i * 0.02 })),
+        { type: 'noise', color: 'crackle', density: 120, filter: { type: 'bandpass', freq: 2600, q: 0.7 }, start: 0.02, env: hit(0.004, 0.55), gain: 0.4 },
+      ],
+    },
+    bowl_clack: {
+      label: 'A pin knocks', group: 'World', dur: 0.18, vol: 0.55, echo: 0.15, variants: 3, pitchVar: 3, maxVoices: 5, cooldown: 0.03,
+      layers: [
+        { type: 'osc', wave: 'sine', freq: 1050, fm: { ratio: 1.47, dev: [[0, 1100], [0.04, 0]] }, env: hit(0.001, 0.08), gain: 0.6 },
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: 2400, q: 2 }, env: hit(0.0005, 0.03), gain: 0.4 },
+      ],
+    },
+    bowl_thud: {
+      label: 'Ball drops', group: 'World', dur: 0.35, vol: 0.6, echo: 0.12, variants: 2, pitchVar: 1, maxVoices: 2, cooldown: 0.08,
+      layers: [...INST.thud(0, 110, 45, 0.2, 1.0)],
+    },
+    bowl_return: {
+      label: 'Ball return', group: 'World', dur: 0.6, vol: 0.55, echo: 0.15, maxVoices: 2,
+      layers: [
+        { type: 'noise', color: 'pink', filter: { type: 'lowpass', freq: [[0, 300], [0.3, 1200], [0.45, 200]] }, env: hit(0.05, 0.45), gain: 0.55 },
+        ...INST.thud(0.42, 150, 60, 0.12, 0.7),
+        { type: 'osc', wave: 'sine', freq: 640, start: 0.44, fm: { ratio: 1.41, dev: [[0, 500], [0.1, 0]] }, env: hit(0.001, 0.12), gain: 0.2 },
+      ],
+    },
+    bowl_sweep: {
+      label: 'Pinsetter', group: 'World', dur: 1.4, vol: 0.4, echo: 0.1, maxVoices: 2,
+      layers: [
+        { type: 'osc', wave: 'square', freq: [[0, 52], [0.6, 60], [1.4, 50]], filter: { type: 'lowpass', freq: 380 }, env: held(0.1, 1.1, 0.25, 0.8), gain: 0.35 },
+        { type: 'noise', color: 'brown', filter: { type: 'lowpass', freq: 600 }, env: held(0.1, 1.1, 0.25, 0.8), gain: 0.6 },
+        ...[0.15, 0.55, 0.95, 1.2].map((t) => ({ type: 'osc', wave: 'sine', freq: 900, start: t, fm: { ratio: 1.5, dev: [[0, 700], [0.05, 0]] }, env: hit(0.001, 0.06), gain: 0.22 })),
+      ],
+    },
+    // HH-HOOPS (2.6.2, user): pickup basketball. The ball on the court, iron, glass, the net, the whistle, the buzzer.
+    hoops_bounce: {
+      label: 'Basketball bounce', group: 'World', dur: 0.22, vol: 0.6, echo: 0.12, variants: 3, pitchVar: 1, maxVoices: 4, cooldown: 0.03,
+      layers: [...INST.thud(0, 190, 95, 0.09, 0.9), { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 900, q: 1.5 }, env: hit(0.001, 0.05), gain: 0.35 }],
+    },
+    hoops_rim: {
+      label: 'Ball off the rim', group: 'World', dur: 0.55, vol: 0.55, echo: 0.2, variants: 2, pitchVar: 1, maxVoices: 3, cooldown: 0.05,
+      layers: [
+        { type: 'osc', wave: 'sine', freq: 520, fm: { ratio: 2.76, dev: [[0, 900], [0.3, 40]] }, env: hit(0.001, 0.42), gain: 0.5 },
+        { type: 'osc', wave: 'triangle', freq: 1430, env: hit(0.001, 0.22), gain: 0.22 },
+        { type: 'noise', color: 'white', filter: { type: 'highpass', freq: 2500 }, env: hit(0.0005, 0.03), gain: 0.3 },
+      ],
+    },
+    hoops_board: {
+      label: 'Ball off the backboard', group: 'World', dur: 0.3, vol: 0.55, echo: 0.15, variants: 2, pitchVar: 1, maxVoices: 2, cooldown: 0.05,
+      layers: [...INST.thud(0, 150, 70, 0.14, 0.8), { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: 1300, q: 1 }, env: hit(0.001, 0.12), gain: 0.4 }],
+    },
+    hoops_swish: {
+      label: 'Swish', group: 'World', dur: 0.4, vol: 0.5, echo: 0.1, maxVoices: 2, cooldown: 0.2,
+      layers: [{ type: 'noise', color: 'white', filter: { type: 'bandpass', freq: [[0, 2800], [0.25, 5200]], q: 0.8 }, env: hit(0.02, 0.3), gain: 0.6 }],
+    },
+    hoops_whistle: {
+      label: 'Referee whistle', group: 'World', dur: 0.5, vol: 0.4, echo: 0.15, maxVoices: 1, cooldown: 0.3,
+      layers: [
+        { type: 'osc', wave: 'sine', freq: 2900, vibrato: { rate: 30, depth: 60 }, env: held(0.01, 0.34, 0.08), gain: 0.5 },
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: 2900, q: 6 }, env: held(0.01, 0.34, 0.08), gain: 0.2 },
+      ],
+    },
+    hoops_buzzer: {
+      label: 'Game buzzer', group: 'World', dur: 1.2, vol: 0.4, echo: 0.2, maxVoices: 1, cooldown: 0.5,
+      layers: [
+        { type: 'osc', wave: 'square', freq: 220, filter: { type: 'lowpass', freq: 1400 }, env: held(0.01, 1.0, 0.1), gain: 0.35 },
+        { type: 'osc', wave: 'square', freq: 223, filter: { type: 'lowpass', freq: 1400 }, env: held(0.01, 1.0, 0.1), gain: 0.25 },
+      ],
+    },
     // ---------------- weapons
     gunshot: {
       label: 'Pistol shot', group: 'Weapons', dur: 0.62, vol: 0.85, echo: 0.38, variants: 3, pitchVar: 0.7, maxVoices: 4, chip: { drive: 3.2 },
@@ -2743,6 +2982,7 @@ window.RetroSFX = (() => {
   for (let y = 3352; y < 3436; y++) CITY.mask.fill(2, y * CITY.w + 4560, y * CITY.w + 4800);   // HH-PRESTIGE: the Prestige Motors showroom (its doorway below)
   for (let y = 3428; y < 3436; y++) CITY.mask.fill(0, y * CITY.w + 4673, y * CITY.w + 4687);
   for (let y = 1327; y < 1335; y++) CITY.mask.fill(0, y * CITY.w + 4013, y * CITY.w + 4027);   // HH-USEDCARS: the Harbor Used Cars doorway
+  for (let y = 1408; y < 1416; y++) CITY.mask.fill(0, y * CITY.w + 3603, y * CITY.w + 3617);   // HH-BOWL: the Harbor Lanes doorway
   for (let y = 5130; y < 5162; y++) CITY.mask.fill(2, y * CITY.w + 4030, y * CITY.w + 4094);   // HH-FISH: Reel Deal Fishing (its doorway below)
   for (let y = 5154; y < 5162; y++) CITY.mask.fill(0, y * CITY.w + 4057, y * CITY.w + 4067);
   // HH-BOATS: Bayside Marine's deck and the marina docks' finger piers over the water (wood to walk on), the shop on the deck (its doorway below)
@@ -24268,6 +24508,16 @@ window.RetroSFX = (() => {
     ['boatsea', 'TAKE A BOAT OUT TO SEA', 'DRIVE YOUR BOAT AWAY FROM THE DOCKS, FAR OUT PAST THE BEACH.'],
     // HH-SUSHI: the sushi house
     ['sushibuy', 'ORDER SUSHI', 'NAMI SUSHI, ACROSS THE ROAD FROM THE BEACH, SERVES SUSHI FROM 11 AM.'],
+    // HH-BOWL: Harbor Lanes
+    ['bowlvisit', 'VISIT HARBOR LANES', 'THE BOWLING ALLEY AT THE TOP OF DOWNTOWN, BY THE USED CARS. OPEN 10 AM TO 11 PM.'],
+    ['bowlgame', 'BOWL A FULL GAME', 'ASK GLORIA AT THE HARBOR LANES DESK FOR A GAME, THEN BOWL ALL 10 FRAMES.'],
+    ['bowlstrike', 'ROLL A STRIKE', 'AIM FOR THE POCKET, JUST RIGHT OF THE HEAD PIN. SPIN HOOKS THE BALL LEFT LATE.'],
+    ['bowl150', 'SCORE 150 IN BOWLING', 'STRIKES AND SPARES SCORE BONUS PINS. BUMPERS HELP TOO.'],
+    // HH-HOOPS: pickup basketball
+    ['hoopsplay', 'PLAY A PICKUP BASKETBALL GAME', 'RUNS AT QUARRY COURTS AND THE REC CENTER COURTS. WALK UP AND SAY I GOT NEXT.'],
+    ['hoopswin', 'WIN A PICKUP GAME', 'WINNERS STAY ON. FIND THE OPEN MAN, LET GO AT THE TOP OF YOUR JUMP.'],
+    ['hoops3', 'HIT A THREE POINTER', 'SHOOT FROM BEYOND THE ARC AND LET GO IN THE GREEN.'],
+    ['hoopstour', 'WIN THE SATURDAY CLASSIC', 'SIGN UP AT QUARRY COURTS, THEN BE THERE SATURDAY 11 AM TO 1 PM.'],
     ['fishsell', 'SELL FISH TO NAMI SUSHI', 'ASK THE CHEF AT NAMI SUSHI IF THEY NEED FISH. SOME DAYS THEY DO, SOME NOT.'],
     ['fixit', 'FIX A BROKEN APPLIANCE', 'BUY THE PART A BROKEN APPLIANCE NEEDS (HARDWARE STORE OR FIXIT APP), THEN FIX IT.'],
     ['smelly', 'GET TOLD YOU SMELL', 'LET YOUR HYGIENE DROP UNDER 25, THEN TALK TO SOMEONE. WASH TO FIX IT.', true],
@@ -25393,7 +25643,7 @@ window.RetroSFX = (() => {
     store: [2, 'GENERAL STORE'], diner: [2, 'DINER'], bnb: [2, 'B+B'], barn: [2, 'FARM'], stables: [2, 'STABLES'],
     furn: [2, 'FURNITURE STORE'], appl: [1, 'APPLIANCE STORE'],   // HH-FURN
     feed: [2, 'HARDWARE STORE'], gym: [2, 'GYM'], guns: [2, 'GUN STORE'],   // HH-GUNS: Harbor Arms
-    sushi: [2, 'SUSHI HOUSE'],                                  // HH-SUSHIOWN (2.6, user): Nami Sushi; Hiro is its chef, not its owner
+    sushi: [2, 'SUSHI HOUSE'], bowl: [3, 'BOWLING ALLEY'],   // (bowl: HH-BOWL, Harbor Lanes)                                  // HH-SUSHIOWN (2.6, user): Nami Sushi; Hiro is its chef, not its owner
     garage: [3, 'PARKING GARAGE'], warehouse: [3, 'WAREHOUSE'], cinema: [3, 'CINEMA'], theater: [3, 'THEATER'],
     office: [4, 'OFFICE TOWER'], mill: [4, 'STEEL MILL'],
     stadium: [5, 'STADIUM'], hotel: [5, 'HOTEL'], casino: [5, 'CASINO'], bank: [5, 'BANK'], mall: [5, 'MALL'],
@@ -37924,6 +38174,25 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.6.2', date: 'DEC 21 2026', items: [
+      'HARBOR LANES: A BOWLING ALLEY DOWNTOWN!',
+      'IN THE LONG BUILDING BY THE USED CARS.',
+      'BUY GAMES AT THE DESK. BUMPERS ON OR OFF.',
+      'AIM, POWER AND SPIN, THEN ROLL IT.',
+      'PINS FALL WITH REAL PHYSICS.',
+      'A PINSETTER AND A BALL RETURN.',
+      'REAL SCORING: STRIKES, SPARES, 10TH FRAME.',
+      'REGULARS BOWL ON THE OTHER LANES.',
+      'PICKUP BASKETBALL AT THE COURTS!',
+      'RUNS AT SET HOURS: 3 ON 3, WINNERS STAY.',
+      'DRIBBLE, PASS, SHOOT, BLOCK AND STEAL.',
+      'PICK OFF PASSES IN THE PASSING LANES.',
+      'REAL BALL PHYSICS: RIM, GLASS AND NET.',
+      '2S, 3S, FREE THROWS AND FOULS.',
+      'TWO 2:30 HALVES. SWITCH ENDS AT HALF.',
+      'TEAMS AND RATINGS THAT CARRY OVER.',
+      'THE SATURDAY CLASSIC AT QUARRY COURTS.',
+    ] },
     { v: '2.6.1', date: 'DEC 21 2026', items: [
       'SMOOTHER DRIVING: FEWER HITCHES AT SPEED.',
       'NEW BLOCKS LOAD A BIT AT A TIME NOW.',
@@ -50178,6 +50447,2536 @@ window.RetroSFX = (() => {
   sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); doorPathChunk(key, e); })(sportsChunk);
   window.HH_DOORPATH = { DOORPATH, chunk: doorPathChunk, color: doorPathColor };
   // ==== end HH-DOORPATH ====
+  // ==== HH-BOWL (2.6.2, user): HARBOR LANES, the bowling alley at the top of downtown (the empty long building west of
+  // Harbor Used Cars, 3544-3675 x 1104-1415; door, room int_bowl and the front desk's GLORIA BANKS, 10 AM to 11 PM, from the
+  // HH-BOWL data script; the lane plan is D.interiors.bowl.lanes). Talk to Gloria: I'D LIKE TO BOWL buys one game ($5) or
+  // three ($12), then BUMPERS ON or OFF, and she gives you a lane. Walk onto that lane's approach and the game starts:
+  //   READY: up / down moves you across the approach (where you let go of the ball). BOWL (Space / X / the touch FIRE
+  //          button, which reads BOWL) starts the three aiming phases, each stopped with another BOWL:
+  //   1. AIM: an arrow swings fast along a curved bar: the line the ball starts on (straight down the lane in the middle).
+  //   2. POWER: a vertical bar fills up and down: how fast the ball goes (fast hits harder, hooks less).
+  //   3. SPIN: a ring fills round and back: how much the ball hooks to your left late in the lane (a right-hander's hook).
+  //   Then you walk up, swing the ball back and roll it. The ball skids, hooks on the dry back end, and hits the pins.
+  // Pins: 2.5D physics in lane space (bwPhys below): each pin slides, flies a little, leans and wobbles back or topples past
+  // its tipping angle, lies down and rolls / spins; pins hit pins (a falling pin's head tips its neighbour, a sliding one only
+  // kicks it), the ball and the kickback plates. Bumpers (your lane only) bounce the ball back off the gutters.
+  // After each ball the pinsetter (sweep bar + table) clears the deadwood and re-sets the standing pins (or a full rack),
+  // and the ball comes back along the return track to the hood between your lane and the next. Scoring is real ten-pin
+  // scoring (strikes, spares, the 10th frame's bonus balls), on a scoresheet drawn over the HUD while you play, with the
+  // pins still standing. Regulars bowl on the other lanes with the same physics. Leaving the building ends your game.
+  // Saved in localStorage hh_bowl: { v: 1, best, games, strikes, spares, total }. Tasks: bowlvisit, bowlgame, bowlstrike, bowl150. ====
+  // ---- the physics, in lane space: u runs down the lane from the foul line (px), v across it (- is the bowler's left,
+  // + their right; the lane is LW each side of the middle, the gutters GW beyond). Pins are 2.5D: a base point that
+  // slides (and flies: z), a tilt vector (which way it leans and how far, 0 upright .. PI/2 on its side) that wobbles
+  // back when it's small and topples past BW_TIP, and once down a lying shape (base to head) that slides, rolls
+  // sideways and spins. Contacts are capsules (a standing pin is a circle), resolved with impulses.
+  const BWP = {
+    LW: 12, GW: 5.3, HEAD: 300, SP: 6.94, RD: 6.0, PIT: 330, BR: 2.45, PR: 1.38, PH: 8.7, MB: 6,
+    TIPC: 0.18,             // tan of the tip angle: past it a pin's weight is outside its base and it falls
+    GRAV: 74,               // how hard a leaning pin falls (rad/s2 at the horizontal)
+    KT: 0.16,              // tilt rate a pin picks up per px/s of push, at full height
+    E_PP: 0.45, E_BP: 0.62, E_WALL: 0.42,
+    HOOK: 24,               // the ball's sideways pull at full spin (px/s2, scaled with speed)
+  };
+  function bwSpots() {                                             // pins 1..10: [u, v]
+    const out = [];
+    for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) out.push([BWP.HEAD + r * BWP.RD, (i - r / 2) * BWP.SP]);
+    return out;
+  }
+  const BW_SPOTS = bwSpots();
+  function bwPin(n, u, v) { return { n, u, v, vu: 0, vv: 0, z: 0, vz: 0, tu: 0, tv: 0, wu: 0, wv: 0, lie: false, ax: 0, spin: 0, out: false, t: 0, hit: 0 }; }
+  function bwRack(keep) {                                          // a fresh rack, or (keep) only the pins standing in it, set back upright where they stand
+    if (keep) return keep.filter(bwStanding).map((p) => bwPin(p.n, p.u, p.v));
+    return BW_SPOTS.map(([u, v], i) => bwPin(i + 1, u, v));
+  }
+  const bwTheta = (p) => (p.lie ? Math.PI / 2 : Math.hypot(p.tu, p.tv));
+  function bwStanding(p) { return !p.out && !p.lie && p.z < 0.5 && Math.hypot(p.tu, p.tv) < 0.3 && Math.abs(p.v) < BWP.LW + 1 && p.u < BWP.PIT; }
+  /** The pin's shape on the floor: base (a), head (b). */
+  function bwSeg(p) {
+    if (p.lie) return [p.u, p.v, p.u + Math.cos(p.ax) * BWP.PH, p.v + Math.sin(p.ax) * BWP.PH];
+    const th = Math.hypot(p.tu, p.tv);
+    if (th < 1e-4) return [p.u, p.v, p.u, p.v];
+    const k = Math.sin(th) * BWP.PH / th;
+    return [p.u, p.v, p.u + p.tu * k, p.v + p.tv * k];
+  }
+  /** Closest points between segments (a0,a1) and (b0,b1): [s, t, dx, dy] (d = b - a at the closest points). */
+  function bwSegSeg(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1) {
+    const ux = ax1 - ax0, uy = ay1 - ay0, vx = bx1 - bx0, vy = by1 - by0, wx = ax0 - bx0, wy = ay0 - by0;
+    const a = ux * ux + uy * uy, b = ux * vx + uy * vy, c = vx * vx + vy * vy, d = ux * wx + uy * wy, e = vx * wx + vy * wy;
+    let s = 0, t = 0;
+    const D = a * c - b * b;
+    if (a < 1e-9 && c < 1e-9) { s = 0; t = 0; }
+    else if (a < 1e-9) { s = 0; t = Math.max(0, Math.min(1, e / c)); }
+    else if (c < 1e-9) { t = 0; s = Math.max(0, Math.min(1, -d / a)); }
+    else {
+      s = D > 1e-9 ? Math.max(0, Math.min(1, (b * e - c * d) / D)) : 0;
+      t = (b * s + e) / c;
+      if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -d / a)); } else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - d) / a)); }
+    }
+    return [s, t, (bx0 + vx * t) - (ax0 + ux * s), (by0 + vy * t) - (ay0 + uy * s)];
+  }
+  /** The velocity of a point a fraction s up the pin. */
+  function bwPtVel(p, s) {
+    if (p.lie) return [p.vu - Math.sin(p.ax) * p.spin * BWP.PH * s, p.vv + Math.cos(p.ax) * p.spin * BWP.PH * s];
+    const th = Math.hypot(p.tu, p.tv), c = Math.cos(th);
+    return [p.vu + p.wu * BWP.PH * s * c, p.vv + p.wv * BWP.PH * s * c];
+  }
+  /** Push pin p with impulse (ju, jv) at a fraction s up its length (for a lying pin: along it). */
+  function bwPush(p, ju, jv, s, R) {
+    p.vu += ju; p.vv += jv; p.hit = 1;
+    const J = Math.hypot(ju, jv);
+    if (p.lie) {
+      const ex = Math.cos(p.ax) * BWP.PH * (s - 0.45), ey = Math.sin(p.ax) * BWP.PH * (s - 0.45);
+      p.spin += (ex * jv - ey * ju) * 0.06;
+    } else {
+      const h = Math.max(0.15, s);                                 // pushed higher up, it tips more and slides less
+      p.wu += ju * BWP.KT * h * (0.85 + 0.3 * R()); p.wv += jv * BWP.KT * h * (0.85 + 0.3 * R());
+      p.vu -= ju * h * 0.35; p.vv -= jv * h * 0.35;
+    }
+    if (J > 120) { p.vz = Math.max(p.vz, (J - 120) * (0.08 + 0.14 * R())); p.z = Math.max(p.z, 0.01); p.spin += (R() - 0.5) * J * 0.12; }
+  }
+  /** One lane: pins and the ball. ev(kind, strength, u, v) hears every knock (for sound). */
+  function bwLane(R = Math.random) {
+    return { pins: bwRack(), ball: null, R, ev: null, t: 0 };
+  }
+  /** Bowl: from v0 at the foul line, aimed at angle a (rad, + to the right), at speed sp (px/s), spin 0..1 (hooks left). */
+  function bwThrow(L, v0, a, sp, spin) {
+    L.ball = { u: 0, v: v0, vu: Math.cos(a) * sp, vv: Math.sin(a) * sp, spin, g: 0, out: false, t: 0, roll: 0, hitPins: 0 };
+    for (const p of L.pins) p.hit = 0;
+  }
+  function bwStepBall(L, dt) {
+    const B = L.ball;
+    if (!B || B.out) return;
+    B.t += dt;
+    const sp = Math.hypot(B.vu, B.vv);
+    B.roll += sp * dt;
+    if (!B.g) {
+      const k = Math.max(0, Math.min(1, (B.u - 110) / 120)), hook = BWP.HOOK * B.spin * k * k * (3 - 2 * k) * Math.pow(sp / 150, 1.5);
+      if (B.u < BWP.HEAD + 20) B.vv -= hook * dt;
+      const sp2 = Math.hypot(B.vu, B.vv), keep = (sp2 - dt * 4) / Math.max(1e-6, sp2);   // the lane takes a little speed
+      B.vu *= keep; B.vv *= keep;
+    }
+    B.u += B.vu * dt; B.v += B.vv * dt;
+    const edge = BWP.LW;
+    if (B.g) { B.v = B.g * (BWP.LW + BWP.GW / 2); B.vv = 0; }
+    else if (L.bump && Math.abs(B.v) > edge + 1 - BWP.BR && B.u < BWP.HEAD - 4) {   // bumpers: a soft wall over each gutter
+      B.v = Math.sign(B.v) * (edge + 1 - BWP.BR); if (B.vv * Math.sign(B.v) > 0) { B.vv = -B.vv * 0.5; B.vu *= 0.97; if (L.ev) L.ev('bumper', Math.abs(B.vv), B.u, B.v); }
+    } else if (Math.abs(B.v) > edge && B.u < BWP.HEAD - 4) {        // over the edge: a gutter ball
+      B.g = Math.sign(B.v); if (L.ev) L.ev('gutter', sp, B.u, B.v);
+    } else if (Math.abs(B.v) > BWP.LW + BWP.GW - BWP.BR) {          // the kickback plates by the deck
+      B.v = Math.sign(B.v) * (BWP.LW + BWP.GW - BWP.BR); if (B.vv * Math.sign(B.v) > 0) B.vv = -B.vv * 0.3;
+    }
+    if (B.u > BWP.PIT + 4) { B.out = true; if (L.ev) L.ev('pit', sp, B.u, B.v); }
+  }
+  function bwStepPin(p, dt, L) {
+    if (p.out) return;
+    p.t += dt;
+    const R = L.R;
+    if (p.z > 0 || p.vz > 0) {                                      // flying
+      p.vz -= 320 * dt; p.z += p.vz * dt;
+      if (p.z <= 0) { p.z = 0; if (p.vz < -25) { p.vz = -p.vz * 0.3; if (L.ev) L.ev('clack', -p.vz, p.u, p.v); } else p.vz = 0; }
+    }
+    if (!p.lie) {
+      let th = Math.hypot(p.tu, p.tv);
+      const air = p.z > 0.3;
+      if (th > 1e-5) {
+        const ux = p.tu / th, uy = p.tv / th, al = BWP.GRAV * (Math.sin(th) - BWP.TIPC * Math.cos(th));
+        p.wu += ux * al * dt; p.wv += uy * al * dt;
+      }
+      const dmp = Math.exp(-dt * (th < 0.2 && !air ? 3 : 0.6));
+      p.wu *= dmp; p.wv *= dmp;
+      p.tu += p.wu * dt; p.tv += p.wv * dt;
+      th = Math.hypot(p.tu, p.tv);
+      // a wobbling pin rocks over onto the other side of its base: keep it from crossing upright with energy to spare
+      if (th < 0.012 && Math.hypot(p.wu, p.wv) < 0.25) { p.tu = p.tv = p.wu = p.wv = 0; }
+      if (th >= Math.PI / 2) {                                      // down: it lands on its side
+        const ux = p.tu / th, uy = p.tv / th, w = Math.hypot(p.wu, p.wv);
+        p.lie = true; p.ax = Math.atan2(uy, ux);
+        p.vu += ux * w * BWP.PH * 0.35; p.vv += uy * w * BWP.PH * 0.35;   // the fall carries it on a little
+        p.spin += (R() - 0.5) * 2 + (p.wv * ux - p.wu * uy) * 0.5;
+        p.tu = ux * Math.PI / 2; p.tv = uy * Math.PI / 2; p.wu = p.wv = 0;
+        if (L.ev) L.ev('fall', w * 6, p.u, p.v);
+      }
+      if (!air) { const s = Math.hypot(p.vu, p.vv); if (s > 0) { const k = Math.max(0, s - 260 * dt) / s; p.vu *= k; p.vv *= k; } }
+    } else {
+      p.ax += p.spin * dt;
+      if (p.z <= 0.3) {                                            // on the deck: rolls easily side to side, slides badly lengthways
+        const cx = Math.cos(p.ax), cy = Math.sin(p.ax), along = p.vu * cx + p.vv * cy, side = -p.vu * cy + p.vv * cx;
+        const a2 = Math.sign(along) * Math.max(0, Math.abs(along) - 150 * dt), s2 = Math.sign(side) * Math.max(0, Math.abs(side) - 55 * dt);
+        p.vu = a2 * cx - s2 * cy; p.vv = a2 * cy + s2 * cx;
+        p.spin *= Math.exp(-dt * 2.4);
+      }
+    }
+    p.u += p.vu * dt; p.v += p.vv * dt;
+    // the kickback plates at each side of the deck, and the pit at the back
+    const W = BWP.LW + BWP.GW;
+    const [a0, b0, a1, b1] = bwSeg(p);
+    for (const [eu, ev] of [[a0, b0], [a1, b1]]) {
+      if (Math.abs(ev) > W - BWP.PR && eu > BWP.HEAD - 30) {
+        const sg = Math.sign(ev), over = Math.abs(ev) - (W - BWP.PR);
+        p.v -= sg * over;
+        if (p.vv * sg > 0) { if (L.ev && Math.abs(p.vv) > 15) L.ev('wall', Math.abs(p.vv), p.u, p.v); p.vv = -p.vv * BWP.E_WALL; p.spin += (R() - 0.5) * 3; }
+      }
+    }
+    if (p.u > BWP.PIT || (p.lie && Math.min(a0, a1) > BWP.PIT - 4)) { p.out = true; if (L.ev) L.ev('pitpin', Math.hypot(p.vu, p.vv), p.u, p.v); }
+  }
+  function bwContacts(L) {
+    const P = L.pins, B = L.ball, R = L.R;
+    const segs = P.map((p) => (p.out ? null : bwSeg(p)));
+    if (B && !B.out && !B.g) {                                       // ball and pins
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i], S = segs[i];
+        if (!S || p.z > 4) continue;
+        const [, t, dx0, dy0] = bwSegSeg(B.u, B.v, B.u, B.v, S[0], S[1], S[2], S[3]);
+        const d = Math.hypot(dx0, dy0), min = BWP.BR + BWP.PR;
+        if (d >= min || d < 1e-6) continue;
+        const nx = dx0 / d, ny = dy0 / d;
+        const [pu, pv] = bwPtVel(p, t), vn = (pu - B.vu) * nx + (pv - B.vv) * ny;
+        const pen = min - d;
+        B.u -= nx * pen * 0.2; B.v -= ny * pen * 0.2; p.u += nx * pen * 0.8; p.v += ny * pen * 0.8;
+        if (vn >= 0) continue;
+        const j = -(1 + BWP.E_BP) * vn / (1 / BWP.MB + 1);
+        B.vu -= nx * j / BWP.MB; B.vv -= ny * j / BWP.MB;
+        bwPush(p, nx * j, ny * j, p.lie ? t : Math.min(1, (BWP.BR * 1.1) / BWP.PH + 0.05), R);
+        if (!p.hitB) { p.hitB = 1; B.hitPins++; }
+        if (L.ev) L.ev('hit', j, p.u, p.v);
+      }
+    }
+    for (let i = 0; i < P.length; i++) {                             // pins and pins
+      const A = P[i], SA = segs[i];
+      if (!SA) continue;
+      for (let k = i + 1; k < P.length; k++) {
+        const C = P[k], SC_ = segs[k];
+        if (!SC_) continue;
+        if (Math.abs(A.u - C.u) > 22 || Math.abs(A.v - C.v) > 22) continue;
+        if (Math.abs(A.z - C.z) > 6) continue;                    // one flew over the other
+        const [s, t, dx, dy] = bwSegSeg(SA[0], SA[1], SA[2], SA[3], SC_[0], SC_[1], SC_[2], SC_[3]);
+        const d = Math.hypot(dx, dy), min = BWP.PR * 2;
+        if (d >= min) continue;
+        let nx, ny;
+        if (d < 1e-6) { const a = R() * 6.283; nx = Math.cos(a); ny = Math.sin(a); } else { nx = dx / d; ny = dy / d; }
+        const pen = min - d;
+        const sa = A.lie || bwTheta(A) > 0.3 ? 0.5 : 0.5, sc = sa;
+        A.u -= nx * pen * sa; A.v -= ny * pen * sa; C.u += nx * pen * sc; C.v += ny * pen * sc;
+        const [au, av] = bwPtVel(A, s), [cu, cv] = bwPtVel(C, t);
+        const vn = (cu - au) * nx + (cv - av) * ny;
+        if (vn >= 0) continue;
+        const j = -(1 + BWP.E_PP) * vn / 2;
+        // where each was struck: a falling pin's head hits its neighbour high up (it tips), a sliding one low (it skids)
+        const hA = A.lie ? s : Math.max(0.15, s * Math.cos(bwTheta(C)) + (C.lie ? 0.12 : 0.3));
+        const hC = C.lie ? t : Math.max(0.15, (A.lie ? 0.12 : s * Math.cos(bwTheta(A)) + 0.3));
+        bwPush(A, -nx * j, -ny * j, Math.min(1, hA), R);
+        bwPush(C, nx * j, ny * j, Math.min(1, hC), R);
+        if (L.ev && j > 6) L.ev('clack', j, (A.u + C.u) / 2, (A.v + C.v) / 2);
+      }
+    }
+  }
+  /** Advance the lane by dt (split into small steps). */
+  function bwStep(L, dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      L.t += h;
+      bwStepBall(L, h);
+      for (const p of L.pins) bwStepPin(p, h, L);
+      bwContacts(L);
+    }
+  }
+  /** Is everything still? */
+  function bwQuiet(L) {
+    if (L.ball && !L.ball.out) return false;
+    for (const p of L.pins) {
+      if (p.out) continue;
+      if (p.z > 0 || Math.hypot(p.vu, p.vv) > 1.5 || Math.hypot(p.wu, p.wv) > 0.2 || Math.abs(p.spin) > 0.3) return false;
+      if (!p.lie && Math.hypot(p.tu, p.tv) > 0.03 && Math.hypot(p.tu, p.tv) < 1.5) return false;   // still leaning
+    }
+    return true;
+  }
+  const BWI = INTERIORS.bowl, BWL = BWI && BWI.lanes;
+  const BW_PRICE = { 1: 5, 3: 12 };
+  const BW_BALLS = ['#2a5ac8', '#c83030', '#3aa858', '#e8b830', '#8a3ac8', '#e86818', '#20a8b8', '#d84898'];
+  const BW_STAND_X = 140;                                          // where you stand to bowl (room x)
+  const BW = { lanes: [], game: null, st: 'off', t: 0, m: { dir: 0, pow: 0, spin: 0 }, mt: 0, ph: 0, sayT: 0, say: '', sayFont: 'gold', fx: 0, fy: 0, camW: 0,
+    best: 0, games: 0, strikes: 0, spares: 0, total: 0, hint: false, walkBack: null, overT: 0 };
+  function bwLoad() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem('hh_bowl') || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return;
+    for (const k of ['best', 'games', 'strikes', 'spares', 'total']) if (Number.isFinite(+o[k]) && +o[k] >= 0) BW[k] = Math.floor(+o[k]);
+  }
+  function bwSave() {
+    try { localStorage.setItem('hh_bowl', JSON.stringify({ v: 1, best: BW.best, games: BW.games, strikes: BW.strikes, spares: BW.spares, total: BW.total })); } catch (e) { /* private mode */ }
+  }
+  bwLoad();
+  const bwIn = () => !!(BWL && SC !== CITY && state.inside && state.inside.it.id === 'bowl');
+  const bwX = (u) => BWL.foul + u, bwY = (k, v) => BWL.ys[k] + v;
+  const bwRetOf = (k) => BWL.ret.find((r) => r[1] === k || r[2] === k);
+  // ---- the lanes in the room: physics, the pinsetter, the ball on its way back, and who is bowling there
+  function bwLanesInit() {
+    BW.lanes = BWL.ys.map((cy, k) => {
+      const L = bwLane(Math.random);
+      const lane = { k, cy, L, set: null, ret: null, home: true, col: BW_BALLS[(k * 3 + 1) % BW_BALLS.length], roll: null, crash: false, ai: { st: 'wait', t: rnd(3, 9), ball: 0, o: null, x0: 0 }, watchT: 0, quietT: 0 };
+      L.ev = (kind, s, u, v) => bwSound(lane, kind, s, u, v);
+      return lane;
+    });
+  }
+  function bwSound(lane, kind, s, u, v) {
+    const at = { x: bwX(u), y: bwY(lane.k, v) };
+    if (kind === 'hit') {
+      if (!lane.crash && s > 40) { lane.crash = true; SFX.play('bowl_pins', Object.assign({ vol: clamp(s / 160, 0.5, 1) }, at)); }
+      else SFX.play('bowl_clack', Object.assign({ vol: clamp(s / 80, 0.3, 1) }, at));
+    } else if (kind === 'clack' || kind === 'wall') SFX.play('bowl_clack', Object.assign({ vol: clamp(s / 90, 0.15, 0.8) }, at));
+    else if (kind === 'fall') SFX.play('bowl_clack', Object.assign({ vol: 0.25, rate: 0.8 }, at));
+    else if (kind === 'pit') SFX.play('bowl_thud', Object.assign({ vol: 0.5 }, at));
+    else if (kind === 'gutter') SFX.play('bump', Object.assign({ vol: 0.3 }, at));
+    else if (kind === 'bumper') SFX.play('bump', Object.assign({ vol: clamp(s / 60, 0.2, 0.6) }, at));
+  }
+  /** Is the lane free for a new ball: the last one is back in the hood, the pins are set, nothing moving? */
+  const bwLaneIdle = (lane) => !lane.set && !lane.ret && lane.home && !(lane.L.ball && !lane.L.ball.out);
+  /** The pinsetter: full = a new rack, else the standing pins are lifted and set back where they stand. */
+  function bwSetPins(lane, full) {
+    lane.set = { t: 0, full, held: full ? [] : lane.L.pins.filter(bwStanding).map((p) => ({ n: p.n, u: p.u, v: p.v })) };
+    for (const p of lane.L.pins) if (lane.set.held.some((h) => h.n === p.n)) p.held = true;
+    SFX.play('bowl_sweep', { x: bwX(BWP.HEAD + 12), y: lane.cy });
+  }
+  const BW_SET = { drop: 0.35, table: 0.85, sweep: 1.6, back: 2.0, lay: 2.4, end: 2.7 };
+  function bwSweepU(t) {                                           // where the sweep bar is (lane u), or null when it's up
+    const S = BW_SET, u0 = BWP.HEAD - 14, u1 = BWP.PIT + 2;
+    if (t < S.drop || t > S.end) return null;
+    if (t < S.table) return u0;
+    if (t < S.sweep) return u0 + (u1 - u0) * clamp((t - S.table) / (S.sweep - S.table), 0, 1);
+    if (t < S.back) return u1 + (u0 - u1) * clamp((t - S.sweep) / (S.back - S.sweep), 0, 1);
+    return u0;
+  }
+  function bwSetTick(lane, dt) {
+    const S = lane.set, L = lane.L;
+    S.t += dt;
+    const su = bwSweepU(S.t);
+    if (S.t >= BW_SET.table && S.t < BW_SET.sweep && su != null) {
+      for (const p of L.pins) {                                    // the sweep pushes the deadwood back into the pit
+        if (p.out || p.held) continue;
+        const [a0, , a1] = bwSeg(p), lo = Math.min(a0, a1);
+        if (lo < su + 1) { const d = su + 1 - lo; p.u += d; p.vu = Math.max(p.vu, 0); }
+        if (p.u > BWP.PIT || lo > BWP.PIT - 4) p.out = true;
+      }
+    }
+    if (S.t >= BW_SET.lay && !S.laid) {
+      S.laid = true;
+      L.pins = S.full ? bwRack() : S.held.map((h) => bwPin(h.n, h.u, h.v));
+      SFX.play('bowl_clack', { x: bwX(BWP.HEAD + 9), y: lane.cy, vol: 0.4 });
+    }
+    if (S.t >= BW_SET.end) lane.set = null;
+  }
+  /** A ball that went into the pit comes back along the track to the hood. */
+  function bwRetTick(lane, dt) {
+    const R = lane.ret;
+    R.t += dt;
+    if (R.t < 1.1) return;
+    R.x = (R.x == null ? bwX(BWP.PIT + 4) : R.x) - 175 * dt;
+    if (R.x <= BWL.hood[1] - 2) { lane.ret = null; lane.home = true; SFX.play('bowl_return', { x: BWL.hood[0] + 10, y: bwRetOf(lane.k)[0] }); }
+  }
+  function bwLaneTick(lane, dt) {
+    const L = lane.L;
+    L.bump = !!(BW.game && BW.game.lane === lane.k && BW.game.bump);
+    bwStep(L, dt);
+    const B = L.ball;
+    if (B && B.out && !lane.ret && !lane.home && !B.back) { B.back = true; lane.ret = { t: 0, x: null }; }
+    if (lane.ret) bwRetTick(lane, dt);
+    if (lane.set) bwSetTick(lane, dt);
+    // the rolling sound follows the ball
+    if (B && !B.out) {
+      if (!lane.roll) lane.roll = SFX.loop('bowl_roll');
+      const sp = Math.hypot(B.vu, B.vv);
+      lane.roll.set({ gain: clamp(sp / 180, 0.25, 1) * (B.g ? 0.7 : 1), rate: 0.85 + sp / 900, x: bwX(B.u), y: bwY(lane.k, B.v) });
+    } else if (lane.roll) { lane.roll.set({ gain: 0 }); }
+  }
+  // ---- scoring: rolls (pins knocked by each ball) to frames, as on a real scoresheet
+  function bwScore(rolls) {
+    const fr = [];
+    let i = 0, run = 0;
+    for (let f = 0; f < 10; f++) {
+      const F = { marks: [], total: null };
+      if (i >= rolls.length) { fr.push(F); continue; }
+      if (f < 9) {
+        if (rolls[i] === 10) {
+          F.marks = ['', 'X'];
+          if (rolls.length > i + 2) { run += 10 + rolls[i + 1] + rolls[i + 2]; F.total = run; }
+          i += 1;
+        } else {
+          const a = rolls[i], b = rolls[i + 1];
+          F.marks = [a ? String(a) : '-'];
+          if (b != null) {
+            F.marks.push(a + b === 10 ? '/' : b ? String(b) : '-');
+            if (a + b === 10) { if (rolls.length > i + 2) { run += 10 + rolls[i + 2]; F.total = run; } } else { run += a + b; F.total = run; }
+          }
+          i += 2;
+        }
+      } else {                                                     // the 10th: up to three balls
+        const r = rolls.slice(i, i + 3);
+        const mk = (v, prev, freshRack) => (v === 10 && freshRack ? 'X' : prev != null && !freshRack && prev + v === 10 ? '/' : v ? String(v) : '-');
+        if (r.length) F.marks.push(mk(r[0], null, true));
+        if (r.length > 1) F.marks.push(mk(r[1], r[0], r[0] === 10));
+        if (r.length > 2) F.marks.push(mk(r[2], r[1], r[0] === 10 ? r[1] === 10 : r[0] + r[1] === 10));
+        const need = r[0] === 10 || r[0] + (r[1] || 0) === 10 ? 3 : 2;
+        if (r.length >= need) { run += r.reduce((a, b) => a + b, 0); F.total = run; }
+        i += r.length;
+      }
+      fr.push(F);
+    }
+    return { frames: fr, total: run };
+  }
+  /** Which frame and ball comes next, and whether the rack is fresh for it. */
+  function bwNext(rolls) {
+    let i = 0;
+    for (let f = 0; f < 9; f++) {
+      if (i >= rolls.length) return { f, b: 0, fresh: true };
+      if (rolls[i] === 10) { i++; continue; }
+      if (i + 1 >= rolls.length) return { f, b: 1, fresh: false };
+      i += 2;
+    }
+    const r = rolls.slice(i);
+    if (r.length === 0) return { f: 9, b: 0, fresh: true };
+    if (r.length === 1) return { f: 9, b: 1, fresh: r[0] === 10 };
+    if (r.length === 2) {
+      if (r[0] === 10) return { f: 9, b: 2, fresh: r[1] === 10 };
+      if (r[0] + r[1] === 10) return { f: 9, b: 2, fresh: true };
+      return null;
+    }
+    return null;
+  }
+  /** A split: the head pin is down and the pins left stand in two or more groups with a gap between. */
+  function bwSplit(standing) {
+    if (standing.includes(1) || standing.length < 2) return false;
+    const at = (n) => BW_SPOTS[n - 1], near = (a, b) => Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1]) < 7.2;
+    const seen = new Set([standing[0]]), q = [standing[0]];
+    while (q.length) { const a = q.pop(); for (const b of standing) if (!seen.has(b) && near(a, b)) { seen.add(b); q.push(b); } }
+    return seen.size < standing.length;
+  }
+  // ---- your game
+  function bwStartGame(laneK, games, bump) {
+    BW.game = { lane: laneK, bump, games, rolls: [], before: 10, col: pick(BW_BALLS), streak: 0, done: false, standV: 0, played: 0 };
+    BW.st = 'walk'; BW.t = 0;
+    if (state.inside) state.inside.slots.add(laneK + 1);          // nobody else takes your lane's spot
+    const lane = BW.lanes[laneK];
+    if (lane) { lane.col = BW.game.col; if (!lane.set && lane.L.pins.filter(bwStanding).length < 10) bwSetPins(lane, true); }
+  }
+  function bwEndGame(why) {
+    const G = BW.game;
+    if (!G) return;
+    const lane = BW.lanes[G.lane];
+    if (lane) lane.L.bump = false;
+    if (state.inside) state.inside.slots.delete(G.lane + 1);
+    BW.game = null; BW.st = 'off'; BW.camW = Math.min(BW.camW, 1);
+    if (why) bwShout(why, 'white', 2.4);
+  }
+  function bwShout(s, font = 'gold', t = 2) { BW.say = s; BW.sayFont = font; BW.sayT = t; }
+  function bwLaneSpot(k) { return { x: BW_STAND_X, y: BWL.ys[k] + 3 }; }
+  function bwOnApproach(k) { const cy = BWL.ys[k]; return player.x > BWL.appr + 6 && player.x < BWL.foul && Math.abs(player.y - cy) < 15; }
+  /** The meters: a triangle wave 0..1 with period p (seconds per sweep and back). */
+  const bwWave = (t, p) => { const ph = (t / p) % 2; return ph < 1 ? ph : 2 - ph; };
+  function bwFire() {
+    const G = BW.game;
+    if (!G) return;
+    if (BW.st === 'ready') { BW.st = 'dir'; BW.mt = Math.random() * 0.6; SFX.play('menu_move'); return; }
+    if (BW.st === 'dir') { BW.m.dir = bwWave(BW.mt, 0.45) * 2 - 1; BW.st = 'pow'; BW.mt = Math.random() * 0.4; SFX.play('menu_move'); return; }
+    if (BW.st === 'pow') { BW.m.pow = bwWave(BW.mt, 0.75); BW.st = 'spin'; BW.mt = Math.random() * 0.4; SFX.play('menu_move'); return; }
+    if (BW.st === 'spin') {
+      BW.m.spin = bwWave(BW.mt, 0.8); BW.st = 'throw'; BW.t = 0; BW.released = false; SFX.play('menu_move');
+      G.startY = player.y;
+      return;
+    }
+    if (BW.st === 'over') { bwNextGame(); return; }
+  }
+  function bwNextGame() {
+    const G = BW.game;
+    if (!G) return;
+    if (G.games > 0) {
+      G.rolls = []; G.before = 10; G.streak = 0; G.done = false;
+      const lane = BW.lanes[G.lane];
+      if (lane && !lane.set) bwSetPins(lane, true);
+      BW.st = 'reset'; BW.t = 0; BW.after = 'ready'; bwShout('GAME ' + (G.played + 1), 'aqua', 1.6);
+    } else bwEndGame('THANKS FOR BOWLING!');
+  }
+  /** Let go of the ball: the aim, power and spin you picked, from where your hand is. */
+  function bwRelease() {
+    const G = BW.game, lane = BW.lanes[G.lane];
+    const v0 = clamp(player.y + 3 - lane.cy, -BWP.LW + 1.5, BWP.LW - 1.5);
+    const a = BW.m.dir * 0.075, sp = 110 + 110 * BW.m.pow, spin = BW.m.spin;
+    bwThrow(lane.L, v0, a, sp, spin);
+    lane.home = false; lane.crash = false; lane.watchT = 0; lane.quietT = 0;
+    G.before = lane.L.pins.filter(bwStanding).length;
+    SFX.play('bowl_thud', { x: bwX(0), y: lane.cy + v0, vol: 0.7 });
+    BW.released = true;
+  }
+  /** The ball has done its work: count, score, say how it went, and set the pins. */
+  function bwCount() {
+    const G = BW.game, lane = BW.lanes[G.lane], L = lane.L;
+    const standing = L.pins.filter(bwStanding).map((p) => p.n);
+    const knocked = Math.max(0, G.before - standing.length);
+    const pos = bwNext(G.rolls);
+    G.rolls.push(knocked);
+    const sc = bwScore(G.rolls), nx = bwNext(G.rolls);
+    const first = pos && (pos.b === 0 || (pos.f === 9 && pos.fresh));
+    if (knocked === 10 && first) {
+      G.streak++; BW.strikes++; taskDone('bowlstrike');
+      bwShout(G.streak >= 3 ? (G.streak === 3 ? 'TURKEY!' : G.streak + ' IN A ROW!') : G.streak === 2 ? 'DOUBLE!' : 'STRIKE!', 'gold', 2.2);
+      SFX.play('mission_complete');
+    } else {
+      G.streak = 0;
+      if (!first && standing.length === 0) { BW.spares++; bwShout('SPARE!', 'aqua', 2); SFX.play('cash'); }
+      else if (knocked === 0) bwShout(L.ball && L.ball.g ? 'GUTTER BALL' : 'MISS', 'red', 1.8);
+      else if (first && bwSplit(standing)) bwShout('SPLIT! ' + knocked, 'orange', 2);
+      else bwShout(knocked + (knocked === 1 ? ' PIN' : ' PINS'), 'white', 1.6);
+    }
+    BW.total += knocked;
+    if (!nx) {                                                     // the game is over
+      G.done = true; G.games--; G.played = (G.played || 0) + 1; BW.games++;
+      const s = sc.total, rec = s > BW.best;
+      if (rec) BW.best = s;
+      G.final = { score: s, rec };
+      taskDone('bowlgame');
+      if (s >= 150) taskDone('bowl150');
+      xpReward(s >= 200 ? 30 : s >= 120 ? 15 : 8, 1.2);
+      bwSave();
+      bwSetPins(lane, true);
+      BW.st = 'reset'; BW.t = 0; BW.after = 'over';
+      return;
+    }
+    bwSave();
+    bwSetPins(lane, nx.fresh);
+    BW.st = 'reset'; BW.t = 0; BW.after = 'ready';
+  }
+  // ---- every frame: the lanes, your game, the regulars on the other lanes
+  function bwTick(dt) {
+    if (!bwIn()) return;
+    if (!BW.lanes.length) bwLanesInit();
+    for (const lane of BW.lanes) bwLaneTick(lane, dt);
+    bwAiTick(dt);
+    if (BW.sayT > 0) BW.sayT -= dt;
+    const G = BW.game;
+    if (!G) { BW.camW = Math.max(0, BW.camW - dt * 2); return; }
+    const lane = BW.lanes[G.lane], spot = bwLaneSpot(G.lane);
+    BW.t += dt; BW.mt += dt;
+    if (BW.st === 'walk') {
+      if (bwOnApproach(G.lane) && bwLaneIdle(lane)) { BW.st = 'reset'; BW.t = 0; BW.after = 'ready'; G.standY = clamp(player.y, lane.cy - 11, lane.cy + 7); }
+    } else if (BW.st === 'reset') {                                // walk back to your spot; wait for the ball and the pins
+      const ty = G.standY != null ? G.standY : spot.y;
+      const d = Math.hypot(BW_STAND_X - player.x, ty - player.y);
+      if (d > 0.6) { const s = Math.min(d, 42 * dt); player.x += (BW_STAND_X - player.x) / d * s; player.y += (ty - player.y) / d * s; player.a = Math.atan2(BW_STAND_X - player.x, -(ty - player.y)); player.moving = true; player.step = (player.step || 0) + s; }
+      else { player.moving = false; player.a = Math.PI / 2; }
+      if (d <= 0.6 && bwLaneIdle(lane) && BW.after !== 'over') {      // a fresh frame needs all ten pins (a regular may have left a few down)
+        const nx = bwNext(G.rolls);
+        if (nx && nx.fresh && lane.L.pins.filter(bwStanding).length < 10) bwSetPins(lane, true);
+      }
+      if (d <= 0.6 && bwLaneIdle(lane)) {
+        if (BW.after === 'over') { BW.st = 'over'; BW.overT = 0; }
+        else {
+          BW.st = 'ready'; lane.home = false;
+          if (!BW.hint) { BW.hint = true; try { HH_PROMPT('UP AND DOWN PICK WHERE YOU STAND. ' + ctl('PRESS SPACE', 'TAP BOWL', 'PRESS X') + ' TO AIM, THEN AGAIN FOR POWER AND SPIN. SPIN HOOKS THE BALL LEFT.', 6); } catch (e) { /* no prompt */ } }
+        }
+      }
+    } else if (BW.st === 'ready' || BW.st === 'dir' || BW.st === 'pow' || BW.st === 'spin') {
+      player.moving = false; player.a = Math.PI / 2;
+      if (BW.st === 'ready' && !fsOtherUp()) {                      // up / down along the approach
+        let my = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
+        if (joy.active && Math.abs(joy.y) > 0.3) my = Math.sign(joy.y);
+        if (my) { player.y = clamp(player.y + my * 26 * dt, lane.cy - 11, lane.cy + 7); player.moving = true; player.step = (player.step || 0) + 26 * dt; }
+        G.standY = player.y;
+      }
+      player.x = BW_STAND_X;
+    } else if (BW.st === 'throw') {
+      const t = BW.t, ease = (k) => k * k * (3 - 2 * k);
+      player.a = Math.PI / 2;
+      if (t < 0.85) { player.x = BW_STAND_X + 26 * ease(clamp(t / 0.85, 0, 1)); player.moving = t < 0.7; }
+      if (t >= 0.82 && !BW.released) bwRelease();
+      if (t > 1.4) { BW.st = 'watch'; BW.t = 0; }
+    } else if (BW.st === 'watch') {
+      player.moving = false;
+      const B = lane.L.ball;
+      if (B && B.out) {
+        lane.watchT += dt;
+        lane.quietT = bwQuiet(lane.L) ? lane.quietT + dt : 0;
+        if (lane.quietT > 0.5 || lane.watchT > 5) bwCount();
+      }
+    } else if (BW.st === 'over') {
+      BW.overT += dt;
+      player.moving = false; player.a = Math.PI / 2;
+    }
+    // the camera: down the lane with the ball, on the pins while they fall
+    const follow = BW.st === 'throw' && BW.released || BW.st === 'watch' || (BW.st === 'reset' && BW.t < 1.2 && BW.after);
+    BW.camW = clamp(BW.camW + (follow ? dt * 1.6 : -dt * 1.8), 0, 1);
+    const B = lane.L.ball;
+    let fx = player.x, fy = lane.cy;
+    if (follow) fx = B && !B.out ? Math.min(bwX(B.u) + 40, bwX(BWP.HEAD) + 8) : bwX(BWP.HEAD) + 8;
+    if (!BW.fx) { BW.fx = player.x; BW.fy = player.y; }
+    const k = 1 - Math.exp(-dt * 5);
+    BW.fx += (fx - BW.fx) * k; BW.fy += (fy - BW.fy) * k;
+  }
+  // ---- the regulars: someone standing at a lane's approach bowls now and then (same pins, same physics)
+  function bwAiTick(dt) {
+    const ins = state.inside;
+    for (const lane of BW.lanes) {
+      const A = lane.ai;
+      if (BW.game && BW.game.lane === lane.k) { if (A.o && A.st === 'step') A.o.x = A.x0; A.st = 'wait'; A.o = null; continue; }
+      const o = (ins.npcs || []).find((n) => n.slot === lane.k + 1 && !n.gone && !n.roomWalk && !n.sit && !n.love && n.who);
+      if (!o) { A.o = null; A.st = 'wait'; continue; }
+      if (A.o !== o) { A.o = o; A.st = 'wait'; A.t = rnd(2, 8); A.x0 = o.x; }
+      o.a = Math.PI / 2; o.a0 = Math.PI / 2;
+      A.t -= dt;
+      if (A.st === 'wait') {
+        if (A.t <= 0 && bwLaneIdle(lane)) { A.st = 'step'; A.t = 0; A.x0 = o.x; lane.home = false; }
+      } else if (A.st === 'step') {
+        A.t += 2 * dt;                                             // (A.t counts up here: walk up and roll it)
+        const k = clamp(A.t / 0.9, 0, 1);
+        o.x = A.x0 + 24 * k * k * (3 - 2 * k);
+        if (A.t >= 0.85 && !A.thrown) {
+          A.thrown = true;
+          const v0 = clamp(o.y + 3 - lane.cy, -9, 9), spin = rnd(0, 0.9), sp = rnd(120, 200), tgt = 1.8 + (Math.random() - 0.5) * rnd(1, 9);
+          bwThrow(lane.L, v0, bwAimFor(v0, tgt, sp, spin), sp, spin);
+          lane.crash = false;
+          SFX.play('bowl_thud', { x: bwX(0), y: lane.cy + v0, vol: 0.5 });
+        }
+        if (A.t >= 1.2) { A.st = 'roll'; A.thrown = false; }
+      } else if (A.st === 'roll') {
+        o.x += (A.x0 - o.x) * (1 - Math.exp(-dt * 2.5));
+        const B = lane.L.ball;
+        if (B && B.out && bwQuiet(lane.L) && !lane.set) {
+          const left = lane.L.pins.filter(bwStanding).length;
+          const full = A.ball === 1 || left === 0;
+          A.ball = full ? 0 : 1;
+          bwSetPins(lane, full);
+          A.st = 'wait'; A.t = rnd(4, 9);
+        }
+      }
+    }
+  }
+  /** Which way to aim (from v0 at speed sp with spin) so the ball crosses the head pin's row at v = target. */
+  function bwAimFor(v0, target, sp, spin) {
+    let lo = -0.12, hi = 0.12;
+    const L = { pins: [], ball: null, R: Math.random, ev: null, t: 0, bump: false };
+    for (let i = 0; i < 18; i++) {
+      const m = (lo + hi) / 2;
+      bwThrow(L, v0, m, sp, spin);
+      L.ball.g = 0;
+      let n = 0;
+      while (L.ball.u < BWP.HEAD && n++ < 1500) { const B = L.ball; bwStepBall(L, 0.006); if (B.g) { B.g = 0; } }
+      if (L.ball.v < target) lo = m; else hi = m;
+    }
+    return (lo + hi) / 2;
+  }
+  // ---- the front desk: Gloria sells games (bumpers on or off) and the snack bar
+  STORES.bowl = { title: 'HARBOR LANES SNACK BAR', food: true, items: [['hot_dog', 3], ['pretzel', 3], ['soda', 2], ['water', 2], ['beer', 4]].filter((r) => ITEMS[r[0]]) };
+  HOURS.bowl = { open: 10, close: 23 };
+  try { SUS_ZONES.bowl = [[2, 21, 68, 26, 'BEHIND THE DESK'], [BWL.foul, 20, 360, 182, 'ON THE LANES']]; } catch (e) { /* no zones */ }
+  const bwDeskHere = (t) => !!(t && !t.phone && t.n && t.n.id === 'gloria' && bwIn() && t.who && (t.who.staff || onShift(t.n)));
+  function bwFreeLanes() {
+    const ins = state.inside;
+    return BWL.ys.map((_, k) => k).filter((k) => !ins.slots.has(k + 1) && !(ins.npcs || []).some((n) => n.slot === k + 1 && !n.gone));
+  }
+  function bwAsk(t) {
+    if (!bwFreeLanes().length) { say2(t, 'ALL FOUR LANES ARE BUSY RIGHT NOW. GIVE IT A FEW MINUTES.'); return false; }
+    say2(t, 'ONE GAME IS $' + BW_PRICE[1] + ', OR THREE FOR $' + BW_PRICE[3] + '. SHOES ARE ON THE HOUSE.');
+    t.opts = [['ONE GAME, $' + BW_PRICE[1] + '.', () => bwPick(t, 1)], ['THREE GAMES, $' + BW_PRICE[3] + '.', () => bwPick(t, 3)],
+      ['NEVER MIND.', () => { say2(t, 'OKAY. HOLLER IF YOU CHANGE YOUR MIND.'); t.opts = rootOpts(t); t.sel = 0; return false; }]];
+    t.sel = 0;
+    return false;
+  }
+  function bwPick(t, n) {
+    if (player.money < BW_PRICE[n]) { say2(t, 'THAT\'S $' + BW_PRICE[n] + ', HON. COME BACK WHEN YOU HAVE IT.'); t.opts = rootOpts(t); t.sel = 0; SFX.play('deny'); return false; }
+    say2(t, 'BUMPERS ON OR OFF? THEY KEEP THE BALL OUT OF THE GUTTERS.');
+    t.opts = [['BUMPERS ON, PLEASE.', () => bwBuy(t, n, true)], ['NO BUMPERS.', () => bwBuy(t, n, false)]];
+    t.sel = 0;
+    return false;
+  }
+  function bwBuy(t, n, bump) {
+    const free = bwFreeLanes();
+    if (!free.length) { say2(t, 'SHOOT, SOMEONE JUST TOOK THE LAST LANE. GIVE IT A FEW MINUTES.'); t.opts = rootOpts(t); t.sel = 0; return false; }
+    if (!pay(BW_PRICE[n])) { say2(t, 'THAT\'S $' + BW_PRICE[n] + ', HON. COME BACK WHEN YOU HAVE IT.'); t.opts = rootOpts(t); t.sel = 0; SFX.play('deny'); return false; }
+    SFX.play('cash');
+    const k = free.includes(1) ? 1 : free[0];
+    bwStartGame(k, n, bump);
+    say2(t, 'YOU\'RE ON LANE ' + (k + 1) + (bump ? ', BUMPERS UP' : '') + '. ' + (n > 1 ? 'THREE GAMES. ' : '') + 'HAVE FUN!');
+    t.opts = [['THANKS!', () => goodbye(t)]];
+    t.sel = 0;
+    return false;
+  }
+  rootOpts = ((f) => function (t) {
+    const o = f.apply(this, arguments);
+    try {
+      if (bwDeskHere(t)) {
+        if (!BW.game) o.unshift(['I\'D LIKE TO BOWL.', () => bwAsk(t)]);
+        else {
+          o.unshift(['TURN THE BUMPERS ' + (BW.game.bump ? 'OFF.' : 'ON.'), () => {
+            BW.game.bump = !BW.game.bump; say2(t, BW.game.bump ? 'BUMPERS ARE UP ON LANE ' + (BW.game.lane + 1) + '.' : 'BUMPERS ARE DOWN. NO SAFETY NET!');
+            SFX.play('menu_move'); t.opts = rootOpts(t); t.sel = 0; return false;
+          }]);
+          o.splice(1, 0, ['I\'M DONE BOWLING.', () => { bwEndGame(null); say2(t, 'THANKS FOR BOWLING WITH US! COME BACK SOON.'); t.opts = rootOpts(t); t.sel = 0; return false; }]);
+        }
+      }
+    } catch (e) { /* the usual options */ }
+    return o;
+  })(rootOpts);
+  // ---- hooks: the clock, the input, the camera, the poses, the button, coming and going
+  const bwFrozen = () => state.mode !== 'play' || (fsOtherUp() && !state.talk);
+  const bwActive = () => !!(BW.game && BW.st !== 'walk' && BW.st !== 'off' && bwIn());
+  update = ((u) => function (dt) {
+    try {
+      if (bwActive() && pressed.has('fire') && !fsOtherUp() && state.mode === 'play' && !state.trans) { pressed.delete('fire'); bwFire(); }
+    } catch (e) { /* bowling never stops the game */ }
+    const r = u.apply(this, arguments);
+    try {
+      if (bwIn() && !bwFrozen()) {
+        bwTick(dt);
+        if (BW.camW > 0.001) {                                       // down the lane with the ball
+          const w = BW.camW * BW.camW * (3 - 2 * BW.camW);
+          cam.x += (BW.fx - VW / 2 - cam.x) * w; cam.y += (BW.fy - VH / 2 - cam.y) * w;
+          clampCam();
+        }
+      } else if (bwIn()) for (const lane of BW.lanes) if (lane.roll) lane.roll.set({ gain: 0 });
+    } catch (e) { if (window.HH_DEBUG_BOWL) console.error(e); }
+    return r;
+  })(update);
+  updatePlayer = ((f) => function (dt) {
+    if (bwActive()) { player.hurtT -= dt; player.aimT -= dt; player.punchT -= dt; return; }   // your feet belong to the game
+    return f.apply(this, arguments);
+  })(updatePlayer);
+  playerFrame = ((f) => function () {
+    if (bwActive() && state.mode === 'play') {
+      if (BW.st === 'throw') {
+        const t = BW.t;
+        if (t < 0.55) return POSE.walk0 + ((Math.floor(t * 13) + 2) % WD.walkFrames);
+        if (t < 0.72) return POSE.punch0;                          // cocked back
+        if (t < 1.25) return POSE.punch1;                          // the follow-through
+        return POSE.idle;
+      }
+      if (player.moving) return POSE.walk0 + ((Math.floor((player.step || 0) / WALK_PX) + 2) % WD.walkFrames);
+      return POSE.idle;
+    }
+    return f.apply(this, arguments);
+  })(playerFrame);
+  fireLabel = ((f) => function () {
+    try { if (bwActive()) return 'Bowl'; } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(fireLabel);
+  enterInterior = ((f) => function (d) {
+    const r = f.apply(this, arguments);
+    try { if (d && d.id === 'bowl') { bwLanesInit(); BW.game = null; BW.st = 'off'; BW.camW = 0; BW.fx = 0; taskDone('bowlvisit'); } } catch (e) { /* no lanes */ }
+    return r;
+  })(enterInterior);
+  exitInterior = ((f) => function () {
+    try {
+      if (bwIn()) {
+        if (BW.game) bwEndGame(null);
+        for (const lane of BW.lanes) if (lane.roll) { lane.roll.stop(); lane.roll = null; }
+        BW.lanes = [];
+      }
+    } catch (e) { /* gone */ }
+    return f.apply(this, arguments);
+  })(exitInterior);
+  addActionSource((px, py) => {
+    if (!bwIn() || !BW.game) return [];
+    if (!['ready', 'over', 'walk'].includes(BW.st)) return [];
+    return [{ id: 'bowl:stop', label: 'STOP BOWLING', x: px, y: py, r: 99, pri: 2, red: true, run: () => bwEndGame('GAME OVER. THANKS FOR COMING!') }];
+  });
+  // ---- drawing: the lanes (under the people), the ball in your hand, the HUD
+  function bwDisc(x, y, r, col) {                                  // a disc in half pixels (crisp at any pixel scale)
+    ctx.fillStyle = col;
+    const q = RS > 1 ? 0.5 : 1;
+    for (let dy = -r; dy <= r + 1e-6; dy += q) {
+      const w = Math.sqrt(Math.max(0, r * r - dy * dy));
+      const x0 = Math.round((x - w) / q) * q, x1 = Math.round((x + w) / q) * q;
+      if (x1 > x0) ctx.fillRect(x0, Math.round((y + dy) / q) * q, x1 - x0, q);
+    }
+  }
+  const BW_PROF = [[0, 1.0], [0.18, 1.3], [0.32, 1.45], [0.48, 1.2], [0.62, 0.62], [0.7, 0.6], [0.82, 0.78], [0.92, 0.72], [1, 0.4]];
+  function bwDrawPin(lane, p, alpha = 1) {
+    const [a0, b0, a1, b1] = bwSeg(p), lift = p.z * 0.7;
+    const X0 = bwX(a0) - CX, Y0 = bwY(lane.k, b0) - CY, X1 = bwX(a1) - CX, Y1 = bwY(lane.k, b1) - CY;
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    const flat = Math.hypot(X1 - X0, Y1 - Y0) < 0.6;
+    // its shadow on the deck
+    ctx.globalAlpha = 0.3 * alpha;
+    if (flat) bwDisc(X0 + 0.7, Y0 + 0.9, 1.5, '#000000');
+    else for (let s = 0; s <= 1; s += 0.2) bwDisc(X0 + (X1 - X0) * s + 0.6, Y0 + (Y1 - Y0) * s + 0.8, 1.0, '#000000');
+    ctx.globalAlpha = alpha;
+    const Y = (y) => y - lift;
+    if (flat) {                                                    // seen from above, upright: the belly, the red neck, the head
+      bwDisc(X0, Y(Y0), 1.85, '#181428'); bwDisc(X0, Y(Y0), 1.45, '#f4f2ec'); bwDisc(X0, Y(Y0), 0.95, '#d02a2a');
+      bwDisc(X0, Y(Y0), 0.6, '#ffffff'); ctx.fillStyle = '#ffffff'; ctx.fillRect(X0 - 0.5, Y(Y0) - 0.5, 0.5, 0.5);
+    } else {
+      for (const [s, r] of BW_PROF) bwDisc(X0 + (X1 - X0) * s, Y(Y0 + (Y1 - Y0) * s), r + 0.4, '#181428');
+      for (let i = 0; i < 13; i++) {
+        const s = i / 12, k = BW_PROF.findIndex((q) => q[0] >= s), A = BW_PROF[Math.max(0, k - 1)], B = BW_PROF[Math.max(0, k)];
+        const r = A[1] + (B[1] - A[1]) * (B[0] > A[0] ? (s - A[0]) / (B[0] - A[0]) : 0);
+        bwDisc(X0 + (X1 - X0) * s, Y(Y0 + (Y1 - Y0) * s), r, s > 0.58 && s < 0.74 ? '#d02a2a' : '#f4f2ec');
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function bwDrawBall(x, y, col, roll = 0, dir = 0, r = BWP.BR) {
+    const X = x - CX, Y = y - CY;
+    ctx.globalAlpha = 0.35; bwDisc(X + 0.8, Y + 1, r, '#000000'); ctx.globalAlpha = 1;
+    bwDisc(X, Y, r + 0.5, '#181428'); bwDisc(X, Y, r, col);
+    const a = roll / r, c = Math.cos(a);
+    if (c > -0.2) {                                                // the finger holes come round as it rolls
+      const d = Math.sin(a) * r * 0.55, ux = Math.cos(dir), uy = Math.sin(dir);
+      ctx.fillStyle = 'rgba(10,8,20,0.85)';
+      for (const [ox, oy] of [[-0.6, -0.5], [0.6, -0.5], [0, 0.6]]) ctx.fillRect(X + ux * d + ox * 0.9 - 0.25, Y + uy * d + oy * 0.9 - 0.25, 0.6, 0.6);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(X - r * 0.5, Y - r * 0.55, 1, 0.5); ctx.fillRect(X - r * 0.55, Y - r * 0.3, 0.5, 0.5);
+  }
+  function bwDrawLanes() {
+    if (!bwIn() || !BW.lanes.length) return;
+    const G = BW.game;
+    for (const lane of BW.lanes) {
+      const L = lane.L, cy = lane.cy;
+      if (bwX(0) - CX > VW + 40 || bwX(BWP.PIT + 30) - CX < -40 || cy - CY > VH + 30 || cy - CY < -30) continue;
+      if (G && G.lane === lane.k && G.bump) {                      // the bumpers: soft rails over both gutters
+        for (const sg of [-1, 1]) {
+          const y = cy + sg * (BWP.LW + 1.6) - CY, x0 = bwX(2) - CX, w = BWP.HEAD - 8;
+          ctx.fillStyle = '#181428'; ctx.fillRect(x0, y - 1.25, w, 2.5);
+          ctx.fillStyle = '#f0c040'; ctx.fillRect(x0, y - 0.75, w, 1.5);
+          ctx.fillStyle = '#fff0a0'; ctx.fillRect(x0, y - 0.75, w, 0.5);
+          for (let x = x0 + 6; x < x0 + w; x += 24) { ctx.fillStyle = '#c84828'; ctx.fillRect(x, y - 0.75, 3, 1.5); }
+        }
+      }
+      const S = lane.set, su = S ? bwSweepU(S.t) : null;
+      const hide = S && S.t >= BW_SET.table && S.t < BW_SET.lay;
+      const pins = L.pins.filter((p) => !p.out).sort((a, b) => (a.lie === b.lie ? a.z - b.z : a.lie ? -1 : 1));
+      for (const p of pins) if (!(hide && p.held)) bwDrawPin(lane, p);
+      const B = L.ball;
+      if (B && !B.out) bwDrawBall(bwX(B.u), bwY(lane.k, B.v), lane.col, B.roll, Math.atan2(B.vv, B.vu), B.g ? BWP.BR - 0.3 : BWP.BR);
+      if (S) {                                                     // the pinsetter: the table over the deck, the sweep bar
+        const t = S.t, ta = t < BW_SET.drop ? 0 : t < BW_SET.table ? (t - BW_SET.drop) / (BW_SET.table - BW_SET.drop) : t < BW_SET.lay ? 1 : Math.max(0, 1 - (t - BW_SET.lay) / 0.3);
+        if (ta > 0) {
+          const x0 = bwX(BWP.HEAD - 6) - CX, w = BWP.PIT - BWP.HEAD + 4, y0 = cy - BWP.LW - 2 - CY;
+          ctx.fillStyle = 'rgba(30,28,48,' + (0.55 * ta).toFixed(3) + ')'; ctx.fillRect(x0, y0, w, BWP.LW * 2 + 4);
+          ctx.fillStyle = 'rgba(120,120,150,' + (0.6 * ta).toFixed(3) + ')'; ctx.fillRect(x0, y0, w, 0.5); ctx.fillRect(x0, y0 + BWP.LW * 2 + 3.5, w, 0.5);
+          if (hide) for (const h of S.held) { ctx.globalAlpha = 0.55; bwDrawPin(lane, bwPin(h.n, h.u, h.v)); ctx.globalAlpha = 1; }
+        }
+        if (su != null) {
+          const x = bwX(su) - CX, y0 = cy - BWP.LW - BWP.GW - CY;
+          ctx.fillStyle = '#181428'; ctx.fillRect(x - 1.5, y0, 3, (BWP.LW + BWP.GW) * 2);
+          ctx.fillStyle = '#7a7a90'; ctx.fillRect(x - 1, y0, 2, (BWP.LW + BWP.GW) * 2);
+          ctx.fillStyle = '#b0b0c8'; ctx.fillRect(x - 1, y0, 0.5, (BWP.LW + BWP.GW) * 2);
+        }
+      }
+      const R = bwRetOf(lane.k), ry = R[0];
+      if (lane.ret && lane.ret.x != null) bwDrawBall(lane.ret.x, ry, lane.col, lane.ret.x, Math.PI, 2.2);
+      if (lane.home && !(G && G.lane === lane.k && ['ready', 'dir', 'pow', 'spin', 'throw'].includes(BW.st))) {
+        const hx_ = BWL.hood[0] + (R[1] === lane.k ? 6 : 15);
+        bwDrawBall(hx_, ry - 1, lane.col, 0, 0, 2.3);
+      }
+      const A = lane.ai;                                           // a regular's ball in hand
+      if (A.o && A.st === 'step' && !(G && G.lane === lane.k)) {
+        const k = clamp(A.t / 0.85, 0, 1), f = k < 0.25 ? 3 : k < 0.6 ? 3 - 12 * (k - 0.25) / 0.35 : -9 + 16 * (k - 0.6) / 0.4;
+        if (!L.ball || L.ball.out || !A.thrown) bwDrawBall(A.o.x + f, A.o.y + 3.5, lane.col, 0, 0);
+      }
+    }
+    if (G && BW.st === 'walk') {                                   // your lane, waiting for you
+      const cy = BWL.ys[G.lane], bob = Math.round(Math.sin(T * 6) * 1.5), x = BW_STAND_X - CX, y = cy - 16 - CY + bob;
+      ctx.fillStyle = '#181428'; ctx.fillRect(x - 3, y - 1, 7, 4); ctx.fillRect(x - 1, y + 3, 3, 2);
+      ctx.fillStyle = '#f0c040'; ctx.fillRect(x - 2, y, 5, 2); ctx.fillRect(x - 1, y + 2, 3, 1); ctx.fillRect(x, y + 3, 1, 1);
+      const s = 'LANE ' + (G.lane + 1);
+      drawText('gold', s, Math.round(x - textW('gold', s) / 2), y - 11);
+    }
+  }
+  gymRoom = ((f) => function () { const r = f.apply(this, arguments); try { bwDrawLanes(); } catch (e) { if (window.HH_DEBUG_BOWL) console.error(e); } return r; })(gymRoom);
+  /** Where the ball is in your hand: f is how far forward of you it swings (negative: behind). */
+  function bwHand(f) {
+    const a = player.a, fx = hx(a), fy = hy(a), rx = Math.cos(a), ry = Math.sin(a);
+    return { x: player.x + fx * f + rx * 3.6, y: player.y + fy * f + ry * 3.6 };
+  }
+  drawPlayer = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      if (bwActive() && state.mode === 'play' && BW.game) {
+        let sw = null;
+        if (['ready', 'dir', 'pow', 'spin'].includes(BW.st)) sw = 2.5;
+        else if (BW.st === 'throw' && !BW.released) {
+          const t = BW.t;
+          sw = t < 0.18 ? 2.5 + 4 * (t / 0.18) : t < 0.55 ? 6.5 - 14 * ((t - 0.18) / 0.37) : -7.5 + 15 * ((t - 0.55) / 0.27);
+        }
+        if (sw != null) { const h = bwHand(sw); bwDrawBall(h.x, h.y, BW.game.col, 0, 0); }
+      }
+    } catch (e) { /* no ball drawn */ }
+    return r;
+  })(drawPlayer);
+  // the HUD: the scoresheet over the top, the pins left, the three meters by you, what just happened, the end of a game
+  function bwBox(x, y, w, h, bg, edge) { ctx.fillStyle = edge; ctx.fillRect(x, y, w, h); ctx.fillStyle = bg; ctx.fillRect(x + 1, y + 1, w - 2, h - 2); }
+  function bwSheet() {
+    const G = BW.game, sc = bwScore(G.rolls), nx = bwNext(G.rolls);
+    const FW = 19, F10 = 29, TW = 25, w = FW * 9 + F10 + TW, x0 = Math.round((VW - w) / 2), y0 = 2, h = 21;
+    ctx.fillStyle = '#181428'; ctx.fillRect(x0 - 2, y0 - 1, w + 4, h + 2);
+    for (let f = 0; f < 10; f++) {
+      const x = x0 + f * FW, fw = f < 9 ? FW : F10, cur = nx && nx.f === f && !G.done;
+      bwBox(x, y0, fw + 1, h, cur ? '#fff6c8' : '#f0ece0', cur ? '#e8a020' : '#3a3858');
+      if (f < 9) drawText('lcd', String(f + 1), x + 2, y0 + 2); else { drawText('lcd', '1', x + 1, y0 + 2); drawText('lcd', '0', x + 1, y0 + 9); }
+      const F = sc.frames[f], nb = f < 9 ? 2 : 3;
+      for (let b = 0; b < nb; b++) {
+        const bx = x + fw - 7 * (nb - b), mk = F.marks[b] || '';
+        bwBox(bx, y0, 8, 8, mk === 'X' ? '#e8303a' : mk === '/' ? '#2a8ad8' : '#ffffff', '#3a3858');
+        if (mk) { const font = mk === 'X' || mk === '/' ? 'lcdi' : 'lcd'; drawText(font, mk, bx + 2, y0 + 2); }
+      }
+      if (F.total != null) { const s = String(F.total); drawText('lcd', s, x + Math.round((fw - textW('lcd', s)) / 2) + 1, y0 + 12); }
+    }
+    const tx = x0 + 9 * FW + F10, tot = String(sc.total);
+    bwBox(tx, y0, TW + 1, h, '#2a2848', '#3a3858');
+    drawText('lcdi', 'TOTAL', tx + 3, y0 + 2);
+    drawText('gold', tot, tx + Math.round((TW - textW('gold', tot)) / 2) + 1, y0 + 9);
+    // under it: the lane, the frame and ball, and the pins still standing
+    const lane = BW.lanes[G.lane], up = new Set((lane ? lane.L.pins.filter(bwStanding) : []).map((p) => p.n));
+    const info = 'LANE ' + (G.lane + 1) + (G.bump ? '  BUMPERS' : '') + (nx && !G.done ? '  BALL ' + (nx.b + 1) : '') + (G.games > 0 && G.done ? '  ' + G.games + ' LEFT' : '');
+    const iw = textW('lcdi', info) + 6;
+    ctx.fillStyle = 'rgba(24,20,40,0.85)'; ctx.fillRect(x0 - 2, y0 + h + 1, iw, 9);
+    drawText('lcdi', info, x0 + 1, y0 + h + 3);
+    const px = x0 + 1, py = y0 + h + 12;
+    ctx.fillStyle = 'rgba(24,20,40,0.85)'; ctx.fillRect(px - 2, py - 1, 28, 22);
+    BW_SPOTS.forEach((_, i) => {
+      const n = i + 1, r = n === 1 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : 3, k = n - [1, 2, 4, 7][r];
+      const cx = px + 12 + (k - r / 2) * 6, cyy = py + 16 - r * 5;
+      ctx.fillStyle = up.has(n) ? '#f8f8f0' : '#4a4868'; ctx.fillRect(Math.round(cx - 1), cyy - 1, 3, 3);
+      if (up.has(n)) { ctx.fillStyle = '#d02a2a'; ctx.fillRect(Math.round(cx), cyy, 1, 1); }
+    });
+  }
+  function bwMeters() {
+    const q = scrPt(player.x, player.y), px = Math.round(q.x), py = Math.round(q.y);
+    const st = BW.st, on = (s) => st === s, done = (s) => ['dir', 'pow', 'spin'].indexOf(st) > ['dir', 'pow', 'spin'].indexOf(s) || st === 'throw';
+    // 1. AIM: a curved bar with an arrow swinging along it
+    if (on('dir') || done('dir')) {
+      const cx = px + 4, cyy = py, R0 = 20, R1 = 24, span = 0.9;
+      const v = on('dir') ? bwWave(BW.mt, 0.45) * 2 - 1 : BW.m.dir;
+      for (let a = -span; a <= span + 1e-6; a += 0.03) {
+        const c = Math.cos(a), s = Math.sin(a), k = Math.abs(a) / span;
+        for (let r = R0 - 1; r <= R1 + 1; r += 1) { ctx.fillStyle = r < R0 || r > R1 ? '#181428' : k < 0.12 ? '#58e088' : k < 0.6 ? '#48a8e8' : '#3a58b8'; ctx.fillRect(Math.round(cx + c * r), Math.round(cyy + s * r), 1, 1); }
+      }
+      const a = v * span, c = Math.cos(a), s = Math.sin(a);
+      for (let r = 6; r <= R1 + 3; r += 0.5) { ctx.fillStyle = '#181428'; ctx.fillRect(Math.round(cx + c * r) - 1, Math.round(cyy + s * r) - 1, 3, 3); }
+      for (let r = 6; r <= R1 + 3; r += 0.5) { ctx.fillStyle = on('dir') ? '#f8f8f0' : '#f0c040'; ctx.fillRect(Math.round(cx + c * r), Math.round(cyy + s * r), 1, 1); }
+      const tx = cx + c * (R1 + 4), ty = cyy + s * (R1 + 4);
+      ctx.fillStyle = on('dir') ? '#f8f8f0' : '#f0c040';
+      for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(tx - c * i - s * (i)), Math.round(ty - s * i + c * i), 1, 1), ctx.fillRect(Math.round(tx - c * i + s * i), Math.round(ty - s * i - c * i), 1, 1);
+      if (on('dir')) drawText('white', 'AIM', cx + R1 + 8, cyy - 4);
+    }
+    // 2. POWER: a vertical bar filling up and down
+    if (on('pow') || done('pow')) {
+      const k = on('pow') ? bwWave(BW.mt, 0.75) : BW.m.pow, x = px + 34, y = py - 22, H = 30;
+      ctx.fillStyle = '#181428'; ctx.fillRect(x - 1, y - 1, 7, H + 2);
+      ctx.fillStyle = '#2a2840'; ctx.fillRect(x, y, 5, H);
+      const n = Math.round(H * k);
+      ctx.fillStyle = k > 0.85 ? '#e85038' : k > 0.55 ? '#f0c040' : '#58c848'; ctx.fillRect(x, y + H - n, 5, n);
+      ctx.fillStyle = '#f8f8f0'; ctx.fillRect(x - 2, y + H - n, 9, 1);
+      if (on('pow')) drawText('white', 'POWER', x + 9, y + 10);
+    }
+    // 3. SPIN: a ring filling round and back
+    if (on('spin') || done('spin')) {
+      const k = on('spin') ? bwWave(BW.mt, 0.8) : BW.m.spin, cx = px + 52, cyy = py - 8, R0 = 5, R1 = 8;
+      for (let i = 0; i < 64; i++) {
+        const a = -Math.PI / 2 + (i / 64) * TAU, c = Math.cos(a), s = Math.sin(a), fill = i / 64 < k;
+        for (let r = R0 - 1; r <= R1 + 1; r += 1) { ctx.fillStyle = r < R0 || r > R1 ? '#181428' : fill ? (k > 0.8 ? '#c060f0' : '#9a48e8') : '#2a2840'; ctx.fillRect(Math.round(cx + c * r), Math.round(cyy + s * r), 1, 1); }
+      }
+      ctx.fillStyle = '#f8f8f0'; ctx.fillRect(cx - 1, cyy - 1, 2, 2);
+      if (on('spin')) drawText('white', 'SPIN', cx - 9, cyy + 11);
+    }
+    if (on('ready') && ((T * 2) | 0) % 2 === 0) { const s = ctl('SPACE', 'TAP BOWL', 'X') + ' TO BOWL'; drawText('pager', s, Math.round(px - textW('pager', s) / 2), py + 13); }
+  }
+  function bwOver() {
+    const G = BW.game, F = G.final || { score: 0 }, left = G.games;
+    const l1 = 'GAME OVER', l2 = 'SCORE ' + F.score, l3 = F.rec ? 'NEW HIGH SCORE!' : 'BEST ' + BW.best,
+      l4 = left > 0 ? ctl('SPACE', 'BOWL', 'X') + ': NEXT GAME (' + left + ' LEFT)' : 'THANKS FOR BOWLING!';
+    const w = Math.max(textW('gold', l2), textW('white', l4), textW('aqua', l3)) + 18, h = 50, x = Math.round((VW - w) / 2), y = 52;
+    drawPanel(x, y, w, h);
+    drawText('white', l1, x + Math.round((w - textW('white', l1)) / 2), y + 4);
+    drawText('gold', l2, x + Math.round((w - textW('gold', l2)) / 2), y + 15);
+    drawText(F.rec ? 'green' : 'aqua', l3, x + Math.round((w - textW('aqua', l3)) / 2), y + 26);
+    drawText('pager', l4, x + Math.round((w - textW('pager', l4)) / 2), y + 38);
+  }
+  function bwHud() {
+    if (!bwIn() || state.mode !== 'play' || INV.open || STORE.open) return;
+    if (BW.game && BW.st !== 'walk') {
+      bwSheet();
+      if (['ready', 'dir', 'pow', 'spin', 'throw'].includes(BW.st) && !(BW.st === 'throw' && BW.t > 0.3)) bwMeters();
+      if (BW.st === 'over') bwOver();
+    }
+    if (BW.sayT > 0 && BW.say) {
+      const k = clamp(BW.sayT, 0, 1), y = 60 - Math.round((1 - Math.min(1, (2.2 - BW.sayT) * 6)) * 6);
+      if (k > 0.5 || ((T * 10) | 0) % 2) drawText(BW.sayFont, BW.say, Math.round((VW - textW(BW.sayFont, BW.say)) / 2), Math.max(36, y));
+    }
+  }
+  drawHUD = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { bwHud(); } catch (e) { if (window.HH_DEBUG_BOWL) console.error(e); }
+    return r;
+  })(drawHUD);
+  // after the game ends with no games left, the card goes by itself
+  updateSpeech = ((f) => (dt) => { f(dt); try { if (BW.st === 'over' && BW.game && BW.game.games <= 0 && BW.overT > 4.5) bwEndGame(null); } catch (e) { /* stays */ } })(updateSpeech);
+  // ---- the building: a roof sign painted onto g5_2, a 3D front
+  function bwChunk(key, e) {
+    if (key !== 'g5_2') return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'), ox = 3200, oy = 1280, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      g.drawImage(e.img, 0, 0);
+      const FONT = { B: ['##.', '#.#', '##.', '#.#', '##.'], O: ['.#.', '#.#', '#.#', '#.#', '.#.'], W: ['#.#', '#.#', '#.#', '###', '#.#'], L: ['#..', '#..', '#..', '#..', '###'] };
+      const sx = 3578, sy = 1372;
+      F(sx - 2, sy + 2, 60, 18, 'rgba(0,0,0,0.3)');
+      F(sx - 1, sy - 1, 58, 17, '#181428'); F(sx, sy, 56, 15, '#1e2448'); F(sx, sy, 56, 1, '#48c8e8'); F(sx, sy + 14, 56, 1, '#e84888');
+      let tx = sx + 20;
+      for (const ch of 'BOWL') { FONT[ch].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') F(tx + i * 2, sy + 3 + j * 2, 2, 2, '#f8a0d0'); }); tx += 8; }
+      F(sx + 5, sy + 2, 3, 2, '#f8f8f0'); F(sx + 4, sy + 4, 5, 4, '#f8f8f0'); F(sx + 4, sy + 5, 5, 1, '#d02a2a'); F(sx + 5, sy + 8, 3, 2, '#f8f8f0'); F(sx + 4, sy + 10, 5, 3, '#f8f8f0');   // a pin
+      F(sx + 11, sy + 8, 6, 6, '#181428'); F(sx + 12, sy + 9, 4, 4, '#48c8e8'); F(sx + 13, sy + 10, 1, 1, '#181428');   // and a ball
+      F(3600, 1409, 20, 1, '#2a1e48'); for (let x = 3600; x < 3620; x++) F(x, 1416, 1, 4, ((x - 3600) >> 2) % 2 ? '#e84888' : '#1e2448');   // the awning over the door
+      F(3600, 1420, 20, 1, 'rgba(0,0,0,0.25)');
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); bwChunk(key, e); })(sportsChunk);
+  V3D_FRONT.bowl = { m: 'concrete', w: '#2e3458', t: '#1c1830', g: 'shop', b: '#e84888', b2: '#48c8e8', d: 'double', gl: '#3a3090' };
+  V3D_KIND.bowl = 'town';
+  window.HH_BOWL = { BW, BWP, lanes: () => BW.lanes, score: bwScore, next: bwNext, split: bwSplit, start: bwStartGame, end: bwEndGame, fire: bwFire, tick: bwTick,
+    aimFor: bwAimFor, door: () => DOOR_BY.bowl, save: bwSave };
+  // ==== end HH-BOWL ====
+  // ==== HH-HOOPS (2.6.2, user): pickup basketball on the courts already in the world (QUARRY COURTS, and the two courts by
+  // the College Park Rec Center pool; the hoops are HH-HOOPS3D's). At set hours a run is on at each court: two teams of
+  // three play full court and a third waits on the sideline. Winners stay on.
+  //   THE GAME: 3 on 3, two 2:30 halves (game clock), teams switch ends at halftime, a 1:00 overtime when tied. Opening
+  //   tip at center court, the second half starts with the team that lost the tip. Real scoring: 2 inside the arc, 3 from
+  //   beyond it, 1 a free throw. Shooting fouls give 2 or 3 free throws (1 after a make: and-one); from a team's 5th foul
+  //   of a half every foul gives 2 (the bonus). A 24 second shot clock (14 after an offensive rebound). Out of bounds,
+  //   made baskets and fouls are inbounded from the line. Stepping out with the ball is a turnover.
+  //   THE BALL: real physics in 3D (x, y on the court, z up): gravity, the rim as a ring (ball rattles, rolls in or out),
+  //   the backboard, the floor (bounces), the net slowing a make. Whoever has it dribbles it, drawn bigger the higher it
+  //   is, so it reads as bouncing. Passes fly too and anyone near their line can pick them off.
+  //   YOUR CONTROLS (in a game): walk as usual. With the ball: hold FIRE (Space / X / FIRE) to rise up, let go at the top
+  //   of the jump for the best shot (the meter's green band); USE (E / USE / A) passes to the teammate you face.
+  //   Without it on offense: USE or FIRE calls for the ball. On defense: FIRE reaches for a steal (a foul if you get the
+  //   body), JUMP contests and blocks shots, and standing in a passing lane picks passes off.
+  //   EVERYONE has a team marker over them (their team's colour; yours has a white edge).
+  // TEAMS stay the same game to game: eight local teams (BB_TEAMS) of three named regulars with their own ratings and
+  // looks, plus your crew (you and two regulars, BB_MINE). Every game counts: team and player ratings (Elo), wins and
+  // losses, points, assists, steals, blocks and rebounds, for runs you play, watch, or that happen while you're away
+  // (simulated from the ratings when a run ends). COURT STANDINGS (the action at any court) shows the tables.
+  // THE SATURDAY CLASSIC: a four-team tournament at Quarry Courts every Saturday (11 AM to 1 PM tip-off), the top three
+  // teams plus you if you sign up ($20, at Quarry Courts any day before). Semifinal, then the final. $250 to the
+  // champions, $75 to the runners-up. No-shows forfeit; without you it's played anyway. Past champions are kept.
+  // Saved in localStorage hh_hoops (see bbSave). Tasks: hoopsplay, hoopswin, hoops3, hoopstour. ====
+  const BB_TEAMS = [
+    // id, name, short, colour, home court, strength
+    ['dogs', 'QUARRY DOGS', 'DOG', '#e84848', 'quarry', 0.62],
+    ['bricks', 'BAYSIDE BRICKS', 'BRK', '#f09030', 'recw', 0.47],
+    ['kings', 'COLLEGE PARK KINGS', 'KNG', '#f0d030', 'rece', 0.67],
+    ['hawks', 'HARBOR HAWKS', 'HWK', '#38c8c0', 'quarry', 0.56],
+    ['night', 'NIGHT SHIFT', 'NGT', '#9a60e8', 'rece', 0.58],
+    ['splash', 'MAPLE SPLASH', 'SPL', '#48c860', 'quarry', 0.51],
+    ['dimes', 'DOWNTOWN DIMES', 'DIM', '#4c80f0', 'recw', 0.6],
+    ['old', 'OLD SCHOOL', 'OLD', '#c8c4b8', 'recw', 0.53],
+  ];
+  const BB_MINE = ['mine', 'THE NEW KIDS', 'NEW', '#f868c0', '', 0.5];
+  const BB_NAMES = [
+    'TREY WALKER', 'MARCUS BELL', 'DEE PRICE', 'JAYLEN CROSS', 'ANDRE FOX', 'CHRIS MOODY', 'RAY OKAFOR', 'TINO REYES',
+    'BIG LOU', 'KEVIN SATO', 'MILES GRANT', 'OMAR HASSAN', 'NATE DIXON', 'JUJU BANKS', 'SAL RUIZ', 'DARIUS COLE',
+    'SKIP HOLLOWAY', 'PETE NOWAK', 'IKE ADAMS', 'LEON PARKS', 'BOBBY FINCH', 'TAYE MONROE', 'GUS PAPPAS', 'REGGIE STONE',
+    'DUSTIN KIM', 'CAL BRIGGS',
+  ];
+  const BB_CALLS = { score: ['BUCKETS!', 'CASH!', 'TOO EASY!', 'GET THAT!', 'NOTHING BUT NET!'], three: ['FROM DOWNTOWN!', 'SPLASH!', 'BANG!'],
+    block: ['GET THAT OUT!', 'NOT IN HERE!', 'REJECTED!'], steal: ['PICKED!', 'MINE!', 'THANK YOU!'], foul: ['FOUL!', 'HEY, THAT\'S A FOUL!', 'AND ONE?'],
+    call: ['BALL!', 'I\'M OPEN!', 'HERE!'], miss: ['BRICK!', 'OFF THE RIM!'] };
+  /** A small seeded random stream (mulberry32). */
+  function bbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // ---- the regulars: 3 per team, ratings round their team's strength (0..1: sh mid-range, th threes, ft free throws,
+  // dr handle, ps passing, df defence, sp speed, ht size / hops), seeded so they're the same every time
+  const BB_PPL = {}, BB_TEAM = {};
+  (function bbRoster() {
+    const R = bbRng(7741), all = [...BB_TEAMS, BB_MINE];
+    let n = 0;
+    for (const [id, name, ab, col, home, s] of all) {
+      const T = { id, name, ab, col, home, s, ppl: [] };
+      for (let k = 0; k < (id === 'mine' ? 2 : 3); k++) {
+        const full = BB_NAMES[n++], first = full.split(' ')[0];
+        const at = () => clamp(s + (R() - 0.5) * 0.36, 0.15, 0.97);
+        const role = k === 0 ? 'g' : k === 1 ? 'w' : 'b';               // guard, wing, big
+        const p = { id: 'bb' + n, name: full, short: first.length > 7 ? full.split(' ')[1] : first, team: id, role,
+          sh: at(), th: clamp(at() + (role === 'g' ? 0.1 : role === 'b' ? -0.2 : 0), 0.05, 0.95), ft: at(), dr: clamp(at() + (role === 'g' ? 0.12 : role === 'b' ? -0.15 : 0), 0.1, 0.97),
+          ps: clamp(at() + (role === 'g' ? 0.1 : 0), 0.1, 0.97), df: at(), sp: clamp(at() + (role === 'b' ? -0.1 : 0.05), 0.15, 0.97),
+          ht: clamp(at() + (role === 'b' ? 0.25 : role === 'g' ? -0.15 : 0), 0.1, 0.98), seed: (R() * 1e9) | 0 };
+        BB_PPL[p.id] = p; T.ppl.push(p.id);
+      }
+      BB_TEAM[id] = T;
+    }
+  })();
+  const BB_YOU = { id: 'you', name: 'YOU', short: 'YOU', team: 'mine', role: 'w', sh: 0.6, th: 0.5, ft: 0.7, dr: 0.6, ps: 0.6, df: 0.55, sp: 0.6, ht: 0.55 };
+  // ---- the courts (HH-HOOPS3D's): floor x0..x1, lines y0..y1 (measured off the map pieces), the rims' centres
+  const BB_COURTS = [['quarry', 'QUARRY COURTS', 0], ['recw', 'REC CENTER WEST COURT', 1], ['rece', 'REC CENTER EAST COURT', 2]].map(([id, name, i]) => {
+    const c = HP.COURTS[i], by = c.by;
+    const C = { id, name, x0: c.x0, x1: c.x1, y0: by - 25, y1: by + 34, cx: (c.x0 + c.x1 + 1) / 2, cy: by + 5, by };
+    C.hoops = [{ i: 0, x: c.x0 + 5, y: by + 5, face: c.x0 + 2, dir: 1 }, { i: 1, x: c.x1 - 4, y: by + 5, face: c.x1 - 1, dir: -1 }];
+    C.bench = { x: C.cx, y: C.y1 + 9 };                                // where the next team waits (below the court)
+    return C;
+  });
+  const BB_COURT = Object.fromEntries(BB_COURTS.map((c) => [c.id, c]));
+  const BBP = { BR: 1.2, RR: 2.5, TUBE: 0.4, RIM: HP.RIM, B0: HP.B0, B1: HP.B1, LEN: HP.LEN, G: 140, THREE: 16.2, FT: 14,
+    HALF: 150, OT: 60, SHOT: 24, OREB: 14, HAND: 6, BONUS: 5 };
+  // ---- the runs: when each court has a game on ([from, to] hours; game day dow 0 = Sunday)
+  function bbRuns(cid, dow) {
+    if (cid === 'quarry') return dow === 6 ? [[13.5, 21.5]] : dow === 0 ? [[10, 14], [16, 21.5]] : [[16, 21.5]];
+    if (cid === 'recw') return [[7, 10.5], [17, 22]];
+    return [[11, 15], [19, 23]];
+  }
+  /** The run on now at court cid ({ from, to, key }), or null. */
+  function bbRunNow(cid) {
+    const g = gameDate(), h = clock;
+    for (const [a, b] of bbRuns(cid, g.dow)) if (h >= a && h < b) return { from: a, to: b, key: cid + ':' + g.day + ':' + a };
+    return null;
+  }
+  /** Which three teams come to a run: home teams first, a visitor now and then (seeded per run). */
+  function bbLineup(cid, key) {
+    const R = bbRng(hashStr('run' + key)), home = BB_TEAMS.filter((t) => t[4] === cid).map((t) => t[0]), away = BB_TEAMS.filter((t) => t[4] !== cid).map((t) => t[0]);
+    const out = home.slice().sort(() => R() - 0.5);
+    while (out.length > 2) out.pop();
+    out.push(R() < 0.6 && home.length > 2 ? home.find((t) => !out.includes(t)) : away[(R() * away.length) | 0]);
+    return out;
+  }
+  // ---- saved: ratings and records (teams, regulars, you), your crew, the tournament, past champions
+  const BB = { save: null, g: null, ents: [], near: null, run: null, scene: null, next: false, sayT: 0, say: '', sayFont: 'gold',
+    board: null, lastAbsH: null, hint: {}, ballImg: null, meter: null, cool: 0, swipeT: 0, outT: 0 };
+  function bbBlank() {
+    const s = { v: 1, teams: {}, ppl: {}, me: { gp: 0, w: 0, l: 0, pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, elo: 1000, threes: 0 }, tour: null, champs: [], done: [], absH: null };
+    for (const T of [...BB_TEAMS, BB_MINE]) s.teams[T[0]] = { w: 0, l: 0, pf: 0, pa: 0, elo: Math.round(1000 + (T[5] - 0.55) * 500) };
+    for (const p of Object.values(BB_PPL)) s.ppl[p.id] = { gp: 0, pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, elo: Math.round(1000 + ((p.sh + p.df + p.dr + p.ht) / 4 - 0.55) * 500) };
+    return s;
+  }
+  function bbLoad() {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem('hh_hoops') || 'null'); } catch (e) { o = null; }
+    const s = bbBlank();
+    if (o && o.v === 1) {
+      for (const k of Object.keys(s.teams)) if (o.teams && o.teams[k]) Object.assign(s.teams[k], o.teams[k]);
+      for (const k of Object.keys(s.ppl)) if (o.ppl && o.ppl[k]) Object.assign(s.ppl[k], o.ppl[k]);
+      if (o.me) Object.assign(s.me, o.me);
+      if (o.tour && typeof o.tour === 'object') s.tour = o.tour;
+      if (Array.isArray(o.champs)) s.champs = o.champs.slice(-12);
+      if (Array.isArray(o.done)) s.done = o.done.slice(-60);
+      if (Number.isFinite(o.absH)) s.absH = o.absH;
+    }
+    BB.save = s;
+  }
+  function bbSave() { try { localStorage.setItem('hh_hoops', JSON.stringify(BB.save)); } catch (e) { /* private mode */ } }
+  bbLoad();
+  const bbTeamName = (id) => (BB_TEAM[id] ? BB_TEAM[id].name : '?');
+  const bbPerson = (id) => (id === 'you' ? BB_YOU : BB_PPL[id]);
+  /** Team id -> its line-up (you are in yours). */
+  const bbRosterOf = (tid) => (tid === 'mine' ? ['you', ...BB_TEAM.mine.ppl] : BB_TEAM[tid].ppl.slice());
+  /** Elo: the winner takes from the loser, k by how sure it was. */
+  function bbElo(a, b, aWon, k = 24) {
+    const ea = 1 / (1 + Math.pow(10, (b - a) / 400)), d = Math.round(k * ((aWon ? 1 : 0) - ea));
+    return d;
+  }
+  /** A finished game into the records: teams, players' box scores (lines: id -> { pts, ast, stl, blk, reb }), Elo. */
+  function bbRecord(ta, tb, sa, sb, lines) {
+    const S = BB.save, A = S.teams[ta], B = S.teams[tb], aw = sa > sb;
+    const d = bbElo(A.elo, B.elo, aw);
+    A.elo += d; B.elo -= d;
+    if (aw) { A.w++; B.l++; } else { B.w++; A.l++; }
+    A.pf += sa; A.pa += sb; B.pf += sb; B.pa += sa;
+    for (const [id, L] of Object.entries(lines || {})) {
+      const P = id === 'you' ? S.me : S.ppl[id];
+      if (!P) continue;
+      const tid = id === 'you' ? 'mine' : BB_PPL[id].team, won = tid === ta ? aw : !aw;
+      P.gp++; for (const k of ['pts', 'ast', 'stl', 'blk', 'reb']) P[k] += L[k] || 0;
+      if (id === 'you') { if (won) S.me.w++; else S.me.l++; S.me.threes += L.threes || 0; }
+      const perf = (L.pts || 0) + 1.5 * (L.ast || 0) + 2 * ((L.stl || 0) + (L.blk || 0)) + (L.reb || 0);
+      P.elo += Math.round((tid === ta ? d : -d) * 0.6 + clamp(perf - 7, -6, 10) * 0.5);
+    }
+    bbSave();
+  }
+  /** Quick result from the ratings (runs you weren't at, games you skipped ahead in): [scoreA, scoreB, lines]. */
+  function bbSimGame(ta, tb, from = [0, 0], left = 1) {
+    const S = BB.save, q = (tid) => {
+      const ids = bbRosterOf(tid);
+      return ids.reduce((s, id) => { const p = bbPerson(id); return s + (p.sh * 0.3 + p.th * 0.15 + p.dr * 0.15 + p.df * 0.2 + p.ht * 0.2); }, 0) / ids.length + (S.teams[tid].elo - 1000) / 2500;
+    };
+    const qa = q(ta), qb = q(tb), poss = Math.round(26 * left);
+    let a = from[0], b = from[1];
+    const lines = {};
+    for (const id of [...bbRosterOf(ta), ...bbRosterOf(tb)]) lines[id] = { pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, threes: 0 };
+    const add = (tid, pts) => {
+      const ids = bbRosterOf(tid), w = ids.map((id) => { const p = bbPerson(id); return 0.4 + p.sh + p.th * 0.5; });
+      let r = Math.random() * w.reduce((x, y) => x + y, 0), k = 0;
+      while (r > w[k] && k < ids.length - 1) { r -= w[k]; k++; }
+      const L = lines[ids[k]] || (lines[ids[k]] = { pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, threes: 0 });
+      L.pts += pts; if (pts === 3) L.threes++;
+      if (Math.random() < 0.55) { const o = ids[(k + 1 + ((Math.random() * (ids.length - 1)) | 0)) % ids.length]; (lines[o] || (lines[o] = { pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, threes: 0 })).ast++; }
+    };
+    for (let i = 0; i < poss; i++) for (const [tid, me, op] of [[ta, qa, qb], [tb, qb, qa]]) {
+      const p = clamp(0.42 + (me - op) * 0.9, 0.2, 0.7);
+      if (Math.random() < p) { const pts = Math.random() < 0.3 ? 3 : Math.random() < 0.12 ? 1 : 2; add(tid, pts); if (tid === ta) a += pts; else b += pts; }
+      else if (Math.random() < 0.35) {
+        const d = tid === ta ? tb : ta, ids = bbRosterOf(d), id = pick(ids), L = lines[id] || (lines[id] = { pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, threes: 0 });
+        if (Math.random() < 0.6) L.reb++; else if (Math.random() < 0.6) L.stl++; else L.blk++;
+      }
+    }
+    while (a === b) { if (Math.random() < 0.5 + (qa - qb)) a += 2; else b += 2; }
+    return [a, b, lines];
+  }
+  /** Runs that ended while you weren't there: two games each, from the ratings. Up to 3 days back. */
+  function bbCatchUp() {
+    const S = BB.save, now = day * 24 + clock;
+    if (S.absH == null || now < S.absH) { S.absH = now; return; }
+    if (now - S.absH < 0.25) return;
+    const from = Math.max(S.absH, now - 72);
+    for (let d = Math.floor(from / 24); d <= Math.floor(now / 24); d++) {
+      const dow = gameDate(d * 24).dow;
+      for (const C of BB_COURTS) for (const [a, b] of bbRuns(C.id, dow)) {
+        const end = d * 24 + b, key = C.id + ':' + d + ':' + a;
+        if (end <= from || end > now || S.done.includes(key)) continue;
+        S.done.push(key);
+        const L = bbLineup(C.id, key);
+        let champ = L[0];
+        for (const ch of [L[1], L[2]]) { const [sa, sb, lines] = bbSimGame(champ, ch); bbRecord(champ, ch, sa, sb, lines); if (sb > sa) champ = ch; }
+      }
+      // the Saturday Classic, played without you
+      if (gameDate(d * 24).dow === 6 && d * 24 + 13 <= now && d * 24 + 13 > from) bbTourSim(d);
+    }
+    S.done = S.done.slice(-60);
+    S.absH = now;
+    bbSave();
+  }
+  // ---- the Saturday Classic
+  /** The day number of the coming Saturday (today if it's Saturday before tip-off time closes at 1 PM). */
+  function bbNextSat() { const g = gameDate(); if (g.dow === 6 && clock < 13) return g.day; return g.day + ((6 - g.dow + 7) % 7 || 7); }
+  /** The four teams: the top three by rating, and your crew if you signed up (else the fourth). Seeded 1 v 4, 2 v 3. */
+  function bbTourField(withMe) {
+    const S = BB.save, ai = BB_TEAMS.map((t) => t[0]).sort((a, b) => S.teams[b].elo - S.teams[a].elo);
+    const f = withMe ? [...ai.slice(0, 3), 'mine'] : ai.slice(0, 4);
+    return f.sort((a, b) => S.teams[b].elo - S.teams[a].elo);
+  }
+  function bbTourFinish(T, champ, ru) {
+    const S = BB.save;
+    T.st = 'done'; T.champ = champ; T.ru = ru;
+    S.champs.push({ day: T.day, team: champ, ru });
+    S.champs = S.champs.slice(-12);
+    bbSave();
+  }
+  /** Played without you (or the rest of it, once you're out of it). */
+  function bbTourSim(d) {
+    const S = BB.save;
+    let T = S.tour && S.tour.day === d ? S.tour : null;
+    if (T && T.st === 'done') return;
+    if (BB.g && BB.g.tour) return;                                  // being played right now
+    if (!T || !T.field) { T = { day: d, reg: !!(T && T.reg), st: 'open', field: bbTourField(false), res: {} }; S.tour = T; }   // no-show: scratched
+    const play = (a, b) => { const [sa, sb, lines] = bbSimGame(a, b); bbRecord(a, b, sa, sb, lines); return [a, b, sa, sb]; };
+    const F = T.field;
+    if (!T.res.s1) T.res.s1 = play(F[0], F[3]);
+    if (!T.res.s2) T.res.s2 = play(F[1], F[2]);
+    if (!T.res.f) T.res.f = play(bbWin(T.res.s1), bbWin(T.res.s2));
+    bbTourFinish(T, bbWin(T.res.f), bbLose(T.res.f));
+  }
+  const bbWin = (r) => (r[2] > r[3] ? r[0] : r[1]), bbLose = (r) => (r[2] > r[3] ? r[1] : r[0]);
+  // ---- people: a regular on the court is a person on the street (peds) that this code moves (state 'bb')
+  const BB_LOOK = {};
+  function bbLook(P) {
+    if (P.id === 'you') return null;
+    if (BB_LOOK[P.id]) return BB_LOOK[P.id];
+    const R = bbRng(P.seed), r = WD.roles.civilian, pk = (a) => a[(R() * a.length) | 0];
+    let hair = pk(r.hair);
+    if (/cap|hat|beanie|bandana/.test(hair) && R() < 0.6) hair = pk(r.hair);
+    const o = { skin: pk(WCAT.skin.items).id, hair, top: pk(r.top), bottom: pk(r.bottom), shoes: pk(r.shoes), weapon: '' };
+    return (BB_LOOK[P.id] = { o, spr: composeOutfit(o) });
+  }
+  function bbSpawn(P, x, y, a = 0) {
+    const p = { kind: 'civilian', x, y, a, path: [[x, y], [x + 1, y]], idx: 0, dir: 1, speed: 20, state: 'bb', timer: 0, step: 0, cop: false,
+      threat: null, bb: P.id, look: bbLook(P), hp: 100, moving: false };
+    peds.push(p);
+    return p;
+  }
+  /** Is this regular still ours to move (not hurt, scared off or fighting)? */
+  const bbOk = (p) => !!p && p.state === 'bb' && peds.includes(p) && !(p.dizzyT > 0);
+  function bbDespawn(p) { if (p && p.state === 'bb') peds = peds.filter((q) => q !== p); }
+  /** Walk entity e toward (tx, ty) at speed sp; true once there. */
+  function bbWalk(e, tx, ty, sp, dt, face) {
+    const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+    if (d < 0.6) { e.moving = false; if (face != null) e.a += clamp(angDiff(e.a, face), -10 * dt, 10 * dt); return true; }
+    const s = Math.min(d, sp * dt);
+    e.x += dx / d * s; e.y += dy / d * s; e.step = (e.step || 0) + s; e.moving = true;
+    const want = face != null && d < 3 ? face : Math.atan2(dx, -dy);
+    e.a += clamp(angDiff(e.a, want), -12 * dt, 12 * dt);
+    return false;
+  }
+  // ---- the scene at a court: who's on, who has next, the game
+  function bbSceneFor(C, run) {
+    const L = run ? bbLineup(C.id, run.key) : [];
+    const sc = { C, run, on: L.slice(0, 2), queue: L.slice(2), peds: {}, leaving: [], wait: 0, tour: null };
+    return sc;
+  }
+  /** The person's entity at this scene (spawned if need be, at x, y). */
+  function bbEnt(sc, id, x, y) {
+    if (id === 'you') return player;
+    let p = sc.peds[id];
+    if (p && !bbOk(p)) { delete sc.peds[id]; p = null; }
+    if (!p) { p = bbSpawn(BB_PPL[id], x, y, 0); sc.peds[id] = p; }
+    return p;
+  }
+  function bbSceneEnd(sc, quiet) {
+    if (!sc) return;
+    if (BB.g && BB.g.sc === sc) bbAbandon(BB.g);
+    for (const p of Object.values(sc.peds)) bbDespawn(p);
+    for (const p of sc.leaving) bbDespawn(p);
+    sc.peds = {}; sc.leaving = [];
+    if (BB.scene === sc) BB.scene = null;
+    BB.next = false;
+  }
+  /** A team walks off (they go home once out of sight). */
+  function bbSendOff(sc, tid) {
+    for (const id of bbRosterOf(tid)) {
+      if (id === 'you') continue;
+      const p = sc.peds[id];
+      if (!p) continue;
+      delete sc.peds[id];
+      if (bbOk(p)) { p.bbLeave = { x: sc.C.cx + rnd(-30, 30), y: sc.C.y1 + 70 }; sc.leaving.push(p); }
+    }
+  }
+  // ---- the game
+  const bbLine = () => ({ pts: 0, ast: 0, stl: 0, blk: 0, reb: 0, threes: 0, fga: 0, fgm: 0 });
+  function bbNewGame(sc, ta, tb, opts = {}) {
+    const C = sc.C;
+    const G = { sc, C, T: [], half: 1, clock: BBP.HALF, shot: BBP.SHOT, st: 'setup', stT: 0, mine: !opts.practice && (ta === 'mine' || tb === 'mine'), tour: opts.tour || null,
+      practice: !!opts.practice, ents: [], lines: {}, tipTo: null, clockOn: false, buzz: false, man: new Map(), msgs: [], over: null, last: null, fin: false };
+    const tids = opts.practice ? ['mine'] : [ta, tb];
+    tids.forEach((tid, i) => {
+      const T = BB_TEAM[tid];
+      const t = { i, tid, name: T.name, ab: T.ab, col: T.col, score: 0, fouls: 0, side: i === 0 ? 1 : 0, A: [] };
+      const ids = opts.practice ? ['you'] : bbRosterOf(tid);
+      ids.forEach((id, k) => {
+        const P = bbPerson(id), dir = t.side === 1 ? -1 : 1;
+        const hx0 = C.cx - (i === 0 ? 1 : -1) * (8 + k * 10), hy0 = C.cy + (k - 1) * 14;
+        const e = bbEnt(sc, id, id === 'you' ? player.x : (sc.peds[id] ? sc.peds[id].x : C.bench.x + (k - 1) * 9), id === 'you' ? player.y : (sc.peds[id] ? sc.peds[id].y : C.bench.y + 30));
+        const A = { id, P, team: i, e, you: id === 'you', z: 0, vz: 0, k, tx: hx0, ty: hy0, cool: rnd(1, 3), dec: rnd(0.2, 0.6), spot: k, spotT: rnd(2, 5), sh: null, vx: 0, vy: 0, px: e.x, py: e.y, callT: 0 };
+        G.lines[id] = bbLine();
+        t.A.push(A); G.ents.push(A);
+      });
+      G.T.push(t);
+    });
+    G.ball = { x: C.cx, y: C.cy, z: 1.2, vx: 0, vy: 0, vz: 0, st: 'dead', h: null, lastTeam: null, ph: 0 };
+    BB.g = G;
+    if (G.mine) { BB.hint.on = false; }
+    return G;
+  }
+  const bbYou = (G) => G && G.ents.find((A) => A.you);
+  const bbOpp = (G, i) => G.T[1 - i];
+  const bbHoop = (G, i) => G.C.hoops[G.T[i].side];                 // the hoop team i attacks
+  const bbIn = (C, x, y, m = 0) => x >= C.x0 - 1 - m && x <= C.x1 + 1 + m && y >= C.y0 - m && y <= C.y1 + m;
+  /** Points a shot from (x, y) at hoop H is worth. */
+  const bbWorth = (H, x, y) => (Math.hypot(x - H.x, y - H.y) > BBP.THREE ? 3 : 2);
+  function bbCall(A, kind) { if (A && !A.you && Math.random() < 0.8) say(A.e, pick(BB_CALLS[kind]), 1.4); }
+  function bbShout(s, font = 'gold', t = 2) { BB.say = s; BB.sayFont = font; BB.sayT = t; }
+  function bbSfx(k, x, y, vol = 1, rate = 1) { try { if (onScreen(x, y, 60)) SFX.play(k, { x, y, vol, rate }); } catch (e) { /* no sound */ } }
+  // ---- ball physics: gravity, the floor, the rims (a ring), the backboards, the net
+  function bbBallStep(G, dt) {
+    const B = G.ball, C = G.C;
+    if (B.st === 'held' || B.st === 'dead') return;
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      B.vz -= BBP.G * h;
+      const pz = B.z;
+      B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h;
+      for (const H of C.hoops) {
+        // the ring: closest point on the rim circle; a hit bounces off it (a make rattles or rolls in)
+        const dx = B.x - H.x, dy = B.y - H.y, rh = Math.hypot(dx, dy) || 1e-6, qx = H.x + dx / rh * BBP.RR, qy = H.y + dy / rh * BBP.RR;
+        const ex = B.x - qx, ey = B.y - qy, ez = B.z - BBP.RIM, d = Math.hypot(ex, ey, ez), min = BBP.BR + BBP.TUBE;
+        if (d < min && d > 1e-6) {
+          const nx = ex / d, ny = ey / d, nz = ez / d, vn = B.vx * nx + B.vy * ny + B.vz * nz;
+          B.x += nx * (min - d); B.y += ny * (min - d); B.z += nz * (min - d);
+          if (vn < 0) {
+            B.vx -= 1.55 * vn * nx; B.vy -= 1.55 * vn * ny; B.vz -= 1.55 * vn * nz;
+            B.vx *= 0.9; B.vy *= 0.9;
+            if (-vn > 8) bbSfx('hoops_rim', H.x, H.y, clamp(-vn / 50, 0.25, 1));
+            B.rim = true; bbShotTouched(G);
+          }
+        }
+        // the backboard: an upright board at the baseline
+        const fx = H.face, inY = B.y > G.C.by - BBP.BR && B.y < G.C.by + BBP.LEN + BBP.BR, inZ = B.z > BBP.B0 - BBP.BR && B.z < BBP.B1 + BBP.BR;
+        if (inY && inZ) {
+          if (H.dir > 0 && B.x - BBP.BR < fx && B.x > fx - 3 && B.vx < 0) { B.x = fx + BBP.BR; B.vx = -B.vx * 0.55; B.board = true; bbSfx('hoops_board', B.x, B.y, clamp(-B.vx / 40, 0.3, 1)); bbShotTouched(G); }
+          if (H.dir < 0 && B.x + BBP.BR > fx && B.x < fx + 3 && B.vx > 0) { B.x = fx - BBP.BR; B.vx = -B.vx * 0.55; B.board = true; bbSfx('hoops_board', B.x, B.y, clamp(B.vx / 40, 0.3, 1)); bbShotTouched(G); }
+        }
+        // through the hoop from above: a basket (the net takes the speed out of it)
+        if (pz >= BBP.RIM && B.z < BBP.RIM && B.vz < 0 && Math.hypot(B.x - H.x, B.y - H.y) < BBP.RR - BBP.TUBE * 0.5) {
+          B.vx *= 0.2; B.vy *= 0.2; B.vz = Math.max(B.vz * 0.4, -30); B.net = 0.5;
+          bbSfx('hoops_swish', H.x, H.y, B.rim ? 0.6 : 1);
+          bbMade(G, H);
+        }
+      }
+      if (B.net > 0) { B.net -= h; B.vx *= 0.97; B.vy *= 0.97; }
+      // stuck up on a rim (or wedged by the board): it rolls off, away from the middle of the hoop
+      if (B.z > BBP.BR + 0.5 && Math.abs(B.vz) < 4 && Math.hypot(B.vx, B.vy) < 4) {
+        B.still = (B.still || 0) + h;
+        if (B.still > 0.4) { const H = C.hoops[B.x < C.cx ? 0 : 1], a = Math.atan2(B.y - H.y || 0.01, B.x - H.x || H.dir * 0.01); B.vx = Math.cos(a) * 14 + H.dir * 4; B.vy = Math.sin(a) * 14; B.still = 0; }
+      } else B.still = 0;
+      if (B.z < BBP.BR) {                                          // the floor
+        B.z = BBP.BR;
+        if (B.vz < -6) { bbSfx('hoops_bounce', B.x, B.y, clamp(-B.vz / 60, 0.2, 1)); B.vz = -B.vz * 0.7; B.vx *= 0.86; B.vy *= 0.86; }
+        else { B.vz = 0; const s = Math.hypot(B.vx, B.vy); if (s > 0) { const k = Math.max(0, s - 22 * h) / s; B.vx *= k; B.vy *= k; } }
+        bbFloor(G);
+      }
+    }
+  }
+  /** The shot hit iron or glass: it's a rebound now unless it drops (shot clock goes to 14 for the offence). */
+  function bbShotTouched(G) {
+    const B = G.ball;
+    if (B.st === 'shot') { B.touched = true; if (!G.buzzShot) G.shot = Math.max(G.shot, BBP.OREB); }
+  }
+  /** The ball came down on the floor: a missed shot or a pass nobody caught is a loose ball; out of the lines it's out. */
+  function bbFloor(G) {
+    const B = G.ball;
+    if (B.st === 'shot' && B.made) { B.st = 'dead'; bbAfterMake(G); return; }
+    if (B.st === 'shot' && B.fouled) { const n = B.fouled; B.fouled = 0; bbFreeThrows(G, B.shooter, n); return; }
+    if (B.st === 'shot' && B.ft && G.ft && G.ft.k < G.ft.n) { G.ft.ph = 'set'; G.stT = 0; B.st = 'held'; B.h = G.ft.A; return; }   // a missed free throw, more to come
+    if (B.st === 'shot') { B.st = 'loose'; B.wasShot = true; if (B.ft) { G.ft = null; G.st = 'live'; G.clockOn = true; } }
+    else if (B.st === 'pass') { B.st = 'loose'; }
+    if (B.st === 'loose' && !bbIn(G.C, B.x, B.y, 0.5) && !G.practice) bbOut(G, B.x, B.y);
+  }
+  // ---- possession and the rules
+  function bbGive(G, A, why) {
+    const B = G.ball, had = B.lastTeam;
+    if (B.st === 'loose' && B.wasShot && !G.practice) { G.lines[A.id].reb++; if (A.you) bbShout('REBOUND!', 'aqua', 1); }
+    if (why === 'steal' && !G.practice) { G.lines[A.id].stl++; bbCall(A, 'steal'); if (A.you) bbShout('STEAL!', 'gold', 1.4); }
+    if (had != null && had !== A.team) { G.shot = BBP.SHOT; G.passer = null; bbAssign(G); }
+    else if (B.wasShot) G.shot = Math.max(G.shot, BBP.OREB);
+    B.st = 'held'; B.h = A; B.lastTeam = A.team; B.wasShot = false; B.made = false; B.rim = B.board = B.touched = false; B.ph = 0.5; B.pass = null;
+    A.dec = rnd(0.35, 0.8); A.holdT = 0;
+    if (G.st === 'inbound' && G.inb && A !== G.inb.A) { G.st = 'live'; G.inb = null; G.clockOn = true; }
+    if (G.st === 'tip') { G.st = 'live'; G.clockOn = true; }
+  }
+  /** Who guards whom: by role order; you take the man nearest you, your teammates the rest. */
+  function bbAssign(G) {
+    if (G.practice) return;
+    for (const t of G.T) {
+      const o = bbOpp(G, t.i).A.slice(), mine = t.A.slice();
+      const you = mine.find((A) => A.you);
+      if (you) {
+        o.sort((a, b) => dist(a.e.x, a.e.y, you.e.x, you.e.y) - dist(b.e.x, b.e.y, you.e.x, you.e.y));
+        G.man.set(you, o.shift());
+        mine.splice(mine.indexOf(you), 1);
+        o.sort((a, b) => a.k - b.k);
+      }
+      mine.forEach((A, i) => G.man.set(A, o[i % o.length]));
+    }
+  }
+  /** A whistle: everything stops, the ball is dead. */
+  function bbWhistle(G) { G.clockOn = false; const B = G.ball; if (B.h) B.h = null; B.st = 'dead'; bbSfx('hoops_whistle', G.C.cx, G.C.cy, 0.8); }
+  /** Out of bounds at (x, y): the other team takes it out at the nearest line. */
+  function bbOut(G, x, y) {
+    const B = G.ball, last = B.lastTeam == null ? 0 : B.lastTeam;
+    bbWhistle(G);
+    bbShout('OUT OF BOUNDS', 'white', 1.4);
+    bbInbound(G, 1 - last, x, y);
+  }
+  /** Team i inbounds from the line nearest (x, y) (after a make: from under the basket). */
+  function bbInbound(G, i, x, y, base) {
+    const C = G.C;
+    let ix = clamp(x, C.x0 + 4, C.x1 - 4), iy = y < C.cy ? C.y0 - 3 : C.y1 + 3;
+    if (base != null) { const H = C.hoops[base]; ix = H.dir > 0 ? C.x0 - 4 : C.x1 + 5; iy = H.y + 16; }
+    const t = G.T[i], who = t.A.filter((A) => !A.you).sort((a, b) => dist(a.e.x, a.e.y, ix, iy) - dist(b.e.x, b.e.y, ix, iy))[0] || t.A[0];
+    G.st = 'inbound'; G.stT = 0; G.inb = { A: who, x: ix, y: iy, t: 0 };
+    G.shot = BBP.SHOT; G.clockOn = false;
+    const B = G.ball; B.st = 'held'; B.h = who; B.lastTeam = i; B.made = false; B.wasShot = false;
+    bbAssign(G);
+  }
+  function bbMade(G, H) {
+    const B = G.ball;
+    if (B.made || B.st !== 'shot') return;
+    B.made = true;
+    if (B.dbg) B.dbg.made = true;
+    const S = B.shooter, t = G.T[S.team], pts = B.ft ? 1 : B.pts;
+    if (!G.practice && H !== bbHoop(G, S.team)) {                                  // into their own basket: counts for the other team (it happens)
+      bbOpp(G, S.team).score += 2; bbShout('WRONG BASKET!', 'red', 2); B.ownGoal = true; return;
+    }
+    t.score += pts;
+    const L = G.lines[S.id];
+    L.pts += pts; if (!B.ft) L.fgm++;
+    if (pts === 3) { L.threes++; if (S.you) { try { taskDone('hoops3'); } catch (e) { /* no task */ } } }
+    if (B.assist && B.assist !== S && !B.ft) G.lines[B.assist.id].ast++;
+    if (G.practice) { bbShout(pts === 3 ? 'THREE!' : 'GOOD!', 'gold', 1); return; }
+    bbCall(S, pts === 3 ? 'three' : 'score');
+    if (S.you || t.A.some((A) => A.you)) bbShout(B.ft ? 'FREE THROW GOOD' : pts === 3 ? 'THREE POINTER!' : 'BUCKET! +2', pts === 3 ? 'gold' : 'green', 1.6);
+    else bbShout(t.ab + ' +' + pts, 'white', 1.2);
+  }
+  /** After a made basket the ball comes down through the net; then the other team takes it out under it (or free throws). */
+  function bbAfterMake(G) {
+    const B = G.ball, S = B.shooter;
+    if (G.practice) { B.st = 'loose'; B.wasShot = true; return; }
+    if (B.ft && G.ft) {
+      if (G.ft.k < G.ft.n) { G.ft.ph = 'set'; G.stT = 0; B.st = 'held'; B.h = G.ft.A; return; }   // the next free throw
+      G.ft = null;
+    }
+    if (B.fouled) { B.fouled = 0; bbFreeThrows(G, S, 1); bbShout('AND ONE!', 'gold', 1.6); return; }
+    G.clockOn = false;
+    if (G.buzz) { B.st = 'dead'; return; }
+    const H = B.ownGoal ? bbHoop(G, 1 - S.team) : bbHoop(G, S.team);
+    bbInbound(G, B.ownGoal ? S.team : 1 - S.team, H.x, H.y, H.i);
+  }
+  /** A foul by defender D on A (shooting: n free throws, else side out or the bonus). */
+  function bbFoul(G, D, A, shooting, n) {
+    const t = G.T[D.team];
+    t.fouls++;
+    bbWhistle(G);
+    bbCall(A, 'foul');
+    const you = D.you ? 'YOUR FOUL' : 'FOUL ON ' + D.P.short;
+    if (shooting) { bbShout('SHOOTING FOUL: ' + you, 'orange', 1.8); bbFreeThrows(G, A, n); return; }
+    if (t.fouls >= BBP.BONUS) { bbShout('BONUS: ' + you, 'orange', 1.8); bbFreeThrows(G, A, 2); return; }
+    bbShout(you, 'orange', 1.4);
+    bbInbound(G, A.team, A.e.x, A.e.y);
+  }
+  function bbFreeThrows(G, A, n) {
+    G.st = 'ft'; G.stT = 0; G.clockOn = false;
+    G.ft = { A, n, k: 0, ph: 'set' };
+    const B = G.ball; B.st = 'held'; B.h = A; B.lastTeam = A.team; B.made = false; B.ft = false; B.fouled = 0;
+  }
+  function bbTurnover(G, A, why) {
+    bbWhistle(G);
+    bbShout(why, 'red', 1.5);
+    bbInbound(G, 1 - A.team, A.e.x, A.e.y);
+  }
+  /** Your game or theirs walked away from: the rest of it is played from the ratings and counted. */
+  function bbAbandon(G) {
+    if (!G || G.fin) return;
+    G.fin = true;
+    if (BB.g === G) BB.g = null;
+    if (G.practice || G.mine) return null;
+    const done = G.half > 2 ? 1 : ((G.half - 1) * BBP.HALF + (BBP.HALF - G.clock)) / (2 * BBP.HALF);
+    const [sa, sb, lines] = bbSimGame(G.T[0].tid, G.T[1].tid, [G.T[0].score, G.T[1].score], Math.max(0.05, 1 - done));
+    for (const [id, L] of Object.entries(G.lines)) { const M = lines[id]; if (M) for (const k of ['pts', 'ast', 'stl', 'blk', 'reb', 'threes']) M[k] += L[k]; }
+    bbRecord(G.T[0].tid, G.T[1].tid, sa, sb, lines);
+    return sa > sb ? [G.T[0].tid, G.T[1].tid] : [G.T[1].tid, G.T[0].tid];
+  }
+  // ---- shots, passes and steals
+  const bbGauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
+  /** The defender nearest A (and how far). */
+  function bbNearDef(G, A) {
+    let best = null, bd = 1e9;
+    if (G.practice) return [null, 1e9];
+    for (const D of bbOpp(G, A.team).A) { const d = dist(D.e.x, D.e.y, A.e.x, A.e.y); if (d < bd) { bd = d; best = D; } }
+    return [best, bd];
+  }
+  /** How likely A makes a shot from (x, y) right now, and what it's worth. */
+  function bbShotQ(G, A, x, y) {
+    const H = bbHoop(G, A.team), d = Math.hypot(x - H.x, y - H.y), P = A.P, w = bbWorth(H, x, y);
+    let p = d < 6 ? 0.55 + 0.2 * P.ht + 0.15 * P.sh : w === 3 ? 0.1 + 0.32 * P.th - Math.max(0, d - 20) * 0.02 : 0.28 + 0.32 * P.sh - (d - 6) * 0.006;
+    const [D, c] = bbNearDef(G, { e: { x, y }, team: A.team });
+    if (D) p *= c < 3.5 ? 0.5 : c < 6 ? 0.75 : c < 9 ? 0.9 : 1;
+    return { p: clamp(p, 0.02, 0.9), w, d, ep: clamp(p, 0.02, 0.9) * w };
+  }
+  /** Is the line from a to b clear of the other team (nobody within m px of it)? */
+  function bbLaneClear(G, team, ax, ay, bx, by, m = 3.5) {
+    if (G.practice) return true;
+    const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1;
+    for (const D of bbOpp(G, team).A) {
+      const t = clamp(((D.e.x - ax) * vx + (D.e.y - ay) * vy) / L2, 0.1, 1), px = ax + vx * t, py = ay + vy * t;
+      if (Math.hypot(D.e.x - px, D.e.y - py) < m) return false;
+    }
+    return true;
+  }
+  function bbStartShot(G, A) {
+    const H = bbHoop(G, A.team), d = dist(A.e.x, A.e.y, H.x, H.y);
+    A.sh = { t: 0, rel: A.you ? null : rnd(0.27, 0.36), gx: A.e.x, gy: A.e.y, lay: d < 6.5 };
+    if (!A.you) A.vz = 48 + A.P.ht * 22;
+    else { try { if (jumpCan()) jumpStart(); } catch (e) { /* stays on the floor */ } }
+    G.lines[A.id].fga++;
+    // the nearest defender rises to contest
+    if (!G.practice) for (const D of bbOpp(G, A.team).A) if (!D.you && D.z === 0 && dist(D.e.x, D.e.y, A.e.x, A.e.y) < 9) { D.vz = 46 + D.P.ht * 24; break; }
+  }
+  /** Let it go. q: your timing (0 bad .. 1 perfect; AI shooters roll their own). */
+  function bbRelease(G, A, q) {
+    const B = G.ball, H = bbHoop(G, A.team), S = A.sh;
+    A.sh = null;
+    if (B.h !== A) return;
+    let x0 = A.e.x + Math.sign(H.x - A.e.x) * 1.2, y0 = A.e.y;
+    const z0 = A.z + 7.5, d0 = Math.hypot(H.x - x0, H.y - y0);
+    if (d0 < 5) {                                                    // right under it: laid up from the side, so it comes down through the ring
+      const ax = d0 > 0.3 ? (x0 - H.x) / d0 : H.dir, ay = d0 > 0.3 ? (y0 - H.y) / d0 : 0;
+      x0 = H.x + ax * 5; y0 = H.y + ay * 5;
+    }
+    const d = Math.hypot(H.x - x0, H.y - y0);
+    const worth = S.lay ? 2 : bbWorth(H, S.gx, S.gy), [D, c] = bbNearDef(G, A);
+    B.h = null; B.st = 'shot'; B.shooter = A; B.pts = worth; B.ft = false; B.made = false; B.rim = B.board = B.touched = false; B.fouled = 0; B.ownGoal = false;
+    B.assist = G.passer && G.passer.A.team === A.team && G.passer.A !== A && T - G.passer.t < 4 ? G.passer.A : null;
+    G.passer = null;
+    B.x = x0; B.y = y0; B.z = z0;
+    if (G.clock <= 0 && !G.practice) G.buzzShot = true;
+    // blocked?
+    if (D && c < 5.5 && D.z > 2.5) {
+      const near = 1 - c / 5.5, pb = D.you ? clamp(0.75 * near + 0.1, 0, 0.6) : clamp((0.12 + D.P.ht * 0.3 + D.P.df * 0.12) * near * 1.6 * (S.lay ? 1.2 : 0.8), 0, 0.6);
+      if (Math.random() < pb) {
+        const a = angTo(H.x, H.y, x0, y0) + rnd(-0.9, 0.9);
+        B.st = 'loose'; B.wasShot = false; B.vx = hx(a) * rnd(30, 55); B.vy = hy(a) * rnd(30, 55); B.vz = rnd(10, 30); B.lastTeam = D.team; B.stealBy = null;
+        G.lines[D.id].blk++; bbCall(D, 'block'); bbSfx('hoops_board', x0, y0, 0.7, 1.4);
+        bbShout(D.you ? 'BLOCKED IT!' : A.you ? 'BLOCKED!' : 'BLOCK BY ' + D.P.short, D.you ? 'gold' : 'white', 1.4);
+        return;
+      }
+    }
+    // fouled on the shot? (it still counts if it goes in: and-one)
+    if (D && c < 4) {
+      const pf = D.you ? (c < 2.4 && D.z > 1 ? 0.35 : 0.06) : (0.04 + (1 - D.P.df) * 0.07) * (S.lay ? 1.8 : 1);
+      if (Math.random() < pf) { B.fouled = worth; G.T[D.team].fouls++; G.clockOn = false; bbSfx('hoops_whistle', x0, y0, 0.8); bbShout('FOUL ON THE SHOT', 'orange', 1.3); bbCall(A, 'foul'); }
+    }
+    // the throw: aimed at the rim's middle, off by the shooter's error
+    const P = A.P, skill = S.lay ? 0.45 * P.sh + 0.35 * P.ht + 0.2 : worth === 3 ? P.th : P.sh;
+    let sig = (0.9 + (1 - skill) * 2.6) * (1 + d / 40) * (S.lay ? 0.8 : 1);
+    if (D) sig *= (c < 3 ? 1.8 : c < 6 ? 1.4 : c < 9 ? 1.12 : 1) * (D.z > 2 ? 1.15 : 1);
+    if (A.you) sig *= 0.7 + 2.1 * Math.pow(1 - clamp(q, 0, 1), 1.4);
+    bbLaunch(B, H, x0, y0, z0, sig, BBP.RIM + 6.5 + d * 0.2);
+    if (window.HH_DEBUG_HOOPS) (BB.shots || (BB.shots = [])).push(B.dbg = { d: +d.toFixed(1), sig: +sig.toFixed(2), w: worth, lay: S.lay, c: D ? +c.toFixed(1) : null, made: false });
+    bbSfx('hoops_bounce', x0, y0, 0.3, 1.4);
+  }
+  /** Throw the ball from (x0, y0, z0) to come down through hoop H, peaking at apex, with error sig (px, at the rim). */
+  function bbLaunch(B, H, x0, y0, z0, sig, apex) {
+    const d = Math.hypot(H.x - x0, H.y - y0) || 1, ux = (H.x - x0) / d, uy = (H.y - y0) / d;
+    const el = bbGauss() * sig, es = bbGauss() * sig * 0.6;            // long / short, side to side
+    const tx = H.x + ux * el - uy * es, ty = H.y + uy * el + ux * es;
+    apex = Math.max(apex, z0 + 2, BBP.RIM + 2);
+    const vz0 = Math.sqrt(2 * BBP.G * (apex - z0)), t = vz0 / BBP.G + Math.sqrt(2 * (apex - BBP.RIM) / BBP.G);
+    B.vx = (tx - x0) / t; B.vy = (ty - y0) / t; B.vz = vz0;
+  }
+  function bbFtShot(G, A, q) {
+    const B = G.ball, H = bbHoop(G, A.team);
+    const x0 = H.x + H.dir * BBP.FT, y0 = H.y, z0 = 8;
+    B.h = null; B.st = 'shot'; B.shooter = A; B.pts = 1; B.ft = true; B.made = false; B.rim = B.board = B.touched = false; B.fouled = 0; B.assist = null; B.ownGoal = false;
+    B.x = x0; B.y = y0; B.z = z0;
+    G.ft.k++; G.ft.ph = 'air';
+    let sig = 0.7 + (1 - A.P.ft) * 2.0;
+    if (A.you) sig *= 0.7 + 2.1 * Math.pow(1 - clamp(q, 0, 1), 1.4);
+    bbLaunch(B, H, x0, y0, z0, sig, BBP.RIM + 8);
+  }
+  /** A passes to R (lob: up and over a defender). */
+  function bbPass(G, A, R, lob) {
+    const B = G.ball, a = A.you ? player.a : A.e.a;
+    const sp = (lob ? 90 : 130) + A.P.ps * 40;
+    let x0 = A.e.x + hx(a) * 2, y0 = A.e.y + hy(a) * 2;
+    const d0 = dist(x0, y0, R.e.x, R.e.y), t0 = d0 / sp;
+    const lead = R.you ? 0.6 : 0.9;
+    const tx = clamp(R.e.x + R.vx * t0 * lead, G.C.x0 + 1, G.C.x1 - 1), ty = clamp(R.e.y + R.vy * t0 * lead, G.C.y0 + 1, G.C.y1 - 1);
+    const d = dist(x0, y0, tx, ty) || 1, t = Math.max(0.12, d / sp);
+    // a sloppy passer misses the spot a little
+    const err = (1 - A.P.ps) * d * 0.06;
+    const ex = tx + bbGauss() * err, ey = ty + bbGauss() * err;
+    B.st = 'pass'; B.h = null; B.from = A; B.to = R; B.x = x0; B.y = y0; B.z = 6;
+    B.vx = (ex - x0) / t; B.vy = (ey - y0) / t; B.vz = BBP.G * t / 2 + (lob ? 8 : 0);
+    B.tried = new Set(); B.lastTeam = A.team; B.wasShot = false;
+    G.passer = { A, t: T };
+    bbSfx('hoops_bounce', x0, y0, 0.25, 1.6);
+  }
+  /** D reaches in on the ball handler H. */
+  function bbSteal(G, D, H) {
+    const B = G.ball;
+    if (B.h !== H || H.sh) return;
+    const front = (() => { const hp = bbHoop(G, H.team); return dist(D.e.x, D.e.y, hp.x, hp.y) < dist(H.e.x, H.e.y, hp.x, hp.y); })();
+    const p = D.you ? 0.36 - H.P.dr * 0.22 + (front ? 0.1 : -0.08) : 0.18 + D.P.df * 0.22 - H.P.dr * 0.25 + (front ? 0.05 : -0.08);
+    const pf = D.you ? (front ? 0.1 : 0.22) : 0.06 + (1 - D.P.df) * 0.07;
+    const r = Math.random();
+    if (r < p) {
+      if (Math.random() < 0.5) { bbGive(G, D, 'steal'); return; }
+      const a = angTo(H.e.x, H.e.y, D.e.x, D.e.y) + rnd(-1.2, 1.2);   // knocked loose
+      B.st = 'loose'; B.h = null; B.vx = hx(a) * rnd(25, 45); B.vy = hy(a) * rnd(25, 45); B.vz = rnd(6, 16); B.z = 4;
+      B.lastTeam = D.team; B.stealBy = D; B.wasShot = false;
+      bbSfx('hoops_bounce', B.x, B.y, 0.5);
+      if (D.you) bbShout('POKED IT LOOSE!', 'aqua', 1.1);
+    } else if (r < p + pf) bbFoul(G, D, H, false);
+    else if (D.you) bbShout('REACH...', 'white', 0.6);
+  }
+  // ---- every frame of a game
+  const BB_SPOTS = [[21, 0], [14, -17], [14, 17], [3, -22], [3, 22], [8, -9], [8, 9], [27, -11], [27, 11]];
+  function bbSpot(G, i, k) { const H = bbHoop(G, i), s = BB_SPOTS[k]; return [H.x + H.dir * s[0], H.y + s[1]]; }
+  const bbClampX = (C, x, m = 3) => clamp(x, C.x0 + m, C.x1 - m), bbClampY = (C, y, m = 3) => clamp(y, C.y0 + m, C.y1 - m);
+  function bbTick(G, dt) {
+    const C = G.C, B = G.ball;
+    G.stT += dt;
+    for (const A of G.ents) {                                       // speeds (for leading passes), jumps
+      A.vx = (A.e.x - A.px) / Math.max(dt, 1e-3); A.vy = (A.e.y - A.py) / Math.max(dt, 1e-3); A.px = A.e.x; A.py = A.e.y;
+      if (A.you) A.z = RZ.jump ? Math.max(0, RZ.z - (JMP.z0 || 0)) : 0;
+      else if (A.vz || A.z > 0) { A.vz -= 230 * dt; A.z += A.vz * dt; if (A.z <= 0) { A.z = 0; A.vz = 0; } }
+      A.cool -= dt; A.callT -= dt;
+    }
+    // someone got hurt, scared off or into a fight: the game's off
+    if (G.ents.some((A) => !A.you && !bbOk(A.e))) { bbCalledOff(G); return; }
+    if (G.clockOn && !G.practice) {
+      G.clock -= dt; G.shot -= dt;
+      if (G.clock <= 0) { G.clock = 0; G.clockOn = false; G.buzz = true; bbSfx('hoops_buzzer', C.cx, C.cy, 1); bbShout(G.half === 1 ? 'HALFTIME' : 'END OF REGULATION', 'white', 1.6); }
+      else if (G.shot <= 0 && B.st === 'held' && B.h) { bbTurnover(G, B.h, 'SHOT CLOCK VIOLATION'); }
+    }
+    bbBallStep(G, dt);
+    bbHeld(G, dt);
+    if (B.st === 'pass') bbPassTick(G);
+    if (B.st === 'loose' || (B.st === 'shot' && B.touched && B.vz < 0 && !B.made && !B.fouled)) bbPickup(G);
+    if (B.st === 'loose' && !G.practice && !bbIn(C, B.x, B.y, 0.5) && B.z < 4) bbOut(G, B.x, B.y);
+    bbUser(G, dt);
+    if (G.st === 'setup') bbSetup(G, dt);
+    else if (G.st === 'tip') bbTip(G, dt);
+    else if (G.st === 'ft') bbFtTick(G, dt);
+    else if (G.st === 'half') { if (G.stT > 7) bbSecondHalf(G); }
+    else if (G.st === 'over') { if (G.stT > 7) bbAfterGame(G); }
+    else if (G.st === 'inbound') bbInbTick(G, dt);
+    if (G.buzz && G.st !== 'half' && G.st !== 'over' && G.st !== 'ft' && B.st !== 'shot' && !(B.st === 'held' && B.h && B.h.sh)) bbPeriodEnd(G);
+    for (const A of G.ents) if (!A.you) bbAi(G, A, dt);
+    // nobody stands inside anybody
+    for (let i = 0; i < G.ents.length; i++) for (let j = i + 1; j < G.ents.length; j++) {
+      const a = G.ents[i], b = G.ents[j], dx = b.e.x - a.e.x, dy = b.e.y - a.e.y, d = Math.hypot(dx, dy);
+      if (d >= 4.2 || d < 1e-4) continue;
+      const push = 4.2 - d, nx = dx / d, ny = dy / d;
+      if (a.you) { b.e.x += nx * push; b.e.y += ny * push; } else if (b.you) { a.e.x -= nx * push; a.e.y -= ny * push; }
+      else { a.e.x -= nx * push / 2; a.e.y -= ny * push / 2; b.e.x += nx * push / 2; b.e.y += ny * push / 2; }
+    }
+  }
+  /** The ball in someone's hands: dribbled (bouncing at their side), held up to shoot, or held at the chest. */
+  function bbHeld(G, dt) {
+    const B = G.ball, A = B.h;
+    if (B.st !== 'held' || !A) return;
+    const a = A.you ? player.a : A.e.a, fx = hx(a), fy = hy(a), rx = Math.cos(a), ry = Math.sin(a);
+    if (A.sh) { B.x = A.e.x + fx * 1.5; B.y = A.e.y + fy * 1.5; B.z = A.z + 7.5 + Math.min(1, A.sh.t / 0.2); return; }
+    const still = G.st === 'inbound' || G.st === 'ft' || G.st === 'setup' || G.st === 'tip' || G.st === 'half' || G.st === 'over' || G.buzz;
+    if (still) { B.x = A.e.x + fx * 3; B.y = A.e.y + fy * 3; B.z = 6; return; }
+    const moving = Math.hypot(A.vx, A.vy) > 5, before = B.ph % 1;
+    B.ph += dt * (moving ? 2.7 : 2.0);
+    const u = B.ph % 1, w = Math.abs(2 * u - 1);
+    B.x = A.e.x + fx * 2.4 + rx * 2.4; B.y = A.e.y + fy * 2.4 + ry * 2.4;
+    B.z = BBP.BR + (BBP.HAND - BBP.BR) * (1 - (1 - w) * (1 - w));
+    if (before < 0.5 && u >= 0.5) bbSfx('hoops_bounce', B.x, B.y, 0.35);
+  }
+  /** A pass in the air: a teammate near it catches it; a defender near its line may pick it off or knock it away. */
+  function bbPassTick(G) {
+    const B = G.ball;
+    for (const A of G.ents) {
+      if (A === B.from || B.st !== 'pass') continue;
+      const d = Math.hypot(B.x - A.e.x, B.y - A.e.y), zOk = B.z < 9.5 + A.z;
+      if (!zOk) continue;
+      if (A.team === B.from.team) { if (d < 3.1) { bbGive(G, A, 'pass'); bbSfx('hoops_bounce', B.x, B.y, 0.25, 1.3); } continue; }
+      const reach = A.you ? (BB.swipeT > 0 ? 5 : 2.8) : 1.4 + A.P.df * 1.0;
+      if (d > reach || B.tried.has(A)) continue;
+      B.tried.add(A);
+      const r = Math.random();
+      if (A.you || r < 0.1 + A.P.df * 0.2) {
+        bbGive(G, A, 'steal');
+        if (!A.you) bbShout(A.team === (bbYou(G) || {}).team ? 'PICKED OFF BY ' + A.P.short : 'INTERCEPTED!', 'aqua', 1.3);
+        else bbShout('INTERCEPTION!', 'gold', 1.5);
+      } else if (r < 0.26 + A.P.df * 0.12) {                        // got a hand on it
+        B.st = 'loose'; B.vx = B.vx * -0.25 + rnd(-25, 25); B.vy = B.vy * -0.25 + rnd(-25, 25); B.vz = rnd(8, 20);
+        B.lastTeam = A.team; B.stealBy = A; bbSfx('hoops_bounce', B.x, B.y, 0.4, 1.2);
+        if (A.team === (bbYou(G) || {}).team) bbShout('DEFLECTED!', 'aqua', 1);
+      }
+    }
+  }
+  /** A loose ball or a rebound: the nearest who can reach it (a jump helps) takes it. */
+  function bbPickup(G) {
+    const B = G.ball;
+    let best = null, bw = -1;
+    for (const A of G.ents) {
+      const d = Math.hypot(B.x - A.e.x, B.y - A.e.y), top = 6.5 + A.z + A.P.ht * 2.5;
+      if (d > 3.3 || B.z > top) continue;
+      const w = (0.6 + A.P.ht * 0.6 + (A.you ? 0.25 : 0)) * Math.random() / (d + 0.6);
+      if (w > bw) { bw = w; best = A; }
+    }
+    if (!best) return;
+    const steal = B.stealBy && B.stealBy.team === best.team && B.lastTeam !== null;
+    if (B.st === 'shot') { B.st = 'loose'; B.wasShot = true; }
+    if (steal && B.stealBy) { G.lines[B.stealBy.id].stl++; if (B.stealBy.you) bbShout('STEAL!', 'gold', 1.3); }
+    const had = B.lastTeam;
+    B.stealBy = null;
+    bbGive(G, best, 'loose');
+    if (had != null && had !== best.team && B.wasShot === false) G.shot = BBP.SHOT;
+    if (G.ft) { G.ft = null; G.st = 'live'; G.clockOn = true; }
+  }
+  // ---- your controls
+  function bbUser(G, dt) {
+    const A = bbYou(G), B = G.ball, I = BB.inp || {};
+    BB.inp = null;
+    if (!A) return;
+    BB.swipeT -= dt;
+    if (G.st === 'ft' && G.ft && G.ft.A === A && G.ft.ph === 'aim') {       // a free throw: hold, let go in the green
+      if (!BB.meter && I.fire) BB.meter = { t: 0, ft: true };
+      if (BB.meter && BB.meter.ft) {
+        BB.meter.t += dt;
+        if (!keys.has('fire') || BB.meter.t > 1.2) { const q = bbMeterQ(BB.meter.t / 1.2); BB.meter = null; bbFtShot(G, A, q); }
+      }
+      return;
+    }
+    if (G.st !== 'live' && G.st !== 'inbound' && !G.practice) { BB.meter = null; return; }
+    if (B.h === A) {
+      if (A.sh) {                                                  // in the air: let go near the top
+        A.sh.t += dt;
+        if (!BB.meter) BB.meter = { t: 0 };
+        BB.meter.t = A.sh.t;
+        if (!keys.has('fire') || A.sh.t >= 0.64) { const q = bbMeterQ(A.sh.t / 0.64); BB.meter = null; BB.lastQ = q; bbRelease(G, A, q); }
+        return;
+      }
+      if (G.st === 'inbound') { if (I.act || I.fire) { const R = bbPassTarget(G, A); if (R) bbPass(G, A, R, false); } return; }
+      if (I.fire) { bbStartShot(G, A); return; }
+      if (I.act) { const R = bbPassTarget(G, A); if (R) bbPass(G, A, R, !bbLaneClear(G, A.team, A.e.x, A.e.y, R.e.x, R.e.y, 3)); return; }
+      if (!G.practice && !bbIn(G.C, A.e.x, A.e.y, 0.5)) bbTurnover(G, A, 'STEPPED OUT OF BOUNDS');
+      return;
+    }
+    if (G.practice) return;
+    const offense = B.lastTeam === A.team && (B.st === 'held' || B.st === 'pass');
+    if (offense) {
+      if ((I.act || I.fire) && A.callT <= 0) { A.callT = 1.5; say(player, pick(BB_CALLS.call), 1); if (B.h && !B.h.you) B.h.dec = Math.min(B.h.dec, 0.15); }
+    } else if (I.fire && A.cool <= 0) {                              // reach in, or get a hand in a passing lane
+      A.cool = 0.6; BB.swipeT = 0.3; player.punchT = 0.25;
+      if (B.st === 'held' && B.h && B.h.team !== A.team && dist(B.h.e.x, B.h.e.y, A.e.x, A.e.y) < 6.5) bbSteal(G, A, B.h);
+    }
+  }
+  /** The meter: 0..1 over the hold; the green band is the top of the jump. */
+  const BB_SWEET = [0.44, 0.6];
+  function bbMeterQ(k) { const m = (BB_SWEET[0] + BB_SWEET[1]) / 2, half = (BB_SWEET[1] - BB_SWEET[0]) / 2, off = Math.abs(k - m); return off <= half ? 1 : clamp(1 - (off - half) / 0.4, 0, 1); }
+  /** The teammate you're facing (closest to straight ahead, nearer is better). */
+  function bbPassTarget(G, A) {
+    let best = null, bs = -1e9;
+    for (const R of G.T[A.team].A) {
+      if (R === A) continue;
+      const a = angTo(A.e.x, A.e.y, R.e.x, R.e.y), s = Math.cos(angDiff(player.a, a)) * 2 - dist(A.e.x, A.e.y, R.e.x, R.e.y) / 60;
+      if (s > bs) { bs = s; best = R; }
+    }
+    return best;
+  }
+  // ---- the parts of a game
+  function bbTipSpots(G, A) {
+    const C = G.C, t = G.T[A.team], back = t.side === 1 ? -1 : 1;     // your own half: away from the hoop you attack
+    const jumper = bbJumper(G, A.team) === A;
+    if (jumper) return [C.cx + back * 2.6, C.cy];
+    const others = t.A.filter((q) => q !== bbJumper(G, A.team)), j = others.indexOf(A);
+    return [C.cx + back * 11, C.cy + (j === 0 ? -13 : 13)];
+  }
+  /** Who jumps the tip for team i (the tallest regular; never you, you'd want a big man for that). */
+  function bbJumper(G, i) { return G.T[i].A.filter((A) => !A.you).sort((a, b) => b.P.ht - a.P.ht)[0] || G.T[i].A[0]; }
+  function bbSetup(G, dt) {
+    if (G.practice) { const A = bbYou(G); bbGive(G, A, 'start'); G.st = 'live'; return; }
+    const you = bbYou(G), ready = G.ents.every((A) => A.you || dist(A.e.x, A.e.y, ...bbTipSpots(G, A)) < 2);
+    if (you && !bbIn(G.C, you.e.x, you.e.y, 0)) { G.stT = Math.min(G.stT, 1); if (!BB.hint.court) { BB.hint.court = true; bbShout('STEP ON THE COURT TO START', 'white', 3); } return; }
+    if ((ready && G.stT > 1.5) || G.stT > 9) {
+      G.st = 'tip'; G.stT = 0;
+      const B = G.ball; B.st = 'dead'; B.h = null; B.x = G.C.cx; B.y = G.C.cy; B.z = 7;
+      if (G.mine && !BB.hint.ctl) { BB.hint.ctl = true; try { HH_PROMPT(ctl('HOLD SPACE TO SHOOT, LET GO AT THE TOP. E PASSES. ON DEFENCE SPACE STEALS, J JUMPS TO BLOCK.', 'HOLD FIRE TO SHOOT, LET GO AT THE TOP. USE PASSES. ON DEFENCE FIRE STEALS, JUMP BLOCKS.', 'HOLD X TO SHOOT, LET GO AT THE TOP. A PASSES. ON DEFENCE X STEALS, A TRIGGER JUMPS TO BLOCK.'), 7); } catch (e) { /* no prompt */ } }
+    }
+  }
+  function bbTip(G, dt) {
+    const B = G.ball;
+    if (G.stT > 0.5 && B.st === 'dead' && !G.tossed) { G.tossed = true; B.st = 'air'; B.vx = B.vy = 0; B.vz = 58; B.z = 7; bbSfx('hoops_whistle', G.C.cx, G.C.cy, 0.6); }
+    if (B.st === 'air') {
+      const ja = bbJumper(G, 0), jb = bbJumper(G, 1);
+      for (const J of [ja, jb]) if (J.z === 0 && B.vz < 30 && B.vz > 0 && !J.tipJ) { J.tipJ = true; J.vz = 50 + J.P.ht * 25; }
+      if (B.vz < 0 && B.z < 17) {
+        const you = bbYou(G);
+        let wa = ja.P.ht + Math.random() * 0.8, wb = jb.P.ht + Math.random() * 0.8;
+        if (you && you.z > 3) { if (you.team === 0) wa += 0.5; else wb += 0.5; }
+        const w = wa >= wb ? 0 : 1, J = w === 0 ? ja : jb;
+        G.tipWin = w;
+        const mates = G.T[w].A.filter((A) => A !== J);
+        const R = mates.sort((a, b) => dist(a.e.x, a.e.y, J.e.x, J.e.y) - dist(b.e.x, b.e.y, J.e.x, J.e.y))[0];
+        B.st = 'pass'; B.from = J; B.to = R; B.tried = new Set(); B.lastTeam = w;
+        const t = Math.max(0.3, dist(B.x, B.y, R.e.x, R.e.y) / 70);
+        B.vx = (R.e.x - B.x) / t; B.vy = (R.e.y - B.y) / t; B.vz = (6 - B.z) / t + BBP.G * t / 2;
+        ja.tipJ = jb.tipJ = false;
+        bbShout(G.T[w].ab + ' WINS THE TIP', 'white', 1.2);
+      }
+    }
+  }
+  function bbInbTick(G, dt) {
+    const I = G.inb;
+    if (!I) { G.st = 'live'; return; }
+    const A = I.A, B = G.ball;
+    if (B.h !== A || B.st !== 'held') { I.t += dt; if (I.t > 8) { G.st = 'live'; G.inb = null; G.clockOn = true; } return; }   // it's been thrown in
+    if (!A.you) {
+      if (bbWalk(A.e, I.x, I.y, 60, dt, angTo(I.x, I.y, G.C.cx, G.C.cy))) I.t += dt;
+      if (I.t > 0.9) {
+        let best = null, bs = -1e9;
+        for (const R of G.T[A.team].A) {
+          if (R === A) continue;
+          const [, c] = bbNearDef(G, R), s = c + (R.you ? 3 : 0) - dist(R.e.x, R.e.y, A.e.x, A.e.y) * 0.1 + (bbLaneClear(G, A.team, A.e.x, A.e.y, R.e.x, R.e.y, 3) ? 5 : 0);
+          if (s > bs) { bs = s; best = R; }
+        }
+        if (best && (I.t > 1.6 || bs > 6)) bbPass(G, A, best, !bbLaneClear(G, A.team, A.e.x, A.e.y, best.e.x, best.e.y, 3));
+      }
+    }
+  }
+  function bbFtTick(G, dt) {
+    const F = G.ft, B = G.ball;
+    if (!F) { G.st = 'live'; return; }
+    const H = bbHoop(G, F.A.team);
+    if (F.ph === 'set') {
+      B.st = 'held'; B.h = F.A;
+      if (!F.A.you) { if (bbWalk(F.A.e, H.x + H.dir * BBP.FT, H.y, 60, dt, angTo(F.A.e.x, F.A.e.y, H.x, H.y)) && G.stT > 1.4) bbFtShot(G, F.A, 1); }
+      else {
+        const sx = H.x + H.dir * BBP.FT;
+        player.x += (sx - player.x) * Math.min(1, dt * 8); player.y += (H.y - player.y) * Math.min(1, dt * 8); player.a = angTo(player.x, player.y, H.x, H.y);
+        if (G.stT > 0.8) { F.ph = 'aim'; if (!BB.hint.ft) { BB.hint.ft = true; bbShout(ctl('HOLD SPACE, LET GO IN THE GREEN', 'HOLD FIRE, LET GO IN THE GREEN', 'HOLD X, LET GO IN THE GREEN'), 'white', 2.5); } }
+      }
+    }
+  }
+  function bbPeriodEnd(G) {
+    G.buzz = false; G.buzzShot = false; G.clockOn = false;
+    const B = G.ball; B.st = 'dead'; B.h = null;
+    const [a, b] = [G.T[0].score, G.T[1].score];
+    if (G.half === 1) { G.st = 'half'; G.stT = 0; return; }
+    if (a === b) {                                                   // overtime: a minute, another tip
+      G.half++; G.clock = BBP.OT; G.shot = BBP.SHOT; G.st = 'setup'; G.stT = 0; G.tossed = false;
+      for (const t of G.T) t.fouls = Math.max(t.fouls, 0);
+      bbShout('OVERTIME!', 'gold', 2);
+      return;
+    }
+    bbGameOver(G);
+  }
+  function bbSecondHalf(G) {
+    for (const t of G.T) { t.side = 1 - t.side; t.fouls = 0; }
+    G.half = 2; G.clock = BBP.HALF; G.shot = BBP.SHOT;
+    bbShout('SECOND HALF: SWITCH ENDS', 'white', 1.8);
+    bbInbound(G, 1 - (G.tipWin || 0), G.C.cx, G.C.y0 - 3);
+  }
+  /** The game's off: a regular got hurt, scared off or started a fight. Nothing counts. */
+  function bbCalledOff(G) {
+    G.fin = true; if (BB.g === G) BB.g = null;
+    BB.meter = null;
+    bbShout('GAME CALLED OFF', 'red', 2.4);
+    const sc = G.sc;
+    for (const t of G.T) bbSendOff(sc, t.tid);
+    if (sc) { sc.queue = []; sc.on = []; sc.dead = true; }
+    BB.next = false;
+  }
+  // ---- the regulars' heads: where to go and what to do, every frame
+  function bbAi(G, A, dt) {
+    const C = G.C, B = G.ball, e = A.e, sp = 36 + A.P.sp * 18, st = G.st;
+    let tx = e.x, ty = e.y, face = null, spd = sp;
+    const ballA = () => (B.h ? angTo(e.x, e.y, B.h.e.x, B.h.e.y) : angTo(e.x, e.y, B.x, B.y));
+    if (A.sh) {                                                    // up for a shot
+      A.sh.t += dt; e.moving = false;
+      const H = bbHoop(G, A.team); e.a += clamp(angDiff(e.a, angTo(e.x, e.y, H.x, H.y)), -14 * dt, 14 * dt);
+      if (A.sh.t >= A.sh.rel) bbRelease(G, A, 1);
+      return;
+    }
+    if (st === 'setup' || st === 'tip') { [tx, ty] = bbTipSpots(G, A); face = angTo(tx, ty, C.cx, C.cy); }
+    else if (st === 'half') { tx = C.cx + (G.T[A.team].side === 1 ? -1 : 1) * (12 + A.k * 8); ty = C.y1 + 4; face = 0; spd = 30; }
+    else if (st === 'over') {
+      e.moving = false;
+      if (G.over && G.T[A.team].tid === G.over.w && A.z === 0 && Math.random() < dt * 1.2) A.vz = 45;   // the winners hop about
+      return;
+    }
+    else if (st === 'ft' && G.ft && B.st !== 'loose') {
+      if (G.ft.A === A) return;                                     // (bbFtTick walks the shooter)
+      const H = bbHoop(G, G.ft.A.team), others = G.ents.filter((q) => q !== G.ft.A).sort((a, b) => (a.team === G.ft.A.team) - (b.team === G.ft.A.team) || a.k - b.k);
+      const j = others.indexOf(A), row = j >> 1;
+      tx = H.x + H.dir * (5 + row * 4); ty = H.y + (j % 2 ? 8 : -8); face = angTo(tx, ty, H.x, H.y);
+      if (j >= 4) { tx = H.x + H.dir * 24; ty = H.y + (j % 2 ? 10 : -10); }
+    }
+    else if (st === 'inbound' && G.inb && G.inb.A === A) return;      // (bbInbTick walks the inbounder)
+    else if (B.h === A) {                                            // ---- with the ball
+      const H = bbHoop(G, A.team), dH = dist(e.x, e.y, H.x, H.y), front = Math.abs(e.x - H.x) < (C.x1 - C.x0) / 2 + 2;
+      A.holdT = (A.holdT || 0) + dt; A.dec -= dt;
+      if (A.dec <= 0) {
+        A.dec = rnd(0.22, 0.5);
+        const q = bbShotQ(G, A, e.x, e.y), mates = G.T[A.team].A.filter((R) => R !== A);
+        let bestR = null, bestEp = -1;
+        for (const R of mates) {
+          if (!bbLaneClear(G, A.team, e.x, e.y, R.e.x, R.e.y, 4)) continue;
+          const qr = bbShotQ(G, R, R.e.x, R.e.y), ep = qr.ep + (R.you ? 0.2 : 0) + (R.you && R.callT > 0 ? 0.7 : 0) - (Math.abs(R.e.x - H.x) > (C.x1 - C.x0) / 2 ? 0.5 : 0);
+          if (ep > bestEp) { bestEp = ep; bestR = R; }
+        }
+        const urgent = G.shot < 3 || (G.clockOn && G.clock < 3);
+        if (front && urgent && q.d < 32) { bbStartShot(G, A); return; }
+        if (front && q.d < 6.5 && q.p > 0.25) { bbStartShot(G, A); return; }
+        const [, open] = bbNearDef(G, A);
+        if (front && A.holdT > 0.3 && (q.ep > 0.76 - A.P.sh * 0.1 || (open > 6 && q.p > 0.26 + Math.random() * 0.08) || (A.holdT > 3.5 && q.p > 0.2))) { bbStartShot(G, A); return; }
+        if (bestR && (bestEp > q.ep + 0.2 || A.holdT > 2.8 || (bestR.you && bestR.callT > 0) || (!front && A.holdT > 1 && Math.random() < 0.4))) { bbPass(G, A, bestR, false); return; }
+        const clear = bbLaneClear(G, A.team, e.x, e.y, H.x + H.dir * 3, H.y, 3);
+        A.drive = front && Math.random() < (clear ? 0.45 + A.P.dr * 0.4 : A.P.dr * 0.35);   // straight at the rim, or past his man
+        if (!A.drive && (A.hk == null || Math.random() < 0.4)) A.hk = pick([0, 1, 2, 5, 6, 5, 6]);
+      }
+      if (!front) { tx = H.x + H.dir * 22; ty = clamp(e.y, H.y - 9, H.y + 9); }
+      else if (A.drive) { tx = H.x + H.dir * 3.5; ty = H.y + (e.y < H.y ? -1.5 : 1.5); spd = sp * (1.06 + A.P.dr * 0.14); }
+      else [tx, ty] = bbSpot(G, A.team, A.hk == null ? 0 : A.hk);
+      spd *= 0.9;                                                    // dribbling slows you a touch
+    }
+    else if (B.st === 'pass' && B.to === A) {                        // the ball's coming: meet it
+      tx = B.x + B.vx * 0.12; ty = B.y + B.vy * 0.12; face = angTo(e.x, e.y, B.x, B.y); spd = sp * 1.1;
+    }
+    else if (B.st === 'loose' || B.st === 'shot' || B.st === 'air') {   // ---- a shot up, or a loose ball
+      const S = B.shooter, Hs = S ? bbHoop(G, S.team) : C.hoops[B.x < C.cx ? 0 : 1];
+      if (B.st === 'shot' && !B.touched && !B.ft) {
+        if (A === S) { tx = e.x; ty = e.y; }
+        else if (A.team === S.team) { tx = Hs.x + Hs.dir * (A.k === 2 ? 6 : 12); ty = Hs.y + (A.k % 2 ? 5 : -5); }
+        else { const M = G.man.get(A); const mx = M ? M.e.x : Hs.x, my = M ? M.e.y : Hs.y, d = dist(mx, my, Hs.x, Hs.y) || 1, k = Math.min(d, 6.5); tx = Hs.x + (mx - Hs.x) / d * k; ty = Hs.y + (my - Hs.y) / d * k; }
+        face = angTo(e.x, e.y, Hs.x, Hs.y);
+      } else {
+        const mine = G.T[A.team].A.filter((q) => !q.you || true).sort((a, b) => dist(a.e.x, a.e.y, B.x, B.y) - dist(b.e.x, b.e.y, B.x, B.y));
+        if (mine.indexOf(A) < 2 && B.st !== 'air') { tx = B.x + B.vx * 0.15; ty = B.y + B.vy * 0.15; spd = sp * 1.15; face = angTo(e.x, e.y, B.x, B.y); }
+        const d = dist(e.x, e.y, B.x, B.y);
+        if (d < 4.5 && A.z === 0 && B.vz < 0 && B.z > 7 && B.z < 15) A.vz = 52 + A.P.ht * 16;   // go up for it
+      }
+    }
+    else if (B.lastTeam === A.team) {                                // ---- offence without the ball: get open
+      A.spotT -= dt;
+      const used = G.T[A.team].A.filter((q) => q !== A && !q.you).map((q) => q.spotK);
+      if (A.spotT <= 0 || A.spotK == null) {
+        const you = G.T[A.team].A.find((q) => q.you), ok = [];
+        for (let k = 0; k < BB_SPOTS.length; k++) {
+          if (used.includes(k)) continue;
+          const [sx, sy] = bbSpot(G, A.team, k);
+          if (you && dist(you.e.x, you.e.y, sx, sy) < 7) continue;
+          if (B.h && dist(B.h.e.x, B.h.e.y, sx, sy) < 8) continue;
+          ok.push(k);
+        }
+        A.spotK = ok.length ? pick(ok) : (A.spotK == null ? 1 : A.spotK);
+        A.spotT = rnd(2.2, 4.8);
+      }
+      [tx, ty] = bbSpot(G, A.team, A.spotK);
+      face = ballA();
+    }
+    else {                                                           // ---- defence
+      let M = G.man.get(A);
+      if (!M) { bbAssign(G); M = G.man.get(A); }
+      if (M) {
+        const Hd = bbHoop(G, M.team), d = dist(M.e.x, M.e.y, Hd.x, Hd.y) || 1;
+        if (B.h === M) {
+          const k = Math.min(4.4, d * 0.5); tx = M.e.x + (Hd.x - M.e.x) / d * k; ty = M.e.y + (Hd.y - M.e.y) / d * k; spd = sp * (0.86 + A.P.df * 0.14);
+          if (A.cool <= 0 && dist(e.x, e.y, M.e.x, M.e.y) < 6 && st === 'live') { A.cool = rnd(1.5, 3.5); if (Math.random() < 0.18 + A.P.df * 0.25) bbSteal(G, A, M); }
+        } else {
+          const k = Math.max(5, d * 0.32); tx = M.e.x + (Hd.x - M.e.x) / d * k; ty = M.e.y + (Hd.y - M.e.y) / d * k;
+          if (B.h) { tx += (B.h.e.x - tx) * 0.15; ty += (B.h.e.y - ty) * 0.15; }
+          // help: the ball handler is driving in and I'm the nearest other man
+          const Hh = B.h && B.h.team !== A.team ? B.h : null;
+          if (Hh && dist(Hh.e.x, Hh.e.y, Hd.x, Hd.y) < 11) {
+            const helpers = G.T[A.team].A.filter((q) => !q.you && G.man.get(q) !== Hh).sort((a, b) => dist(a.e.x, a.e.y, Hh.e.x, Hh.e.y) - dist(b.e.x, b.e.y, Hh.e.x, Hh.e.y));
+            if (helpers[0] === A) { tx = Hh.e.x + (Hd.x - Hh.e.x) * 0.45; ty = Hh.e.y + (Hd.y - Hh.e.y) * 0.45; spd = sp * 1.1; }
+          }
+          if (B.st === 'pass' && B.to === M) { tx = B.x + B.vx * 0.18; ty = B.y + B.vy * 0.18; spd = sp * 1.15; }   // jump the passing lane
+        }
+      }
+      face = ballA();
+    }
+    const live = st === 'live' || st === 'inbound';
+    if (live) { tx = bbClampX(C, tx, 1.5); ty = bbClampY(C, ty, 1.5); }
+    bbWalk(e, tx, ty, spd, dt, face);
+    if (live && B.h === A) { e.x = bbClampX(C, e.x, 1); e.y = bbClampY(C, e.y, 1); }
+  }
+  // ---- the end of a game, and who plays next
+  function bbFinish(G, forfeit) {
+    if (G.recorded) return;
+    G.recorded = true;
+    const [a, b] = G.T, mineT = G.T.find((t) => t.tid === 'mine');
+    if (forfeit && mineT) { const o = G.T[1 - mineT.i]; if (mineT.score >= o.score) o.score = mineT.score + 2; }
+    const w = a.score > b.score ? a : b, l = w === a ? b : a;
+    G.over = { w: w.tid, l: l.tid };
+    bbRecord(a.tid, b.tid, a.score, b.score, G.lines);
+    const S = BB.save, Tn = S.tour;
+    if (G.tour && Tn) {
+      const res = [a.tid, b.tid, a.score, b.score];
+      if (G.tour === 'final') { Tn.res.f = res; bbTourFinish(Tn, w.tid, l.tid); }
+      else { Tn.res[G.tourKey] = res; Tn.st = w.tid === 'mine' ? 'final' : 'out'; }
+      bbSave();
+    }
+    if (mineT) {
+      const won = w === mineT, L = G.lines.you || {};
+      try { taskDone('hoopsplay'); if (won) taskDone('hoopswin'); } catch (e) { /* no tasks */ }
+      if (!forfeit) xpReward(won ? (G.tour ? 30 : 18) : 6, 1);
+      if (G.tour === 'final') {
+        const prize = won ? 250 : 75;
+        player.money += prize; state.displayMoney = player.money; SFX.play('cash');
+        later(1.2, () => floatText('+$' + prize, player.x - 12, player.y - 22, 'green'));
+        if (won) { try { taskDone('hoopstour'); } catch (e) { /* no task */ } }
+      }
+      G.youLine = L;
+    }
+  }
+  function bbGameOver(G) {
+    G.st = 'over'; G.stT = 0; G.clockOn = false;
+    bbSfx('hoops_buzzer', G.C.cx, G.C.cy, 1);
+    bbFinish(G, false);
+    const mineT = G.T.find((t) => t.tid === 'mine');
+    if (mineT) bbShout(G.over.w === 'mine' ? (G.tour === 'final' ? 'CHAMPIONS!' : 'YOU WIN!') : 'YOU LOSE', G.over.w === 'mine' ? 'gold' : 'red', 3);
+  }
+  /** You walked off, drove off or went down: a forfeit (counted as a loss). */
+  function bbForfeit(G, why) {
+    G.fin = true; BB.meter = null;
+    if (G.practice) { if (BB.g === G) BB.g = null; return; }
+    bbFinish(G, true);
+    bbShout(why || 'YOU LEFT: FORFEIT', 'red', 2.6);
+    bbAfterGame(G);
+  }
+  function bbAfterGame(G) {
+    if (BB.g === G) BB.g = null;
+    G.fin = true;
+    const sc = G.sc, O = G.over;
+    if (!sc || !O || G.practice) return;
+    if (G.tour) {
+      const Tn = BB.save.tour;
+      bbSendOff(sc, O.l);
+      if (G.tour === 'semi' && O.w === 'mine' && Tn && !Tn.res.f) {
+        const other = G.tourKey === 's1' ? Tn.res.s2 : Tn.res.s1, opp = other ? bbWin(other) : null;
+        if (opp && opp !== 'mine') {
+          sc.on = ['mine', opp];
+          const F = bbNewGame(sc, 'mine', opp, { tour: 'final' }); F.tourKey = 'f';
+          bbShout('THE FINAL: ' + bbTeamName(opp), 'gold', 2.5);
+          return;
+        }
+      }
+      if (Tn && Tn.st !== 'done') bbTourSim(Tn.day);
+      bbSendOff(sc, O.w); sc.on = []; sc.tour = null;
+      return;
+    }
+    const run = sc.run && bbRunNow(sc.C.id);
+    if (O.l === 'mine') { bbSendOff(sc, 'mine'); BB.next = false; sc.queue = sc.queue.filter((t) => t !== 'mine'); }
+    else if (!sc.queue.includes(O.l)) { if (run && sc.queue.length < 2) sc.queue.push(O.l); else bbSendOff(sc, O.l); }
+    if (!run) {                                                      // the run's over: everybody heads home
+      bbSendOff(sc, O.w); for (const t of sc.queue) bbSendOff(sc, t);
+      sc.queue = []; sc.on = []; sc.run = null; BB.next = false;
+      return;
+    }
+    const nx = sc.queue.shift();
+    if (!nx) { sc.on = [O.w]; return; }
+    sc.on = [O.w, nx];
+    if (nx === 'mine') BB.next = false;
+    bbNewGame(sc, O.w, nx);
+    if (O.w === 'mine') bbShout('WINNERS STAY ON: ' + bbTeamName(nx) + ' NEXT', 'aqua', 2.4);
+  }
+  // ---- the court while you're near it: the run starting and ending, the bench, people leaving
+  function bbStartRun(sc) {
+    if (sc.deadKey && sc.run && sc.deadKey === sc.run.key) return;
+    const C = sc.C;
+    sc.queue.forEach((tid, j) => bbRosterOf(tid).forEach((id, k) => { if (id !== 'you') bbEnt(sc, id, C.cx - 24 + (j * 3 + k) * 8, C.bench.y + (onScreen(C.cx, C.bench.y, 20) ? 30 : 0)); }));
+    if (sc.on.length === 2) bbNewGame(sc, sc.on[0], sc.on[1]);
+  }
+  function bbScene(dt) {
+    BB.catchT = (BB.catchT || 0) - dt;
+    if (BB.catchT <= 0) { BB.catchT = 2; if (!(BB.g && BB.g.tour)) bbCatchUp(); }
+    const away = SC !== CITY || state.inside;
+    let C = null, cd = 1e9;
+    if (!away) for (const c of BB_COURTS) { const d = dist(player.x, player.y, c.cx, c.cy); if (d < cd) { cd = d; C = c; } }
+    let sc = BB.scene;
+    const keep = BB.g && BB.g.mine && !BB.g.fin;
+    if (sc && (away || sc.C !== C || cd > 520) && !keep) { bbSceneEnd(sc); sc = null; }
+    if (!sc && C && cd < 380) {
+      const run = bbRunNow(C.id);
+      sc = BB.scene = bbSceneFor(C, run);
+      if (run) bbStartRun(sc);
+    }
+    if (!sc) return;
+    const run = bbRunNow(sc.C.id);
+    if (run && (!sc.run || sc.run.key !== run.key) && !BB.g && !sc.tour) {
+      sc.run = run; const L = bbLineup(sc.C.id, run.key);
+      sc.on = L.slice(0, 2); sc.queue = L.slice(2); if (BB.next) sc.queue.unshift('mine');
+      sc.dead = false;
+      bbStartRun(sc);
+    }
+    if (!run && sc.run && !BB.g) { for (const t of [...sc.on, ...sc.queue]) bbSendOff(sc, t); sc.on = []; sc.queue = []; sc.run = null; BB.next = false; }
+    // a free court in a run: the winners wait for challengers
+    if (run && !BB.g && sc.on.length === 1 && sc.queue.length) { const nx = sc.queue.shift(); sc.on.push(nx); if (nx === 'mine') BB.next = false; bbNewGame(sc, sc.on[0], nx); }
+    // everyone not in the game waits by the court
+    const inGame = new Set(BB.g ? BB.g.ents.map((A) => A.e) : []), C2 = sc.C;
+    const idle = [];
+    for (const tid of [...sc.on, ...sc.queue]) for (const id of bbRosterOf(tid)) { const p = sc.peds[id]; if (p && !inGame.has(p) && !idle.includes(p)) idle.push(p); }
+    for (const p of Object.values(sc.peds)) if (!inGame.has(p) && !idle.includes(p)) idle.push(p);
+    idle.forEach((p, i) => {
+      if (!bbOk(p)) return;
+      const row = (i / 9) | 0, x = C2.cx - 32 + (i % 9) * 8, y = C2.bench.y + row * 8;
+      bbWalk(p, x, y, 34, dt, 0);
+    });
+    for (const p of sc.leaving) {
+      if (!bbOk(p)) { p.bbGone = true; continue; }
+      if (bbWalk(p, p.bbLeave.x, p.bbLeave.y, 30, dt) || !onScreen(p.x, p.y, 30)) { bbDespawn(p); p.bbGone = true; }
+    }
+    sc.leaving = sc.leaving.filter((p) => !p.bbGone);
+  }
+  /** Your crew turns up (they walk in from the gate to wait with you). */
+  function bbCrew(sc) { const C = sc.C; BB_TEAM.mine.ppl.forEach((id, k) => bbEnt(sc, id, C.cx + (k ? 10 : -10), C.bench.y + 34)); }
+  const bbHour = (h) => { const H = Math.floor(h), m = Math.round((h - H) * 60), hh = ((H + 11) % 12) + 1; return hh + (m ? ':' + String(m).padStart(2, '0') : '') + (H % 24 < 12 ? ' AM' : ' PM'); };
+  /** The next run at court cid after now: 'TODAY 4 PM' / 'TUESDAY 7 AM'. */
+  function bbNextRun(cid) {
+    const g = gameDate();
+    for (let k = 0; k < 8; k++) {
+      const dd = g.day + k, dow = gameDate(dd * 24).dow;
+      for (const [a] of bbRuns(cid, dow)) if (k > 0 || a > clock) return (k === 0 ? 'TODAY ' : k === 1 ? 'TOMORROW ' : gameDate(dd * 24).dowName + ' ') + bbHour(a);
+    }
+    return '';
+  }
+  // ---- the actions at a court
+  addActionSource((px, py) => {
+    const sc = BB.scene, out = [];
+    if (!sc || SC !== CITY || state.inside || player.car || state.mode !== 'play') return out;
+    const C = sc.C;
+    if (!bbIn(C, px, py, 30)) return out;
+    const G = BB.g, S = BB.save;
+    if (G && G.mine && !G.fin) return out;
+    if (G && G.practice) { out.push({ id: 'bb:stop', label: 'STOP SHOOTING AROUND', x: px, y: py, r: 99, pri: 2, run: () => { G.fin = true; BB.g = null; BB.meter = null; } }); }
+    const run = bbRunNow(C.id);
+    if (run && G && !G.mine && !G.practice && !sc.queue.includes('mine')) out.push({ id: 'bb:next', label: 'I GOT NEXT', x: px, y: py, r: 99, pri: 3, run: () => {
+      sc.queue.unshift('mine'); BB.next = true; bbCrew(sc); SFX.play('menu_move');
+      say(player, 'I GOT NEXT!', 1.6);
+      bbShout('YOUR CREW PLAYS THE WINNERS', 'aqua', 2.4);
+    } });
+    if (run && G && !G.mine && !G.practice && sc.queue[0] === 'mine') out.push({ id: 'bb:skip', label: 'SKIP AHEAD TO OUR GAME', x: px, y: py, r: 99, pri: 3, run: () => {
+      const r = bbAbandon(G);
+      if (r) { G.over = { w: r[0], l: r[1] }; bbShout(bbTeamName(r[0]) + ' WON THAT ONE', 'white', 2); }
+      bbAfterGame(G);
+    } });
+    if (run && !G && !sc.queue.includes('mine') && sc.on.length === 1) out.push({ id: 'bb:chal', label: 'CHALLENGE THE WINNERS', x: px, y: py, r: 99, pri: 3, run: () => {
+      bbCrew(sc); sc.on.push('mine'); bbNewGame(sc, sc.on[0], 'mine');
+    } });
+    if (!G && (!run || sc.dead)) out.push({ id: 'bb:shoot', label: 'SHOOT AROUND', x: px, y: py, r: 99, pri: 1, run: () => {
+      const P = bbNewGame(sc, 'mine', null, { practice: true });
+      P.ball.st = 'loose'; P.ball.x = player.x + 3; P.ball.y = player.y; P.ball.z = 1.2;
+      bbShout(ctl('HOLD SPACE TO SHOOT. LET GO AT THE TOP.', 'HOLD FIRE TO SHOOT. LET GO AT THE TOP.', 'HOLD X TO SHOOT. LET GO AT THE TOP.'), 'white', 3);
+    } });
+    out.push({ id: 'bb:board', label: 'COURT STANDINGS', x: px, y: py, r: 99, pri: 1, run: () => { BB.board = { tab: 0, rects: [] }; SFX.play('menu_move'); } });
+    if (!run && !G) { const nr = bbNextRun(C.id); if (nr) out.push({ id: 'bb:when', label: 'NEXT RUN HERE: ' + nr, x: px, y: py, r: 99, pri: 0, run: () => { say(player, 'PICKUP RUNS HERE ' + bbRuns(C.id, gameDate().dow).map(([a, b]) => bbHour(a) + ' TO ' + bbHour(b)).join(', '), 3); } }); }
+    if (C.id === 'quarry') {
+      const sat = bbNextSat(), Tn = S.tour, g = gameDate();
+      const signed = Tn && Tn.day === sat && Tn.reg;
+      if (!signed && !(g.dow === 6 && clock >= 11)) out.push({ id: 'bb:sign', label: 'SIGN UP: SATURDAY CLASSIC ($20)', x: px, y: py, r: 99, pri: 1, run: () => {
+        if (!pay(20)) { SFX.play('deny'); say(player, 'I NEED $20 FOR THE ENTRY FEE.', 2); return; }
+        S.tour = { day: sat, reg: true, st: 'open', res: {} }; bbSave(); SFX.play('cash');
+        bbShout('SIGNED UP! SATURDAY, TIP-OFF 11 AM TO 1 PM', 'gold', 3);
+      } });
+      if (signed && g.dow === 6 && g.day === sat && clock >= 11 && clock < 13 && Tn.st === 'open' && !G) out.push({ id: 'bb:tour', label: 'START THE SATURDAY CLASSIC', x: px, y: py, r: 99, pri: 4, run: () => bbTourStart(sc) });
+    }
+    return out;
+  });
+  function bbTourStart(sc) {
+    const Tn = BB.save.tour;
+    Tn.field = bbTourField(true); Tn.st = 'semi'; Tn.res = {};
+    const F = Tn.field, iMine = F.indexOf('mine'), key = iMine === 0 || iMine === 3 ? 's1' : 's2';
+    const pair = key === 's1' ? [F[0], F[3]] : [F[1], F[2]], other = key === 's1' ? [F[1], F[2]] : [F[0], F[3]];
+    const [sa, sb, lines] = bbSimGame(other[0], other[1]); bbRecord(other[0], other[1], sa, sb, lines);
+    Tn.res[key === 's1' ? 's2' : 's1'] = [other[0], other[1], sa, sb];
+    bbSave();
+    for (const t of [...sc.on, ...sc.queue]) bbSendOff(sc, t);
+    sc.queue = []; sc.tour = true; sc.on = pair.slice();
+    bbCrew(sc);
+    const G = bbNewGame(sc, pair[0], pair[1], { tour: 'semi' }); G.tourKey = key;
+    bbShout('SATURDAY CLASSIC SEMIFINAL: ' + bbTeamName(pair[0] === 'mine' ? pair[1] : pair[0]), 'gold', 3);
+  }
+  // ---- drawing: the ball (bigger the higher it is), its shadow, the team markers, the regulars' jumps
+  const bbBallR = (z) => 1.25 * (1 + Math.max(0, z - BBP.BR) / 16);
+  function bbBallPic(r) {                                          // (3D VIEW: a ball picture, by size)
+    const k = Math.round(r * 4), C = BB.ballPics || (BB.ballPics = {});
+    if (C[k]) return C[k];
+    const R = k / 4, n = Math.ceil(R * 2) + 2;
+    return (C[k] = v3dMk(n, n, (g) => {
+      const c = n / 2;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+        if (d > R + 0.5) continue;
+        g.fillStyle = d > R - 0.5 ? '#3a1808' : (x + 0.5 < c - R * 0.3 && y + 0.5 < c - R * 0.3) ? '#f8b070' : '#e8782a';
+        g.fillRect(x, y, 1, 1);
+      }
+      g.fillStyle = '#3a1808'; if (n > 4) { g.fillRect(Math.floor(c), 1, 1, n - 2); }
+    }));
+  }
+  function bbBallXY() { const B = BB.g.ball; return { x: B.x, y: B.y, z: B.z }; }
+  function bbDrawShadow() {
+    const G = BB.g;
+    if (!G || G.ball.st === 'dead' && !G.ball.h) return;
+    const B = G.ball, z = Math.max(0, B.z - BBP.BR), X = B.x - CX + z * 0.1, Y = B.y - CY + z * 0.16 + 0.6;
+    if (X < -10 || X > VW + 10 || Y < -10 || Y > VH + 10) return;
+    ctx.globalAlpha = clamp(0.4 - z * 0.012, 0.15, 0.4);
+    bwDisc(X, Y, 1.15, '#000000');
+    ctx.globalAlpha = 1;
+  }
+  function bbDrawBall() {
+    const G = BB.g;
+    if (!G || V3D.on) return;
+    const B = G.ball;
+    if (B.st === 'dead' && !B.h) return;
+    const X = B.x - CX, Y = B.y - CY, r = bbBallR(B.z);
+    if (X < -10 || X > VW + 10 || Y < -10 || Y > VH + 10) return;
+    bwDisc(X, Y, r + 0.5, '#3a1808'); bwDisc(X, Y, r, '#e8782a');
+    ctx.fillStyle = '#3a1808'; ctx.fillRect(X - 0.25, Y - r + 0.3, 0.5, r * 2 - 0.6);   // a seam
+    ctx.fillStyle = 'rgba(255,220,180,0.7)'; ctx.fillRect(X - r * 0.55, Y - r * 0.55, 0.8, 0.6);
+  }
+  /** Is the ball in the net (under a rim, in its ring)? Then it's drawn under the rim. */
+  function bbUnderRim() {
+    const G = BB.g;
+    if (!G) return false;
+    const B = G.ball;
+    return B.z < BBP.RIM && B.z > 6 && G.C.hoops.some((H) => Math.hypot(B.x - H.x, B.y - H.y) < BBP.RR + 0.5);
+  }
+  function bbMark(A, col, edge) {
+    const lift = A.z * 0.5;
+    atScr(A.e.x, A.e.y, () => {
+      const X = Math.round(A.e.x - CX), Y = Math.round(A.e.y - CY - 12 - lift);
+      if (X < -10 || X > VW + 10 || Y < -10 || Y > VH + 10) return;
+      ctx.fillStyle = edge; ctx.fillRect(X - 3, Y - 1, 7, 3); ctx.fillRect(X - 2, Y + 2, 5, 1); ctx.fillRect(X - 1, Y + 3, 3, 1); ctx.fillRect(X, Y + 4, 1, 1);
+      ctx.fillStyle = col; ctx.fillRect(X - 2, Y, 5, 1); ctx.fillRect(X - 2, Y + 1, 5, 1); ctx.fillRect(X - 1, Y + 2, 3, 1); ctx.fillRect(X, Y + 3, 1, 1);
+    });
+  }
+  function bbDrawMarks() {
+    const G = BB.g;
+    if (!G || G.practice) return;
+    for (const A of G.ents) bbMark(A, G.T[A.team].col, A.you ? '#ffffff' : '#181428');
+    const you = bbYou(G), M = you && G.man.get(you), B = G.ball;
+    if (M && B.lastTeam != null && B.lastTeam !== you.team && G.st === 'live') {   // your man: a ring at his feet
+      const X = Math.round(M.e.x - CX), Y = Math.round(M.e.y - CY);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      for (let a = 0; a < 12; a++) if (a % 2 === 0) ctx.fillRect(X + Math.round(Math.cos(a / 12 * TAU) * 6), Y + Math.round(Math.sin(a / 12 * TAU) * 4.5) + 1, 1, 1);
+    }
+  }
+  drawChunks = ((f) => function (prefix, frame) {
+    const go = frame === undefined && BB.g && SC === CITY && !state.inside && state.mode !== 'title';
+    let under = false;
+    if (go && prefix === 'o') { try { under = bbUnderRim(); if (under) bbDrawBall(); } catch (e) { /* no ball */ } }
+    const r = f.apply(this, arguments);
+    if (go) {
+      try {
+        if (prefix === 'g') bbDrawShadow();
+        else if (prefix === 'o') { if (!under) bbDrawBall(); bbDrawMarks(); }
+      } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
+    }
+    return r;
+  })(drawChunks);
+  V3D.extra.push((C3, ops) => {                                    // 3D VIEW: the ball at its height, in with the hoops
+    const G = BB.g;
+    if (!G || SC !== CITY || state.inside) return;
+    const B = G.ball;
+    if (B.st === 'dead' && !B.h) return;
+    const pic = bbBallPic(bbBallR(B.z)), h = pic.width / 2;
+    ops.push([Math.max(0.1, B.z - 0.01), 1, { x: B.x - h, y: B.y - h }, pic, null]);
+  });
+  updatePed = ((f) => function (p, dt) {
+    if (p.bb && p.state === 'bb' && !(p.dizzyT > 0)) return;        // a regular at the court: the game moves them
+    return f.apply(this, arguments);
+  })(updatePed);
+  drawPed = ((f) => function (p) {
+    if (!(p.bb && p.state === 'bb') || !p.look) return f.apply(this, arguments);
+    const A = BB.g && BB.g.ents.find((q) => q.e === p), z = A ? A.z : 0;
+    const fr = A && A.sh ? (A.sh.t > A.sh.rel - 0.05 ? POSE.punch1 : POSE.punch0)
+      : p.moving ? POSE.walk0 + ((Math.floor((p.step || 0) / WALK_PX) + 2) % WD.walkFrames) : POSE.idle;
+    if (z < 0.2) { drawRot(p.look.spr, fr * WS, 0, WS, WS, p.x, p.y, p.a, [1, 2], 16); return; }
+    const X = p.x - CX, Y = p.y - CY, s = 1 + JMP.BIG * clamp(z / 3, 0, 1), off = z * 0.5, [ux, uy] = jumpUp();
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000000'; ctx.fillRect(Math.round(X - 2), Math.round(Y + 1), 5, 3); ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(X + ux * off, Y + uy * off); ctx.scale(s, s); ctx.translate(-X, -Y);
+    try { drawRot(p.look.spr, fr * WS, 0, WS, WS, p.x, p.y, p.a, null, 16); } finally { ctx.restore(); }
+  })(drawPed);
+  playerFrame = ((f) => function () {
+    try {
+      const G = BB.g, A = G && bbYou(G);
+      if (A && A.sh && state.mode === 'play') return A.sh.t > 0.3 ? POSE.punch1 : POSE.punch0;   // the ball up, the follow-through
+    } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(playerFrame);
+  // ---- the HUD: the scoreboard, your shot meter, what just happened, the final, the standings board
+  const bbClock = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function bbScoreboard(G) {
+    const [a, b] = G.T, per = G.half === 1 ? '1ST' : G.half === 2 ? '2ND' : 'OT';
+    const mid = per + ' ' + bbClock(G.clock), sa = String(a.score), sb = String(b.score);
+    const w = 112, h = 19, x = Math.round((VW - w) / 2), y = VH - h - 3;
+    ctx.fillStyle = '#181428'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = '#26243e'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = a.col; ctx.fillRect(x + 2, y + 2, 2, 7);
+    ctx.fillStyle = b.col; ctx.fillRect(x + w - 4, y + 2, 2, 7);
+    drawText('lcdi', a.ab, x + 6, y + 3);
+    drawText('white', sa, x + 21, y + 1);
+    drawText('white', sb, x + w - 21 - textW('white', sb), y + 1);
+    drawText('lcdi', b.ab, x + w - 6 - textW('lcdi', b.ab), y + 3);
+    drawText('lcdi', mid, Math.round(x + (w - textW('lcdi', mid)) / 2), y + 3);
+    const B = G.ball, pos = B.lastTeam, live = G.st === 'live' || G.st === 'inbound';
+    const sc = live ? 'SHOT ' + Math.max(0, Math.ceil(G.shot)) : G.st === 'half' ? 'HALFTIME' : G.st === 'over' ? 'FINAL' : G.st === 'ft' ? 'FREE THROW' : G.st === 'tip' || G.st === 'setup' ? 'TIP-OFF' : '';
+    if (sc) drawText('lcdi', sc, Math.round(x + (w - textW('lcdi', sc)) / 2), y + 11);
+    drawText('lcdi', 'F' + a.fouls, x + 6, y + 11); drawText('lcdi', 'F' + b.fouls, x + w - 6 - textW('lcdi', 'F' + b.fouls), y + 11);
+    if (pos != null && live) { ctx.fillStyle = '#f0c040'; const px_ = pos === 0 ? x + 18 : x + w - 20; ctx.fillRect(px_, y + 12, 2, 4); }
+  }
+  function bbMeterDraw(G) {
+    const M = BB.meter;
+    if (!M) return;
+    const k = clamp(M.ft ? M.t / 1.2 : M.t / 0.64, 0, 1), q = scrPt(player.x, player.y), x = Math.round(q.x) + 11, y = Math.round(q.y) - 26, H = 26;
+    ctx.fillStyle = '#181428'; ctx.fillRect(x - 1, y - 1, 6, H + 2);
+    ctx.fillStyle = '#2a2840'; ctx.fillRect(x, y, 4, H);
+    const g0 = Math.round(H * BB_SWEET[0]), g1 = Math.round(H * BB_SWEET[1]);
+    ctx.fillStyle = '#2e6a40'; ctx.fillRect(x, y + H - g1, 4, g1 - g0);
+    const n = Math.round(H * k), inG = k >= BB_SWEET[0] && k <= BB_SWEET[1];
+    ctx.fillStyle = inG ? '#58e088' : k > BB_SWEET[1] ? '#e85038' : '#f0c040'; ctx.fillRect(x, y + H - n, 4, n);
+    ctx.fillStyle = '#f8f8f0'; ctx.fillRect(x - 2, y + H - n, 8, 1);
+  }
+  function bbOverPanel(G) {
+    const [a, b] = G.T, L = G.youLine;
+    const l1 = G.tour === 'final' ? 'SATURDAY CLASSIC FINAL' : G.tour ? 'CLASSIC SEMIFINAL' : 'FINAL';
+    const l2 = a.ab + ' ' + a.score + ' - ' + b.score + ' ' + b.ab;
+    const win = BB_TEAM[G.over.w];
+    const l3 = win.name + ' WIN';
+    const l4 = L ? 'YOU: ' + L.pts + ' PTS ' + L.reb + ' REB ' + L.ast + ' AST ' + L.stl + ' STL' + (L.blk ? ' ' + L.blk + ' BLK' : '') : '';
+    const w = Math.max(textW('white', l1), textW('gold', l2), textW('aqua', l3), l4 ? textW('pager', l4) : 0) + 16, h = l4 ? 50 : 40, x = Math.round((VW - w) / 2), y = 48;
+    drawPanel(x, y, w, h);
+    drawText('white', l1, x + Math.round((w - textW('white', l1)) / 2), y + 4);
+    drawText('gold', l2, x + Math.round((w - textW('gold', l2)) / 2), y + 15);
+    drawText('aqua', l3, x + Math.round((w - textW('aqua', l3)) / 2), y + 26);
+    if (l4) drawText('pager', l4, x + Math.round((w - textW('pager', l4)) / 2), y + 38);
+  }
+  function bbHud() {
+    if (state.mode !== 'play' || SC !== CITY || state.inside || INV.open || STORE.open) return;
+    const G = BB.g;
+    if (G && !G.practice) {
+      const seen = G.mine || dist(player.x, player.y, G.C.cx, G.C.cy) < 170;
+      if (seen) bbScoreboard(G);
+      if (G.st === 'over' && seen && G.over) bbOverPanel(G);
+      if (G.mine && G.awayT > 0.3) { const s = 'BACK ON THE COURT! ' + Math.max(1, Math.ceil(5 - G.awayT)); drawText('red', s, Math.round((VW - textW('red', s)) / 2), 74); }
+    }
+    if (G && (G.mine || G.practice)) bbMeterDraw(G);
+    if (BB.sayT > 0 && BB.say) {
+      const k = clamp(BB.sayT, 0, 1), y = 40;
+      if (k > 0.5 || ((T * 10) | 0) % 2) drawText(BB.sayFont, BB.say, Math.round((VW - textW(BB.sayFont, BB.say)) / 2), y);
+    }
+    if (BB.board) bbBoardDraw();
+  }
+  drawHUD = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { bbHud(); } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
+    return r;
+  })(drawHUD);
+  // the standings board: TEAMS, PLAYERS, CLASSIC (left / right change tabs; USE, FIRE or PAUSE closes it)
+  const BB_TABS = ['TEAMS', 'PLAYERS', 'CLASSIC'];
+  function bbBoardDraw() {
+    const S = BB.save, Bd = BB.board, w = Math.min(VW - 8, 236), h = VH - 12, x = Math.round((VW - w) / 2), y = 6;
+    drawPanel(x, y, w, h);
+    Bd.rects = [];
+    let tx = x + 6;
+    BB_TABS.forEach((t, i) => {
+      const tw = textW('lcd', t) + 8;
+      ctx.fillStyle = i === Bd.tab ? '#f0c040' : '#3a3858'; ctx.fillRect(tx, y + 4, tw, 10);
+      drawText(i === Bd.tab ? 'lcd' : 'lcdi', t, tx + 4, y + 6);
+      Bd.rects.push({ x: tx, y: y + 4, w: tw, h: 10, tab: i });
+      tx += tw + 3;
+    });
+    const close = ctl('E CLOSE', 'TAP TO CLOSE', 'B CLOSE');
+    drawText('lcdi', close, x + w - textW('lcdi', close) - 6, y + 6);
+    const row = (cols, yy, hi) => {
+      if (hi) { ctx.fillStyle = 'rgba(240,192,64,0.25)'; ctx.fillRect(x + 4, yy - 1, w - 8, 8); }
+      for (const [s, cx, al] of cols) drawText('lcdi', s, al === 'r' ? cx - textW('lcdi', s) : cx, yy);
+    };
+    let yy = y + 20;
+    if (Bd.tab === 0) {
+      row([['#', x + 8], ['TEAM', x + 18], ['W-L', x + w - 70, 'r'], ['PF', x + w - 44, 'r'], ['RATING', x + w - 8, 'r']], yy); yy += 9;
+      const ids = [...BB_TEAMS.map((t) => t[0]), 'mine'].filter((id) => id !== 'mine' || S.me.gp > 0 || BB.next).sort((a, b) => S.teams[b].elo - S.teams[a].elo);
+      ids.forEach((id, i) => {
+        const t = S.teams[id], T_ = BB_TEAM[id];
+        ctx.fillStyle = T_.col; ctx.fillRect(x + 14, yy, 2, 5);
+        row([[String(i + 1), x + 8], [T_.name, x + 18], [t.w + '-' + t.l, x + w - 70, 'r'], [String(t.pf), x + w - 44, 'r'], [String(t.elo), x + w - 8, 'r']], yy, id === 'mine');
+        yy += 9;
+      });
+    } else if (Bd.tab === 1) {
+      row([['#', x + 8], ['PLAYER', x + 18], ['TEAM', x + 108], ['PPG', x + w - 48, 'r'], ['RATING', x + w - 8, 'r']], yy); yy += 9;
+      const all = Object.keys(S.ppl).map((id) => ({ id, s: S.ppl[id], p: BB_PPL[id] })).concat([{ id: 'you', s: S.me, p: BB_YOU }]).sort((a, b) => b.s.elo - a.s.elo);
+      const youAt = all.findIndex((q) => q.id === 'you'), n = Math.floor((h - 34) / 9) - 1;
+      const list = all.slice(0, n);
+      if (youAt >= n) list[n - 1] = all[youAt];
+      list.forEach((q) => {
+        const i = all.indexOf(q), ppg = q.s.gp ? (q.s.pts / q.s.gp).toFixed(1) : '-';
+        row([[String(i + 1), x + 8], [q.id === 'you' ? 'YOU' : q.p.name, x + 18], [BB_TEAM[q.p.team].ab, x + 108], [ppg, x + w - 48, 'r'], [String(q.s.elo), x + w - 8, 'r']], yy, q.id === 'you');
+        yy += 9;
+      });
+      const me = S.me, line = 'YOU: ' + me.w + '-' + me.l + '  ' + me.pts + ' PTS ' + me.ast + ' AST ' + me.stl + ' STL ' + me.blk + ' BLK ' + me.threes + ' THREES';
+      drawText('lcdi', line, x + 8, y + h - 10);
+    } else {
+      const Tn = S.tour, sat = bbNextSat(), g = gameDate();
+      const signed = Tn && Tn.day === sat && Tn.reg;
+      const lines = ['SATURDAY CLASSIC AT QUARRY COURTS', 'TIP-OFF SATURDAYS 11 AM TO 1 PM. ENTRY $20.', 'CHAMPIONS $250, RUNNERS-UP $75.', '',
+        signed ? 'YOU\'RE SIGNED UP FOR ' + (sat === g.day ? 'TODAY' : gameDate(sat * 24).short) + '.' : 'SIGN UP AT QUARRY COURTS.'];
+      const last = Tn && Tn.field ? Tn : null;
+      if (last) {
+        lines.push('', (last.st === 'done' ? 'LAST CLASSIC, ' : 'THIS CLASSIC, ') + gameDate(last.day * 24).short + ':');
+        const fmt = (r) => r ? BB_TEAM[r[0]].ab + ' ' + r[2] + ' - ' + r[3] + ' ' + BB_TEAM[r[1]].ab : '...';
+        lines.push('SEMIS: ' + fmt(last.res.s1) + ',  ' + fmt(last.res.s2), 'FINAL: ' + fmt(last.res.f));
+      }
+      if (S.champs.length) { lines.push('', 'CHAMPIONS:'); for (const c of S.champs.slice(-4).reverse()) lines.push(gameDate(c.day * 24).short + ': ' + bbTeamName(c.team)); }
+      for (const s of lines) { if (yy > y + h - 8) break; drawText('lcdi', s, x + 8, yy); yy += 8; }
+    }
+  }
+  function bbBoardInput() {
+    const Bd = BB.board;
+    if (pressed.has('left') || pressed.has('pickup') || pressed.has('phone')) { Bd.tab = (Bd.tab + BB_TABS.length - 1) % BB_TABS.length; SFX.play('menu_move'); }
+    if (pressed.has('right') || pressed.has('next') || pressed.has('pickdn') || pressed.has('map')) { Bd.tab = (Bd.tab + 1) % BB_TABS.length; SFX.play('menu_move'); }
+    if (pressed.has('act') || pressed.has('fire') || pressed.has('pause')) { BB.board = null; SFX.play('menu_move'); }
+    pressed.clear();
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!BB.board) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const r = canvas.getBoundingClientRect(), gx = (e.clientX - r.left) / r.width * VW, gy = (e.clientY - r.top) / r.height * VH;
+    const t = BB.board.rects.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y - 3 && gy < q.y + q.h + 3);
+    if (t) { BB.board.tab = t.tab; SFX.play('menu_move'); } else BB.board = null;
+  }, true);
+  // ---- hooks: input, the frame, your feet, the buttons
+  const BB_HELDK = ['up', 'down', 'left', 'right'];
+  // Input is read in pollPad's wrapper: update() polls the controller first thing, so a pad press lands there too.
+  let bbStash = null;
+  pollPad = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try {
+      const G = BB.g;
+      if (BB.board && state.mode === 'play') {
+        bbBoardInput();
+        const st = BB_HELDK.filter((k) => keys.has(k)); for (const k of st) keys.delete(k);
+        st.joy = joy.active; joy.active = false; bbStash = st;
+      } else if (G && !G.fin && (G.mine || G.practice) && state.mode === 'play' && !overlayUp() && !state.trans && SC === CITY && !state.inside && !player.car) {
+        const hold = G.ball.h && G.ball.h.you;
+        BB.inp = { fire: pressed.has('fire'), act: pressed.has('act') && (G.mine || hold) };
+        pressed.delete('fire');
+        if (BB.inp.act) pressed.delete('act');
+      }
+    } catch (e) { /* the game goes on */ }
+    return r;
+  })(pollPad);
+  update = ((u) => function (dt) {
+    bbStash = null;
+    const px = player.x, py = player.y;
+    const r = u.apply(this, arguments);
+    const stash = bbStash; bbStash = null;
+    if (stash) { for (const k of stash) keys.add(k); joy.active = stash.joy; }
+    try { if (state.mode === 'play' || state.mode === 'dead') bbFrame(dt, px, py); } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
+    return r;
+  })(update);
+  function bbFrame(dt, px, py) {
+    if (BB.sayT > 0) BB.sayT -= dt;
+    bbScene(dt);
+    const G = BB.g;
+    if (!G || G.fin) return;
+    if (G.mine || G.practice) {
+      const gone = player.car ? 'YOU LEFT IN A CAR: FORFEIT' : state.inside || SC !== CITY ? 'YOU LEFT: FORFEIT' : state.mode !== 'play' || player.health <= 0 ? 'FORFEIT' : null;
+      if (gone) { bbForfeit(G, gone); return; }
+      if (!bbIn(G.C, player.x, player.y, G.practice ? 10 : 24) && G.st !== 'over') {
+        G.awayT = (G.awayT || 0) + dt;
+        if (G.practice) { G.fin = true; BB.g = null; BB.meter = null; return; }
+        if (G.awayT > 5) { bbForfeit(G, 'YOU WALKED OFF: FORFEIT'); return; }
+      } else G.awayT = 0;
+    }
+    if (overlayUp() || state.paused || state.mode !== 'play') return;
+    if (G.mine && G.ball.h && G.ball.h.you && !G.ball.h.sh) { player.x = px + (player.x - px) * 0.88; player.y = py + (player.y - py) * 0.88; }   // dribbling: a touch slower
+    bbTick(G, dt);
+    if (G.practice && G.ball.st === 'loose') {                       // shooting around: the ball rolls back to you
+      G.looseT = (G.looseT || 0) + dt;
+      if (G.looseT > 3 || (!bbIn(G.C, G.ball.x, G.ball.y, 4) && G.ball.z < 2)) { G.looseT = 0; bbGive(G, bbYou(G), 'back'); }
+    } else if (G) G.looseT = 0;
+  }
+  fireLabel = ((f) => function () {
+    try {
+      const G = BB.g;
+      if (G && !G.fin && (G.mine || G.practice) && !player.car) {
+        const A = bbYou(G), B = G.ball;
+        if (B.h === A || (G.st === 'ft' && G.ft && G.ft.A === A)) return 'Shoot';
+        if (G.practice) return 'Shoot';
+        return B.lastTeam === A.team ? 'Call' : 'Steal';
+      }
+    } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(fireLabel);
+  gatherActions = ((f) => function () {                            // in your game USE passes: no action rows to pick from
+    try { const G = BB.g; if (G && G.mine && !G.fin && !player.car && SC === CITY && !state.inside) return []; } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(gatherActions);
+  useLabel = ((f) => function () {                                 // the touch USE button: PASS with the ball, CALL for it on offence
+    try {
+      const G = BB.g;
+      if (G && !G.fin && G.mine && !player.car && state.mode === 'play') return G.ball.h && G.ball.h.you ? 'Pass' : G.ball.lastTeam === bbYou(G).team ? 'Call' : 'Use';
+    } catch (e) { /* as before */ }
+    return f.apply(this, arguments);
+  })(useLabel);
+  // the waiting regulars and players on the court don't wander off as passers-by (no pan-handling, no mugging them)
+  window.HH_HOOPS = { BB, BBP, courts: BB_COURTS, teams: BB_TEAM, ppl: BB_PPL, newGame: bbNewGame, tick: bbTick, sim: bbSimGame, record: bbRecord,
+    runNow: bbRunNow, nextRun: bbNextRun, lineup: bbLineup, launch: bbLaunch, scene: () => BB.scene, game: () => BB.g, you: bbYou, give: bbGive,
+    startShot: bbStartShot, release: bbRelease, pass: bbPass, steal: bbSteal, tourStart: bbTourStart, catchUp: bbCatchUp, save: bbSave, load: bbLoad,
+    ft: bbFreeThrows, board: (t) => { BB.board = t == null ? null : { tab: t, rects: [] }; } };
+  // ==== end HH-HOOPS ====
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
 
