@@ -38174,6 +38174,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.6.3', date: 'DEC 21 2026', items: [
+      'BIGGER BASKETBALL COURTS: MORE ROOM TO RUN.',
+    ] },
     { v: '2.6.2', date: 'DEC 21 2026', items: [
       'HARBOR LANES: A BOWLING ALLEY DOWNTOWN!',
       'IN THE LONG BUILDING BY THE USED CARS.',
@@ -51435,6 +51438,125 @@ window.RetroSFX = (() => {
   window.HH_BOWL = { BW, BWP, lanes: () => BW.lanes, score: bwScore, next: bwNext, split: bwSplit, start: bwStartGame, end: bwEndGame, fire: bwFire, tick: bwTick,
     aimFor: bwAimFor, door: () => DOOR_BY.bowl, save: bwSave };
   // ==== end HH-BOWL ====
+  // ==== HH-HOOPSCOURT (2.6.3, user): bigger basketball courts ====
+  // The three courts were small for 3 on 3, so they're about half as long and half as wide again. QUARRY COURTS grows to
+  // the left and up inside a bigger fence (the tennis court beside it stays where it is); the two courts by the Rec Center
+  // pool grow up and to the right, and the small trees that stood where the east court now is are gone. The new floors
+  // are painted onto the map pieces as they load (hpcChunk, through sportsChunk), and the fence, the trees' trunks and the
+  // ground underfoot are fixed in the city's collision and surface maps once, as the game starts (hpcGrid). HP.COURTS
+  // (HH-HOOPS3D) holds the new floors, so the hoops stand at the new baselines. Nothing is saved.
+  const HCT = {
+    // floors: first and last column of orange (the side lines are a column outside), the end lines' rows
+    COURTS: [
+      { x0: 1268, x1: 1412, y0: 2609, y1: 2695, fence: { x0: 1260, x1: 1420, y0: 2603, y1: 2702, gap: [1330, 1352] } },
+      { x0: 4912, x1: 5052, y0: 2985, y1: 3071 },
+      { x0: 5066, x1: 5206, y0: 2985, y1: 3071 }],
+    OLD: [{ x0: 1306, x1: 1421, y0: 2628, y1: 2703 }, { x0: 4905, x1: 5125, y0: 3004, y1: 3076 }],   // the old courts (now grass or new court)
+    TREES: [[5119, 2978], [5133, 3012], [5133, 3039], [5149, 3066], [5179, 3068], [5179, 2970], [5222, 3045], [1279, 2690]],   // top-left of each 4x4 trunk
+    THREE: 22, FT: 14, LANE: 6,
+    FLOOR: '#c07848', KEY: '#a8643c', LINE: '#f0f0e8', SURR: '#585468', SURRD: '#383848', FK: '#181828', FL: '#9098a8',
+    GRASS: '#78b048', GRASSL: '#98c868', GRASSD: '#60903c', SHADE: '#486830' };
+  const hpcHash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  /** Paint city rect [x0..x1] x [y0..y1] on piece g (its top-left at ox, oy). */
+  function hpcFill(g, ox, oy, x0, y0, x1, y1, c) { g.fillStyle = c; g.fillRect(x0 - ox, y0 - oy, x1 - x0 + 1, y1 - y0 + 1); }
+  function hpcGrass(g, ox, oy, x0, y0, x1, y1) {
+    hpcFill(g, ox, oy, x0, y0, x1, y1, HCT.GRASS);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const r = hpcHash(x, y);
+      if (r < 0.07) hpcFill(g, ox, oy, x, y, x, y, HCT.GRASSL); else if (r < 0.1) hpcFill(g, ox, oy, x, y, x, y, HCT.GRASSD);
+    }
+  }
+  /** One court's floor, lines, keys and arcs (and its fence, if it has one). */
+  function hpcCourt(g, ox, oy, C) {
+    const cy = (C.y0 + C.y1) / 2, cx = (C.x0 + C.x1 + 1) / 2, F = C.fence;
+    if (F) {
+      hpcFill(g, ox, oy, F.x0 + 3, F.y0 + 3, F.x1 - 3, F.y1 - 3, HCT.SURR);
+      hpcFill(g, ox, oy, F.x0 + 3, F.y0 + 3, F.x1 - 3, F.y0 + 4, HCT.SURRD);              // the fence's shadow on the court side
+      hpcFill(g, ox, oy, F.x1 + 1, F.y0 + 2, F.x1 + 2, F.y1 + 2, HCT.SHADE);              // and on the grass
+      hpcFill(g, ox, oy, F.x0 + 2, F.y1 + 1, F.x1 + 2, F.y1 + 2, HCT.SHADE);
+      for (const [a, b, c, d] of [[F.x0, F.y0, F.x1, F.y0], [F.x0, F.y1 - 2, F.x1, F.y1 - 2], [F.x0, F.y0, F.x0, F.y1], [F.x1 - 2, F.y0, F.x1 - 2, F.y1]]) {
+        hpcFill(g, ox, oy, a, b, c === a ? a + 2 : c, d === b ? b + 2 : d, HCT.FK);
+        hpcFill(g, ox, oy, a + 1, b + 1, c === a ? a + 1 : c - 1, d === b ? b + 1 : d - 1, HCT.FL);
+      }
+      // the gate in the bottom side: grass across the gap, the fence ends capped
+      hpcGrass(g, ox, oy, F.gap[0], F.y1 - 2, F.gap[1], F.y1 + 2);
+      hpcFill(g, ox, oy, F.gap[0], F.y1 - 2, F.gap[1], F.y1, HCT.SURR);
+      hpcFill(g, ox, oy, F.gap[0] - 1, F.y1 - 2, F.gap[0] - 1, F.y1, HCT.FK); hpcFill(g, ox, oy, F.gap[1] + 1, F.y1 - 2, F.gap[1] + 1, F.y1, HCT.FK);
+    } else {
+      hpcFill(g, ox, oy, C.x0, C.y1 + 1, C.x1 + 2, C.y1 + 1, HCT.SHADE);                 // a lip of shadow under the slab
+      hpcFill(g, ox, oy, C.x1 + 2, C.y0 + 1, C.x1 + 2, C.y1 + 1, HCT.SHADE);
+    }
+    hpcFill(g, ox, oy, C.x0 - 1, C.y0, C.x1 + 1, C.y1, HCT.LINE);
+    hpcFill(g, ox, oy, C.x0, C.y0 + 1, C.x1, C.y1 - 1, HCT.FLOOR);
+    const px = (x, y, c) => { if (x >= C.x0 && x <= C.x1 && y > C.y0 && y < C.y1) hpcFill(g, ox, oy, x, y, x, y, c); };
+    for (const d of [1, -1]) {
+      const bx = d > 0 ? C.x0 : C.x1, rx = bx + d * 5, ftx = rx + d * HCT.FT;
+      for (let x = Math.min(bx, ftx); x <= Math.max(bx, ftx); x++) for (let y = Math.round(cy - HCT.LANE); y <= Math.round(cy + HCT.LANE); y++) {
+        const edge = x === ftx || y === Math.round(cy - HCT.LANE) || y === Math.round(cy + HCT.LANE);
+        px(x, y, edge ? HCT.LINE : HCT.KEY);
+      }
+      for (let x = C.x0; x <= C.x1; x++) for (let y = C.y0 + 1; y < C.y1; y++) {
+        const r3 = Math.hypot(x - rx, y - cy), rf = Math.hypot(x - ftx, y - cy);
+        if ((x - rx) * d >= 0) { if (Math.abs(r3 - HCT.THREE) < 0.55) px(x, y, HCT.LINE); }   // the arc
+        else if (Math.abs(Math.abs(y - cy) - HCT.THREE) < 0.5) px(x, y, HCT.LINE);           // the corners, straight to the baseline
+        if ((x - ftx) * d > 0 && Math.abs(rf - HCT.LANE) < 0.55) px(x, y, HCT.LINE);   // the free throw circle, court side
+      }
+    }
+    for (let y = C.y0 + 1; y < C.y1; y++) px(Math.floor(cx), y, HCT.LINE);
+    for (let x = C.x0; x <= C.x1; x++) for (let y = C.y0 + 1; y < C.y1; y++) if (Math.abs(Math.hypot(x + 0.5 - cx, y - cy) - 9) < 0.55) px(x, y, HCT.LINE);
+  }
+  const HPC_KEYS = new Set(['g1_4', 'g2_4', 'g7_4', 'g8_4', 'o1_4', 'o2_4', 'o7_4', 'o8_4']);
+  function hpcChunk(key, e) {
+    if (!HPC_KEYS.has(key)) return;
+    try {
+      const S = CHUNKS.size, [ci, cj] = key.slice(1).split('_').map(Number), ox = ci * S, oy = cj * S;
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'); g.drawImage(e.img, 0, 0);
+      if (key[0] !== 'o') {                                       // (the trees' tops go as smashChunk paints the gone ones out)
+        for (const O of HCT.OLD) hpcGrass(g, ox, oy, O.x0, O.y0, O.x1, O.y1);
+        for (const [x, y] of HCT.TREES) hpcGrass(g, ox, oy, x - 13, y - 13, x + 18, y + 18);   // their trunks, outlines and shadows
+        for (const C of HCT.COURTS) hpcCourt(g, ox, oy, C);
+      }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); hpcChunk(key, e); })(sportsChunk);
+  /** The collision map (MASK: 2 and up stops you) and the ground (SURF) under the new courts. */
+  (function hpcGrid() {
+    try {
+      const M = CITY.mask, Sf = CITY.surf, W = CITY.w, AS = D.surfaces.indexOf('asphalt'), GR = D.surfaces.indexOf('grass');
+      const set = (x0, y0, x1, y1, m, s) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; if (m != null) M[i] = m; if (s != null) Sf[i] = s; } };
+      const Q = HCT.OLD[0]; set(Q.x0 + 1, Q.y0 + 1, Q.x1 - 2, Q.y1 - 2, 0, null);          // the old fence (the tennis court's starts at 1422)
+      set(HCT.OLD[1].x0, HCT.OLD[1].y0, HCT.OLD[1].x1, HCT.OLD[1].y1, null, GR);
+      for (const [x, y] of HCT.TREES) {
+        set(x, y, x + 3, y + 3, 0, GR);
+        for (const p of SMASH_PROPS) if (!p.gone && p.x >= x - 2 && p.x <= x + 5 && p.y >= y - 2 && p.y <= y + 5) {
+          p.gone = 2; for (const c of p.cells) M[c] = 0;           // gone for good, as the old trash cans are (HH-SMASH)
+          p.src = [-1e9, -1e9, -1e9, -1e9];                         // its ground is ours to paint (hpcChunk), not a patch from beside it
+        }
+      }
+      for (const C of HCT.COURTS) {
+        const F = C.fence;
+        if (F) {
+          set(F.x0, F.y0, F.x1, F.y1, 0, AS);
+          set(F.x0 + 1, F.y0 + 1, F.x1 - 1, F.y0 + 1, 2, null); set(F.x0 + 1, F.y1 - 1, F.x1 - 1, F.y1 - 1, 2, null);
+          set(F.x0 + 1, F.y0 + 1, F.x0 + 1, F.y1 - 1, 2, null); set(F.x1 - 1, F.y0 + 1, F.x1 - 1, F.y1 - 1, 2, null);
+          set(F.gap[0], F.y1 - 2, F.gap[1], F.y1, 0, null);
+        } else set(C.x0 - 1, C.y0, C.x1 + 1, C.y1, 0, AS);
+      }
+    } catch (err) { /* the old map stays */ }
+  })();
+  // the hoops (HH-HOOPS3D) at the new baselines: a backboard's top row sits 5 px above the court's middle row
+  HP.COURTS.forEach((c, i) => { const C = HCT.COURTS[i]; c.x0 = C.x0; c.x1 = C.x1; c.by = Math.round((C.y0 + C.y1) / 2) - 5; });
+  HP.LIST.length = 0;
+  for (const c of HP.COURTS) for (const d of [1, -1]) {
+    const bx = d > 0 ? c.x0 - 1 : c.x1 + 1;
+    const h = { d, by: c.by, bx, c, bd: d > 0 ? c.x0 + 1 : c.x1 - 1, px: d > 0 ? bx - 3 : bx + 2, py: c.by + 4, rx: d > 0 ? c.x0 + 2 : c.x1 - 7, ry: c.by + 2 };
+    h.ax0 = Math.min(h.px, h.bd); h.ax1 = Math.max(h.px + 1, h.bd);
+    h.x0 = Math.min(h.px, h.rx) - 1; h.x1 = Math.max(h.px + 1, h.rx + 5) + 1; h.y0 = c.by - 1; h.y1 = c.by + HP.LEN;
+    HP.LIST.push(h);
+  }
+  // ==== end HH-HOOPSCOURT ====
   // ==== HH-HOOPS (2.6.2, user): pickup basketball on the courts already in the world (QUARRY COURTS, and the two courts by
   // the College Park Rec Center pool; the hoops are HH-HOOPS3D's). At set hours a run is on at each court: two teams of
   // three play full court and a third waits on the sideline. Winners stay on.
@@ -51507,13 +51629,13 @@ window.RetroSFX = (() => {
   // ---- the courts (HH-HOOPS3D's): floor x0..x1, lines y0..y1 (measured off the map pieces), the rims' centres
   const BB_COURTS = [['quarry', 'QUARRY COURTS', 0], ['recw', 'REC CENTER WEST COURT', 1], ['rece', 'REC CENTER EAST COURT', 2]].map(([id, name, i]) => {
     const c = HP.COURTS[i], by = c.by;
-    const C = { id, name, x0: c.x0, x1: c.x1, y0: by - 25, y1: by + 34, cx: (c.x0 + c.x1 + 1) / 2, cy: by + 5, by };
+    const C = { id, name, x0: c.x0, x1: c.x1, y0: HCT.COURTS[i].y0, y1: HCT.COURTS[i].y1, cx: (c.x0 + c.x1 + 1) / 2, cy: by + 5, by };   // (2.6.3: HH-HOOPSCOURT's floors)
     C.hoops = [{ i: 0, x: c.x0 + 5, y: by + 5, face: c.x0 + 2, dir: 1 }, { i: 1, x: c.x1 - 4, y: by + 5, face: c.x1 - 1, dir: -1 }];
     C.bench = { x: C.cx, y: C.y1 + 9 };                                // where the next team waits (below the court)
     return C;
   });
   const BB_COURT = Object.fromEntries(BB_COURTS.map((c) => [c.id, c]));
-  const BBP = { BR: 1.2, RR: 2.5, TUBE: 0.4, RIM: HP.RIM, B0: HP.B0, B1: HP.B1, LEN: HP.LEN, G: 140, THREE: 16.2, FT: 14,
+  const BBP = { BR: 1.2, RR: 2.5, TUBE: 0.4, RIM: HP.RIM, B0: HP.B0, B1: HP.B1, LEN: HP.LEN, G: 140, THREE: HCT.THREE, FT: HCT.FT,
     HALF: 150, OT: 60, SHOT: 24, OREB: 14, HAND: 6, BONUS: 5 };
   // ---- the runs: when each court has a game on ([from, to] hours; game day dow 0 = Sunday)
   function bbRuns(cid, dow) {
@@ -52083,7 +52205,7 @@ window.RetroSFX = (() => {
     else if (D.you) bbShout('REACH...', 'white', 0.6);
   }
   // ---- every frame of a game
-  const BB_SPOTS = [[21, 0], [14, -17], [14, 17], [3, -22], [3, 22], [8, -9], [8, 9], [27, -11], [27, 11]];
+  const BB_SPOTS = [[21, 0], [14, -17], [14, 17], [3, -22], [3, 22], [8, -9], [8, 9], [27, -11], [27, 11]].map(([a, b]) => [Math.round(a * 1.36), Math.round(b * 1.36)]);   // (2.6.3: the courts got bigger)
   function bbSpot(G, i, k) { const H = bbHoop(G, i), s = BB_SPOTS[k]; return [H.x + H.dir * s[0], H.y + s[1]]; }
   const bbClampX = (C, x, m = 3) => clamp(x, C.x0 + m, C.x1 - m), bbClampY = (C, y, m = 3) => clamp(y, C.y0 + m, C.y1 - m);
   function bbTick(G, dt) {
