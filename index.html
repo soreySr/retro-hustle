@@ -807,6 +807,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   D.interiors.sushi = { id: 'sushi', name: 'NAMI SUSHI', w: 224, h: 144,
     npcs: [{ kind: 'shopkeeper', x: 140, y: 20, a: 3.14159 }, { kind: 'tourist', x: 96, y: 58, a: 0 }, { kind: 'woman', x: 172, y: 112, a: 0 }, { kind: 'suit', x: 30, y: 90, a: 1.5708 }],
     locked: [], dark: [], ambience: 'store', radio: null, exit: { x0: 104, y0: 137, x1: 120, y1: 144 }, spawn: [112, 126, 0],
+    dine: true,                                                     // HH-DINE (2.6): people who come in to eat sit down
     browse: [[78, 34, 116, 20, 'LOOK AT THE SUSHI CASE', null]],   // HH-SUSHISEAT: reaches back past the counter stools
     chairs: [[76, 52, 0], [96, 52, 0], [116, 52, 0], [136, 52, 0], [156, 52, 0], [176, 52, 0], [196, 52, 0], [11, 67, 1.5708], [46, 67, -1.5708], [11, 107, 1.5708], [46, 107, -1.5708], [162, 80, 3.14159], [162, 105, 0], [186, 80, 3.14159], [186, 105, 0]], tables: [[17, 60, 24, 14], [17, 100, 24, 14], [152, 86, 44, 14]],
     img: 'int_sushi', mask: 'AoQHAAYCIgAMAjgABgIiAAgCNgAGAggABgIiAAwCOAAGAiIACAI2AAYCCAAGAiIADAI4AAYCIgAIAjYABgIIAAYCIgAMAjgABgIiAAgCNgAGAggABgIiAAwCOAAGAiIACAI2AAYCCAAGAiIADAI4AAYCIgAIAjYABgIIAAYCIgAMAjgABgIiAEQCCAAGAiIADAI4AGwCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCAA4ApwBAAQCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCACUAQIsABgCCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCAANAhgAswECCADYAQIIANgBAggA2AECCADYAQIIAMgBAgwABAIIAMgBAgwABAIIAMgBAgwABAIIAMgBAgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCABOAgoAKAIKAD4CDAAEAggATgIKACgCCgA+AgwABAIIAE4CCgAoAgoAPgIMAAQCCADYAQIIANgBAggA2AECCADYAQIIANgBAggA2AECCADYAQIIANgBAmwAEALQAQAQAtABABAC0AEAEAJo', surf: 'CrQHCKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKOAioAQo4CKgBCjgIqAEKiBwJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgquAQkyCq4BCTIKrgEJMgoqCCAKZAkyCioIIApkCTIKKgggCmQJMgoqCCAKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKZAkyCioIBwkSCAcKwAEIBwkSCAcKwAEIIArAAQggCsABCCAK4Ac=' };
@@ -830,6 +831,32 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     if (P.carRects) P.carRects.hiro = (P.carRects.tomas || Object.values(P.carRects)[0]).slice();
     if (P.homes && P.homes.apts && !P.homes.apts.residents.includes('hiro')) { P.homes.apts.residents.push('hiro'); P.homes.apts.vacant = (P.homes.apts.vacant || []).filter((u) => u !== 'APT 2B'); }
   }
+  // HH-DINE (2.6, user): townsfolk who like to eat out at Nami Sushi now and then (it's one of their hangouts)
+  if (P && P.npcs && P.places && P.places.sushi) {
+    for (const id of ['kenji', 'jay', 'sato', 'concierge', 'victoria', 'kwame', 'goldie', 'amara', 'leo', 'priya', 'jesse', 'nina', 'dottie', 'mia']) {
+      const n = P.npcs.find((q) => q.id === id);
+      if (n && Array.isArray(n.places) && !n.places.includes('sushi')) n.places.push('sushi');
+    }
+  }
+})();
+</script>
+<script>/* HH-DINE data (2.6, user): seats for people who come in to eat. Restaurants get `dine: true` (see HH-DINE in the
+   game code), and the places whose stools and booths are only painted on get chairs ([x, y, facing], 0 = facing up), placed
+   on the stools and benches in their room pictures, so you can sit there too. */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors) return;
+  const I = D.interiors, row = (xs, y, a) => xs.map((x) => [x, y, a]);
+  const add = (id, chairs) => { const it = I[id]; if (!it) return; it.chairs = (it.chairs || []).concat(chairs.filter((c) => !(it.chairs || []).some((q) => Math.abs(q[0] - c[0]) < 4 && Math.abs(q[1] - c[1]) < 4))); };
+  // Willow Diner: 12 counter stools, then six booths, two to a bench (the top bench faces down, the bottom one up)
+  const booths = [13, 51, 89, 153, 191, 229];
+  add('diner', [...row([28, 44, 60, 76, 92, 108, 124, 140, 156, 172, 188, 204], 71, 0),
+    ...booths.flatMap((x) => [[x + 7, 109, Math.PI], [x + 20, 109, Math.PI], [x + 7, 127, 0], [x + 20, 127, 0]])]);
+  add('bar', row([24, 38, 52, 66, 80, 94, 108], 70, 0));                    // The Rusty Anchor: the bar stools
+  add('snack', row([32, 54, 76, 98, 120], 64, 0));                          // Snack Shack: stools at the counter
+  add('donuts', [26, 76, 126].flatMap((x) => [[x, 74, Math.PI / 2], [x + 18, 74, -Math.PI / 2]]));   // Donut Hut: two to a table
+  add('cider', row([158, 172, 186, 200, 214, 228], 132, 0));                // Cider House: the stools at the bar (after its tables)
+  for (const id of ['diner', 'pizza', 'cafe', 'cider', 'bar', 'snack', 'donuts']) if (I[id] && I[id].chairs && I[id].chairs.length) I[id].dine = true;
 })();
 </script>
 <script>/* HH-FISH data: REEL DEAL FISHING, the fishing store on the beach east of Gull Point, by the sea (building 4030-4094, 5130-5162; the room is the BAIT + TACKLE room with its own shelves), added to GAME_DATA */
@@ -6061,6 +6088,7 @@ window.RetroSFX = (() => {
         const k = (7 - d) / d, nx = player.x + (player.x - n.x) * k, ny = player.y + (player.y - n.y) * k;
         if (canStand(nx, ny)) { player.x = nx; player.y = ny; }
       }
+      if (n.dine != null && n.sit) { dineTick(ins, n, dt); continue; }   // HH-DINE: eating, facing the table
       n.turnT -= dt;
       const P = ANIMAL[n.kind];
       if (P) {                       // stalled animals: shuffle about a little and call now and then
@@ -6476,6 +6504,25 @@ window.RetroSFX = (() => {
   }
   let FONT_LOCK = null;                                                    // the cheap phone draws every string in its LCD font
   function textW(font, s) { if (FONT_LOCK && font !== 'lcdi') font = FONT_LOCK; const g = D.fonts[font].glyphs; let w = 0; for (const ch of s) w += (g[ch] || g[' '])[2]; return w - 1; }
+  // HH-FLOATWRAP (2.6, user): a floating text wider than FLOAT_MAXW (ARRIVED: <a long place name>, say) wraps onto
+  // several centered lines instead of one long line; the bottom line sits where the single line would, the rest stack above.
+  const FLOAT_MAXW = 150;
+  function floatLines(font, s) {
+    if (textW(font, s) <= FLOAT_MAXW) return [s];
+    const lines = []; let cur = '';
+    for (const w of s.split(' ')) {
+      const nx = cur ? cur + ' ' + w : w;
+      if (cur && textW(font, nx) > FLOAT_MAXW) { lines.push(cur); cur = w; } else cur = nx;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function drawFloatText(t) {
+    const L = floatLines(t.font, t.s), n = L.length, lh = D.fonts[FONT_LOCK && t.font !== 'lcdi' ? FONT_LOCK : t.font].h + 1;
+    const y0 = clamp(t.y - CY, 26 + (n - 1) * lh, VH - 12) - (n - 1) * lh;
+    const bw = Math.max(...L.map((ln) => textW(t.font, ln))), cx = clamp(t.x - CX - bw / 2, 3, VW - bw - 3) + bw / 2;   // the block keeps on screen, each line centered in it
+    L.forEach((ln, i) => drawText(t.font, ln, Math.round(cx - textW(t.font, ln) / 2), y0 + i * lh));
+  }
   function drawText(font, s, x, y) {
     if (FONT_LOCK && font !== 'lcdi') font = FONT_LOCK;
     const f = D.fonts[font], img = IMG['font_' + font];
@@ -6637,7 +6684,7 @@ window.RetroSFX = (() => {
     }
     for (const t of texts) {
       if (t.t > 1.2 && ((t.t * 10) | 0) % 2) continue;
-      atScr(t.x, t.y + 12 * t.t, () => drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12)));   // HH-UPRIGHT: rises up the real screen
+      atScr(t.x, t.y + 12 * t.t, () => drawFloatText(t));       // HH-UPRIGHT: rises up the real screen
     }
     drawLockOn();                                                   // lock-on brackets (they move with the world)
     drawHUD();
@@ -7642,6 +7689,10 @@ window.RetroSFX = (() => {
   // both the ground and the overlay pieces of 7_5) stays flat on the roof in 3D VIEW: its overlay copy is left out of the
   // tops (which stand up at tree height), so only the roof's own copy shows. [x, y, w, h] in world px.
   const V3D_FLATO = [[4954, 3536, 28, 28]];
+  // HH-TREESHADE (2.5.1, user): the colours the map's painted shadows are drawn in (the ground's own colours, darkened).
+  // Found from the map pieces themselves: the colours that, round the trees, lie almost only in the band a tree's painted
+  // shadow falls in (down and to the right of it), never on its lit side. A colour 0xRRGGBB.
+  const V3D_SHADE = new Set([0x384028,0x486830,0x282828,0x787068,0x403840,0x383040,0x384828,0x686868,0x383848,0x585050,0x406030,0x504850,0x887860,0x584838,0x302838,0x807878,0x304028,0x484850,0x909090,0x484040,0x585860,0x686058,0x385888,0x807870,0x403030,0x788898,0x907028,0x506080,0x706868,0x802020,0x102020,0x888890,0x805068,0x385070,0x585058,0x205030,0x605048,0x183828]);
   const V3D_RING = (() => {
     const o = [];
     for (const r of [3, 5, 7, 10, 14, 18, 24, 30, 38]) for (let a = 0; a < 16; a++) {
@@ -7687,7 +7738,8 @@ window.RetroSFX = (() => {
     yield;
     const SF = CITY.surf, CW = CITY.w, sf = (x, y) => SF[(oy + y) * CW + ox + x];
     const out = new Uint8ClampedArray(N * 4), done = new Uint8Array(N), lab = new Int32Array(N), q = [];
-    const take = (k, s) => { out[k * 4] = d[s * 4]; out[k * 4 + 1] = d[s * 4 + 1]; out[k * 4 + 2] = d[s * 4 + 2]; out[k * 4 + 3] = 255; done[k] = 1; };
+    const from = new Int32Array(N).fill(-1);                         // HH-TREESHADE: where each pixel of the patch was copied from
+    const take = (k, s) => { out[k * 4] = d[s * 4]; out[k * 4 + 1] = d[s * 4 + 1]; out[k * 4 + 2] = d[s * 4 + 2]; out[k * 4 + 3] = 255; done[k] = 1; from[k] = s; };
     const ok = (x, y, X, Y) => X >= 0 && Y >= 0 && X < W && Y < Hh && !M[Y * W + X] && sf(X, Y) === sf(x, y);
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
     let id = 0, work = 0;
@@ -7749,44 +7801,65 @@ window.RetroSFX = (() => {
     // HH-3DSHADOW: a tree or bush (a green top) stands over the ground it was painted on, so that ground is in its shade:
     // the lit ground copied in is darkened as much as the painted shadows are (ground copied from a shadow stays as it is),
     // so the shadow under a raised tree is whole, with no lit gap between the tree and its painted shadow.
+    // HH-TREESHADE (2.5.1, user): some trees' shadows still came out broken: lit holes and crescents, blocky pieces, a
+    // speckled look. Whether ground was in shadow used to be told by brightness alone (each pixel against the brightest
+    // ground of any kind round it), which got the grass's dark flecks, a grey lot beside a pale sidewalk and the like
+    // wrong. Now each pixel of the patch is judged by where it was copied from: if most of the clean ground round that
+    // spot (5 x 5 px) is in the painted shadows' own colours (V3D_SHADE), it came from a shadow and stays as it is;
+    // otherwise it's darkened. A pixel filled in from round it goes the way most of its neighbours went.
     {
       const K = [0.58, 0.56, 0.62], grn = new Int32Array(id + 1), tot = new Int32Array(id + 1);
-      const lum = (k) => (M[k] ? out[k * 4] + out[k * 4 + 1] + out[k * 4 + 2] : d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]);
       for (let k = 0; k < N; k++) {
         const c = lab[k];
         if (!c || M[k] !== 1) continue;
         const x = k % W, y = (k - x) / W;
         if (x < ow && y < oh) { const a = (y * ow + x) * 4; tot[c]++; if (od[a + 1] > od[a] + 8 && od[a + 1] > od[a + 2]) grn[c]++; }
       }
-      // how bright lit ground is round each spot: a light level for every 16 px block, blended between blocks
-      const B = 16, BW = Math.ceil(W / B), BH = Math.ceil(Hh / B), lev = new Float32Array(BW * BH), v = [];
-      for (let by = 0; by < BH; by++) {
-        for (let bx = 0; bx < BW; bx++) {
-          v.length = 0;
-          for (let y = by * B; y < Math.min(Hh, by * B + B); y++) for (let x = bx * B; x < Math.min(W, bx * B + B); x++) v.push(lum(y * W + x));
-          v.sort((a, b) => a - b);
-          lev[by * BW + bx] = v[Math.min(v.length - 1, (v.length * 0.85) | 0)];
+      const SH = new Int8Array(N).fill(-1);                          // per source pixel: 1 in a painted shadow, 0 lit
+      const shaded = (s) => {
+        if (SH[s] >= 0) return SH[s] === 1;
+        const x = s % W, y = (s - x) / W;
+        let n = 0, h = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          const Y = y + dy;
+          if (Y < 0 || Y >= Hh) continue;
+          for (let dx = -2; dx <= 2; dx++) {
+            const X = x + dx, nk = Y * W + X;
+            if (X < 0 || X >= W || M[nk]) continue;
+            n++;
+            if (V3D_SHADE.has((d[nk * 4] << 16) | (d[nk * 4 + 1] << 8) | d[nk * 4 + 2])) h++;
+          }
         }
-        if ((by & 7) === 7) yield;
-      }
-      const lv0 = lev.slice();                                        // the brightest of the blocks round it (a shadowed block alone isn't lit ground)
-      for (let by = 0; by < BH; by++) for (let bx = 0; bx < BW; bx++) {
-        let m = 0;
-        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = bx + i, Y = by + j; if (X >= 0 && Y >= 0 && X < BW && Y < BH) m = Math.max(m, lv0[Y * BW + X]); }
-        lev[by * BW + bx] = m;
-      }
-      const at = (x, y) => {
-        const fx = Math.min(BW - 1, Math.max(0, (x - B / 2) / B)), fy = Math.min(BH - 1, Math.max(0, (y - B / 2) / B));
-        const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(BW - 1, x0 + 1), y1 = Math.min(BH - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
-        return (lev[y0 * BW + x0] * (1 - tx) + lev[y0 * BW + x1] * tx) * (1 - ty) + (lev[y1 * BW + x0] * (1 - tx) + lev[y1 * BW + x1] * tx) * ty;
+        SH[s] = n && h * 2 >= n ? 1 : 0;
+        return SH[s] === 1;
       };
+      const DK = new Int8Array(N).fill(-1);                          // per patch pixel: 1 to darken, 0 to keep
+      let open = [];
       for (let k = 0; k < N; k++) {
+        if (!(k % W) && ((k / W) & 31) === 31) yield;
         const c = lab[k];
         if (!c || !done[k] || !tot[c] || grn[c] < tot[c] * 0.6) continue;
-        const x = k % W, y = (k - x) / W;
-        if (lum(k) > at(x, y) * 0.75) { out[k * 4] *= K[0]; out[k * 4 + 1] *= K[1]; out[k * 4 + 2] *= K[2]; }
-        if (!x && (y & 127) === 127) yield;
+        if (from[k] >= 0) DK[k] = shaded(from[k]) ? 0 : 1; else open.push(k);
       }
+      for (let pass = 0; pass < 60 && open.length; pass++) {         // filled in from round it: as most of its neighbours
+        const next = [], set = [];
+        for (const k of open) {
+          const x = k % W, y = (k - x) / W;
+          let a = 0, b = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx, Y = y + dy;
+            if ((!dx && !dy) || X < 0 || Y < 0 || X >= W || Y >= Hh) continue;
+            const v = DK[Y * W + X];
+            if (v === 1) a++; else if (v === 0) b++;
+          }
+          if (a + b) set.push(k, b > a ? 0 : 1); else next.push(k);
+        }
+        for (let i = 0; i < set.length; i += 2) DK[set[i]] = set[i + 1];
+        if (!set.length) break;
+        open = next;
+      }
+      for (const k of open) DK[k] = 1;
+      for (let k = 0; k < N; k++) if (DK[k] === 1) { out[k * 4] *= K[0]; out[k * 4 + 1] *= K[1]; out[k * 4 + 2] *= K[2]; }
     }
     cg.clearRect(0, 0, W, Hh);
     const id2 = cg.createImageData(W, Hh); id2.data.set(out); cg.putImageData(id2, 0, 0);
@@ -8703,7 +8776,7 @@ window.RetroSFX = (() => {
     drawSuspect();                                               // HH-SUS: ? and ! over whoever noticed you
     for (const t of texts) {
       if (t.t > 1.2 && ((t.t * 10) | 0) % 2) continue;
-      drawText(t.font, t.s, clamp(t.x - CX - textW(t.font, t.s) / 2, 3, VW - textW(t.font, t.s) - 3), clamp(t.y - CY, 26, VH - 12));
+      drawFloatText(t);
     }
     if (DECO) decoDrawOverlay();                                 // HH-DECO: decor mode's squares and the piece moving
     drawHUD();
@@ -9927,7 +10000,7 @@ window.RetroSFX = (() => {
     }
     if (to.kind === 'pack' && !it.pack) return 'BACKPACKS ONLY';
     if (to.kind === 'store' && INV.store === 'fridge' && !it.food) return 'FOOD ONLY';
-    if (to.kind === 'store' && INV.store === 'loot' && from.kind !== 'store') return 'THAT\'S NOT MY DRAWER.';   // HH-LOOT: someone else's: take only
+    if (to.kind === 'store' && INV.store === 'loot' && from.kind !== 'store' && !(LOOT.cur && LOOT.cur.dump)) return 'THAT\'S NOT MY DRAWER.';   // HH-LOOT: someone else's: take only
     if (to.kind === 'equip' && it.pack) return 'WEAR IT IN THE BACKPACK SLOT';
     if (to.kind === 'face' && !it.face) return 'MASKS AND HATS ONLY';            // HH-GEAR
     if (to.kind === 'body' && !it.body) return 'BODY ARMOR ONLY';
@@ -12544,8 +12617,8 @@ window.RetroSFX = (() => {
   //     diamonds are wild and double the win; 3+ stars anywhere). RULES shows the lines and pays as pictures.
   //   BLACKJACK: 6-deck shoe, dealer stands on all 17s, blackjack pays 3:2, double on any first two cards,
   //     split a pair once (split aces get one card each), dealer peeks for blackjack, no insurance.
-  //   POKER (Casino Hold'em): ante, 2 cards each + flop; CALL (2x ante) or FOLD; dealer needs a pair of 4s to
-  //     qualify (else ante pays, call pushes); a win pays the call 1:1 and the ante by the paytable.
+  //   POKER (Texas Hold'em, Fixed Limit): you against the other players at the table; button, small + big blind,
+  //     pre-flop / flop / turn / river betting (check, bet, call, raise, fold), showdown, split and side pots.
   //   CRAPS: pass line / don't pass on the come-out (7-11 / 2-3, don't pass bars 12), then the point; odds
   //     behind the pass line at true odds; the field (one roll: 2 pays double, 12 triple).
   //   KENO: pick 1-10 of 80, 20 balls are drawn, paid by the standard spots/catches table (RULES: the table).
@@ -12555,7 +12628,7 @@ window.RetroSFX = (() => {
   // ===================================================================
   const CAS_BETS = {
     slots: [[1, 2, 5, 10], [25, 50, 100, 250]], blackjack: [[5, 10, 25, 50, 100], [100, 250, 500, 1000, 2000]],
-    poker: [[5, 10, 25, 50], [100, 250, 500, 1000]], craps: [[5, 10, 25, 50, 100], [100, 250, 500, 1000]], keno: [[1, 2, 5, 10, 20], [50, 100, 200]],
+    poker: [[2, 4, 10, 20, 50], [100, 200, 500, 1000]], craps: [[5, 10, 25, 50, 100], [100, 250, 500, 1000]], keno: [[1, 2, 5, 10, 20], [50, 100, 200]],
   };
   const CAS = { open: false, game: null, high: false, bi: 0, rules: false, msg: '', msgT: 0, btns: [], st: null, cur: 0 };
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -12835,7 +12908,16 @@ window.RetroSFX = (() => {
     payout(back, d > 21 ? 'DEALER BUSTS! ' + (net >= 0 ? '+$' + net : '-$' + -net) : net > 0 ? 'YOU WIN $' + net : net < 0 ? 'DEALER WINS. -$' + -net : 'PUSH.');
   }
 
-  // ---- poker: Casino Hold'em
+  // ---- poker (HH-HOLDEM, 2.6, user): Texas Hold'em, Fixed Limit, against the other players at the table (at least two; empty seats fill
+  // when you deal). Standard 52-card pack, no wild cards. The bet button picks the stakes: the big blind, with the
+  // small blind half of it ($1/$2 = blinds $1 and $2, bets $2 on the pre-flop and flop, $4 on the turn and river,
+  // a bet and three raises a round at most). Clockwise = from the house dealer's left (seat order high to low).
+  // The button moves one seat clockwise each hand; the next player posts the small blind, the next the big blind,
+  // the one after (under the gun) acts first pre-flop; after the flop the first live player left of the button
+  // starts. A round ends when every live player has acted and put in the same amount (or is all in). Showdown:
+  // the last bettor on the river shows first (else the first player left of the button), best five of the seven
+  // cards wins, ties split (odd chips to the first winner left of the button), side pots for short all-ins.
+  // Your chips are your cash; leaving mid-hand folds it.
   function eval5(cs) {
     const rs = cs.map((c) => (c.r === 1 ? 14 : c.r)).sort((a, b) => b - a), cnt = {};
     for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
@@ -12860,69 +12942,289 @@ window.RetroSFX = (() => {
     for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) { const h = eval5(cs.filter((_, i) => i !== a && i !== b)); if (!best || cmpHand(h, best) > 0) best = h; }
     return best;
   }
-  const HAND_NAME = ['HIGH CARD', 'PAIR', 'TWO PAIR', 'THREE OF A KIND', 'STRAIGHT', 'FLUSH', 'FULL HOUSE', 'FOUR OF A KIND', 'STRAIGHT FLUSH'];
-  const handName = (h) => h[0] === 8 && h[1] === 14 ? 'ROYAL FLUSH' : HAND_NAME[h[0]];
-  const antePay = (h) => h[0] === 8 ? (h[1] === 14 ? 100 : 20) : h[0] === 7 ? 10 : h[0] === 6 ? 3 : h[0] === 5 ? 2 : 1;
-  const POKER = { kind: 'poker', title: 'CASINO HOLD\'EM',
-    rules: ['PLAY POKER AGAINST THE DEALER. BET THE ANTE TO GET TWO CARDS;', 'THE DEALER GETS TWO FACE DOWN AND THREE SHARED CARDS (THE FLOP).',
-      'FOLD (LOSE THE ANTE) OR CALL (BET 2X THE ANTE) TO SEE THE TURN + RIVER.', 'BEST FIVE CARDS FROM YOUR TWO + THE FIVE SHARED CARDS WIN.',
-      'DEALER NEEDS A PAIR OF 4S TO QUALIFY. IF NOT: ANTE PAYS, CALL PUSHES.', 'IF YOU BEAT THE DEALER: CALL PAYS 1:1, ANTE PAYS BY THE TABLE:',
-      'ROYAL 100:1, STR FLUSH 20:1, QUADS 10:1, FULL HOUSE 3:1, FLUSH 2:1, ELSE 1:1.'],
-    init: () => ({ phase: 'bet', you: [], dlr: [], board: [], shown: 0, ante: 0 }),
-    buttons: (st) => st.phase === 'decide' ? [['CALL $' + st.ante * 2, () => pkCall(st)], ['FOLD', () => { st.phase = 'done'; st.shown = 5; pkNpcSettle(st); casMsg('FOLDED. -$' + st.ante); SFX.play('card_deal'); }]]
-      : [['DEAL', () => {
-        if (!stake(casBet())) return;
-        const d = newDeck(1); st.ante = casBet(); st.you = [d.pop(), d.pop()]; st.dlr = [d.pop(), d.pop()]; st.board = [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()];
-        st.others = casRound(st).filter((r) => !r.me).map((r) => {
-          const cards = [d.pop(), d.pop()], h = eval5([...cards, ...st.board.slice(0, 3)]);
-          return { p: r.p, cards, call: h[0] >= 1 || cards.some((c) => c.r === 1 || c.r >= 11) || Math.random() < 0.25 };
-        }); st.called = false;
-        st.shown = 3; st.phase = 'decide'; CAS.msg = ''; SFX.play('card_deal');
-      }]],
+  /** The best five-card hand from 5 to 7 cards (any mix of hole and board cards). Under five cards (only the hole
+   * cards seen): pairs and sets only, for the label. */
+  function bestHand(cs) {
+    if (cs.length >= 5) {
+      let best = null;
+      const n = cs.length;
+      for (let m = 0; m < 1 << n; m++) {
+        let k = 0; for (let b = m; b; b &= b - 1) k++;
+        if (k !== 5) continue;
+        const h = eval5(cs.filter((_, i) => m & (1 << i)));
+        if (!best || cmpHand(h, best) > 0) best = h;
+      }
+      return best;
+    }
+    const rs = cs.map((c) => (c.r === 1 ? 14 : c.r)).sort((a, b) => b - a), cnt = {};
+    for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
+    const g = Object.entries(cnt).map(([r, n]) => [n, +r]).sort((a, b) => b[0] - a[0] || b[1] - a[1]), k = g.map((q) => q[1]);
+    if (!g.length) return [0];
+    if (g[0][0] === 4) return [7, ...k];
+    if (g[0][0] === 3) return [3, ...k];
+    if (g[0][0] === 2) return g[1] && g[1][0] === 2 ? [2, ...k] : [1, ...k];
+    return [0, ...rs];
+  }
+  const HAND_NAME = ['NO PAIR', 'ONE PAIR', 'TWO PAIRS', 'THREE OF A KIND', 'STRAIGHT', 'FLUSH', 'FULL HOUSE', 'FOUR OF A KIND', 'STRAIGHT FLUSH'];
+  const RANK_N = { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'JACK', 12: 'QUEEN', 13: 'KING', 14: 'ACE' };
+  const RANK_S = { 2: '2S', 3: '3S', 4: '4S', 5: '5S', 6: '6S', 7: '7S', 8: '8S', 9: '9S', 10: '10S', 11: 'JACKS', 12: 'QUEENS', 13: 'KINGS', 14: 'ACES' };
+  const handName = (h) => h[0] === 8 && h[1] === 14 ? 'ROYAL FLUSH' : h[0] === 0 ? RANK_N[h[1]] + ' HIGH' : h[0] === 1 ? 'PAIR OF ' + RANK_S[h[1]] : HAND_NAME[h[0]];
+  const HE_CAP = 4, HE_STREET = ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER'];
+  const heUnit = (st) => (st.street < 2 ? st.bb : st.bb * 2);            // small bet pre-flop and flop, big bet turn and river
+  const heStack = (P) => (P.me ? player.money : P.stack);
+  const hePot = (st) => st.ps.reduce((a, P) => a + P.tot, 0);
+  const heLive = (st) => st.ps.filter((P) => !P.fold);
+  /** The next player clockwise from i (wrapping) that passes ok. */
+  function heNext(st, i, ok = (P) => !P.fold && !P.allin) {
+    const n = st.ps.length;
+    for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (ok(st.ps[j])) return j; }
+    return -1;
+  }
+  /** Chips from player i into the pot (all in if that's all they have). */
+  function hePut(st, i, n) {
+    const P = st.ps[i];
+    n = Math.max(0, Math.min(n, heStack(P)));
+    if (P.me) player.money -= n; else P.stack -= n;
+    P.bet += n; P.tot += n;
+    if (heStack(P) <= 0) P.allin = true;
+    return n;
+  }
+  function heDeal(st) {
+    const bb = casBet(), sb = bb / 2;
+    if (player.money < bb) { casMsg('YOU NEED $' + bb + ' TO PLAY.'); SFX.play('deny'); return; }
+    const tb = casTable(casTableKey());
+    let rows;
+    if (tb) {
+      tb.seats.forEach((p, i) => { if (p && p.bbk === bb && p.chips < bb) { tb.tags[i] = [p.name + ' LEFT', 3]; tb.seats[i] = null; } });   // busted: goes home
+      const open = () => tb.seats.map((p, i) => (i !== tb.s.me && !p ? i : -1)).filter((i) => i >= 0);
+      while (tb.seats.filter((p, i) => p && i !== tb.s.me).length < Math.min(2, tb.seats.length - 1)) { const i = pick(open()); tb.seats[i] = cfPatron(); tb.tags[i] = ['SAT DOWN', 3]; }
+      rows = casRound(st).map((r) => (r.me ? { me: true, i: tb.s.me } : r));
+    } else rows = [{ me: true, i: 2 }, { p: st.bots[0], i: 1 }, { p: st.bots[1], i: 0 }];   // (no table here: two house players)
+    for (const r of rows) if (r.p && r.p.bbk !== bb) Object.assign(r.p, { bbk: bb, chips: bb * (40 + ((Math.random() * 80) | 0)), agg: rnd(0.75, 1.3), loose: rnd(-0.05, 0.08) });
+    const seen = new Set();                                             // (never two players with the same name at one table)
+    for (const r of rows) if (r.p) { if (seen.has(r.p.name)) { const free = CF_NAMES.filter((q) => !rows.some((o) => o.p && o.p.name === q)); if (free.length) r.p.name = pick(free); } seen.add(r.p.name); }
+    rows.sort((a, b) => b.i - a.i);                                     // clockwise from the dealer's left
+    st.ps = rows.map((r) => ({ me: !!r.me, p: r.p, seat: r.i, name: r.me ? 'YOU' : r.p.name, cards: [], stack: r.me ? 0 : r.p.chips, bet: 0, tot: 0, fold: false, allin: false, acted: false, act: '', show: !!r.me, win: 0 }));
+    const n = st.ps.length, prev = tb ? tb.btn : st.btnSeat;
+    let btn = prev == null ? (Math.random() * n) | 0 : st.ps.findIndex((P) => P.seat < prev);   // the button moves one seat clockwise
+    if (btn < 0) btn = 0;
+    if (tb) tb.btn = st.ps[btn].seat; else st.btnSeat = st.ps[btn].seat;
+    Object.assign(st, { phase: 'play', bb, sb, btn, board: [], deck: newDeck(1), street: 0, betTo: 0, raises: 0, lastAgg: -1, sd: null, next: false, t: 0.7 });
+    for (let k = 0; k < 2; k++) for (let j = 1; j <= n; j++) st.ps[(btn + j) % n].cards.push(st.deck.pop());   // one at a time, small blind first
+    const sbI = n === 2 ? btn : (btn + 1) % n, bbI = (sbI + 1) % n;     // (heads-up: the button posts the small blind)
+    hePut(st, sbI, sb); st.ps[sbI].act = 'SB $' + st.ps[sbI].bet;
+    hePut(st, bbI, bb); st.ps[bbI].act = 'BB $' + st.ps[bbI].bet;
+    st.sbI = sbI; st.bbI = bbI;
+    st.betTo = bb; st.raises = 1;                                       // the big blind is a live bet
+    st.cur = heNext(st, bbI);
+    st.log = 'BLINDS $' + sb + '/$' + bb + '. ' + (st.ps[st.cur] && st.ps[st.cur].me ? 'YOU ACT FIRST.' : st.ps[st.cur].name + ' IS UNDER THE GUN.');
+    CAS.msg = ''; SFX.play('card_deal');
+    const free = st.ps.filter((P) => !P.allin);
+    if (st.cur < 0 || !free.length || (free.length === 1 && free[0].bet >= st.betTo)) { st.cur = -1; st.next = true; }
+  }
+  /** Player i folds, checks, calls or bets / raises (by one bet of the round's size). */
+  function heAct(st, i, kind) {
+    const P = st.ps[i], unit = heUnit(st), toCall = st.betTo - P.bet;
+    if (kind === 'fold') { P.fold = true; P.act = 'FOLD'; st.log = P.name + (P.me ? ' FOLD.' : ' FOLDS.'); SFX.play('card_deal'); }
+    else if (kind === 'check' || (kind === 'call' && toCall <= 0)) { P.act = 'CHECK'; st.log = P.name + (P.me ? ' CHECK.' : ' CHECKS.'); SFX.play('menu_move'); }
+    else if (kind === 'call') { hePut(st, i, toCall); P.act = P.allin ? 'ALL IN' : 'CALL'; st.log = P.name + (P.me ? ' CALL $' : ' CALLS $') + P.bet + (P.allin ? ' (ALL IN).' : '.'); SFX.play('chips'); }
+    else {
+      const was = st.betTo, verb = was ? 'RAISE' : 'BET';
+      hePut(st, i, was + unit - P.bet);
+      if (P.bet > was) {
+        if (P.bet - was >= unit || !was) { st.raises++; for (const Q of st.ps) if (Q !== P) Q.acted = false; }   // a full bet re-opens the betting
+        st.betTo = P.bet; st.lastAgg = i;
+      }
+      P.act = P.allin ? 'ALL IN' : verb;
+      st.log = P.name + ' ' + (P.me ? verb : verb + 'S') + (was ? ' TO $' : ' $') + P.bet + (P.allin ? ' (ALL IN).' : '.');
+      SFX.play('chips');
+    }
+    P.acted = true;
+    heAdvance(st, i);
+  }
+  function heAdvance(st, i) {
+    const live = heLive(st);
+    st.t = st.ps.find((P) => P.me).fold ? 0.3 : 0.75;
+    if (live.length === 1) { st.cur = -1; heFinish(st); return; }      // everyone else folded: no showdown
+    const free = live.filter((P) => !P.allin), pending = free.filter((P) => !P.acted || P.bet < st.betTo);
+    if (!pending.length || (free.length <= 1 && free.every((P) => P.bet >= st.betTo))) { st.cur = -1; st.next = true; return; }
+    st.cur = heNext(st, i, (P) => pending.includes(P));
+  }
+  /** Betting is over for this round: the next card(s), or the showdown after the river. */
+  function heStreet(st) {
+    st.next = false;
+    for (const P of st.ps) { P.bet = 0; P.acted = false; if (!P.fold && !P.allin) P.act = ''; }
+    st.betTo = 0; st.raises = 0;
+    const live = heLive(st), free = live.filter((P) => !P.allin);
+    if (free.length <= 1) for (const P of live) P.show = true;           // all in: the hands are turned up and the board runs out
+    if (st.street === 3) { heShowdown(st); return; }
+    st.lastAgg = -1;
+    st.street++;
+    st.deck.pop();                                                      // burn a card
+    const k = st.street === 1 ? 3 : 1;
+    for (let j = 0; j < k; j++) st.board.push(st.deck.pop());
+    SFX.play('card_deal');
+    st.log = 'THE ' + HE_STREET[st.street] + '.';
+    if (free.length <= 1) { st.cur = -1; st.next = true; st.t = 1; return; }
+    st.cur = heNext(st, st.btn);                                        // first live player left of the button
+    st.t = 0.8;
+  }
+  function heShowdown(st) {
+    const live = st.ps.map((P, i) => (!P.fold ? i : -1)).filter((i) => i >= 0);
+    let first = st.lastAgg >= 0 && !st.ps[st.lastAgg].fold ? st.lastAgg : heNext(st, st.btn, (P) => !P.fold);
+    st.sd = [];
+    for (let k = 0; k < st.ps.length; k++) { const j = (first + k) % st.ps.length; if (live.includes(j)) st.sd.push(j); }
+    st.sdk = 0; st.t = 0.5; st.log = st.ps[first].name + (st.ps[first].me ? ' SHOW FIRST.' : ' SHOWS FIRST.');
+  }
+  /** Split the pot (side pots when someone is all in for less) and pay the best hand in each. */
+  function heFinish(st) {
+    const ps = st.ps, c = ps.map((P) => P.tot), pots = [];
+    while (c.some((v) => v > 0)) {
+      const m = Math.min(...ps.map((P, i) => (!P.fold && c[i] > 0 ? c[i] : Infinity)));
+      if (m === Infinity) { pots[pots.length - 1].amt += c.reduce((a, b) => a + b, 0); break; }   // folded chips above the last all-in
+      let amt = 0; const elig = [];
+      ps.forEach((P, i) => { const t = Math.min(c[i], m); amt += t; if (!P.fold && c[i] >= m) elig.push(i); c[i] -= t; });
+      pots.push({ amt, elig });
+    }
+    const live = heLive(st), showdown = live.length > 1;
+    const H = ps.map((P) => (!P.fold && showdown ? bestHand([...P.cards, ...st.board]) : null));
+    const leftOfBtn = (i) => (i - st.btn - 1 + ps.length * 2) % ps.length;
+    let bestWin = null;
+    for (const pot of pots) {
+      let w = [pot.elig[0]];
+      for (const i of pot.elig.slice(1)) { const d = showdown ? cmpHand(H[i], H[w[0]]) : 0; if (d > 0) w = [i]; else if (d === 0 && showdown) w.push(i); }
+      w.sort((a, b) => leftOfBtn(a) - leftOfBtn(b));
+      const share = Math.floor(pot.amt / w.length);
+      w.forEach((i, k) => { ps[i].win += share + (k < pot.amt - share * w.length ? 1 : 0); });
+      if (!bestWin) bestWin = w;
+    }
+    for (const P of ps) if (!P.me && P.p) P.p.chips = P.stack + P.win;
+    for (const i of live.map((P) => ps.indexOf(P))) if (showdown) ps[i].act = ps[i].win ? 'WIN $' + ps[i].win : handName(H[i]);
+    if (!showdown) live[0].act = 'WIN $' + live[0].win;
+    const me = ps.find((P) => P.me), main = bestWin.map((i) => ps[i]);
+    let msg;
+    if (!showdown) msg = (live[0].me ? 'YOU WIN $' + live[0].win : live[0].name + ' WINS $' + live[0].win) + '. THE OTHERS FOLDED.';
+    else {
+      const hn = handName(H[ps.indexOf(main[0])]);
+      if (main.length > 1) msg = 'SPLIT POT, ' + hn + (me.win ? '. YOU WIN $' + me.win : '') + '.';
+      else msg = (main[0].me ? 'YOU WIN $' + me.win : main[0].name + ' WINS $' + main[0].win) + ' WITH ' + hn + '.';
+      if (!main.includes(me) && me.win) msg = main[0].name + ' WINS WITH ' + hn + '. SIDE POT: YOU WIN $' + me.win + '.';
+    }
+    st.phase = 'done'; st.cur = -1; st.sd = null; st.next = false; st.log = '';
+    payout(me.win, msg);
+  }
+  /** Rough share of the pot a hand wins against n random hands, by dealing the rest out many times. */
+  function heEquity(hole, board, n, N = 90) {
+    const known = new Set([...hole, ...board].map((c) => c.r * 4 + c.s)), rest = [];
+    for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) if (!known.has(r * 4 + s)) rest.push({ r, s });
+    let score = 0;
+    for (let it = 0; it < N; it++) {
+      let k = 0;
+      const draw = () => { const j = k + ((Math.random() * (rest.length - k)) | 0); const t = rest[k]; rest[k] = rest[j]; rest[j] = t; return rest[k++]; };
+      const b = board.slice(); while (b.length < 5) b.push(draw());
+      const mine = best7([...hole, ...b]);
+      let lose = false, ties = 0;
+      for (let o = 0; o < n && !lose; o++) { const d = cmpHand(mine, best7([draw(), draw(), ...b])); if (d < 0) lose = true; else if (d === 0) ties++; }
+      if (!lose) score += 1 / (ties + 1);
+    }
+    return score / N;
+  }
+  /** A house player's move: raise good hands, call when the price is right, fold the rest (and bluff now and then). */
+  function heBot(st, i) {
+    const P = st.ps[i], p = P.p || {}, toCall = st.betTo - P.bet, live = heLive(st), opp = live.length - 1;
+    const eq = heEquity(P.cards, st.board, opp), strong = eq * (opp + 1), agg = p.agg || 1, r = Math.random();
+    const odds = toCall > 0 ? toCall / (hePot(st) + toCall) : 0;
+    const canRaise = st.raises < HE_CAP && P.stack > toCall && live.some((Q) => Q !== P && !Q.allin);
+    if (canRaise && (strong > 1.9 / agg || (strong > 1.4 / agg && r < 0.35) || r < 0.04 * agg)) heAct(st, i, 'raise');
+    else if (toCall <= 0) heAct(st, i, 'check');
+    else if (eq + (p.loose || 0) >= odds * 1.25 + 0.04 && (st.street > 0 || strong > 0.85 - (p.loose || 0)) || r < 0.03) heAct(st, i, 'call');
+    else heAct(st, i, 'fold');
+  }
+  const POKER = { kind: 'poker', title: 'TEXAS HOLD\'EM',
+    betLabel: () => '$' + casBet() / 2 + '/$' + casBet(),
+    rules: [],                                                          // (drawn by drawRules: the hands, then the play)
+    drawRules: (st, x, y, w) => {
+      const HANDS = ['STRAIGHT FLUSH', 'FOUR OF A KIND', 'FULL HOUSE', 'FLUSH', 'STRAIGHT', 'THREE OF A KIND', 'TWO PAIRS', 'ONE PAIR', 'NO PAIR'];
+      HANDS.forEach((n, i) => { const cx = x + 3 + ((i / 3) | 0) * 74, cy = y + 1 + (i % 3) * 8; drawText('lcdi', i + 1 + '. ' + n, cx, cy); });
+      drawText('lcdi', 'NO WILD CARDS (NO FIVE OF A KIND). NO PAIR: HIGH CARD WINS.', x + 3, y + 24);
+      const R = ['THE BUTTON MOVES 1 SEAT CLOCKWISE EACH HAND. THE NEXT 2 SEATS POST THE BLINDS.',
+        '2 HOLE CARDS EACH. PRE-FLOP: LEFT OF THE BIG BLIND ACTS FIRST.',
+        'FLOP (3 CARDS), TURN, RIVER: BETTING STARTS LEFT OF THE BUTTON.',
+        'NO BET: CHECK OR BET. ELSE FOLD, CALL OR RAISE, UNTIL ALL BETS ARE EQUAL.',
+        'BETS: BIG BLIND PRE-FLOP + FLOP, 2X TURN + RIVER. 4 BETS A ROUND MAX.',
+        'SHOWDOWN: LAST BETTOR SHOWS FIRST. BEST 5 OF 7 WINS. TIES SPLIT. SUITS EQUAL.'];
+      let ly = y + 34;
+      for (const ln of R) {
+        let cur = '';
+        for (const wd of ln.split(' ')) { const t = cur ? cur + ' ' + wd : wd; if (textW('lcdi', t) > w - 8 && cur) { drawText('lcdi', cur, x + 3, ly); ly += 6; cur = wd; } else cur = t; }
+        drawText('lcdi', cur, x + 3, ly); ly += 6;
+      }
+    },
+    init: () => ({ phase: 'bet', ps: [], board: [], street: 0, cur: -1, log: '', bots: [{ name: 'LOU' }, { name: 'MIA' }] }),
+    buttons: (st) => {
+      if (st.phase !== 'play') return [['DEAL', () => heDeal(st)]];
+      const P = st.ps[st.cur];
+      if (!P || !P.me || st.next || st.sd) return [['WAIT', null]];
+      const toCall = st.betTo - P.bet, unit = heUnit(st), b = [];
+      const canRaise = st.raises < HE_CAP && player.money > toCall && heLive(st).some((Q) => !Q.me && !Q.allin);
+      const go = (k) => () => { if (st.ps[st.cur] === P && !st.next) heAct(st, st.cur, k); };
+      if (toCall <= 0) {
+        b.push(['CHECK', go('check')]);
+        if (canRaise) b.push([(st.betTo ? 'RAISE $' : 'BET $') + Math.min(st.betTo + unit, P.bet + player.money), go('raise')]);
+      } else {
+        b.push([player.money > toCall ? 'CALL $' + toCall : 'ALL IN $' + player.money, go('call')]);
+        if (canRaise) b.push(['RAISE $' + Math.min(st.betTo + unit, P.bet + player.money), go('raise')]);
+      }
+      b.push(['FOLD', go('fold')]);
+      return b;
+    },
+    tick: (st, dt) => {
+      if (st.phase !== 'play' || (st.t -= dt) > 0) return;
+      if (st.sd) {                                                      // the showdown: one hand turned up at a time
+        if (st.sdk < st.sd.length) { const P = st.ps[st.sd[st.sdk++]]; P.show = true; P.act = handName(bestHand([...P.cards, ...st.board])); SFX.play('card_deal'); st.t = 0.7; return; }
+        heFinish(st); return;
+      }
+      if (st.next) { heStreet(st); return; }
+      const P = st.ps[st.cur];
+      if (P && !P.me) heBot(st, st.cur);
+    },
     draw: (st, x, y, w, h) => {
-      const done = st.phase === 'done';
-      drawText('pager', 'DEALER', x + 6, y + 2);                       // (the dealer's hand goes under the cards: the long names ran into BOARD)
-      if (done && st.dlr.length) drawText('pager', handName(best7([...st.dlr, ...st.board])), x + 6, y + 37);
-      st.dlr.forEach((c, i) => drawCard(c, x + 6 + i * 17, y + 12, !done));
-      drawText('pager', 'BOARD', x + 70, y + 2);
-      st.board.forEach((c, i) => drawCard(c, x + 70 + i * 17, y + 12, i >= st.shown));
-      drawText('pager', 'YOU' + (st.you.length ? ': ' + handName(st.shown >= 5 ? best7([...st.you, ...st.board]) : eval5([...st.you, ...st.board.slice(0, 3)])) : ''), x + 6, y + 50);
-      st.you.forEach((c, i) => drawCard(c, x + 6 + i * 17, y + 60));
-      drawText('pager', 'ANTE $' + (st.ante || casBet()), x + 44, y + 62);
-      if (st.phase === 'done' && st.called) drawText('pager', 'CALL $' + st.ante * 2, x + 44, y + 72);
-      drawTablePlayers(pkRows(st), x + 150, y + 47, 72);
-      drawText('pager', 'DEALER QUALIFIES WITH A PAIR OF 4S', x + 6, y + h - 10);
+      const me = st.ps.find((P) => P.me), pot = st.ps.length ? hePot(st) : 0;
+      const mark = (i) => (i === st.btn ? 'D' : i === st.sbI ? 'SB' : i === st.bbI ? 'BB' : '');
+      drawText('pager', 'POT $' + pot, x + 6, y + 2);
+      if (st.ps.length) { const s = HE_STREET[st.street]; drawText('white', s, x + w - 2 - textW('white', s), y - 14); }   // in the title bar
+      for (let i = 0; i < 5; i++) {
+        if (st.board[i]) drawCard(st.board[i], x + 6 + i * 17, y + 12);
+        else { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 6 + i * 17, y + 12, 15, 22); }
+      }
+      if (me) {
+        const mi = st.ps.indexOf(me), mk = mark(mi), hn = me.cards.length ? handName(bestHand([...me.cards, ...st.board])) : '';
+        drawText('pager', 'YOU' + (hn ? ': ' + hn : ''), x + 6, y + 40);
+        me.cards.forEach((c, i) => drawCard(c, x + 6 + i * 17, y + 51));
+        if (me.fold) { ctx.fillStyle = 'rgba(16,14,30,0.55)'; ctx.fillRect(x + 5, y + 50, 34, 24); }
+        if (mk) { ctx.fillStyle = '#f6f0e2'; ctx.fillRect(x + 44, y + 51, textW('lcdi', mk) + 4, 9); drawText('lcdi', mk, x + 46, y + 53); }
+        const toCall = st.betTo - me.bet, lines = [me.act && me.act.startsWith('WIN') ? me.act : me.fold ? 'FOLDED' : me.allin ? 'ALL IN' : st.phase === 'play' && toCall > 0 ? 'TO CALL $' + toCall : '', 'IN POT $' + me.tot];
+        lines.forEach((l, k) => l && drawText('pager', l, x + 44, y + 62 + k * 10));
+      } else drawText('pager', 'PICK THE BLINDS, THEN DEAL.', x + 6, y + 44);
+      // the other players, clockwise: name, button / blind, cards (face down until shown), chips, last move
+      const X = x + 132, W = 90, RH = 22;
+      st.ps.filter((P) => !P.me).forEach((P, k) => {
+        const i = st.ps.indexOf(P), ry = y + 2 + k * RH;
+        ctx.fillStyle = P.win ? 'rgba(64,200,96,0.35)' : P.fold ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.25)'; ctx.fillRect(X, ry, W, RH - 2);
+        if (i === st.cur && st.phase === 'play' && !st.next) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(X + 0.5, ry + 0.5, W - 1, RH - 3); }
+        drawText(P.fold ? 'lcdi' : 'pager', P.name, X + 2, ry + 1 + (P.fold ? 2 : 0));
+        const mk = mark(i);
+        if (mk) { const mx = X + 4 + textW('pager', P.name); ctx.fillStyle = '#f6f0e2'; ctx.fillRect(mx, ry + 1, textW('lcdi', mk) + 4, 9); drawText('lcdi', mk, mx + 2, ry + 3); }
+        if (!P.fold) P.cards.forEach((c, j) => drawMiniCard(c, X + W - 18 + j * 8, ry + 1, !P.show));
+        drawText('lcdi', '$' + (P.stack + P.win), X + 2, ry + 13);
+        const a = P.act ? P.act + (/^(CALL|BET|RAISE|ALL IN)$/.test(P.act) && P.bet ? ' $' + P.bet : '') : '';
+        if (a) drawText('lcdi', a, X + W - 2 - textW('lcdi', a), ry + 13);
+      });
+      const hint = st.log || (st.phase === 'bet' ? 'LIMIT. BLINDS $' + casBet() / 2 + '/$' + casBet() + ', BETS $' + casBet() + '/$' + casBet() * 2 + '.' : '');
+      const turn = st.phase === 'play' && st.ps[st.cur] === me && !st.next && !st.sd;
+      drawText(turn ? 'gold' : 'pager', turn ? (st.betTo - me.bet > 0 ? 'YOUR TURN: CALL, RAISE OR FOLD.' : 'YOUR TURN: CHECK OR BET.') : hint, x + 6, y + h - 10);
     },
   };
-  function pkRows(st) {
-    const tb = casTable(casTableKey());
-    if (!tb) return [];
-    return tb.seats.map((p, i) => {
-      if (!p) return null;
-      const o = (st.others || []).find((q) => q.p === p);
-      return { name: p.name, cards: o ? o.cards : [], hide: !o || !o.res || o.res === 'FOLD', res: o && o.res, tag: !o ? (tb.tags[i] ? 'NEW' : '') : o.res || '' };
-    }).filter(Boolean);
-  }
-  function pkNpcSettle(st) {
-    const dl = best7([...st.dlr, ...st.board]), qual = dl[0] >= 2 || (dl[0] === 1 && dl[1] >= 4);
-    for (const q of st.others || []) {
-      if (!q.call) { q.res = 'FOLD'; continue; }
-      const c = cmpHand(best7([...q.cards, ...st.board]), dl);
-      q.res = !qual || c > 0 ? 'WIN' : c === 0 ? 'PUSH' : 'LOSE';
-    }
-  }
-  function pkCall(st) {
-    if (player.money < st.ante * 2) { casMsg('NOT ENOUGH CASH TO CALL.'); SFX.play('deny'); return; }
-    player.money -= st.ante * 2; st.called = true; st.shown = 5; st.phase = 'done'; SFX.play('card_deal'); pkNpcSettle(st);
-    const you = best7([...st.you, ...st.board]), dl = best7([...st.dlr, ...st.board]);
-    const qual = dl[0] >= 2 || (dl[0] === 1 && dl[1] >= 4);
-    const A = st.ante, C = A * 2;
-    if (!qual) { payout(A + A * antePay(you) + C, 'DEALER DOESN\'T QUALIFY. ANTE WINS $' + A * antePay(you)); return; }
-    const c = cmpHand(you, dl);
-    if (c > 0) payout(A + A * antePay(you) + C * 2, handName(you) + ' WINS $' + (A * antePay(you) + C));
-    else if (c === 0) payout(A + C, 'TIE. PUSH.');
-    else payout(0, 'DEALER WINS WITH ' + handName(dl) + '.');
-  }
 
   // ---- craps
   const CRAPS = { kind: 'craps', title: 'CRAPS',
@@ -13054,7 +13356,7 @@ window.RetroSFX = (() => {
     const b = [];
     if (CAS.rules) return [['BACK', () => { CAS.rules = false; }]];
     b.push(['RULES', () => { CAS.rules = true; SFX.play('menu_move'); }]);
-    if (idle || G.kind === 'craps') b.push(['-', () => { CAS.bi = Math.max(0, CAS.bi - 1); SFX.play('menu_move'); }], ['$' + casBet(), () => {}], ['+', () => { CAS.bi = Math.min(CAS_BETS[G.kind][CAS.high ? 1 : 0].length - 1, CAS.bi + 1); SFX.play('menu_move'); }]);
+    if (idle || G.kind === 'craps') b.push(['-', () => { CAS.bi = Math.max(0, CAS.bi - 1); SFX.play('menu_move'); }], [G.betLabel ? G.betLabel() : '$' + casBet(), () => {}], ['+', () => { CAS.bi = Math.min(CAS_BETS[G.kind][CAS.high ? 1 : 0].length - 1, CAS.bi + 1); SFX.play('menu_move'); }]);
     return b.concat(G.buttons(st));
   }
   function updateCasino(dt) {
@@ -13143,7 +13445,7 @@ window.RetroSFX = (() => {
     // HH-CASHCORNER: the cash sits in the bottom right corner, at the end of the button row (CASH $n, or just $n when
     // the row is long); the buttons use the room left of it, packing tighter (and QUICK PICK showing as QUICK, RULES as ?) if needed
     const TIERS = [[8, 3, 14, false], [4, 2, 14, false], [4, 2, 14, true], [2, 1, 11, true]];   // [pad, gap, min width, short labels]
-    const rowW = (t) => B.reduce((a, [l]) => a + Math.max(t[2], textW('pager', t[3] && CAS_SHORT[l] || l) + t[0]) + t[1], 0);
+    const rowW = (t) => B.reduce((a, [l]) => a + Math.max(t[2], textW(l.startsWith('$') ? 'gold' : 'pager', t[3] && CAS_SHORT[l] || l) + t[0]) + t[1], 0);   // ($ labels are drawn in gold, a wider font)
     const m = player.money, kM = (n, d, u) => (n / d).toFixed(n < d * 10 ? 2 : n < d * 100 ? 1 : 0).replace(/\.?0+$/, '') + u;
     const short = m >= 1e6 ? '$' + kM(m, 1e6, 'M') : m >= 1e4 ? '$' + kM(m, 1e3, 'K') : '$' + m;
     const fits = (txt, t) => X + 4 + rowW(t) <= X + W - 9 - textW('green', txt);
@@ -13153,13 +13455,13 @@ window.RetroSFX = (() => {
     drawText('green', cash, X + W - 6 - textW('green', cash), by + 3);
     B.forEach(([label0, fn], i) => {
       const label = sh && CAS_SHORT[label0] || label0;
-      const w = Math.max(minW, textW('pager', label) + pad);
+      const w = Math.max(minW, textW(label.startsWith('$') ? 'gold' : 'pager', label) + pad);
       if (bx + w > right) return;
       const main = label0 === (G.buttons(CAS.st)[0] || [])[0] && !CAS.rules;
       const info = label.startsWith('$');
       ctx.fillStyle = info ? '#202038' : main ? '#2a8a44' : '#3a3e5a'; ctx.fillRect(bx, by, w, 13);
       ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(bx, by, w, 1);
-      drawText(info ? 'gold' : 'pager', label, bx + Math.round((w - textW('pager', label)) / 2), by + 3);
+      drawText(info ? 'gold' : 'pager', label, bx + Math.round((w - textW(info ? 'gold' : 'pager', label)) / 2), by + 3);
       if (!info && !fn) { ctx.fillStyle = 'rgba(16,14,30,0.55)'; ctx.fillRect(bx, by, w, 13); }   // greyed out until the round ends
       if (!info && fn) CAS.btns.push({ r: [bx, by, w, 13], fn });
       if (!info && label0 === CAS.blab && INPUT !== 'touch') { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, 14); }
@@ -13168,7 +13470,7 @@ window.RetroSFX = (() => {
   }
   addActionSource((px, py) => {
     if (SC === CITY || !SC.games || player.car) return [];
-    const NAMES = { slots_classic: 'CLASSIC 7S SLOTS', slots_fruit: 'FRUIT FRENZY SLOTS', slots_diamond: 'DIAMOND DELUXE SLOTS', blackjack: 'BLACKJACK', poker: 'CASINO HOLD\'EM', craps: 'CRAPS', keno: 'KENO' };
+    const NAMES = { slots_classic: 'CLASSIC 7S SLOTS', slots_fruit: 'FRUIT FRENZY SLOTS', slots_diamond: 'DIAMOND DELUXE SLOTS', blackjack: 'BLACKJACK', poker: 'TEXAS HOLD\'EM', craps: 'CRAPS', keno: 'KENO' };
     const near = SC.games.map((q, i) => [q, i, dist(px, py, q.use[0], q.use[1])]).filter((a) => a[2] < 16).sort((a, b) => a[2] - b[2]).slice(0, 2);
     return near.map(([q, i]) => ({ id: 'cas' + i, label: 'PLAY ' + (q.high ? 'HIGH LIMIT ' : '') + NAMES[q.game], x: q.x, y: q.y, r: 30, pri: 5, mark: 7, run: () => openCasino(q.game, q.high, i) }));
   });
@@ -16395,8 +16697,10 @@ window.RetroSFX = (() => {
     let x, y, a;
     const st0 = statusOf(n), bed = st0.patient && st0.bed != null && it.beds ? it.beds[st0.bed] : null;
     const DS = loveSeat(n, ins);
+    const dine = !DS && !bed && post == null ? dineChair(ins) : -1;                 // HH-DINE: a diner takes a free chair
     if (DS) { k = -1; x = DS.x; y = DS.y; a = DS.a; }
     else if (bed) { k = -1; x = bed.x; y = bed.y; a = bed.a; }                       // a patient: in their ward bed
+    else if (dine >= 0) { k = -1; [x, y, a] = it.chairs[dine]; }
     else if (k >= 0) { x = S[k].x; y = S[k].y; a = S[k].a; ins.slots.add(k); }
     else {
       for (let t = 0; t < 60 && x === undefined; t++) {
@@ -16408,11 +16712,49 @@ window.RetroSFX = (() => {
       if (x === undefined) return;
     }
     const o = { kind: 'named', who: n, look: npcLook(n), x, y, a, a0: a, turnT: rnd(2, 6), callT: 99, inside: ins, slot: k, staff: post != null,
-      patient: !!st0.patient, bed: bed ? st0.bed : null, love: DS ? DS.love : null, sit: !!(DS && DS.sit) };
+      patient: !!st0.patient, bed: bed ? st0.bed : null, love: DS ? DS.love : null, sit: !!(DS && DS.sit) || dine >= 0, dine: dine >= 0 ? dine : null };
     ins.npcs.push(o); n.ent = o;
     const st = statusOf(n);
     if (st.kind === 'home') learn(n, 'home'); else { learn(n, 'place', st.loc.place); if (st.work) learn(n, 'job'); }
     if (ins.intruder && st.kind === 'home') caughtIntruder(n, o);
+  }
+  // HH-DINE (2.6, user; also every restaurant: diner, pizza, cafe, cider house, bar, snack shack, donut hut; the HH-DINE data
+  // script gives the painted stools and booths chairs). In a room marked dine, people who come in to eat sit down on a free chair (one
+  // nobody else has, and not yours) instead of standing about: they walk in from the door, sit, order now and then,
+  // and get up to walk out again when they leave (roomWalkIn / roomWalker / roomWalkOut). o.dine = their chair.
+  const DINE_SAY = {
+    diner: ['MORE COFFEE, PLEASE!', 'THIS PIE IS THE REAL DEAL.', 'CAN I GET A SHAKE?', 'BEST BURGER IN TOWN.', 'SHORT STACK, EXTRA SYRUP.', 'CHECK, PLEASE!'],
+    pizza: ['ANOTHER SLICE, PLEASE!', 'THIS CRUST IS PERFECT.', 'PEPPERONI, ALWAYS.', 'COULD I GET SOME GARLIC KNOTS?', 'MMM. EXTRA CHEESE.'],
+    cafe: ['ONE MORE LATTE, PLEASE.', 'GREAT COFFEE TODAY.', 'COULD I GET A REFILL?', 'THIS MUFFIN IS STILL WARM!', 'I COULD SIT HERE ALL DAY.'],
+    cider: ['ANOTHER CIDER, PLEASE!', 'THE DRY ONE IS MY FAVORITE.', 'SMELLS LIKE APPLES IN HERE.', 'ONE MORE FLIGHT, PLEASE.'],
+    bar: ['ANOTHER ROUND!', 'WHAT\'S ON TAP TODAY?', 'JUST ONE MORE.', 'PUT IT ON MY TAB.', 'CHEERS!'],
+    snack: ['A HOT DOG AND A SODA, PLEASE.', 'THESE FRIES ARE GREAT.', 'BEACH FOOD HITS DIFFERENT.', 'ONE MORE CORN DOG!'],
+    donuts: ['ONE MORE GLAZED, PLEASE.', 'BEST DONUTS IN TOWN.', 'COFFEE AND A CRULLER!', 'SPRINKLES MAKE EVERYTHING BETTER.'],
+    sushi: ['ONE SPICY TUNA ROLL, PLEASE.', 'THE SALMON HERE IS SO GOOD.', 'COULD I GET SOME MISO SOUP?', 'MMM. PERFECT RICE.',
+      'A CALIFORNIA ROLL FOR ME.', 'ANOTHER TUNA NIGIRI, PLEASE!', 'THIS PLACE NEVER MISSES.', 'MORE GINGER, PLEASE.'],
+  };
+  function dineChair(ins) {
+    const it = ins.it;
+    if (!it.dine || !it.chairs || !it.chairs.length) return -1;
+    const mine = player.act && player.act.kind === 'sit';
+    const free = it.chairs.map((_, i) => i).filter((i) => {
+      const c = it.chairs[i];
+      if (ins.npcs.some((q) => q.dine === i || dist(q.x, q.y, c[0], c[1]) < 5)) return false;
+      if (LOVE_REST.some((v) => v.door === ins.door.id && v.seats.includes(c))) return false;   // the table for two is kept for dates
+      if (dist(player.x, player.y, c[0], c[1]) < (mine ? 6 : 10)) return false;
+      return true;
+    });
+    return free.length ? pick(free) : -1;
+  }
+  /** A diner in their chair: faces the table, and orders something now and then. */
+  function dineTick(ins, o, dt) {
+    o.a = o.a0;
+    o.dineT = (o.dineT == null ? rnd(3, 10) : o.dineT) - dt;
+    if (o.dineT <= 0) {
+      o.dineT = rnd(14, 30);
+      const L = DINE_SAY[ins.it.id];
+      if (L && !(state.talk && state.talk.who === o) && dist(player.x, player.y, o.x, o.y) < 140) say(o, pick(L), 2.4);
+    }
   }
   const INTRUDER = ['GET OUT OF MY HOUSE! I\'M CALLING THE COPS!', 'WHO ARE YOU?! GET OUT!', 'HEY! YOU CAN\'T BE IN HERE!', 'I\'VE GOT THE POLICE ON THE PHONE!'];
   function caughtIntruder(n, o) {
@@ -16502,7 +16844,7 @@ window.RetroSFX = (() => {
     if (canStand(it.spawn[0], it.spawn[1])) return { x: it.spawn[0], y: it.spawn[1] };
     return findFreeSpot(it.spawn[0], it.spawn[1], 30) || { x: it.spawn[0], y: it.spawn[1] };
   }
-  const roomCanWalk = (o) => !!o && !ANIMAL[o.kind] && !o.love && !o.patient && !o.knocked && o.bed == null && !o.sit && !o.raid;
+  const roomCanWalk = (o) => !!o && !ANIMAL[o.kind] && !o.love && !o.patient && !o.knocked && o.bed == null && (!o.sit || o.dine != null) && !o.raid;   // (HH-DINE: a diner gets up)
   /** Where someone stands to step into (x, y): a seat or a post can sit in the furniture, so the nearest open spot. */
   const roomStandPt = (x, y) => canStand(x, y) ? { x, y } : (findFreeSpot(x, y, 24) || { x, y });
   /** Can you walk from the door to (x, y)? A flood over the room's floor from the door, worked out once per room. */
@@ -16536,7 +16878,7 @@ window.RetroSFX = (() => {
     const P = roomDoorPt(ins.it), G = roomStandPt(o.x, o.y);
     if (!roomReach(ins.it, G.x, G.y)) return false;                 // behind a counter with no way round: just there
     o.roomWalk = { tx: o.x, ty: o.y, ta: o.a, gx: G.x, gy: G.y, out: false, t: 0 };
-    o.x = P.x; o.y = P.y; o.a = 0; o.state = 'walk'; o.step = 0; o.speed = o.speed || 22;
+    o.x = P.x; o.y = P.y; o.a = 0; o.state = 'walk'; o.step = 0; o.speed = o.speed || 22; o.sit = false;   // (HH-DINE: sits once there)
     SFX.play('building_door', { x: P.x, y: P.y });
     return true;
   }
@@ -16548,7 +16890,7 @@ window.RetroSFX = (() => {
     if (state.talk && state.talk.who === o) return true;          // finishes talking to you first
     const P = roomDoorPt(ins.it), G = roomStandPt(o.x, o.y);
     if (!roomReach(ins.it, G.x, G.y)) return false;                 // no way out from there: they just go
-    o.x = G.x; o.y = G.y;                                           // up out of the seat
+    o.x = G.x; o.y = G.y; if (o.dine != null) o.sit = false;        // up out of the seat
     o.roomWalk = { tx: P.x, ty: P.y, gx: P.x, gy: P.y, out: true, t: 0 };
     o.state = 'walk'; o.speed = o.speed || 22; o.leaving = true;
     return true;
@@ -16580,6 +16922,7 @@ window.RetroSFX = (() => {
     if (d < 2.5 || stuck || youInWay) {
       if (W.out) { if (d < 30) W.door = 0; else roomGone(ins, o); return true; }
       o.x = W.tx; o.y = W.ty; o.a = o.a0 = W.ta; o.roomWalk = null; o.nav = null; o.turnT = rnd(2, 6);   // in place: as before
+      if (o.dine != null) { o.sit = true; o.moving = false; o.dineT = rnd(1.5, 4); }                     // HH-DINE: down in the chair
       delete o.state;
       return true;
     }
@@ -19493,6 +19836,7 @@ window.RetroSFX = (() => {
       // cars: headlights + tail lights, light bars
       for (const c of cars) {
         if (!carLit(c) || !vis(c.x, c.y, 50)) continue;
+        if (c.K && c.K.heli) { heliLights(c, HL); continue; }   // HH-HELILIGHT: its own light, never over it
         headlightCone(c, HL);
         const wk = wxHeadK();                                    // lamps shine through the rain
         if (wk > 0) for (const s of [-1, 1]) dots.push([c.x + hx(c.a) * (c.hl - 0.5) + Math.cos(c.a) * (c.hw - 1.5) * s, c.y + hy(c.a) * (c.hl - 0.5) + Math.sin(c.a) * (c.hw - 1.5) * s, 'white', 2, wk]);
@@ -24014,6 +24358,7 @@ window.RetroSFX = (() => {
       () => !!(window.HH_OWN && window.HH_OWN.ownedCount() > 0)],
     ['shoplift', 'STEAL FROM A CLOSED SHOP', 'BREAK INTO A SHOP AFTER HOURS AND TAKE SOMETHING. AN ALARM MAY GO OFF.', true],
     ['homeloot', 'ROB A HOME', 'BREAK INTO SOMEONE\'S HOME AND TAKE SOMETHING FROM A DRESSER, DESK OR CHEST.', true],   // HH-LOOT
+    ['dumpster', 'SEARCH A DUMPSTER', 'DUMPSTERS SIT IN ALLEYS BETWEEN BUILDINGS. SEARCH ONE FOR PARTS AND JUNK.'],   // HH-DUMPSTER
     ['pawnloot', 'PAWN STOLEN JEWELRY', 'AT LUCKY PAWN, USE PAWN VALUABLES AND SELL JEWELRY, A WATCH OR COINS.', true],
     ['vault', 'CRACK THE BANK VAULT', 'BLAST THE VAULT AT HARBOR SAVINGS BANK AND SEARCH IT. THE ALARM WILL GO.', true, () => DR.roomsDone.has('bank:VAULT')],
     ['casino', 'PLAY AT THE CASINO', 'THE HARBOR CASINO IS ON THE FRONT OF THE GRAND HOTEL. SIT AT A GAME.'],
@@ -25019,6 +25364,7 @@ window.RetroSFX = (() => {
     store: [2, 'GENERAL STORE'], diner: [2, 'DINER'], bnb: [2, 'B+B'], barn: [2, 'FARM'], stables: [2, 'STABLES'],
     furn: [2, 'FURNITURE STORE'], appl: [1, 'APPLIANCE STORE'],   // HH-FURN
     feed: [2, 'HARDWARE STORE'], gym: [2, 'GYM'], guns: [2, 'GUN STORE'],   // HH-GUNS: Harbor Arms
+    sushi: [2, 'SUSHI HOUSE'],                                  // HH-SUSHIOWN (2.6, user): Nami Sushi; Hiro is its chef, not its owner
     garage: [3, 'PARKING GARAGE'], warehouse: [3, 'WAREHOUSE'], cinema: [3, 'CINEMA'], theater: [3, 'THEATER'],
     office: [4, 'OFFICE TOWER'], mill: [4, 'STEEL MILL'],
     stadium: [5, 'STADIUM'], hotel: [5, 'HOTEL'], casino: [5, 'CASINO'], bank: [5, 'BANK'], mall: [5, 'MALL'],
@@ -25028,6 +25374,9 @@ window.RetroSFX = (() => {
   const OWN_STAFF = { laundry: 'hector', pizza: 'sal', clothes: 'rosa', bait: 'gus', store: 'storekeep', gas: 'bud', pawn: 'vinnie',
     antique: 'ruth', bnb: 'claire', barn: 'earl', stand: 'mae', cider: 'ingrid', furn: 'marisol', guns: 'wade' };   // (guns: HH-GUNS, Wade owns Harbor Arms)
   const OWN_ASK_ALSO = { hotel: ['casino'], mall: [] };          // the hotel clerk knows who owns the casino next door
+  // HH-SUSHIOWN: owners with a set name (the rest are made up from the save's seed)
+  const OWN_NAMED = { sushi: 'AKIRA NAMI' };
+  if (DOOR_BY.sushi) HOURS.sushi = { open: 11, close: 22 };      // Nami Sushi's real hours (the HH-SUSHI block sets them again), so the owner comes by while it's open
   const OWN_HEALTH = [
     { id: 'boom', w: 20, k: 1.3, price: 1.35 }, { id: 'steady', w: 40, k: 1.0, price: 1.0 },
     { id: 'slow', w: 25, k: 0.75, price: 0.78 }, { id: 'bad', w: 15, k: 0.5, price: 0.55 },
@@ -25086,6 +25435,7 @@ window.RetroSFX = (() => {
         B.cares = OWN_CARES[Math.floor(R() * 4)];
         let name = '';
         for (let k = 0; k < 20 && (!name || used.has(name)); k++) name = OWN_FIRST[Math.floor(R() * OWN_FIRST.length)] + ' ' + OWN_LAST[Math.floor(R() * OWN_LAST.length)];
+        if (OWN_NAMED[id] && !used.has(OWN_NAMED[id])) name = OWN_NAMED[id];   // HH-SUSHIOWN
         used.add(name);
         // when they come by: one or two days a week, a 2-3 hour visit inside opening hours
         const H = HOURS[id], open = H ? H.open : 9, close = H ? Math.min(H.close, open + 15) : 21;
@@ -33764,6 +34114,7 @@ window.RetroSFX = (() => {
     const C = LOOT.cur;
     lootCashSweep();
     if (!C) return;
+    if (C.dump) { C.base = lootCounts(C.arr); return; }           // HH-DUMPSTER: a dumpster is anyone's: no crime
     const now = lootCounts(C.arr), ins = state.inside;
     let grabs = 0, value = 0;
     for (const id of Object.keys(C.base)) {
@@ -33868,6 +34219,140 @@ window.RetroSFX = (() => {
   });
   window.HH_LOOT = { LOOT, LOOT_SPOTS, LOOT_POOL, spots: lootSpotsHere, open: lootOpen, take: lootTake, check: lootCheck, roll: lootRoll,
     arr: lootArr, witness: lootWitness, pawnHere, valuables: lootValuables, sweep: lootCashSweep };
+
+  // ===================================================================
+  // HH-DUMPSTER (2.6, user): dumpsters in the alleys between buildings. SEARCH DUMPSTER opens the same take-from screen
+  // as HH-LOOT (INV.store = 'loot', 10 slots) with what's inside: repair parts (the HH-REPAIR spares), junk that
+  // LUCKY PAWN buys (scrap metal, copper wire, an old radio ...), stale snacks, now and then a tool, a bat or a few
+  // dollars. It isn't a crime: no karma, no witnesses, no police; you can also throw things in. It's dirty work:
+  // each search costs DUMP_GRIME hygiene.
+  //  - Where: DUMP_SPOTS [x, y, upright, painted]. painted = 1: the green dumpsters already in the map art (behind the
+  //    shop rows, the lot on the west side), searchable where they stand, nothing drawn. The rest were read off CITY.mask:
+  //    open gaps 10 to 30 px wide between big solid blocks (buildings), at least 2.5 times as long as wide, one dumpster
+  //    near an end (two in a long alley), at least 150 px from each other and from a painted one, never on grass. Those
+  //    are drawn flat on the ground (drawBenches), people walk past them; not solid, so an alley is never blocked. The
+  //    lid shows open once it's been emptied.
+  //  - Contents are rolled once per dumpster (DUMP_POOL) and kept in LOOT.c under 'dump:x_y' (saved with the bag),
+  //    and refilled DUMP_RESTOCK in-game days after they were rolled.
+  //  - Task 'dumpster'. Tests: window.HH_DUMP.
+  // ===================================================================
+  const DUMP_SPOTS = [[3679,1400,1],[2573,1226,1],[2228,1532,1],[3308,1634,1],[1885,1688,1],[3299,1840,1],[5019,1840,1],[3160,1959,0],
+    [4920,1959,0],[1352,2273,0],[2569,2386,1],[2919,2960,1],[2919,3368,1],[3736,3123,0],[4064,3966,1],[1445,4334,1],
+    [1348,4071,0,1],[1368,4071,0,1],[3617,1637,0,1],[3727,1637,0,1],[3937,1637,0,1],[4047,1637,0,1],[4617,1619,0,1],[4727,1619,0,1],
+    [4937,1637,0,1],[5047,1637,0,1]];
+  const DUMP_RESTOCK = 2, DUMP_GRIME = 4, DUMP_REACH = 16;
+  const DUMP_POOL = {
+    cash: [0.3, 1, 20], picks: [[0, 2], [1, 5], [2, 4], [3, 2]],   // [how many things, weight]
+    pool: [['junk_cans', 8], ['junk_scrap', 7], ['junk_wire', 4], ['junk_sneakers', 4], ['junk_radio', 3], ['junk_record', 3],
+      ['part_pipes', 5], ['part_heater', 4], ['part_motor', 3], ['part_board', 3], ['part_belt', 3], ['part_valve', 3], ['part_magnetron', 2],
+      ['part_compressor', 1], ['part_kit', 1], ['soda', 3], ['candy_bar', 2], ['chips', 2], ['gascan', 2], ['bandage', 1], ['watch', 1], ['coins', 1]],
+    rare: [[0.03, 'crowbar'], [0.02, 'bat'], [0.02, 'pack_s'], [0.01, 'ring_gold']],
+  };
+  // the junk: `pawn` is what LUCKY PAWN pays for one
+  Object.assign(ITEMS, {
+    junk_cans: { name: 'EMPTY CANS', icon: 'icon_junk_cans', pawn: 1, junk: true, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $1'] },
+    junk_scrap: { name: 'SCRAP METAL', icon: 'icon_junk_scrap', pawn: 8, junk: true, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $8'] },
+    junk_wire: { name: 'COPPER WIRE', icon: 'icon_junk_wire', pawn: 18, junk: true, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $18'] },
+    junk_sneakers: { name: 'OLD SNEAKERS', icon: 'icon_junk_sneakers', pawn: 5, junk: true, stack: 3, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $5'] },
+    junk_radio: { name: 'OLD RADIO', icon: 'icon_junk_radio', pawn: 20, junk: true, stack: 1, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $20'] },
+    junk_record: { name: 'VINYL RECORD', icon: 'icon_junk_record', pawn: 12, junk: true, info: ['FOUND IN A DUMPSTER', 'LUCKY PAWN PAYS $12'] },
+  });
+  itemLines = ((f) => (it) => { const out = f(it); if (it && it.junk) out.push(...(it.info || [])); return out; })(itemLines);
+  (function dumpArt() {
+    const PAL = { k: '#181428', s: '#c8d0dc', S: '#7a8494', r: '#c83838', R: '#802020', y: '#e8c048', o: '#b87838', O: '#7a4a20',
+      w: '#f4f0e8', b: '#3c60a8', d: '#2c2c36', D: '#4a4a5a', g: '#9ca4b0', G: '#5c6474', e: '#e86838' };
+    const pix = (rows) => {
+      const w = Math.max(...rows.map((r) => r.length)), c = document.createElement('canvas'); c.width = w; c.height = rows.length;
+      const g = c.getContext('2d');
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (PAL[r[x]]) { g.fillStyle = PAL[r[x]]; g.fillRect(x, y, 1, 1); } });
+      return c;
+    };
+    IMG.icon_junk_cans = pix(['.kkk...kkk..', 'kSsSk.kSsSk.', 'krrrk.kbbbk.', 'krwrk.kbwbk.', 'krrrkkkkbbk.', 'kRrRkSsSkbk.', 'kSsSkrrrkSk.',
+      '.kkk.krwrk..', '.....kRrRk..', '.....kSsSk..', '......kkk...']);
+    IMG.icon_junk_scrap = pix(['....kkk.....', '...kgsgk....', '..kgsGGk.kk.', '.kgsGGk.kgsk', 'kgsGGk.kgsGk', 'kgGGk.kgsGGk', '.kGk.kgsGGk.',
+      '..k.kgsGGk..', '....kGGGk...', '.....kkk....']);
+    IMG.icon_junk_wire = pix(['...kkkkk....', '..koooook...', '.kokkkkkok..', 'kok.....kok.', 'kok.kkk.kok.', 'kok.kok.kok.', 'kok.kkk.kok.',
+      'kok.....kok.', '.kokkkkkokk.', '..koooookOk.', '...kkkkk.kk.']);
+    IMG.icon_junk_sneakers = pix(['............', '.....kkk....', '....kwbbk...', '...kwbbbk...', 'kkkkbbbbbkk.', 'kbbbbbwbbbbk', 'kbbbwbbbbbbk',
+      'kwwwwwwwwwwk', 'kGGGGGGGGGGk', '.kkkkkkkkkk.']);
+    IMG.icon_junk_radio = pix(['.........k..', '........k...', '.......k....', 'kkkkkkkkkkkk', 'kDDDDDDDDDDk', 'kDkkkkDDsSDk', 'kDkgkgDDSsDk',
+      'kDkkkkDDDDDk', 'kDkgkgDyDyDk', 'kDkkkkDDDDDk', 'kkkkkkkkkkkk']);
+    IMG.icon_junk_record = pix(['...kkkkk...', '.kkdddddkk.', '.kdDdddDdk.', 'kddddddddDk', 'kdddrrrdddk', 'kdDdrkrdDdk', 'kdddrrrdddk',
+      'kDddddddddk', '.kdDdddDdk.', '.kkdddddkk.', '...kkkkk...']);
+    // the dumpster, from above (14 x 9 lying along the alley, or turned upright): a green bin, two lids, a hinge bar along one side
+    const P2 = { k: '#181428', G: '#2c5a34', g: '#3f7a46', l: '#5a9a5e', L: '#76b878', h: '#22402a', i: '#120e18', t: '#8a8a8a', w: '#d8d0c0' };
+    const art = (rows) => {
+      const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+      const g = c.getContext('2d');
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (P2[r[x]]) { g.fillStyle = P2[r[x]]; g.fillRect(x, y, 1, 1); } });
+      return c;
+    };
+    const shut = ['kkkkkkkkkkkkkk', 'khhhhhhhhhhhhk', 'kLllllkLllllgk', 'kllllgklllllgk', 'kllllgklllllgk', 'kllllgklllllgk', 'kggggGkgggggGk', 'kGGGGGGGGGGGGk', 'kkkkkkkkkkkkkk'];
+    const open = ['kkkkkkkkkkkkkk', 'khhhhhhhhhhhhk', 'kiwitiikLllllk', 'kitiiwikllllgk', 'kiiwtiikllllgk', 'kwiiitikllllgk', 'kiitiiwkgggGGk', 'kGGGGGGGGGGGGk', 'kkkkkkkkkkkkkk'];
+    const turn = (c) => { const o = document.createElement('canvas'); o.width = c.height; o.height = c.width; const g = o.getContext('2d');
+      g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return o; };
+    IMG.dump_h = art(shut); IMG.dump_h_open = art(open); IMG.dump_v = turn(IMG.dump_h); IMG.dump_v_open = turn(IMG.dump_h_open);
+  })();
+  const dumpKey = (s) => 'dump:' + s[0] + '_' + s[1];
+  function dumpRoll(key) {
+    const P = DUMP_POOL, R = seeded(hashStr(key) + day * 7919), arr = Array(LOOT_SLOTS).fill(null);
+    const put = (id, n) => {
+      if (!ITEMS[id] || !(n > 0)) return;
+      const have = arr.findIndex((q, i) => q === id && stackN(arr, i) + n <= stackMax(id));
+      if (have >= 0) { stackSet(arr, have, id, stackN(arr, have) + n); return; }
+      const free = arr.map((q, i) => (q == null ? i : -1)).filter((i) => i >= 0);
+      if (free.length) stackSet(arr, free[Math.floor(R() * free.length)], id, n);
+    };
+    const wpick = (L) => { let r = R() * L.reduce((s, q) => s + q[1], 0); for (const q of L) { r -= q[1]; if (r < 0) return q[0]; } return L[0][0]; };
+    if (R() < P.cash[0]) put('loot_cash', Math.round(P.cash[1] + R() * (P.cash[2] - P.cash[1])));
+    for (let k = wpick(P.picks); k > 0; k--) { const id = wpick(P.pool); put(id, id === 'junk_cans' ? 1 + Math.floor(R() * 4) : 1); }
+    for (const [ch, id] of P.rare) if (R() < ch) put(id, 1);
+    return arr;
+  }
+  function dumpArr(key) {
+    let rec = LOOT.c[key];
+    if (!rec || day - rec.d >= DUMP_RESTOCK) rec = LOOT.c[key] = { arr: dumpRoll(key), d: day };
+    return rec.arr;
+  }
+  const dumpEmpty = (s) => { const r = LOOT.c[dumpKey(s)]; return !!(r && day - r.d < DUMP_RESTOCK && r.arr.every((q) => q == null)); };
+  function dumpOpen(s) {
+    const key = dumpKey(s);
+    LOOT.cur = { key, label: 'DUMPSTER', arr: dumpArr(key), dump: true };
+    LOOT.cur.base = lootCounts(LOOT.cur.arr);
+    openInventory('loot');
+    if (!INV.open) { LOOT.cur = null; return; }
+    player.hygiene = Math.max(0, player.hygiene - DUMP_GRIME);
+    SFX.play('door', { x: s[0], y: s[1] });
+    taskDone('dumpster');
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || state.mode !== 'play' || player.car || player.act) return [];
+    const out = [];
+    for (const s of DUMP_SPOTS) if (Math.abs(px - s[0]) < 40 && Math.abs(py - s[1]) < 40)
+      out.push({ id: 'dump:' + s[0] + '_' + s[1], label: 'SEARCH DUMPSTER', x: s[0], y: s[1], r: DUMP_REACH, pri: 4, mark: 8, run: () => dumpOpen(s) });
+    return out;
+  });
+  function drawDumpsters(CX, CY) {
+    if (SC !== CITY) return;
+    for (const s of DUMP_SPOTS) {
+      if (s[3]) continue;                                        // painted into the map art already
+      const op = dumpEmpty(s), im = IMG[(s[2] ? 'dump_v' : 'dump_h') + (op ? '_open' : '')];
+      const X = Math.round(s[0] - CX - im.width / 2), Y = Math.round(s[1] - CY - im.height / 2);
+      if (X < -20 || Y < -20 || X > VW + 20 || Y > VH + 20) continue;
+      ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(im), X + 1, Y + 2); ctx.globalAlpha = 1;
+      ctx.drawImage(im, X, Y);
+      const h = (s[0] * 7 + s[1] * 13) | 0;                      // a little litter around it
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = ['#d8d0c0', '#8a8a8a', '#7a5a3a', '#b0b0b0'][k];
+        const dx = ((h >> k) % 5) - 2, dy = ((h >> (k + 3)) % 5) - 2;
+        if (s[2]) ctx.fillRect(X + (k & 1 ? -2 : im.width + 1) + dx % 2, Y + im.height / 2 + dy * 2, 1, 1);
+        else ctx.fillRect(X + im.width / 2 + dx * 2, Y + (k & 1 ? -2 : im.height + 1) + dy % 2, 1, 1);
+      }
+    }
+  }
+  drawBenches = ((f) => function (CX, CY) { const r = f.apply(this, arguments); try { if (state.mode !== 'title') drawDumpsters(CX, CY); } catch (e) { /* never break the frame */ } return r; })(drawBenches);
+  window.HH_DUMP = { SPOTS: DUMP_SPOTS, POOL: DUMP_POOL, roll: dumpRoll, arr: dumpArr, open: dumpOpen, key: dumpKey, empty: dumpEmpty, RESTOCK: DUMP_RESTOCK };
+  // ==== end HH-DUMPSTER ====
 
 
   // boot
@@ -37410,6 +37895,28 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.6', date: 'DEC 20 2026', items: [
+      'REAL TEXAS HOLD\'EM AT THE CASINO.',
+      'BLINDS, A MOVING BUTTON, 4 BETTING ROUNDS.',
+      'CHECK, BET, CALL, RAISE OR FOLD.',
+      'SHOWDOWN, SPLIT POTS AND SIDE POTS.',
+      'NAMI SUSHI HAS AN OWNER. ASK HIRO WHO.',
+      'TALK TO THE OWNER ABOUT BUYING IT.',
+      'TOWNSFOLK EAT AT NAMI SUSHI, SEATED.',
+      'PEOPLE SIT DOWN TO EAT AT EVERY RESTAURANT.',
+      'SIT ON STOOLS AT THE DINER, BAR AND MORE.',
+      'LONG ARRIVED: MESSAGES NOW WRAP.',
+      'DUMPSTERS IN THE ALLEYS. SEARCH THEM!',
+      'FIND REPAIR PARTS, SNACKS AND JUNK.',
+      'LUCKY PAWN BUYS THE JUNK YOU FIND.',
+      'THEY REFILL EVERY 2 DAYS.',
+      'THE HELICOPTER LIGHT NOW SHINES UNDER IT.',
+    ] },
+    { v: '2.5.1', date: 'DEC 20 2026', items: [
+      'WALK INTO OPEN HOUSE GARAGES.',
+      'DRIVE IN AND OUT OF GARAGES.',
+      'WHOLE SHADOWS UNDER ALL TREES.',
+    ] },
     { v: '2.5', date: 'DEC 20 2026', items: [
       'PAVED PATHS UP TO BUILDING DOORS.',
     ] },
@@ -40723,7 +41230,7 @@ window.RetroSFX = (() => {
   //    while you or your car are in it. Its walls are written into CITY.mask; the door's row is solid while shut.
   //  - Inside the house: a GARAGE DOOR button on the garage wall opens / closes it (it rolls up over a second, both
   //    inside and out). With it open you can LEAVE BY THE GARAGE (you come out on the driveway) and come back in
-  //    through it (GO INSIDE, standing in the garage). The garage room shows the car that's really in the garage
+  //    through it (HH-GARONE: just walk in; your own homes: GO INSIDE). The garage room shows the car that's really in the garage
   //    (the car painted in int_house is taken out of the picture, and the room's mask follows the real car).
   //  - Your own house: the garage is a second parking spot (homeSpots adds '<door>#g', stored in GARAGE like the
   //    driveway), and the door opens by itself as you drive up (a remote) and shuts once you've gone. On foot by
@@ -41013,7 +41520,7 @@ window.RetroSFX = (() => {
     for (const G of GAR.list) {
       if (Math.abs(px - G.cx) > 60 || Math.abs(py - G.cy) > 70) continue;
       const own = garOwned(G), inside = garIn(G, px, py, 1), atDoor = dist(px, py, G.front[0], G.front[1]) < 20;
-      if (inside && (own || G.mayEnter)) out.push({ id: 'gar_in_' + G.id, label: 'GO INSIDE', x: G.cx, y: G.cy, r: 24, pri: 2, mark: 6, run: () => garEnter(G) });
+      if (inside && (own || G.mayEnter) && !garOneSpace(G)) out.push({ id: 'gar_in_' + G.id, label: 'GO INSIDE', x: G.cx, y: G.cy, r: 24, pri: 2, mark: 6, run: () => garEnter(G) });
       if (inside) out.push({ id: 'gar_btn_' + G.id, label: G.want ? 'CLOSE GARAGE DOOR' : 'OPEN GARAGE DOOR', x: G.x + G.w - 4, y: G.cy, r: 20, pri: 1, mark: 5, run: () => garToggle(G) });
       else if (own && atDoor) out.push({ id: 'gar_rem_' + G.id, label: G.want ? 'CLOSE GARAGE' : 'OPEN GARAGE', x: G.front[0], y: G.front[1], r: 18, pri: 1, mark: 6, run: () => garToggle(G) });
     }
@@ -45143,6 +45650,276 @@ window.RetroSFX = (() => {
   })(roofLand);
   window.HH_GARROOF = { RZC, at: rzcAt, under: rzcUnder, tick: rzcTick, h: rzcH, base: rzcBase };
   // ==== end HH-GARROOF ====
+  // ==== HH-GARONE (2.5.1, user): a house garage is one space, on foot and by car ====
+  // Before, a house garage was two places: the wing out in the street (HH-HOUSEGARAGE) and the garage room inside the
+  // house (int_house, bottom right). Keys taken from the hook during a break-in opened the car, but you couldn't get in
+  // it from the house: you had to leave, come back into the street-side garage (GO INSIDE / the street) and get in there.
+  // Now, for every garage whose house has the garage room (someone else's house: int_house):
+  //  - On foot: walk in through the open garage door from the driveway and you're in the house's garage room, no button.
+  //    Walk out through the open door (down onto the door's strip) and you're on the driveway (LEAVE BY THE GARAGE stays).
+  //  - The car in the garage room: GET IN CAR when it's open to you (keys taken off the hook, your own car, one you drove
+  //    in). Then the car drives in the room, straight in and out along the garage (gas forward, brake / reverse back; a
+  //    stick or a controller as on the street). Drive it through the open door and you come out on the driveway driving
+  //    it, the house left behind. With the door shut it stops at the door: OPEN GARAGE DOOR from the car (the remote by
+  //    the wall). GET OUT OF CAR leaves it where it stands in the room.
+  //  - Driving: drive into an open garage from the street and, once the car is all the way in, you're in the house's
+  //    garage room in it, rolling on in. Get out there, or back straight out again.
+  //  - Where the car stands in the room is c.garY (room y of its middle; 108, the painted spot, when it was never
+  //    moved). Out in the street the car stays on the garage's own floor the whole time (G.cx, G.cy), so the garage, the
+  //    break-in, the stolen-car reports (garTaken when it leaves) and the 3D view work as before.
+  //  - Your own homes keep their own inside (no garage room): their garages are as before (GO INSIDE, park in it).
+  // Nothing new is saved: c.garY is a world car's (not saved); a save made in the room loads you there on foot.
+  // window.HH_GARONE = { DRV, oneSpace, driveIn, getIn, getOut, yOf, tick } for tests.
+  // =====================================================================
+  const GON = { drv: null, X: 197, DOOR: 155, TOP: 74, VMAX: 45, VREV: 30 };
+  /** This garage has a garage room inside its house (one space): someone else's house. */
+  function garOneSpace(G) { return !!G && !!G.d && G.d.interior === 'house' && !!INTERIORS.house; }
+  const gonSnap = (a) => (Math.cos(a) >= 0 ? 0 : Math.PI);        // nose away from the door (0) or towards it (PI)
+  /** Where the car's middle is in the garage room (room y), kept inside the room. */
+  function gonY(c) {
+    const hl = c.hl || 16, y = c.garY != null ? c.garY : GAR_IN.car[1];
+    return clamp(y, GON.TOP + hl, GON.DOOR + 2 - hl);            // (past the door's line only on the way out)
+  }
+  const gonDoorOpen = (G) => G.open >= 0.95 && !G.solid;
+  // the room's mask: solid where the car really stands (it moves now), clear elsewhere
+  garRoomMask = function () {
+    const ins = state.inside, G = ins && GAR.by[ins.door.id], it = ins && ins.it;
+    if (!G || !it || it.id !== 'house') return;
+    const c = G.car || garCarIn(G);
+    let box = null;
+    if (c && !c.gone && !c.dead) {
+      const y = Math.round(gonY(c)), hw = Math.round(c.hw || 8), hl = Math.round(c.hl || 16);
+      box = [GON.X - hw + 1, y - hl + 1, GON.X + hw - 1, y + hl - 1];
+    }
+    const key = box ? box.join(',') : '-';
+    if (it.garKey === key) return;
+    const fill = (b, v) => { if (b) for (let y = b[1]; y <= b[3]; y++) for (let x = b[0]; x <= b[2]; x++) it.mask[y * it.w + x] = v; };
+    if (it.garKey === undefined) { const [bx, by, bw, bh] = GAR_IN.carBox; fill([bx + 2, by + 2, bx + bw - 3, by + bh - 3], 0); }   // the painted car's own solid patch
+    fill(it.garBox, 0);
+    fill(box, 2);
+    it.garBox = box; it.garKey = key; it.garHas = !!box;
+  };
+  // the room's picture: the car where it stands, the way it faces
+  garDrawRoom = function () {
+    const ins = state.inside, G = ins && GAR.by[ins.door.id];
+    if (!G || ins.it.id !== 'house') return;
+    garCleanImg();
+    const c = G.car || garCarIn(G);
+    if (c && c.K && IMG[c.K.img]) {                               // the car, where it stands in the room (HH-CARSTYLE look)
+      const im = csImg(c);
+      drawRot(im, 0, 0, im.width, im.height, GON.X, gonY(c), gonSnap(c.a - G.a), [2, 3]);
+    }
+    const [sx, sy, sw, sh] = GAR_IN.strip, k = G.open;
+    if (k > 0) {                                                  // the door rolled up: daylight under it
+      ctx.fillStyle = '#5a5a66'; ctx.fillRect(sx - CX, sy - CY, sw, sh);
+      ctx.fillStyle = '#c03028'; ctx.fillRect(sx - CX, sy - CY, sw, Math.round(sh * (1 - k)));
+    }
+    const [bx, by] = GAR_IN.btn, X = bx - CX, Y = by - CY;        // the button on the wall
+    ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 4, 4, 9);
+    ctx.fillStyle = '#c8c8d0'; ctx.fillRect(X, Y - 3, 2, 7);
+    ctx.fillStyle = G.want ? '#58d868' : '#e84838'; ctx.fillRect(X, Y - 2, 2, 2);
+    ctx.fillStyle = '#404048'; ctx.fillRect(X, Y + 1, 2, 2);
+    if (garKeysHere(G)) {                                         // the key hook, keys on it
+      const [kx, ky] = GAR_IN.keys, KX = kx - CX, KY = ky - CY;
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(KX - 3, KY - 2, 7, 2);
+      ctx.fillStyle = '#f8d038'; ctx.fillRect(KX - 1, KY, 1, 3); ctx.fillRect(KX - 2, KY + 2, 3, 2);
+      ctx.fillStyle = '#c8c8d0'; ctx.fillRect(KX + 2, KY, 1, 2);
+    }
+  };
+  /** In through the garage on foot (or put back in the room): to the door end of the room, clear of the car. */
+  const gonEnterOld = garEnter;
+  garEnter = function (G) {
+    if (!garOneSpace(G)) return gonEnterOld.apply(this, arguments);
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      enterInterior(G.d);
+      garRoomMask();
+      let [x, y] = GAR_IN.out;
+      if (!canStand(x, y)) { const f = findFreeSpot(x, y, 40); if (f) { x = f.x; y = f.y; } }
+      player.x = x; player.y = y; player.a = 0; player.moving = false;
+      if (state.inside) state.inside.garArm = false;
+      snapCamera();
+    } };
+    SFX.play('building_door');
+  };
+  /** Driven in from the street: you're in the room, in the car, rolling on in. */
+  function gonDriveIn(G, c) {
+    const v = clamp(c.speed || 0, -GON.VREV, GON.VMAX), ai = gonSnap(c.a - G.a);
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      if (player.car === c) {
+        c.driver = null; c.siren = false; player.car = null;
+        try { loveCar(false, c); } catch (e) { /* no partner */ }
+      }
+      c.speed = c.vx = c.vy = 0; c.running = false; c.hadDrv = false;
+      c.x = G.cx; c.y = G.cy; c.a = G.a + ai;
+      c.garY = GON.DOOR - 2 - c.hl;
+      G.mayEnter = true;
+      enterInterior(G.d);
+      GON.drv = { G, c, v, ai };
+      garRoomMask();
+      player.x = GON.X; player.y = c.garY; player.a = ai; player.moving = false;
+      if (state.inside) state.inside.garArm = false;
+      snapCamera();
+    } };
+  }
+  /** Get in the car in the garage room. */
+  function gonGetIn(G, c) {
+    if (HW) hotwireStop();
+    c.garY = gonY(c);
+    GON.drv = { G, c, v: 0, ai: gonSnap(c.a - G.a) };
+    player.x = GON.X; player.y = c.garY; player.a = GON.drv.ai; player.moving = false;
+    SFX.play('door', { x: player.x, y: player.y });
+  }
+  /** Get out, beside the car, where it stands in the room. */
+  function gonGetOut() {
+    const D = GON.drv;
+    if (!D) return;
+    const c = D.c, y = gonY(c), hw = c.hw || 8, hl = c.hl || 16;
+    GON.drv = null;
+    garRoomMask();
+    const spots = [[GON.X - hw - 6, y], [GON.X + hw + 6, y], [GON.X, y + hl + 6], [GON.X, y - hl - 6]];
+    const s = spots.find(([x, yy]) => canStand(x, yy));
+    if (s) { player.x = s[0]; player.y = s[1]; }
+    else { const f = findFreeSpot(GON.X - hw - 6, y, 60); if (f) { player.x = f.x; player.y = f.y; } }
+    player.a = D.ai; player.moving = false;
+    SFX.play('door', { x: player.x, y: player.y });
+    try { parkAtHome(c); } catch (e) { /* not a driveway */ }
+  }
+  /** Out through the open door in the car: on the driveway, driving it. */
+  function gonDriveOut() {
+    const D = GON.drv;
+    if (!D) return;
+    const { G, c, ai } = D, v = D.v;
+    state.trans = { t: 0, dur: 0.5, swapped: false, act: () => {
+      onExitInterior(); closeTalk(); useScene(CITY); state.inside = null; state.justLeft = G.d;
+      GON.drv = null;
+      const dir = G.s > 0 ? 1 : -1, doorDep = G.s > 0 ? G.dy - G.cy : G.cy - (G.dy + GAR_T);
+      c.a = G.a + ai; c.x = G.cx; c.y = G.cy + dir * (doorDep - c.hl + 2);
+      c.garY = undefined;
+      enterCar(c);
+      c.running = true;
+      c.speed = v; c.vx = hx(c.a) * v; c.vy = hy(c.a) * v;
+      player.x = c.x; player.y = c.y; player.a = c.a; player.moving = false;
+      G.mayEnter = true;
+      snapCamera();
+    } };
+  }
+  // in the car in the room: it drives along the garage (no steering), the player rides in it
+  updatePlayer = ((f) => function (dt) {
+    const D = GON.drv;
+    if (!D) return f.apply(this, arguments);
+    const ins = state.inside;
+    if (!ins || ins.door !== D.G.d || D.c.gone || D.c.dead) { GON.drv = null; return f.apply(this, arguments); }
+    player.hurtT -= dt; player.aimT -= dt; player.punchT -= dt;
+    const c = D.c, hl = c.hl || 16;
+    let thr = (keys.has('up') ? 1 : 0) - (keys.has('down') ? 1 : 0);
+    if (GP.on && (joy.src === 'pad' || GP.rt > 0.05 || GP.lt > 0.05)) thr = (GP.rt > 0.05 ? GP.rt : 0) - (GP.lt > 0.05 ? GP.lt : 0);
+    else if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) {
+      const want = Math.atan2(joy.x, -joy.y), mag = Math.min(1, Math.hypot(joy.x, joy.y));
+      thr = Math.abs(angDiff(D.ai, want)) < 1.6 ? mag : -mag;
+    }
+    if (c.fuel <= 0 && !NO_FUEL.has(c.kind)) thr = 0;
+    let v = D.v;
+    if (thr > 0.05) v += (v < -2 ? 200 : 90) * thr * dt;
+    else if (thr < -0.05) v -= (v > 2 ? 200 : 70) * -thr * dt;
+    else v -= Math.sign(v) * Math.min(Math.abs(v), 55 * dt);
+    v = clamp(v, -GON.VREV, GON.VMAX);
+    let y = gonY(c) + hy(D.ai) * v * dt;
+    const top = GON.TOP + hl, shut = GON.DOOR - 1 - hl;
+    if (y < top) { if (Math.abs(v) > 25) SFX.play('bump', { x: GON.X, y }); y = top; v = 0; }
+    if (y > shut) {
+      if (gonDoorOpen(D.G)) {
+        if (y + hl >= GON.DOOR + 2) { c.garY = y; D.v = v; gonDriveOut(); return; }
+      } else {
+        if (Math.abs(v) > 15) { SFX.play('bump', { x: GON.X, y }); say(player, 'THE GARAGE DOOR IS SHUT.', 1.4); }
+        y = shut; v = 0;
+      }
+    }
+    c.garY = y; D.v = v; c.engThr = thr;
+    player.x = GON.X; player.y = y; player.a = D.ai; player.moving = false;
+  })(updatePlayer);
+  // in the car: you aren't drawn (you're in it)
+  drawPlayer = ((f) => function () { if (GON.drv && state.inside) return; return f.apply(this, arguments); })(drawPlayer);
+  drawWornPack = ((f) => function () { if (GON.drv && state.inside) return; return f.apply(this, arguments); })(drawWornPack);
+  exitInterior = ((f) => function () { if (GON.drv && state.inside) return; return f.apply(this, arguments); })(exitInterior);
+  // in the car the menu is the car's own: get out, the garage door
+  gatherActions = ((f) => function () {
+    const D = GON.drv;
+    if (!D || !state.inside) return f.apply(this, arguments);
+    if (state.mode !== 'play' || state.trans || state.map || state.paused || state.talk || state.profile) return [];
+    const G = D.G, c = D.c;
+    const inDoor = () => gonY(c) + (c.hl || 16) > GON.DOOR - 4;
+    return [
+      { id: 'gon_out', label: 'GET OUT OF CAR', x: player.x, y: player.y, r: 99, pri: 3, d: 0, run: gonGetOut },
+      { id: 'gon_door', label: G.want ? 'CLOSE GARAGE DOOR' : 'OPEN GARAGE DOOR', x: player.x, y: player.y, r: 99, pri: 2, d: 0,
+        can: () => (G.want && inDoor() ? 'SOMETHING IS IN THE WAY.' : true), run: () => garToggle(G) },
+    ];
+  })(gatherActions);
+  // on foot in the room: GET IN CAR at the car
+  addActionSource((px, py) => {
+    const out = [];
+    const ins = state.inside;
+    if (!ins || GON.drv || state.mode !== 'play' || player.car || player.act) return out;
+    const G = GAR.by[ins.door.id];
+    if (!G || ins.it.id !== 'house') return out;
+    const c = G.car || garCarIn(G);
+    if (!c || c.gone || c.dead || c.burn > 0) return out;
+    const y = gonY(c);
+    if (dist(px, py, GON.X, y) > (c.hl || 16) + 10) return out;
+    const shut = needsBreakIn(c);
+    out.push({ id: 'gon_in', label: 'GET IN CAR', x: GON.X, y, r: (c.hl || 16) + 10, pri: 3, mark: 6, red: shut,
+      can: () => (!shut ? true : garKeysHere(G) ? 'IT\'S LOCKED. THE KEYS ARE ON THE HOOK.' : 'IT\'S LOCKED.'), run: () => gonGetIn(G, c) });
+    return out;
+  });
+  // walking out of the room through the open door: onto the driveway (once you've let go of "down" since coming in)
+  updateInterior = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    try {
+      const ins = state.inside, G = ins && GAR.by[ins.door.id];
+      if (G && ins.it.id === 'house' && !GON.drv && state.mode === 'play' && !state.trans && !state.talk && !player.car) {
+        const pushing = keys.has('down') || (joy.active && joy.y > 0.3);
+        if (ins.garArm == null) ins.garArm = player.y < GON.DOOR - 9;
+        if (!ins.garArm && (player.y < GON.DOOR - 14 || !pushing)) ins.garArm = true;
+        const [sx, , sw] = GAR_IN.strip;
+        if (ins.garArm && pushing && gonDoorOpen(G) && player.x > sx + 2 && player.x < sx + sw - 2 && player.y >= GON.DOOR - 6) garLeave(G);
+      }
+    } catch (e) { /* never break the frame */ }
+    return r;
+  })(updateInterior);
+  // out through the garage on foot: walking on in the same push doesn't carry you straight back in (step off the doorway
+  // and stop, or move away from it, first)
+  garLeave = ((f) => function (G) { G.gonOut = true; return f.apply(this, arguments); })(garLeave);
+  /** Out in the street: walking or driving into an open garage that has a garage room puts you in it. */
+  function gonTick() {
+    if (SC !== CITY || state.inside || state.trans || state.mode !== 'play' || state.talk) return;
+    const pc = player.car;
+    if (!pc && (player.act || player.downT > 0 || player.water === 2)) return;
+    const p = pc || player;
+    for (const G of GAR.list) {
+      if (G.gonOut && (pc || dist(p.x, p.y, G.front[0], G.front[1]) >= 12 || (!player.moving && !garIn(G, p.x, p.y)))) G.gonOut = false;
+      if (Math.abs(p.x - G.cx) > 40 || Math.abs(p.y - G.cy) > 50) continue;
+      if (!garOneSpace(G) || !gonDoorOpen(G) || !garIn(G, p.x, p.y)) continue;
+      const C = RZC.by.get(G);
+      if (C && !C.in) continue;                                    // up on its roof, not in it
+      const dir = G.s > 0 ? 1 : -1, deep = G.s > 0 ? G.dy - p.y : p.y - (G.dy + GAR_T);   // the middle's depth past the door
+      if (!pc) {
+        if (G.gonOut) continue;
+        if (roofOn() || flyUp()) continue;
+        garEnter(G); return;                                      // in its door's rows is enough: a car parked inside leaves only that
+        continue;
+      }
+      if (flyCar(pc) || pc.dead || deep < (pc.hl || 16) - 1) continue;
+      if (cars.some((o) => o !== pc && !o.gone && !o.dead && garIn(G, o.x, o.y))) continue;   // another car is in there
+      if (pc.vy * dir > 2) continue;                                // backing out, not coming in
+      gonDriveIn(G, pc); return;
+    }
+  }
+  tickGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { gonTick(); } catch (e) { /* never break the frame */ }
+    return r;
+  })(tickGarage);
+  window.HH_GARONE = { GON, oneSpace: garOneSpace, driveIn: gonDriveIn, getIn: gonGetIn, getOut: gonGetOut, driveOut: gonDriveOut, yOf: gonY, tick: gonTick };
+  // ==== end HH-GARONE ====
   // ==== HH-CARRIDE (2.1, user): ride on top of a moving car; drivers, and police always, tell you to get off ====
   // Standing on top of a car (HH-JUMP's JMP.rest on a car), you go where it goes: each frame, right after the cars move,
   // you're moved by what the car did (RIDE.x / y / a), turned with it (your facing too), and you can still walk about up there.
@@ -48396,8 +49173,13 @@ window.RetroSFX = (() => {
     return [Math.max(S[0] + S[2] + 10, Math.round((S[0] + S[2] + VW - 8) / 2 - w / 2)), S[1] + 1, w, 15];
   }
   drawInventory = ((f) => function () {
-    const r = f.apply(this, arguments);
-    if (INV.store !== 'cook' || INV.menu) return r;
+    // HH-COOKTIP (2.5.1, user): a stove message ("INGREDIENTS ONLY" and the like) is drawn over the cooking
+    // instructions, not under them: the bag draws without it, then it goes on top on a solid backing.
+    const ck = INV.store === 'cook' && !INV.menu, tip = ck ? INV.tip : null;
+    if (tip) INV.tip = null;
+    let r;
+    try { r = f.apply(this, arguments); } finally { if (tip && !INV.tip) INV.tip = tip; }
+    if (!ck) return r;
     try {
       const L = invLayout(), S = L.sgrid[0], x = S[0] + S[2] + 6, P = ckPlan(), ware = ckWare(), maxW = VW - 12 - x;
       const fit = (font, s) => { while (s.length > 3 && textW(font, s) > maxW) s = s.slice(0, -1); return s; };
@@ -48413,6 +49195,12 @@ window.RetroSFX = (() => {
       const kh = ckBtnKey(); if (kh) drawText('lcd', kh, R[0] + Math.round((R[2] - textW('lcd', kh)) / 2), R[1] + R[3] + 2);   // the key that cooks
       ctx.fillStyle = '#f0c040'; ctx.fillRect(S[0] - 1, S[1] - 1, S[2] + 2, 1);       // the cookware slot's gold edge
     } catch (e) { /* the screen stays as drawn */ }
+    const t = INV.tip;
+    if (t) {                                                         // the stove's message, on top of the instructions
+      const w = textW('white', t.text) + 8, X = Math.round(clamp(t.x - w / 2, 2, VW - w - 2)), Y = Math.round(clamp(t.y - 12, 2, VH - 14));
+      ctx.fillStyle = '#1c1a34'; ctx.fillRect(X, Y, w, 12);
+      drawPanel(X, Y, w, 12); drawText('white', t.text, X + 4, Y + 3);
+    }
     return r;
   })(drawInventory);
   invPointer = ((f) => function (type, gx, gy) {
@@ -49089,6 +49877,25 @@ window.RetroSFX = (() => {
     HELI.phase = 'fly'; HELI.landed = true; HELI.tUp = HELI.tDn = false; HELI.booms.length = 0;
     return f.apply(this, arguments);
   })(resetWorld);
+  // HH-HELILIGHT (2.6, user): the air ambulance's light at night (or in the rain). drawNight used to light it like a car:
+  // a headlight cone at its nose and red tail lights, worked out from its street spot at its plain size. Up in the air
+  // it's drawn bigger (and, in 3D VIEW, higher up the screen), so those landed on top of the helicopter and slid over
+  // it as it climbed and turned. Now it has one landing light: a beam on the ground ahead, starting past its nose where
+  // and as big as it is drawn, so it is always under the helicopter, never over it. No tail or brake lights.
+  function heliLights(c, k) {
+    if (!(k > 0)) return;
+    const z = Math.max(0, heliZ(c)), s = 1 + z / FLY.D;
+    let X = c.x - CX, Y = c.y - CY;
+    if (z > 0.01 && (c !== player.car || V3D.on)) [X, Y] = heliAt(c.x, c.y, z);   // where drawCar puts it
+    const fx = hx(c.a), fy = hy(c.a), rx = Math.cos(c.a), ry = Math.sin(c.a);
+    const bx = X + fx * (c.hl + 3) * s, by = Y + fy * (c.hl + 3) * s;
+    const pts = [[-c.hw + 2, 0], [c.hw - 2, 0], [c.hw + 9, 34], [-c.hw - 9, 34]]
+      .map(([q, d]) => [bx + (rx * q + fx * d) * s, by + (ry * q + fy * d) * s]);
+    const poly = (g) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); };
+    nx.globalAlpha = 0.62 * k; poly(nx); nx.fill();
+    nx.globalAlpha = 0.4 * k; nx.beginPath(); nx.ellipse(bx + fx * 14 * s, by + fy * 14 * s, (c.hw + 3) * s, (c.hw + 3) * s, 0, 0, TAU); nx.fill();
+    ctx.fillStyle = 'rgba(255,248,214,' + (0.12 * k).toFixed(3) + ')'; poly(ctx); ctx.fill();
+  }
   // ---- drawing
   /** The rotor (and the little tail rotor), over the body, in the car's own drawing frame. */
   function heliRotor(c) {
