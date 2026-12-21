@@ -2796,7 +2796,10 @@ window.RetroSFX = (() => {
     if (!e) {
       if (!D.assets[key]) return null;
       e = { img: new Image(), ok: false, used: 0 };
-      e.img.onload = () => { seamChunk(key, e); lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); e.ok = true; };
+      // HH-DRIVESMOOTH (2.6.1, user): the picture is decoded off the main thread (img.decode) before it's used, so its first
+      // drawing doesn't decode it mid-frame (a hitch each time a new map piece came into view while driving fast).
+      const ready = () => { if (LAZY.get(key) !== e) return; seamChunk(key, e); lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); e.ok = true; };
+      e.img.onload = () => { if (e.img.decode) e.img.decode().then(ready, ready); else ready(); };
       e.img.src = D.assets[key];
       LAZY.set(key, e);
     }
@@ -6787,6 +6790,7 @@ window.RetroSFX = (() => {
     let a = new Uint8Array(n * n), any = false;
     for (let y = 0; y < n; y++) {
       const wy = y0 + y;
+      if (y && !(y & 127)) yield;                                    // (HH-DRIVESMOOTH: a slice at a time)
       if (wy < 0 || wy >= H) continue;
       for (let x = 0; x < n; x++) { const wx = x0 + x; if (wx >= 0 && wx < W && M[wy * W + wx] === 2) { a[y * n + x] = 1; any = true; } }
     }
@@ -6810,6 +6814,7 @@ window.RetroSFX = (() => {
     const lv = new Uint8Array(S * S);
     let found = false;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      if (!x && y && !(y & 127)) yield;                              // (HH-DRIVESMOOTH)
       const k = (y + m) * n + x + m;
       if (o[k] && a[k]) { lv[y * S + x] = 1; found = true; }   // every building is one storey for now (see 3. above)
     }
@@ -6871,15 +6876,27 @@ window.RetroSFX = (() => {
     }
   }
   /** Gets the building tops of one nearby map piece ready (one a frame, so walking or driving never stalls on them); drops far-away ones. */
+  // HH-DRIVESMOOTH (2.6.1, user): a piece's building heights (bldLevelsJob) are worked out a slice at a time, BLD_BUDGET
+  // ms a frame, starting further out (BLD_WARM px), instead of all in one frame (a 40-50 ms hitch on a phone each time a
+  // new map piece came near while driving fast). Its roof pictures are cut the frame after.
+  let bldJob = null;
+  const BLD_BUDGET = 2, BLD_WARM = 400;
   function bldWarm() {
-    const S = CHUNKS.size, mg = 200, now = performance.now();
-    const i0 = Math.floor((CX - mg) / S), i1 = Math.floor((CX + VW + mg) / S), j0 = Math.floor((CY - mg) / S), j1 = Math.floor((CY + VH + mg) / S);
-    warm: for (let j = Math.max(0, j0); j <= Math.min(CHUNKS.rows - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(CHUNKS.cols - 1, i1); i++) {
-      const e = BLD.get(i + '_' + j);
-      if (e && (!e.lv || e.cv[TOP_LAYER] !== undefined)) { e.used = now; continue; }
-      if (!chunkImg('g' + i + '_' + j)) continue;                // its picture isn't here yet
-      for (let L = 1; L <= TOP_LAYER; L++) bldCanvas(i, j, L);
-      break warm;
+    const S = CHUNKS.size, mg = BLD_WARM, now = performance.now();
+    if (bldJob) {
+      let r;
+      do r = bldJob.g.next(); while (!r.done && performance.now() - now < BLD_BUDGET);
+      if (r.done) { if (!BLD.has(bldJob.k)) BLD.set(bldJob.k, { lv: r.value, cv: [], used: now }); bldJob = null; }
+    } else {
+      const i0 = Math.floor((CX - mg) / S), i1 = Math.floor((CX + VW + mg) / S), j0 = Math.floor((CY - mg) / S), j1 = Math.floor((CY + VH + mg) / S);
+      warm: for (let j = Math.max(0, j0); j <= Math.min(CHUNKS.rows - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(CHUNKS.cols - 1, i1); i++) {
+        const k = i + '_' + j, e = BLD.get(k);
+        if (e && (!e.lv || e.cv[TOP_LAYER] !== undefined)) { e.used = now; continue; }
+        if (!e) { bldJob = { k, g: bldLevelsJob(i, j) }; break warm; }
+        if (!chunkImg('g' + k)) continue;                        // its picture isn't here yet
+        for (let L = 1; L <= TOP_LAYER; L++) bldCanvas(i, j, L);
+        break warm;
+      }
     }
     if (now - bldSweep > 2000) {
       bldSweep = now;
@@ -6931,7 +6948,7 @@ window.RetroSFX = (() => {
   // ===================================================================
   const V3D = { on: true, CAM: 200, FLOOR: 8, FLOORS: [2, 5], HLOW: 8, LOWMAX: 16, HTREE: 20, HTRUNK: 15, HBUSH: 6, HSIGN: 10, NMAX: 48,
     B: new Map(), O: new Map(), sweep: 0, C: { cx: 0, cy: 0, cam: 200 },
-    job: null, BUDGET: 4, SYNC: 6, WARM: 400, extra: [], fr: 0 };   // HH-3DONLY: extra: more boxes (fn(C, ops)), fr: frames drawn in 3D; HH-3DSMOOTH: the piece being made a slice at a time, ms per frame for it, ms for tops made at once, warm-up margin px
+    job: null, BUDGET: 4, SYNC: 6, WARM: 400, extra: [], fr: 0, RUSH: 9, miss: false };   // HH-3DONLY: extra: more boxes (fn(C, ops)), fr: frames drawn in 3D; HH-3DSMOOTH: the piece being made a slice at a time, ms per frame for it, ms for tops made at once, warm-up margin px
   // HH-3DALWAYS (2.4.2, user): 3D VIEW is the standard view for every player, new games and old saves alike; its
   // Settings row is gone and a saved hh_settings.v3d (even 'off') is no longer read. V3D.on stays true.
   /** This frame's camera: the middle of the screen in draw coordinates, and its height in world px. */
@@ -6984,7 +7001,7 @@ window.RetroSFX = (() => {
       const c = q[k], cx = c % W, cy = (c - cx) / W;
       if (c < a) a = c; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
       visit(cx - 1, cy); visit(cx + 1, cy); visit(cx, cy - 1); visit(cx, cy + 1);
-      if (k % 20000 === 19999) yield;
+      if (k % 5000 === 4999) yield;                                  // (HH-DRIVESMOOTH: was every 20000)
     }
     return { w: x1 - x0 + 1, h: y1 - y0 + 1, a };
   }
@@ -7433,7 +7450,7 @@ window.RetroSFX = (() => {
       return (bldLevel(wx, wy) > 0 || v3dInNotch(wx, wy)) && !flat.some((f) => wx >= f[0] && wx < f[2] && wy >= f[1] && wy < f[3]);
     };
     const tc = document.createElement('canvas'); tc.width = S; tc.height = S;
-    const tg = tc.getContext('2d'); tg.drawImage(g, 0, 0);
+    const tg = tc.getContext('2d', { willReadFrequently: true }); tg.drawImage(g, 0, 0);   // (HH-DRIVESMOOTH: only read back)
     const px = tg.getImageData(0, 0, S, S).data;
     for (let k = 0; k < nfill.length; k += 2) {                       // HH-3DWALLS: a filled notch takes the roof from the row inside it
       const c = nfill[k], q2 = c + nfill[k + 1] * S;
@@ -7566,15 +7583,17 @@ window.RetroSFX = (() => {
       }
       return null;
     };
+    const BUD = V3D.miss ? V3D.RUSH : V3D.BUDGET;                      // HH-DRIVESMOOTH: more time while a piece on screen is still flat
+    V3D.miss = false;
     for (let guard = 0; guard < 8; guard++) {
       let J = V3D.job;
       if (!J) { J = V3D.job = next(40) || next(V3D.WARM); if (!J) break; }
       let r;
-      do r = J.g.next(); while (!r.done && performance.now() - now < V3D.BUDGET);
+      do r = J.g.next(); while (!r.done && performance.now() - now < BUD);
       if (!r.done) break;
       V3D.job = null;
       if (!J.o) { if (r.value) V3D.B.set(J.k, r.value); else break; }
-      if (performance.now() - now >= V3D.BUDGET) break;
+      if (performance.now() - now >= BUD) break;
     }
     if (now - V3D.sweep > 2000) {
       V3D.sweep = now;
@@ -7711,7 +7730,7 @@ window.RetroSFX = (() => {
     if (!g) return null;
     const S = CHUNKS.size, m = /(\d+)_(\d+)$/.exec(key), ox = +m[1] * S, oy = +m[2] * S, W = g.width, Hh = g.height, N = W * Hh;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-    const cg = cv.getContext('2d'); cg.drawImage(g, 0, 0);
+    const cg = cv.getContext('2d', { willReadFrequently: true }); cg.drawImage(g, 0, 0);   // HH-DRIVESMOOTH: a CPU canvas, so reading it back never waits on the GPU
     const d = cg.getImageData(0, 0, W, Hh).data;
     yield;
     const M = new Uint8Array(N);                                     // 1: the top, 2 / 3: its painted outline; 0: clean ground
@@ -7742,12 +7761,14 @@ window.RetroSFX = (() => {
     const take = (k, s) => { out[k * 4] = d[s * 4]; out[k * 4 + 1] = d[s * 4 + 1]; out[k * 4 + 2] = d[s * 4 + 2]; out[k * 4 + 3] = 255; done[k] = 1; from[k] = s; };
     const ok = (x, y, X, Y) => X >= 0 && Y >= 0 && X < W && Y < Hh && !M[Y * W + X] && sf(X, Y) === sf(x, y);
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-    let id = 0, work = 0;
+    let id = 0, work = 0, sl = performance.now();                    // HH-DRIVESMOOTH: sl: when this slice began
     for (let s0 = 0; s0 < N; s0++) {
       if (!M[s0] || lab[s0]) continue;
+      if (performance.now() - sl > 2) { yield; sl = performance.now(); }   // (HH-DRIVESMOOTH: a slice is at most ~2 ms, not 60000 pixels)
       id++; lab[s0] = id; q.length = 0; q.push(s0);
       let x0 = W, y0 = Hh, x1 = -1, y1 = -1;
       for (let h = 0; h < q.length; h++) {
+        if (h && !(h & 8191)) yield;                                 // HH-DRIVESMOOTH: a big top (a row of trees) a slice at a time
         const c = q[h], x = c % W, y = (c - x) / W;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         for (const [dx, dy] of DIRS) { const X = x + dx, Y = y + dy, n = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < Hh && M[n] && !lab[n]) { lab[n] = id; q.push(n); } }
@@ -7756,6 +7777,7 @@ window.RetroSFX = (() => {
       if (bw <= 48 && bh <= 48) {                                    // a small top: the block beside it, the one that fits best first
         const offs = [];
         for (let mul = 1; mul <= 3; mul++) for (const [a, b] of DIRS) {
+          if (performance.now() - sl > 2) { yield; sl = performance.now(); }   // (HH-DRIVESMOOTH)
           const dx = a * (bw + 2) * mul, dy = b * (bh + 2) * mul;
           let n = 0;
           for (const c of px) { const x = c % W, y = (c - x) / W; if (ok(x, y, x + dx, y + dy)) n++; }
@@ -7768,7 +7790,9 @@ window.RetroSFX = (() => {
           if (ok(x, y, x + dx, y + dy)) take(c, (y + dy) * W + x + dx);
         }
       }
+      let rw = 0;
       for (const c of px) {                                          // the rest: the nearest clean ground of its kind
+        if (!(++rw & 127) && performance.now() - sl > 2) { yield; sl = performance.now(); }   // (HH-DRIVESMOOTH: a slice at a time)
         if (done[c]) continue;
         const x = c % W, y = (c - x) / W;
         for (const [dx, dy] of V3D_RING) if (ok(x, y, x + dx, y + dy)) { take(c, (y + dy) * W + x + dx); break; }
@@ -7780,6 +7804,7 @@ window.RetroSFX = (() => {
     let left = [];
     for (let k = 0; k < N; k++) if (M[k] && !done[k]) left.push(k);
     for (let pass = 0; pass < 120 && left.length; pass++) {
+      if (pass) yield;                                               // (HH-DRIVESMOOTH: a ring a step)
       const now = [], next = [];
       for (const c of left) {
         const x = c % W, y = (c - x) / W;
@@ -7842,6 +7867,7 @@ window.RetroSFX = (() => {
         if (from[k] >= 0) DK[k] = shaded(from[k]) ? 0 : 1; else open.push(k);
       }
       for (let pass = 0; pass < 60 && open.length; pass++) {         // filled in from round it: as most of its neighbours
+        if (pass) yield;                                             // (HH-DRIVESMOOTH: a ring a step)
         const next = [], set = [];
         for (const k of open) {
           const x = k % W, y = (k - x) / W;
@@ -7872,7 +7898,7 @@ window.RetroSFX = (() => {
     const S = CHUNKS.size, m = /(\d+)_(\d+)$/.exec(key), ox = +m[1] * S, oy = +m[2] * S;
     const low = (SMASH_CHUNK.get('o' + key) || []).filter((p) => v3dLowTop(p) && !p.gone);
     const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
-    const g = cv.getContext('2d');
+    const g = cv.getContext('2d', { willReadFrequently: true });     // HH-DRIVESMOOTH: read back 3 times below: kept on the CPU
     g.drawImage(im, 0, 0);
     for (const R of V3D_FLATO) g.clearRect(R[0] - ox, R[1] - oy, R[2], R[3]);   // HH-FLATCROSS: flat on the roof (before the patch, so the ground keeps it)
     const old = V3D.O.get(key);                                      // HH-3DONLY: the ground with the tops' own copy painted out
@@ -7892,11 +7918,14 @@ window.RetroSFX = (() => {
     return e;
   }
   /** HH-3DSMOOTH: overlay piece key for this frame: made here only while the frame has time (V3D.SYNC ms since t0), else null. */
+  // HH-DRIVESMOOTH (2.6.1, user): a piece that came on screen before v3dWarm had it ready used to be made whole right
+  // here, in one frame (a 100-250 ms freeze on a phone, every time driving fast took you onto a new map piece). Now it's
+  // left flat for the moment (as when the frame runs out of time) and v3dWarm makes it faster (V3D.RUSH ms a frame).
   function v3dTopNow(key, t0) {
     const e = V3D.O.get(key);
     if (e) { e.used = performance.now(); return e; }                   // (a bush top made again: left to v3dWarm)
-    if (performance.now() - t0 > V3D.SYNC) return null;
-    return v3dTop(key);
+    if (chunkImg('o' + key)) V3D.miss = true;                          // HH-DRIVESMOOTH: on screen and not ready: hurry it
+    return null;
   }
   /** HH-3DONLY: over the ground pieces ('g'): where a piece's tops stand up in 3D, the ground with their own copy painted out
    *  (the pieces' tops are made here, while the frame has time, so the ground and the tops always agree). */
@@ -37895,6 +37924,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.6.1', date: 'DEC 21 2026', items: [
+      'SMOOTHER DRIVING: FEWER HITCHES AT SPEED.',
+      'NEW BLOCKS LOAD A BIT AT A TIME NOW.',
+    ] },
     { v: '2.6', date: 'DEC 20 2026', items: [
       'REAL TEXAS HOLD\'EM AT THE CASINO.',
       'BLINDS, A MOVING BUTTON, 4 BETTING ROUNDS.',
@@ -38211,8 +38244,8 @@ window.RetroSFX = (() => {
   /** The entries newer than the version this player last saw. */
   function clMissed() {
     const seen = clSeen() || CL_BASE, out = [];
-    for (const e of CHANGELOG) { if (e.v === seen) break; out.push(e); }
-    return out.length === CHANGELOG.length && clSeen() ? out.slice(0, 1) : out;   // an unknown old version: just the latest
+    for (const e of CHANGELOG) { if (e.v === seen) break; if (e.items.length) out.push(e); }   // (2.6.1) a version still being filled in shows nothing yet
+    return out.length === CHANGELOG.filter((e) => e.items.length).length && clSeen() ? out.slice(0, 1) : out;   // an unknown old version: just the latest
   }
   /** Pages for the guide's screen: each entry's lines packed into as many pages as they need. */
   let clPages = function (entries) {   // (HH-CLSCROLL replaces this)
@@ -38249,7 +38282,7 @@ window.RetroSFX = (() => {
     const missed = clMissed();
     if (missed.length) clOpen(missed); else clMark();
   })(tutAuto);
-  window.HH_CHANGELOG = { CHANGELOG, version: () => CHANGELOG[0].v, missed: clMissed, open: () => clOpen(CHANGELOG.slice(0, 1)), CL };
+  window.HH_CHANGELOG = { CHANGELOG, version: () => CHANGELOG[0].v, missed: clMissed, open: () => clOpen(CHANGELOG.filter((e) => e.items.length).slice(0, 1)), CL };
   // ==== end HH-CHANGELOG ====
   // ---- HH-CLSCROLL: the WHAT'S NEW pages scroll. Each version is one page; when its notes are taller than the panel,
   // the body scrolls inside it (clipped above the SKIP / NEXT buttons), with a scroll bar on the right and a bobbing
