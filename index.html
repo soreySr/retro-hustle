@@ -859,7 +859,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   for (const id of ['diner', 'pizza', 'cafe', 'cider', 'bar', 'snack', 'donuts']) if (I[id] && I[id].chairs && I[id].chairs.length) I[id].dine = true;
 })();
 </script>
-<script>/* HH-FISH data: REEL DEAL FISHING, the fishing store on the beach east of Gull Point, by the sea (building 4030-4094, 5130-5162; the room is the BAIT + TACKLE room with its own shelves), added to GAME_DATA */
+<script>/* HH-FISH data: REEL DEAL FISHING, the fishing store on the beach road, in its own lot right of Deep Blue Scuba (2.8.2, user: moved there off the beach; building 5166-5230, 4950-4982; the room is the BAIT + TACKLE room with its own shelves), added to GAME_DATA */
 (function () {
   const D = window.GAME_DATA;
   if (!D || !D.interiors || D.interiors.tackle || !D.interiors.bait) return;
@@ -869,11 +869,11 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     npcs: [{ kind: 'shopkeeper', x: 156, y: 88, a: 3.14159 }, { kind: 'hiker', x: 60, y: 100, a: 0.6 }],
     browse: [[20, 44, 70, 8, 'BROWSE FISHING POLES', 'tackle_poles'], [20, 70, 70, 8, 'BROWSE BAIT', 'tackle_bait'],
       [8, 110, 16, 10, 'BROWSE BAIT COOLER', 'tackle_bait'], [208, 62, 8, 43, 'BROWSE OUTDOOR WEAR', 'bait_wear']] });
-  D.city.meta.doors.push({ id: 'tackle', name: 'REEL DEAL FISHING', interior: 'tackle', x0: 4056, y0: 5154, x1: 4068, y1: 5162, out: [4062, 5172, 3.14159] });
-  D.city.meta.landmarks.push({ id: 'tackle', name: 'REEL DEAL FISHING', x: 4062, y: 5146, icon: 'mm_bait' });
+  D.city.meta.doors.push({ id: 'tackle', name: 'REEL DEAL FISHING', interior: 'tackle', x0: 5192, y0: 4974, x1: 5204, y1: 4982, out: [5198, 4992, 3.14159] });
+  D.city.meta.landmarks.push({ id: 'tackle', name: 'REEL DEAL FISHING', x: 5198, y: 4966, icon: 'mm_bait' });
   const P = D.people;
   if (P && P.places && !P.places.tackle) {
-    P.places.tackle = { name: 'REEL DEAL FISHING', door: 'tackle', interior: 'tackle', spot: [4062, 5172] };
+    P.places.tackle = { name: 'REEL DEAL FISHING', door: 'tackle', interior: 'tackle', spot: [5198, 4992] };
     P.npcs.push({ job: { place: 'tackle', title: 'FISHING STORE OWNER', start: 6, end: 18, post: 0 }, beach: null, id: 'skip', name: 'SKIP MALLORY',
       gender: 'M', heritage: 'AMERICAN', age: 61, look: { skin: 'tan', hair: 'bucket_hat', top: 'sailor', bottom: 'khaki_shorts', shoes: 'rubber_boots' },
       personality: 'sunny', interest: 'FISHING', places: ['tackle', 'diner', 'bar'], home: { door: 'condo', unit: 'UNIT 7B' },
@@ -891,7 +891,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   }
 })();
 </script>
-<script>/* HH-BOATS data: BAYSIDE MARINE, the boat dealership on a wooden deck over the water east of the fishing store (building 4504-4600, 5128-5172; the room is a copy of the Prestige Motors showroom, its cars turned into boats as it loads), and the MARINA DOCKS beside it, added to GAME_DATA */
+<script>/* HH-BOATS data: BAYSIDE MARINE, the boat dealership on a wooden deck over the water off the boardwalk (building 4504-4600, 5128-5172; the room is a copy of the Prestige Motors showroom, its cars turned into boats as it loads), and the MARINA DOCKS beside it, added to GAME_DATA */
 (function () {
   const D = window.GAME_DATA;
   if (!D || !D.interiors || D.interiors.boatsales || !D.interiors.prestige) return;
@@ -3471,8 +3471,6 @@ window.RetroSFX = (() => {
   for (let y = 1327; y < 1335; y++) CITY.mask.fill(0, y * CITY.w + 4013, y * CITY.w + 4027);   // HH-USEDCARS: the Harbor Used Cars doorway
   for (let y = 1408; y < 1416; y++) CITY.mask.fill(0, y * CITY.w + 3603, y * CITY.w + 3617);   // HH-BOWL: the Harbor Lanes doorway
   for (let y = 1408; y < 1416; y++) CITY.mask.fill(0, y * CITY.w + 3743, y * CITY.w + 3757);   // HH-FLORIST: the Petals + Presents doorway
-  for (let y = 5130; y < 5162; y++) CITY.mask.fill(2, y * CITY.w + 4030, y * CITY.w + 4094);   // HH-FISH: Reel Deal Fishing (its doorway below)
-  for (let y = 5154; y < 5162; y++) CITY.mask.fill(0, y * CITY.w + 4057, y * CITY.w + 4067);
   for (const p of [...(D.PROPS || []), ...(D.PROP_OFFICE ? [D.PROP_OFFICE] : [])]) for (let y = p.y - 8; y < p.y; y++) CITY.mask.fill(0, y * CITY.w + p.x - 7, y * CITY.w + p.x + 7);   // HH-PROPERTY: the doorways of the buildings for sale
   for (let y = 5008; y < 5016; y++) CITY.mask.fill(0, y * CITY.w + 5021, y * CITY.w + 5031);   // HH-SCUBA: the Deep Blue Scuba doorway
   // HH-BOATS: Bayside Marine's deck and the marina docks' finger piers over the water (wood to walk on), the shop on the deck (its doorway below)
@@ -25530,13 +25528,13 @@ window.RetroSFX = (() => {
     ['prestige', 'VISIT PRESTIGE MOTORS', 'THE CAR DEALERSHIP ACROSS FROM THE HOSPITAL. TALK TO THE SALESMAN INSIDE TO BUY A CAR.'],
     ['hardware', 'VISIT HARBOR HARDWARE', 'THE HARDWARE STORE ON MAPLE HILLS SELLS SPARE PARTS, TOOLS AND WORKWEAR.'],
     // HH-FISH: fishing
-    ['fishshop', 'VISIT THE FISHING STORE', 'REEL DEAL FISHING IS ON THE BEACH BY THE SEA. IT SELLS FISHING POLES AND BAIT.'],
+    ['fishshop', 'VISIT THE FISHING STORE', 'REEL DEAL FISHING IS ON THE BEACH ROAD, RIGHT OF DEEP BLUE SCUBA. IT SELLS FISHING POLES AND BAIT.'],
     ['fishcast', 'CAST A FISHING LINE', () => 'HOLD A FISHING POLE, PUT BAIT ON THE HOOK AND ' + ctl('PRESS SPACE', 'TAP CAST', 'PRESS X') + ' FACING WATER.'],
     ['fishcatch', 'CATCH A FISH', 'WHEN THE BOBBER BOBS FAST, HOLD REEL. LET GO IF THE LINE GETS TOO TIGHT.'],
     ['fishkinds', 'CATCH 5 KINDS OF FISH', 'LAKES, RIVERS AND THE SEA HOLD DIFFERENT FISH. THE BAIT CHANGES WHAT BITES.', false,
       () => fishKinds() >= 5, () => [Math.min(5, fishKinds()), 5]],
     // HH-BOATS: boats
-    ['boatshop', 'VISIT THE BOAT DEALER', 'BAYSIDE MARINE STANDS ON A DECK OVER THE WATER, EAST OF THE FISHING STORE.'],
+    ['boatshop', 'VISIT THE BOAT DEALER', 'BAYSIDE MARINE STANDS ON A DECK OVER THE WATER, OFF THE BOARDWALK ON THE BEACH ROAD.'],
     ['boatbuy', 'BUY A BOAT', 'BUY ONE AT BAYSIDE MARINE. IT WAITS FOR YOU AT THE MARINA DOCKS NEXT DOOR.', false, () => window.HH_BOATS && window.HH_BOATS.BT.recs.length > 0],
     ['boatsea', 'TAKE A BOAT OUT TO SEA', 'DRIVE YOUR BOAT AWAY FROM THE DOCKS, FAR OUT PAST THE BEACH.'],
     // HH-SUSHI: the sushi house
@@ -27258,6 +27256,9 @@ window.RetroSFX = (() => {
     { id: 'sushi', at: ['sushi'], style: 'city', pave: [[3900, 4620, 4140, 4632], [3900, 4632, 3980, 4668], [4060, 4632, 4140, 4668], [3900, 4668, 4140, 5020], [4088, 5020, 4132, 5036]],
       rows: [[3921, 4708, 7, 22, 0, 0], [3921, 4804, 7, 22, 0, Math.PI]], aisle: [[4110, 5036], [4110, 4756], [3912, 4756]], anchor: [4110, 5048], decor: 2 },
     { id: 'sushi2', at: ['sushi'], style: 'city', rows: [[3921, 4848, 7, 22, 0, 0], [3921, 4944, 7, 22, 0, Math.PI]], aisle: [[4110, 5036], [4110, 4896], [3912, 4896]], anchor: [4110, 5048], decor: 1 },
+    // HH-FISH (2.8.2): Reel Deal Fishing's lot on the grass right of Deep Blue Scuba. The shop stands in its west half, the spaces are east of it, one way in from the beach road
+    { id: 'tackle', at: ['tackle'], style: 'city', pave: [[5146, 4926, 5344, 5022], [5344, 4926, 5388, 5034]],
+      rows: [[5252, 4950, 5, 22, 0, 0]], aisle: [[5366, 5034], [5366, 4998], [5244, 4998]], anchor: [5366, 5044], decor: 1 },
   ];
   const LOTS = [], LOTS_AT = {}, LOT_PICK = new Map(), LOT_OLD = {};
   const lotU = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
@@ -27307,6 +27308,8 @@ window.RetroSFX = (() => {
     const L = META.lamps || [];
     for (let i = L.length - 1; i >= 0; i--) if (LOTS.some((lt) => lt.style !== 'none' && lt.pave.some((r) => lotIn(r, L[i][0], L[i][1])))) L.splice(i, 1);
   })();
+  for (let y = 4950; y < 4982; y++) CITY.mask.fill(2, y * CITY.w + 5166, y * CITY.w + 5230);   // HH-FISH: Reel Deal Fishing, on its lot (after the lot cleared the trees); its doorway below
+  for (let y = 4974; y < 4982; y++) CITY.mask.fill(0, y * CITY.w + 5193, y * CITY.w + 5203);
   if (D.GAS2) {                                                    // HH-GAS2: Shoreline Gas stands on a copy of the Fuel Stop's ground (after its lot cleared the trees)
     const { dx, dy, src: [gx0, gy0, gx1, gy1] } = D.GAS2, W = CITY.w;
     for (let y = gy0; y < gy1; y++) for (const A of [CITY.mask, CITY.surf]) A.copyWithin((y + dy) * W + gx0 + dx, y * W + gx0, y * W + gx1);
@@ -39319,6 +39322,12 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.8.2', date: 'DEC 22 2026', items: [
+      'REEL DEAL FISHING MOVED OFF THE BEACH. IT HAS ITS OWN LOT WITH PARKING, RIGHT OF DEEP BLUE SCUBA.',
+      'YOUR SCUBA DIVER IS SMALLER, THE SAME SIZE AS YOU ARE ON LAND.',
+      'THE DEPTH AND FLOOR COUNTER IS HALF THE SIZE WHEN YOU DIVE.',
+      'SWIM DOWN CLOSE TO THE SEA FLOOR TO PICK THINGS UP. THE PROMPT ONLY SHOWS WHEN YOU ARE IN REACH.',
+    ] },
     { v: '2.8.1', date: 'DEC 22 2026', items: [
       'THE $50,000 GIFT STAYS UNTIL VERSION 2.9. ONE TIME ONLY, SO IF YOU GOT IT ON 2.8 YOU ALREADY HAVE IT.',
       'BUILDINGS FOR SALE AND THE PROPERTY OFFICE HAVE PROPER SHOPFRONTS LIKE THE REST OF TOWN.',
@@ -48283,9 +48292,10 @@ window.RetroSFX = (() => {
   jumpUnder = ((f) => function (x, y) { return f(x, y) || hpUnder(x, y); })(jumpUnder);
   window.HH_HOOPS3D = { HP, under: hpUnder, ops: hpOps, ground: hpGround, flat: hpFlat, chunk: hpChunk };
   // ==== end HH-HOOPS3D ====
-  // ==== HH-FISH (2.2, user): fishing. REEL DEAL FISHING (Skip Mallory, 6 AM to 6 PM) is a new shop on the beach east of
-  // Gull Point, by the sea (building 4030-4094 x 5130-5162, solid in CITY.mask from the line by `const INTERIORS`; door,
-  // room and owner from the HH-FISH data script; its roof is painted onto map piece g6_8 as it loads, fsChunk). It sells
+  // ==== HH-FISH (2.2, user): fishing. REEL DEAL FISHING (Skip Mallory, 6 AM to 6 PM) stands in its own lot on
+  // the beach road, right of Deep Blue Scuba (2.8.2, user: moved off the beach; building 5166-5230 x 4950-4982, solid in
+  // CITY.mask from the line after lotInit, parking HH-LOTS 'tackle'; door, room and owner from the HH-FISH data script; its
+  // roof is painted onto map piece g8_7 as it loads, fsChunk). It sells
   // four FISHING POLES (better catch, luck, strength and uses) and three baits (WORMS, GENERIC BAIT, POWER BAIT, in packs).
   // With a pole in your hand the touch FIRE button reads CAST (Space / X on keys and pads):
   //   1. no bait on the hook: CAST opens the bag with a BAIT slot (INV.store 'bait'); drag bait onto it, CONTINUE.
@@ -48301,7 +48311,7 @@ window.RetroSFX = (() => {
   // From your own stopped boat: FISH in the action menu (HH-BOATFISH, FS.boat; casts go out from the hull, the way you aim).
   // Saved in localStorage hh_fish: { v: 1, hook: [[bait id, n]] | [null], dur: { pole id: uses left }, caught: { fish id: n },
   // best: { fish id: lb }, total }. Tasks: fishshop, fishcast, fishcatch, fishkinds. ====
-  const FS_B = [4030, 5130, 4094, 5162], FS_SEA_Y = 5100;
+  const FS_B = [5166, 4950, 5230, 4982], FS_SEA_Y = 5100;
   const FS_POLES = {   // [name, price, catch, luck, strength, uses, range px, rod colour, butt colour]
     pole_cane: ['CANE POLE', 25, 1, 0, 1, 60, 80, '#d8b468', '#8a6a30'],
     pole_spin: ['SPINNING ROD', 80, 2, 1, 2, 120, 100, '#a8b0bc', '#384050'],
@@ -48824,12 +48834,12 @@ window.RetroSFX = (() => {
     try { fsDrawHud(); } catch (e) { /* never break the HUD */ }
     return r;
   })(drawHUD);
-  // ---- the shop on the beach: roof painted onto g6_8, on the maps too, a 3D front
+  // ---- the shop: roof painted onto g8_7, on the maps too, a 3D front
   function fsChunk(key, e) {
-    if (key !== 'g6_8') return;
+    if (key !== 'g8_7') return;
     try {
       const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
-      const g = cv.getContext('2d'), ox = 3840, oy = 5120, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
+      const g = cv.getContext('2d'), ox = 5120, oy = 4480, F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); };
       g.drawImage(e.img, 0, 0);
       const [x0, y0, x1, y1] = FS_B, w = x1 - x0, h = y1 - y0;
       F(x0 + 4, y0 + 4, w, h, 'rgba(0,0,0,0.28)');                                         // the shadow
@@ -48838,20 +48848,20 @@ window.RetroSFX = (() => {
       for (let x = x0; x < x1; x++) { const k = (x - x0) % 4; if (k === 0) F(x, y0, 1, h, '#52949e'); else if (k === 3) F(x, y0, 1, h, '#2e5e68'); }
       F(x0, y0, w, 1, '#78b8c0'); F(x0, y0, 1, h, '#5aa0a8'); F(x1 - 1, y0, 1, h, '#285058');
       F(x0, y1 - 4, w, 1, '#a8d0d4'); F(x0, y1 - 3, w, 1, '#7aa8b0'); F(x0, y1 - 2, w, 1, '#2e5e68'); F(x0, y1 - 1, w, 1, '#181428');   // the front edge
-      F(4057, y1 - 7, 10, 3, '#2a3a40'); F(4057, y1 - 4, 10, 4, '#14202a');                // the doorway
-      const sx = 4046, sy = 5135;                                                          // the roof sign: a fish on a white board
+      F(5193, y1 - 7, 10, 3, '#2a3a40'); F(5193, y1 - 4, 10, 4, '#14202a');                // the doorway
+      const sx = 5182, sy = 4955;                                                          // the roof sign: a fish on a white board
       F(sx - 1, sy - 1, 34, 13, '#181428'); F(sx, sy, 32, 11, '#f0ece0'); F(sx, sy, 32, 1, '#ffffff');
       for (const [dy, a0, a1] of [[2, 9, 17], [3, 7, 19], [4, 6, 21], [5, 6, 21], [6, 7, 19], [7, 9, 17]]) F(sx + a0, sy + dy, a1 - a0 + 1, 1, dy > 5 ? '#5a9ac8' : '#2a6a9a');   // the fish
       for (const [dy, a0, a1] of [[2, 2, 3], [3, 3, 5], [4, 4, 5], [5, 4, 5], [6, 3, 5], [7, 2, 3]]) F(sx + a0, sy + dy, a1 - a0 + 1, 1, '#2a6a9a');   // its tail
       F(sx + 11, sy + 1, 4, 1, '#2a6a9a'); F(sx + 18, sy + 4, 1, 1, '#f0ece0'); F(sx + 15, sy + 4, 1, 2, '#1c4a70');
       F(sx + 26, sy + 2, 1, 7, '#c83838'); F(sx + 25, sy + 8, 3, 1, '#c83838');            // a hook
       F(sx - 1, sy + 12, 34, 2, 'rgba(0,0,0,0.25)');
-      F(4050, y1, 24, 1, '#5a2a10'); for (let x = 4050; x < 4074; x++) F(x, y1 + 1, 1, 4, ((x - 4050) >> 2) % 2 ? '#f0ece0' : '#e88a30');   // the awning
-      F(4050, y1 + 5, 24, 1, 'rgba(0,0,0,0.25)');
-      for (const rx of [4034, 4038, 4042]) { F(rx, 5164, 1, 6, '#8a6a30'); F(rx, 5163, 1, 1, '#f8f8f0'); }   // rods in a rack by the wall
-      F(4032, 5169, 13, 2, '#6a4a2a');
-      F(4082, 5164, 8, 6, '#181428'); F(4083, 5165, 6, 4, '#a8783c'); F(4083, 5165, 6, 1, '#c89858');   // a crate
-      F(4077, 5166, 4, 5, '#181428'); F(4078, 5167, 2, 3, '#3a6a9a');                       // a bait bucket
+      F(5186, y1, 24, 1, '#5a2a10'); for (let x = 5186; x < 5210; x++) F(x, y1 + 1, 1, 4, ((x - 5186) >> 2) % 2 ? '#f0ece0' : '#e88a30');   // the awning
+      F(5186, y1 + 5, 24, 1, 'rgba(0,0,0,0.25)');
+      for (const rx of [5170, 5174, 5178]) { F(rx, 4984, 1, 6, '#8a6a30'); F(rx, 4983, 1, 1, '#f8f8f0'); }   // rods in a rack by the wall
+      F(5168, 4989, 13, 2, '#6a4a2a');
+      F(5218, 4984, 8, 6, '#181428'); F(5219, 4985, 6, 4, '#a8783c'); F(5219, 4985, 6, 1, '#c89858');   // a crate
+      F(5213, 4986, 4, 5, '#181428'); F(5214, 4987, 2, 3, '#3a6a9a');                       // a bait bucket
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
   }
@@ -48870,6 +48880,21 @@ window.RetroSFX = (() => {
       return r;
     });
   })(loadAll);
+  let fsMoveT = 0;
+  updateSpeech = ((f) => (dt) => {                                  // an old save's car, or you, where the shop now stands: out to a free space / the door
+    f(dt);
+    if ((fsMoveT -= dt) > 0 || SC !== CITY) return;
+    fsMoveT = 1;
+    try {
+      const [x0, y0, x1, y1] = FS_B, L = LOTS.find((q) => q.id === 'tackle');
+      for (const c of cars) {
+        if (c.gone || c === player.car || c.x < x0 - 8 || c.x > x1 + 8 || c.y < y0 - 8 || c.y > y1 + 8 || Math.abs(c.speed || 0) > 1) continue;
+        const st = L && L.stalls.find((q) => lotFree(q, c));
+        if (st) { c.x = st.x; c.y = st.y; c.a = st.a; } else { c.x = 5300; c.y = 4998; c.a = Math.PI / 2; }
+      }
+      if (!player.car && player.x > x0 && player.x < x1 && player.y > y0 && player.y < y1 - 8) { player.x = 5198; player.y = 4992; }
+    } catch (e) { /* left where it is */ }
+  })(updateSpeech);
   V3D_FRONT.tackle = { m: 'boards', w: '#4e8a96', t: '#1e3440', g: 'shop', b: '#e88a30', b2: '#f0ece0', d: 'wood' };
   V3D_KIND.tackle = 'farm';
   enterInterior = ((f) => function (d) { const r = f.apply(this, arguments); try { if (d && d.id === 'tackle') taskDone('fishshop'); } catch (e) { /* no tasks */ } return r; })(enterInterior);
@@ -48877,7 +48902,7 @@ window.RetroSFX = (() => {
     kinds: fishKinds, bait: fsBait, baitN: fsBaitN, held: fsHeld, uses: fsUses, tip: fsTip, bobber: fsBobber, door: () => DOOR_BY.tackle };
   // ==== end HH-FISH ====
   // ==== HH-BOATS (2.2, user): boats you buy, drive on the water and keep at the docks. ====
-  // BAYSIDE MARINE (Dale Reyes, 8 AM to 7 PM) stands on a wooden deck over the water east of the fishing store
+  // BAYSIDE MARINE (Dale Reyes, 8 AM to 7 PM) stands on a wooden deck over the water off the boardwalk
   // (building BT_DEALER; the deck, the building and the docks' finger piers are cut into CITY.mask by the line by
   // `const INTERIORS`; the roof, the deck and the docks are painted onto map piece g7_8 as it loads and cleared out
   // of the animated water w7_8, btChunk). Inside, BUY A BOAT by Dale opens the car menu (HH-DEALER) with the boats
@@ -51581,7 +51606,7 @@ window.RetroSFX = (() => {
   // grass in shade becomes path in shade. CITY.surf under each walk becomes concrete (gravel, asphalt for the strip)
   // where it was grass, dirt or leaves, so footsteps, cars and repainting (HH-SMASH, HH-ROADKEEP) take it as the path
   // it looks like. No building or door moves; buildings and doors that already had
-  // paving and the farm and woods yards (dirt) are unchanged. The two beach shops, whose doors face the sea, get a
+  // paving and the farm and woods yards (dirt) are unchanged. The beach's Snack Shack, whose door faces the sea, gets a
   // wooden plank walk in the boardwalk's own boards (4 px boards, a dark seam, staggered joints, a dark rim where they
   // meet sand) round the side of the shop from a landing at the door up to the boardwalk; their sand becomes wood. ====
   const DOORPATH = [                                               // [x0, y0, x1, y1, style], x1 and y1 exclusive
@@ -51600,10 +51625,7 @@ window.RetroSFX = (() => {
     [2114, 500, 2125, 508, 'gravel'],                              //   (the north-facing one)
     [3336, 5161, 3378, 5170, 'plank'],                             // Snack Shack: a landing under the awning's edge
     [3370, 5124, 3378, 5161, 'plank'],                             //   and up its east side (past the table) to the boardwalk
-    [4048, 5167, 4073, 5171, 'plank'],                             // Reel Deal Fishing: the step out from under the awning
-    [4021, 5171, 4073, 5177, 'plank'],                             //   a landing below the rod rack
-    [4021, 5124, 4029, 5171, 'plank'],                             //   and up its west side to the boardwalk
-
+    [5190, 5022, 5206, 5036, 'plain'],                             // Reel Deal Fishing: its lot down to the beach road
   ];
   const DOORPATH_SURF = { walk: 1, plain: 1, band: 0, gravel: 12, plank: 2 };
   (function doorPathSurf() {
@@ -54619,7 +54641,7 @@ window.RetroSFX = (() => {
     ft: bbFreeThrows, inbound: bbInbound, board: (t) => { BB.board = t == null ? null : { tab: t, rects: [] }; } };
   // ==== end HH-HOOPS ====
   // ==== HH-SCUBA (2.7, user): scuba diving. DEEP BLUE SCUBA (Coral Reyes, 7 AM to 8 PM) is in the once empty long building on the
-  // beach road, across from the east end of the boardwalk (2.8, user: moved there from the sand by Reel Deal Fishing; door, room
+  // beach road, across from the east end of the boardwalk (2.8, user: moved there from the sand; door, room
   // int_scuba and owner from the HH-SCUBA data script, sign and awning by scChunk). It sells three kinds of gear,
   // each worn in its own slot of the bag:
   //   DIVE MASK (face slot, 3 tiers)  how far you see under water
@@ -55068,12 +55090,13 @@ window.RetroSFX = (() => {
   function dvRows() {
     const L = [];
     let best = null, bd = 26;
-    for (const q of dvFindsNear(player.x, player.y, 30)) { const d = dist(q.x, q.y, player.x, player.y); if (d < bd) { bd = d; best = q; } }
+    const low = (q) => DV.z <= -dvBottom(q.x, q.y) + DVC.REACH;       // (2.8.2, user: no prompt until you are down close to the sea floor)
+    for (const q of dvFindsNear(player.x, player.y, 30)) { if (!low(q)) continue; const d = dist(q.x, q.y, player.x, player.y); if (d < bd) { bd = d; best = q; } }
     if (best) {
-      const q = best, low = () => DV.z <= -dvBottom(q.x, q.y) + DVC.REACH;
+      const q = best;
       L.push({ id: 'dv' + q.key, label: q.kind === 'chest' ? 'OPEN THE TREASURE CHEST' : q.kind === 'clam' ? 'OPEN THE CLAM' : q.kind === 'cash' ? 'PICK UP CASH' : 'PICK UP ' + ITEMS[q.id].name, x: player.x, y: player.y, r: 9, d: 0, pri: 5, mark: q.kind === 'chest' ? 11 : 8,
         get mx() { return CX + dvScr(q.x, q.y, -DV.bp)[0]; }, get my() { return CY + dvScr(q.x, q.y, -DV.bp)[1]; },
-        can: () => !low() ? 'SWIM DOWN TO REACH IT.' : q.kind === 'item' && !canAdd(q.id, 1) ? 'YOUR BAG IS FULL.' : true, run: () => dvTake(q) });
+        can: () => !low(q) ? 'SWIM DOWN TO REACH IT.' : q.kind === 'item' && !canAdd(q.id, 1) ? 'YOUR BAG IS FULL.' : true, run: () => dvTake(q) });
     }
     if (DV.z > -26) L.push({ id: 'dvup', label: 'SURFACE', x: player.x, y: player.y, r: 9, d: 0, pri: 1, mark: 9, get mx() { return player.x; }, get my() { return player.y; }, run: dvSurface });
     return L;
@@ -55132,8 +55155,9 @@ window.RetroSFX = (() => {
     const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1], VH - 38)) : 58, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
     const cw = Math.max(textW(f, 'DEPTH -000'), textW('white', s2)) + 8;
     let y = y0;
-    if (INPUT !== 'touch') { const up = [x0, y0 - 14, 24, 13], dn = [x0, y0 + 22, 24, 13]; FLY.rects = { up, dn }; flyArrow(up, -1, dvInput() > 0); flyArrow(dn, 1, dvInput() < 0); }
-    drawPanel(x0, y, cw, 21); drawText(f, s, x0 + 4, y + 3); drawText('white', s2, x0 + 4, y + 12);
+    if (INPUT !== 'touch') { const up = [x0, y0 - 14, 24, 13], dn = [x0, y0 + 1 + Math.ceil(21 * promptK()), 24, 13]; FLY.rects = { up, dn }; flyArrow(up, -1, dvInput() > 0); flyArrow(dn, 1, dvInput() < 0); }
+    const pk = promptK();                                          // (2.8.2, user: small, like the prompts, to cover less of the view)
+    ctx.save(); ctx.translate(x0, y); ctx.scale(pk, pk); drawPanel(0, 0, cw, 21); drawText(f, s, 4, 3); drawText('white', s2, 4, 12); ctx.restore();
   }
   drawHUD = ((f) => function () { const r = f.apply(this, arguments); try { dvHud(); } catch (e) { /* never break the HUD */ } return r; })(drawHUD);
   // ---- where things are on the screen: you at (DV.px, DV.py), everything scaled by how far below (or above) you it is
@@ -55542,7 +55566,7 @@ window.RetroSFX = (() => {
   }
   function dvHurt(n, s) { if (player.hurtT > 0) return; DV.hurtOk = true; try { hurtPlayer(n); } finally { DV.hurtOk = false; } player.pool = null; if (player.health > 0) floatText(s, player.x, player.y - 14, 'red'); SFX.play('body_hit', { x: player.x, y: player.y }); }
   // ---- you in scuba gear, seen from above: fins, legs, tank and mask, level, rising or diving down
-  const DV_SP = new Map(), DV_SZ = 0.75;
+  const DV_SP = new Map(), DV_SZ = 0.58;   // (2.8.2, user: the same size as you are out of the gear)
   function dvSample(img, row, dflt) {                               // the main colour of one row of the wardrobe pictures (your hair, your skin)
     try {
       const c = document.createElement('canvas'); c.width = c.height = WS; const g = c.getContext('2d'); g.drawImage(IMG[img], 0, row * WS, WS, WS, 0, 0, WS, WS);
@@ -55722,7 +55746,7 @@ window.RetroSFX = (() => {
       else {
         if (thick > 0.05 && DV.z - zb < 70) { const p = dvScr(player.x, player.y, zb); g.globalAlpha = 0.22 * (1 - (DV.z - zb) / 70); g.fillStyle = '#04101c'; g.beginPath(); g.ellipse(p[0] + 3, p[1] + 4, 5 * p[2] + 1, 13 * p[2] + 1, player.a - va, 0, TAU); g.fill(); g.globalAlpha = 1; }
         const dead = state.mode === 'dead', pose = dead ? 0 : DV.pitch > 0.45 ? 1 : DV.pitch < -0.45 ? -1 : 0, blink = player.hurtT > 0 && !dead && ((T * 16) | 0) % 2;
-        if (dvKit() && !blink) { const im = dvDiver(K, pose, dead ? 0 : dvFrame(DV.swim), DV.reach > 0 ? 'reach' : player.moving && !dead ? 'side' : 'out', false); dvPut(im, player.x, player.y + Math.sin(T * 1.5) * 0.6, DV.z, player.a + (dead ? Math.sin(T) * 0.3 : 0), DV_SZ + 0.05); }
+        if (dvKit() && !blink) { const im = dvDiver(K, pose, dead ? 0 : dvFrame(DV.swim), DV.reach > 0 ? 'reach' : player.moving && !dead ? 'side' : 'out', false); dvPut(im, player.x, player.y + Math.sin(T * 1.5) * 0.6, DV.z, player.a + (dead ? Math.sin(T) * 0.3 : 0), DV_SZ); }
       }
       g.globalAlpha = 1;
     }
