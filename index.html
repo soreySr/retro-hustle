@@ -3526,7 +3526,7 @@ window.RetroSFX = (() => {
       e = { img: new Image(), ok: false, used: 0 };
       // HH-DRIVESMOOTH (2.6.1, user): the picture is decoded off the main thread (img.decode) before it's used, so its first
       // drawing doesn't decode it mid-frame (a hitch each time a new map piece came into view while driving fast).
-      const ready = () => { if (LAZY.get(key) !== e) return; seamChunk(key, e); lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); e.ok = true; };
+      const ready = () => { if (LAZY.get(key) !== e) return; seamChunk(key, e); lotChunk(key, e); gunsChunk(key, e); furnChunk(key, e); sportsChunk(key, e); smashChunk(key, e); roofChunk(key, e); e.ok = true; };
       e.img.onload = () => { if (e.img.decode) e.img.decode().then(ready, ready); else ready(); };
       e.img.src = D.assets[key];
       LAZY.set(key, e);
@@ -3537,6 +3537,42 @@ window.RetroSFX = (() => {
   function evictChunks() {
     const now = performance.now();
     for (const [k, e] of LAZY) if (now - e.used > 15000) { e.img.src = ''; LAZY.delete(k); }
+  }
+  // ==== HH-NOROOFICONS (2.8.4, user): no pictures on the roofs of shops and public buildings (the round badges, stars,
+  // crosses and so on baked into the map pieces). As a piece loads, each spot below is covered with roof from close by:
+  // world x, y, w, h, and where the clean roof is copied from (dx, dy). Some pictures have a part on the overlay piece
+  // (o) as well, which is cleared. New shops: don't paint a picture on the roof; the door, awning and map say what it is. ====
+  const ROOFICONS = [
+    [610, 2418, 20, 20, -24, 0], [564, 3770, 20, 20, -21, 0], [614, 4288, 20, 18, -21, 0], [616, 4287, 12, 1, 0, -1], [782, 881, 10, 20, -14, 0], [792, 881, 10, 20, 10, 0],
+    [996, 722, 12, 15, -12, 0], [1008, 722, 12, 15, -24, 0], [1020, 722, 8, 15, -36, 0], [654, 2252, 20, 20, 21, 0], [832, 2244, 20, 20, 21, 0], [972, 2309, 20, 20, 24, 0],
+    [724, 2438, 16, 20, -16, 0], [740, 2438, 4, 8, 0, -8], [740, 2446, 4, 8, 0, -16], [740, 2454, 4, 4, 0, -24], [898, 2470, 20, 20, -24, 0], [716, 3570, 20, 20, 36, 0],
+    [994, 4050, 20, 20, -21, 0], [918, 4240, 21, 24, -21, 0], [1488, 628, 27, 12, -32, 0], [1488, 640, 27, 14, -32, 0], [1758, 1217, 25, 25, -32, 0], [1732, 1257, 20, 20, 32, 0],
+    [1432, 1281, 20, 20, -21, 0], [1772, 1971, 20, 20, -24, 0], [1812, 2707, 20, 20, -70, -12], [2493, 1308, 30, 21, 31, 0], [2145, 1941, 53, 53, 0, 54], [2512, 1993, 20, 20, -32, -16],
+    [2501, 2401, 20, 20, -32, 0], [2612, 1259, 29, 20, 0, -21], [2831, 1255, 34, 25, 36, 0], [2975, 1255, 17, 25, -22, 0], [2992, 1255, 17, 25, -39, 0], [2831, 1280, 34, 20, 36, 0],
+    [2975, 1280, 17, 20, -22, 0], [2992, 1280, 17, 20, -39, 0], [3657, 1678, 25, 25, -4, -26], [3718, 1680, 21, 21, 0, -22], [3775, 1678, 25, 25, 0, -26], [3610, 2024, 45, 45, 46, 0],
+    [3248, 2378, 37, 37, 38, 0], [3292, 3062, 20, 20, -32, 0], [3632, 3111, 20, 20, -21, 0], [3582, 3503, 20, 20, -21, 0], [3751, 4609, 20, 20, 28, 0], [3658, 4851, 33, 20, -34, 0],
+    [3338, 5131, 10, 16, -13, 0], [3348, 5131, 10, 16, 10, 0], [3340, 5147, 12, 1, 0, 2], [3345, 5148, 5, 1, -5, 0], [3916, 1676, 29, 15, 0, 30], [3916, 1691, 29, 14, 0, 15],
+    [3981, 1681, 20, 20, -4, 21], [4040, 1681, 20, 20, 0, -21], [4099, 1681, 20, 20, 0, -21], [4410, 1667, 20, 20, 0, -21], [3978, 3963, 20, 20, -21, 0], [4332, 4009, 20, 20, -32, 0],
+    [3994, 4381, 20, 20, -48, 0], [4691, 1672, 20, 20, -21, 0], [4922, 1681, 20, 20, 0, 21], [4981, 1681, 20, 20, -4, 21], [5035, 1681, 28, 20, 0, -21], [5092, 1681, 28, 20, 0, -21],
+    [4632, 3215, 20, 20, -21, 0], [4962, 3201, 20, 20, -24, 0], [4949, 3531, 39, 39, 40, 0], [4658, 3972, 45, 45, -46, 0], [5012, 4401, 20, 20, -21, 0], [4622, 4895, 20, 20, -21, 0],
+    [5490, 4410, 18, 11, -20, 0], [5508, 4410, 3, 11, 4, 0], [5490, 4421, 20, 7, -22, 0], [5476, 4582, 28, 23, -29, 0], [1418, 4837, 20, 20, 22, 0],
+  ];
+  function roofChunk(key, e) {
+    const m = /^([go])(\d+)_(\d+)$/.exec(key);
+    if (!m) return;
+    const S = CHUNKS.size, ox = +m[2] * S, oy = +m[3] * S;
+    const hit = ROOFICONS.filter((r) => r[0] >= ox && r[0] < ox + S && r[1] >= oy && r[1] < oy + S);
+    if (!hit.length) return;
+    try {
+      const im = e.img, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+      const g = cv.getContext('2d');
+      g.drawImage(im, 0, 0);
+      for (const [x, y, w, h, dx, dy] of hit) {
+        g.clearRect(x - ox, y - oy, w, h);
+        if (m[1] === 'g') g.drawImage(im, x + dx - ox, y + dy - oy, w, h, x - ox, y - oy, w, h);
+      }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
   }
   // ==== HH-SEAMFIX (1.9.1): two dark one-pixel lines were baked into the sea pieces, running straight down the open water:
   // where the sand of Gull Point Beach meets the wharf boardwalk (x 4309) and where the creek meets the sea at Gull Point
@@ -4038,8 +4074,13 @@ window.RetroSFX = (() => {
     c.prog = 0;
     if (c.dest) {                                              // a person driving somewhere: where along this route to pull in
       let bi = 0, bd = 1e12;
-      c.route.pts.forEach((q, i) => { const d = (q[0] - c.dest.park[0]) ** 2 + (q[1] - c.dest.park[1]) ** 2; if (d < bd) { bd = d; bi = i; } });
-      c.parkProg = c.route.cum[bi];
+      const Q = c.route.pts, C = c.route.cum, [kx, ky] = c.kerbAt || c.dest.park;                    // HH-PARKPATH: along the stretches between points too (it was the nearest point, up to 190 px short)
+      for (let i = 1; i < Q.length; i++) {
+        const dx = Q[i][0] - Q[i - 1][0], dy = Q[i][1] - Q[i - 1][1], t = clamp(((kx - Q[i - 1][0]) * dx + (ky - Q[i - 1][1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+        const d = (Q[i - 1][0] + dx * t - kx) ** 2 + (Q[i - 1][1] + dy * t - ky) ** 2;
+        if (d < bd - 1) { bd = d; bi = C[i - 1] + (C[i] - C[i - 1]) * t; }
+      }
+      c.parkProg = bi;
     }
   }
 
@@ -5101,7 +5142,7 @@ window.RetroSFX = (() => {
       const ca = Math.cos(c.a), sa = Math.sin(c.a);
       for (let s = c.hl * 0.6; s <= look && !block; s += 5) {
         const p = routePoint(r, c.prog + s);
-        for (const o of others) if (dist(p[0], p[1], o.x, o.y) < o.hw + 7) {
+        for (const o of others) if (dist(p[0], p[1], o.x, o.y) < o.hw + 7 || (o.lotRun && [-1, 1].some((e) => dist(p[0], p[1], o.x + hx(o.a) * e * (o.hl - o.hw), o.y + hy(o.a) * e * (o.hl - o.hw)) < o.hw + 7))) {   // (HH-PARKPATH: its nose and tail too, while it's turning in)
           if (!o.driver && o !== player.car && Math.abs(o.speed || 0) < 2) {
             const lat = (o.x - p[0]) * ca + (o.y - p[1]) * sa, need = o.hw + c.hw + 2 - lat;   // lat > 0: on the kerb side
             if (lat > 3 && need <= 9) {
@@ -5239,6 +5280,8 @@ window.RetroSFX = (() => {
         if (a !== player.car && b !== player.car) {
           if (a.owner && a.driver === null && !a.dead && b.driver) ma = 1e6;
           if (b.owner && b.driver === null && !b.dead && a.driver) mb = 1e6;
+          if (a.lotRun && !b.lotRun) ma = 1e6;                  // HH-PARKPATH: a car on its way in to a space keeps to its path
+          if (b.lotRun && !a.lotRun) mb = 1e6;
         }
         const sa = mb / (ma + mb), sb = ma / (ma + mb);
         const ax = a.x - hit.nx * hit.o * sa, ay = a.y - hit.ny * hit.o * sa;
@@ -5573,11 +5616,25 @@ window.RetroSFX = (() => {
    * it they look for a way round (`detourPath`: a grid search near them toward the target) and follow it, or,
    * with no way found, sidestep left / right in turn. `o.nav.fails` counts the tries for callers that want to give up. */
   const NAV_STALL = 0.4;
-  /** People on foot give way to the player: someone whose next few steps run into you stops for a moment
-   * (facing you, now and then saying so), then steps round you on the side away from you, or carries straight
-   * on if you move off. Nobody walks through you: closer than `GIVE_GAP` they're eased back out. */
+  /** HH-GIVEWAY (2.8.4, user): people on foot walk round the player, or stop. Someone whose way runs into you picks a
+   * side with room (off the road if they can) and walks an arc past you. With no room on either side they look for a
+   * longer way round; with none of those they stop and stand a few steps off until you move, and anyone coming up
+   * behind them stops too. A route point you're standing on counts as reached. Nobody walks through you: closer than
+   * `GIVE_GAP` they're eased back out. `heldByYou(o)`: standing waiting for you right now. */
   const GIVE_GAP = 8, EXCUSE = ['EXCUSE ME.', 'PARDON ME.', 'OOPS, SORRY.', 'COMING THROUGH.', 'WATCH IT.'];
+  const GW = { SEE: 36, ARC: [10.5, 9], STOP: 16, QUEUE: 11, HOLD: 0.35, FAR: 280 };
+  let pathYou = 0;                                               // detourPath: keep this far from the player (0 = ignore them)
   const playerOnFoot = () => !player.car && !(player.health <= 0) && state.mode === 'play';
+  const heldByYou = (o) => T - (o.heldT ?? -9) < 0.12;
+  /** You're standing on (x, y): nobody else can get to it. */
+  const youOn = (x, y) => playerOnFoot() && dist(x, y, player.x, player.y) < GIVE_GAP + 2;
+  /** Does walking straight from a to b keep `r` px from the player (walking away from them always does)? */
+  function clearOfYou(ax, ay, bx, by, r = GIVE_GAP) {
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = ((player.x - ax) * dx + (player.y - ay) * dy) / L2;
+    if (t <= 0) return true;
+    const k = Math.min(1, t);
+    return dist(ax + dx * k, ay + dy * k, player.x, player.y) >= r;
+  }
   function nudgeOff(o) {
     if (!playerOnFoot()) return;
     const dx = o.x - player.x, dy = o.y - player.y, d = Math.hypot(dx, dy);
@@ -5585,53 +5642,89 @@ window.RetroSFX = (() => {
     const m = d > 0.01 ? d : 1, ux = d > 0.01 ? dx / m : Math.cos(o.a), uy = d > 0.01 ? dy / m : Math.sin(o.a), k = GIVE_GAP - d;
     if (canStand(o.x + ux * k, o.y + uy * k, BODY_R, !!o.canSwim)) { o.x += ux * k; o.y += uy * k; }
   }
-  function giveWay(o, gx, gy, dt) {
-    const G = o.gw;
-    if (!playerOnFoot()) { o.gw = null; return null; }
-    const hx0 = gx - o.x, hy0 = gy - o.y, hm = Math.hypot(hx0, hy0) || 1, ux = hx0 / hm, uy = hy0 / hm;
-    const rx = player.x - o.x, ry = player.y - o.y, d = Math.hypot(rx, ry);
-    const fwd = rx * ux + ry * uy, lat = rx * -uy + ry * ux;
-    const blocking = d < 24 && fwd > 1 && Math.abs(lat) < 11 && hm > fwd - 6;
-    if (!G) {
-      if (!blocking) return null;
-      o.gw = { phase: 'wait', t: rnd(0.35, 0.9), side: lat > 0 ? -1 : 1, T: 0 };
+  /** The arc past the player on one side (1 / -1), r px off, until the way to (gx, gy) is open: its first step and
+   * its cost, or null if something is in the way. */
+  function arcPast(o, gx, gy, side, r) {
+    let x = o.x, y = o.y, first = null, cost = 0;
+    const city = SC === CITY, road0 = city && WALKNAV.roadAt(x, y);
+    for (let n = 0; n < 45; n++) {
+      if (n && clearOfYou(x, y, gx, gy)) return { first, cost };
+      const d = dist(x, y, player.x, player.y), to = Math.atan2(player.y - y, player.x - x);
+      const a = to + side * (d > r ? Math.asin(r / d) : Math.PI / 2 + (1 - d / r) * 0.9);
+      x += Math.cos(a) * 2; y += Math.sin(a) * 2;
+      if (!canStand(x, y, BODY_R, !!o.canSwim) || walkerCarHit(o, x, y)) return null;
+      cost += city && !road0 && WALKNAV.roadAt(x, y) ? 4 : 1;
+      if (!first) first = [x, y];
+    }
+    return null;
+  }
+  /** Heading for (gx, gy): null = you're not in the way, [x, y] = step this way to get round you, 'hold' = stop. */
+  function giveWay(o, gx, gy, dt, D) {
+    const d = dist(o.x, o.y, player.x, player.y);
+    if (!playerOnFoot() || d > GW.SEE) { o.gw = null; return null; }
+    const G = o.gw || (o.gw = { side: 0, hold: 0, look: 0, said: false });
+    G.look -= dt;
+    if ((G.hold -= dt) > 0) return 'hold';
+    const on = youOn(gx, gy);
+    if (!on && clearOfYou(o.x, o.y, gx, gy)) return null;
+    if (!G.said) {
+      G.said = true;
       if (Math.random() < 0.3 && onScreen(o.x, o.y, 0) && !speech.some((b) => b.who === o)) say(o, EXCUSE[(Math.random() * EXCUSE.length) | 0], 1.6);
-      return 'wait';
     }
-    G.T += dt;
-    if (G.phase === 'wait') {
-      if (!blocking && G.T > 0.2) { o.gw = null; return null; }
-      if ((G.t -= dt) > 0) return 'wait';
-      G.phase = 'round'; G.T = 0;
+    if (!on) {
+      for (const r of GW.ARC) {
+        const keep = G.side && arcPast(o, gx, gy, G.side, r);         // the side they've already picked, while it's open
+        if (keep) return keep.first;
+        const a = arcPast(o, gx, gy, 1, r), b = arcPast(o, gx, gy, -1, r);
+        if (a || b) { G.side = !b || (a && a.cost <= b.cost) ? 1 : -1; return (G.side > 0 ? a : b).first; }
+      }
+      if (D && G.look <= 0) {                                          // no room beside you: a longer way round?
+        G.look = 1;
+        pathYou = Math.min(GIVE_GAP + 1.5, d - 0.5);
+        let path = null;
+        try { path = detourPath(o.x, o.y, D.tx, D.ty, !!o.canSwim); } finally { pathYou = 0; }
+        if (path && path.length) {
+          const e = path[path.length - 1];
+          let L = 0, q = [o.x, o.y];
+          for (const p of path) { L += dist(q[0], q[1], p[0], p[1]); q = p; }
+          if (L < GW.FAR && dist(e[0], e[1], D.tx, D.ty) < Math.max(4, dist(player.x, player.y, D.tx, D.ty) - 12)) {   // it does get past you
+            D.path = path; D.aim = null; G.side = 0;
+            return path[0];
+          }
+        }
+      }
     }
-    if (fwd < -3 || d > 34 || G.T > 3) { o.gw = null; return null; }            // past you (or it's taking too long)
-    for (const side of [G.side, -G.side]) {                                        // a point beside you, away from you
-      const wx = player.x + -uy * side * 16 + ux * 6, wy = player.y + ux * side * 16 + uy * 6;
-      if (canStand(wx, wy, BODY_R, !!o.canSwim) && lineClear(o.x, o.y, wx, wy, !!o.canSwim)) { G.side = side; return [wx, wy]; }
+    // no way past: stop a few steps off, or behind whoever has already stopped
+    let stop = d < GW.STOP;
+    if (!stop) for (const q of SC === CITY ? peds : (state.inside && state.inside.npcs) || []) {
+      if (q !== o && heldByYou(q) && dist(q.x, q.y, o.x, o.y) < GW.QUEUE && dist(q.x, q.y, player.x, player.y) < d) { stop = true; break; }
     }
-    G.phase = 'wait'; G.t = rnd(0.5, 1); return 'wait';                            // no room either side: wait for you
+    if (!stop) return null;
+    G.hold = GW.HOLD; G.side = 0;
+    return 'hold';
   }
   function seek(o, tx, ty, speed, dt, polite = false) {
     let D = o.nav;
     if (!D || Math.abs(D.tx - tx) + Math.abs(D.ty - ty) > 24) D = o.nav = { tx, ty, path: null, aim: null, best: 1e9, t: 0, fails: 0, k: 0 };
     D.tx = tx; D.ty = ty;
-    let gx = tx, gy = ty;
+    let gx = tx, gy = ty, round = false;
     if (D.path) {
       const reached = (q, nx) => { const e = dist(o.x, o.y, q[0], q[1]); return e < 1.5 || (e < 4 && (!nx || lineClear(o.x, o.y, nx[0], nx[1], !!o.canSwim))); };
       while (D.path.length && reached(D.path[0], D.path[1])) { D.path.shift(); D.aim = null; D.fails = Math.max(0, D.fails - 1); }
-      if (++D.k % 10 === 0 && !D.still && walkLineClear(o, o.x, o.y, tx, ty)) D.path = null;   // a straight line has opened up
+      if (++D.k % 10 === 0 && !D.still && walkLineClear(o, o.x, o.y, tx, ty) && (!polite || !playerOnFoot() || clearOfYou(o.x, o.y, tx, ty))) D.path = null;   // a straight line has opened up
+      if (polite && D.path) while (D.path.length > 1 && youOn(D.path[0][0], D.path[0][1])) { D.path.shift(); D.aim = null; }   // you're standing on it: on to the next
       if (D.path && D.path.length) [gx, gy] = D.path[0]; else D.path = null;
     }
     if (polite) {
       nudgeOff(o);
-      const g = giveWay(o, gx, gy, dt);
-      if (g === 'wait') { o.a = angTo(o.x, o.y, player.x, player.y); D.t = 0; D.still = 0; return false; }
-      if (g) { [gx, gy] = g; D.t = 0; D.still = 0; }
+      const g = giveWay(o, gx, gy, dt, D);
+      if (g === 'hold') { o.a = angTo(o.x, o.y, player.x, player.y); o.heldT = T; D.t = 0; D.still = 0; return false; }
+      if (g) { [gx, gy] = g; D.t = 0; D.still = 0; round = true; }
     }
     const dx = gx - o.x, dy = gy - o.y;
     if (Math.abs(dx) + Math.abs(dy) > 0.5) o.a = Math.atan2(dx, -dy);
     const ox = o.x, oy = o.y, moved = stepWalker(o, dx, dy, speed, dt);
-    if (polite && o.gw) return moved;                                               // stepping round you: no stall checks
+    if (round) { D.aim = null; return moved; }                                               // stepping round you: no stall checks
     D.still = Math.hypot(o.x - ox, o.y - oy) < speed * dt * 0.25 ? (D.still || 0) + dt : 0;    // not really moving at all
     const aim = D.path ? D.path.length : 0, d = Math.hypot(gx - o.x, gy - o.y);
     if (D.aim !== aim) { D.aim = aim; D.best = d; D.t = 0; }
@@ -5657,7 +5750,7 @@ window.RetroSFX = (() => {
     const x0 = Math.min(ax - R, near ? bx - 40 : ax - R), y0 = Math.min(ay - R, near ? by - 40 : ay - R);
     const x1 = Math.max(ax + R, near ? bx + 40 : ax + R), y1 = Math.max(ay + R, near ? by + 40 : ay + R);
     const W = Math.ceil((x1 - x0) / C), H = Math.ceil((y1 - y0) / C);
-    const ok = (x, y) => canStand(x, y, BODY_R, swim) && carFreeAt(x, y);     // HH-WALKFIX: cars too
+    const ok = (x, y) => canStand(x, y, BODY_R, swim) && carFreeAt(x, y) && !(pathYou && dist(x, y, player.x, player.y) < pathYou);     // HH-WALKFIX: cars too
     const sx = Math.round((ax - x0) / C), sy = Math.round((ay - y0) / C), tx = Math.round((bx - x0) / C), ty = Math.round((by - y0) / C);
     const prev = new Int32Array(W * H).fill(-1), q = [sy * W + sx];
     prev[sy * W + sx] = sy * W + sx;
@@ -5685,7 +5778,7 @@ window.RetroSFX = (() => {
     let from = [ax, ay];
     for (let i = 0; i < out.length; i++) {
       const nxt = out[i + 1];
-      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim) || !carLineFree(from[0], from[1], nxt[0], nxt[1])) { thin.push(out[i]); from = out[i]; }
+      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim) || !carLineFree(from[0], from[1], nxt[0], nxt[1]) || (pathYou && !clearOfYou(from[0], from[1], nxt[0], nxt[1], pathYou))) { thin.push(out[i]); from = out[i]; }
     }
     if (found) thin.push([bx, by]);
     return thin;
@@ -5745,7 +5838,7 @@ window.RetroSFX = (() => {
     // walking the path (ping-pong)
     const tgt = p.path[p.idx];
     const dx = tgt[0] - p.x, dy = tgt[1] - p.y, d = Math.hypot(dx, dy);
-    if (d < 1.5) {
+    if (d < 1.5 || (d < 26 && p.path.length > 2 && youOn(tgt[0], tgt[1]))) {     // there (or you're standing on it: HH-GIVEWAY)
       p.idx += p.dir;
       if (p.idx >= p.path.length || p.idx < 0) { p.dir *= -1; p.idx += p.dir * 2; }
       if (Math.random() < 0.15) { p.state = 'idle'; p.timer = rnd(1, 3); }
@@ -5753,7 +5846,7 @@ window.RetroSFX = (() => {
     }
     if (p.state === 'idle') { p.timer -= dt; if (p.timer <= 0) p.state = 'walk'; return; }
     p.a = Math.atan2(dx, -dy);
-    if (seek(p, tgt[0], tgt[1], p.speed, dt)) p.step += p.speed * dt;      // HH-WALKFIX: round cars
+    if (seek(p, tgt[0], tgt[1], p.speed, dt, true)) p.step += p.speed * dt;      // HH-WALKFIX: round cars
   }
   /** Someone on foot about to be hit by a moving car hops out of its way, to whichever side is nearer (the other
    * side if a wall is there), until they are clear of its path. Returns true while they're getting out of the way. */
@@ -5870,9 +5963,13 @@ window.RetroSFX = (() => {
     }
     return best ? enterCar(best) : false;
   }
+  /** HH-OWNCAR (2.8.4, user): a car (bike, boat) you bought. Getting into it is never a crime, wherever it's parked.
+   * c.vehBought is the mark: set when you buy it, and put back on load from the VEHICLES list or the quick save. */
+  function carIsYours(c) { return !!c && c.vehBought === true; }
   /** Get into this car (an action-menu row): an occupied one is a car-jacking. */
   function enterCar(best) {
-    if (best.driver === 'npc' || best.driver === 'cop') {
+    if (carIsYours(best)) { if (best.driver === 'npc' || best.driver === 'cop') ejectDriver(best, false); }   // HH-OWNCAR: no crime, no witnesses
+    else if (best.driver === 'npc' || best.driver === 'cop') {
       const wasCop = best.K.cop;
       const p = ejectDriver(best, false);
       if (wasCop) { p.sawT = T; copAttacked(p); }
@@ -6827,7 +6924,6 @@ window.RetroSFX = (() => {
       if (c.driver === 'npc' && dist(c.x, c.y, F.x, F.y) > 650 && !onScreen(c.x, c.y, 40)) { c.gone = 1; continue; }
       if (c.burn > 0) { c.burn -= dt; if (c.burn <= 0) explodeCar(c); }
       if (c.dead) { c.vx *= 0.9; c.vy *= 0.9; moveCar(c, dt); tickWreck(c, dt); continue; }
-      if (c.pull) { tickPull(c, dt); continue; }                 // pulling into a pump bay
       if (c.lotRun) { tickLot(c, dt); continue; }               // turning in to (or backing out of) a shop's parking space
       if (c.svcWait > 0) { c.svcWait -= dt; if (c.svcWait <= 0) { c.svcWait = 0; if (c.who) nextStop(c); } }
       if (c.driver === 'npc' && c.who && !c.fuelTrip && c.fuel < LOW_FUEL && !c.emsJob && !c.unit && !c.svcWait && c.dest) seekGas(c);
@@ -9723,6 +9819,7 @@ window.RetroSFX = (() => {
   }
   /** Stack one outfit's layers into a strip with a frame per pose, then outline each frame. Layers the pose
    * puts below the waterline (WD.under; with wade, the legs in every pose) are flattened to UNDERWATER. */
+  // (2.8.4, user) The walk frames' arms (skin arms + hands in wd_skin, sleeves in wd_top) were redrawn: a short swing in front and behind. See tools/armswing-tests/redraw.py.
   function composeOutfit(o, wade = false) {
     const cv = document.createElement('canvas'); cv.width = WS * WN; cv.height = WS;
     const g = cv.getContext('2d');
@@ -9752,9 +9849,11 @@ window.RetroSFX = (() => {
     }
     g.putImageData(id, 0, 0);
     g.globalCompositeOperation = 'destination-over'; g.drawImage(wet, 0, 0);      // underwater shapes go beneath
+    cv.look = Object.assign({}, o);                   // HH-SWIM draws the level swim from it
     return cv;
   }
   let PLAYER_WADE = null;
+  window.HH_SWIM = { swimKit, swimBody, drawSwim };       // (for tests)
   window.HH_TORSO = { composeOutfit, femNpc, femName, playerFem, bustPoints };   // (for tests)
   // ---- NPC looks: every person in the world wears a random layered outfit for their role (WD.roles, from
   // wardrobe.py NPC_ROLES), so they use the player's poses. Outfits are composed into a small pool per role,
@@ -9781,6 +9880,124 @@ window.RetroSFX = (() => {
   function swimFrame(o, moving, step) {
     return moving ? POSE.swim0 + (Math.floor(step / SWIM_PX) % WD.swimFrames) : POSE.tread0 + (Math.floor(T * 5 + (o.x || 0)) % WD.treadFrames);
   }
+  // ==== HH-SWIM (2.8.4, user): someone moving through deep water lies level in it like the scuba diver at the surface (dvDiver):
+  // face down, legs kicking under water, arms going round in a front crawl (one reaching as the other pushes back; user), in their own skin, hair and clothes. The player and every
+  // NPC who swims (swimmers, beach-goers, officers after you). Keeping still they tread water as before (tread0-3).
+  // Whole pixels at the size of every other person, never scaled. The head is their standing one; body, arms and legs are
+  // drawn here in the main colour of each piece, seen from behind. A new top, bottom or pair of shoes works by itself as
+  // a plain long-sleeved / long-legged one: list it below if it's shorter or has a pattern. The frames hang on the look's own strip
+  // (composeOutfit's canvas: .look, .swim), so a change of clothes starts afresh. ====
+  const SWIM_SLEEVE = { tee_green: 3, tee_white: 3, tee_black: 3, tee_red: 3, hawaiian: 3, polo_yellow: 3, jersey: 3, medic_top: 3, police_shirt: 3, ranger_shirt: 3, apron: 3, prison_top: 3,
+    tank_red: 0, bikini_red: 0, bikini_teal: 0, swimsuit: 0, swat_vest: 7 };        // rows of the 7 px arm the sleeve covers
+  const SWIM_LEG = { shorts_red: 3, shorts_denim: 3, khaki_shorts: 3, olive_shorts: 3, trunks_blue: 2, trunks_red: 2, boardshorts: 4, capris: 5,
+    bikini_red_b: 0, bikini_teal_b: 0, swimsuit_b: 0, skirt: 0 };                   // rows of the leg below the hips
+  const SWIM_FOOT = { boots: 3, duty_boots: 3, rubber_boots: 3, hiking_boots: 3, hightops: 3 };   // rows of shoe (others 2)
+  /** Patterns on the back of the 8 x 9 torso: (F(x, y, colour, w, h), c [main, light, dark]). x 0-7, y 0-8. */
+  const SWIM_BACK = {
+    sailor: (F) => { for (let y = 0; y < 9; y++) F(0, y, y % 2 ? '#26327c' : '#f0f0ea', 8); F(0, 1, '#1c2660', 1, 7); F(7, 0, '#b8b8c0', 1, 9); },
+    flannel: (F) => { F(0, 0, '#b03030', 8, 9); for (const x of [1, 4, 7]) F(x, 0, '#701c20', 1, 9); for (const y of [1, 4, 7]) for (let x = 0; x < 8; x++) F(x, y, x % 3 === 1 ? '#1c1418' : '#701c20'); },
+    hawaiian: (F) => { for (const [x, y] of [[1, 1], [4, 2], [6, 5], [2, 5], [4, 7]]) { F(x, y, '#f8e070'); F(x + 1, y, '#f8f0c0'); F(x, y + 1, '#c8641c'); } },
+    puffer: (F, c) => { for (const y of [2, 4, 6]) F(0, y, c[2], 8); for (const y of [1, 3, 5, 7]) F(1, y, c[1], 4); },
+    camo: (F) => { for (const [x, y, w] of [[1, 1, 3], [5, 2, 2], [2, 4, 2], [5, 6, 3], [1, 7, 2]]) F(x, y, '#76845a', w); for (const [x, y, w] of [[4, 1, 2], [1, 3, 2], [5, 4, 3], [3, 6, 2]]) F(x, y, '#262e1e', w); },
+    track: (F) => { F(1, 0, '#f0f0f0', 1, 9); F(6, 0, '#d0d4dc', 1, 9); },
+    jersey: (F) => { F(3, 2, '#f0c840', 3); F(5, 3, '#f0c840', 1, 2); F(4, 5, '#f0c840', 1, 2); },
+    blouse_pink: (F, c) => { for (const y of [2, 5]) F(0, y, '#f8d0e0', 8); },
+    turnout_coat: (F) => { F(0, 3, '#f0f0c8', 8); F(0, 7, '#f0f0c8', 8); },
+    hiker_jacket: (F) => { F(0, 6, '#3c70ac', 8, 3); F(0, 6, '#5a8cc4', 1, 3); F(7, 6, '#2c5484', 1, 3); },
+    medic_top: (F) => { F(3, 3, '#d83038', 3); F(4, 2, '#d83038', 1, 3); },
+    swat_vest: (F) => { F(1, 2, '#4a4c56', 6); F(1, 6, '#14161c', 6); },
+    overalls: (F) => { F(0, 0, '#a83028', 8, 6); F(7, 0, '#701c1c', 1, 6); F(1, 0, '#3a5ca4'); F(2, 1, '#3a5ca4'); F(6, 0, '#3a5ca4'); F(5, 1, '#3a5ca4'); F(3, 2, '#3a5ca4', 2, 3); F(0, 5, '#3a5ca4', 8, 4); F(7, 5, '#28407c', 1, 4); },
+    apron: (F) => { F(0, 0, '#e8e8e4', 8, 9); F(7, 0, '#b8b8bc', 1, 9); F(2, 0, '#3c7c4c'); F(5, 0, '#3c7c4c'); F(0, 5, '#3c7c4c', 8); F(3, 6, '#2c5c38', 2, 2); },
+    hoodie_grey: (F, c) => { F(2, 0, c[2], 4, 3); F(3, 1, c[1], 2); },
+    hoodie_black: (F, c) => { F(2, 0, '#484850', 4, 3); F(3, 1, '#14141a', 2); },
+  };
+  /** Colours and pieces of one look, worked out once: { head, skin, top, sleeve, ... }. */
+  function swimKit(o) {
+    const G = o.gear || {}, B = ITEMS[G.body], P = (cat, part) => mtLayer(o, cat, part), skin = P('skin', 'arms') || P('skin', 'head') || ['#d8a070', '#e8b080', '#a87850'];
+    const K = { skin, top: P('top', 'torso'), topId: o.top, sleeve: P('top', 'sleeves'), sl: SWIM_SLEEVE[o.top] ?? 7, bottom: P('bottom', 'main'), bId: o.bottom, leg: SWIM_LEG[o.bottom] ?? 7,
+      shoe: P('shoes', 'main'), sId: o.shoes, foot: SWIM_FOOT[o.shoes] || 2, vest: null };
+    if (o.top === 'overalls') K.sleeve = ['#a83028', '#c04838', '#701c1c'];
+    if (B && B.dsuit) {                                             // a wetsuit: neck to ankle
+      const c = [B.tint, mtTone(B.tint, 1.25), mtTone(B.tint, 0.68)];
+      Object.assign(K, { top: c, topId: '', sleeve: c, sl: 7, bottom: c, bId: '', leg: 7, shoe: ['#22242e', '#343846', '#14161c'], sId: '', foot: 2 });
+    } else if (B) {                                                 // body armor over the shirt
+      const v = gearSource('body', o), s = B.sleeves && gearSource('sleeves', o);
+      if (v) K.vest = mtMain(gearStrip(v[0], v[1], v[2]), 0);
+      if (s) { K.sleeve = mtMain(gearStrip(s[0], s[1], s[2]), 0); K.sl = 7; }
+    }
+    // the head as it looks standing: skin, hair, hat, mask
+    const strip = fsCanvas(WS * WN, WS, () => {}), g = strip.getContext('2d');
+    for (const [cat, part] of gearOrder(o)) {
+      if (cat === 'gear') { if (part === 'face' || part === 'faceEdge' || part === 'dmask') gearLayer(part, o, g, g, false); continue; }
+      if (cat !== 'hair' && !(cat === 'skin' && part === 'head')) continue;
+      const it = WCAT[cat].items.find((i) => i.id === o[cat]);
+      if (it && it.rows[part] != null) g.drawImage(IMG[WCAT[cat].img], POSE.idle * WS, it.rows[part] * WS, WS, WS, POSE.idle * WS, 0, WS, WS);
+    }
+    K.head = g.getImageData(POSE.idle * WS, 0, WS, WS);
+    return K;
+  }
+  /** The crawl, for one arm: [elbow out, elbow back, hand out, hand back] from the shoulder, in pixels, 8 steps a stroke. 0-3 it comes forward
+   * over the water, 4 it reaches ahead, 5-7 it pulls back under water. */
+  const SWIM_ARM = [[1, 4, 0, 8], [3, 2, 4, 6], [4, 0, 6, -3], [3, -3, 3, -7], [0, -4, 0, -9], [1, -4, 1, -8], [2, -2, 1, -4], [2, 2, 0, 4]];
+  const SWIM_N = 16;                                                // frames in a full stroke (both arms), with two kicks to it
+  /** One frame (f 0-15) of the level swim, facing up. */
+  function swimBody(K, f) {
+    const W = 28, H = 40, ty = 12, by = ty + 9, LL = 7, ph = f / 8 * TAU, X = 10;     // shoulders, belt, leg length, left edge of the torso
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), F = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const pants = K.bottom || K.skin, at = (s, x, w) => s < 0 ? x : W - x - w;     // at() mirrors a left side column to the right
+    // an arm: upper arm and forearm as 2 px lines, sleeve as far as it goes, then skin and the hand
+    const arm = (s, under) => {
+      const p = ((f / SWIM_N + (s > 0 ? 0.5 : 0)) % 1) * 8, i = Math.floor(p), u = p - i;
+      if (under !== (p >= 4.5)) return;
+      const a = SWIM_ARM[i], b = SWIM_ARM[(i + 1) % 8], [ex, ey, hx1, hy1] = a.map((v, n) => v + (b[n] - v) * u), sl = Math.round(K.sl * 10 / 7), sv = K.sleeve;
+      for (let t = 0; t <= 10; t++) {
+        const k = t <= 5 ? t / 5 : (t - 5) / 5, ox = Math.round(t <= 5 ? ex * k : ex + (hx1 - ex) * k), oy = Math.round(t <= 5 ? ey * k : ey + (hy1 - ey) * k), c = sv && t < sl && t < 9 ? sv : K.skin;
+        const x = at(s, 9 - ox, 2), y = ty + 1 + oy;
+        F(x, y, c[t > 8 ? 1 : 0], 2, 1); F(x + 1, y, c[t > 8 ? 0 : 2]);
+      }
+    };
+    arm(-1, true); arm(1, true);                                    // the pulling arm, under water and under the body
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,110,170,0.42)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    for (const s of [-1, 1]) {                                      // legs: one up, one down
+      const k = Math.sin(ph + (s > 0 ? Math.PI : 0)), kn = Math.round(k), x = at(s, 11, 2), n = LL + kn, y = by + 1;
+      const put = (q, y0, h) => { if (h > 0) { F(x, y0, q[0], 2, h); F(x + 1, y0, q[2], 1, h); } };
+      put(K.skin, y, n); put(pants, y, Math.min(n, K.leg ? K.leg + 1 : 1));
+      if (K.bId === 'trackpants') F(at(s, 11, 1), y, '#e8e8f0', 1, n); if (K.bId === 'turnout_pants') F(x, y + n - 2, '#f0f0c8', 2, 1); if (K.bId === 'boardshorts') { F(x, y + 2, '#f8e888'); F(x + 1, y + 3, '#f8e888'); }
+      const ay = y + n, fl = K.foot + (k > 0.3 ? 1 : 0);            // the foot: a pixel longer as it comes up
+      if (!K.shoe || K.sId === 'sandals' || K.sId === 'flipflops') { F(x, ay, K.skin[1], 2, fl); F(x + 1, ay, K.skin[0], 1, fl); if (K.shoe) F(x, ay + 1, K.shoe[0], 2, 1); }
+      else { F(x, ay - (K.foot - 2), K.shoe[0], 2, fl); F(x + (s < 0 ? 0 : 1), ay - (K.foot - 2), K.shoe[1], 1, fl); }
+    }
+    const T9 = (x, y, col, w = 1, h = 1) => F(X + x, ty + y, col, w, h);
+    T9(0, 0, K.skin[0], 8, 9); T9(0, 0, K.skin[1], 1, 9); T9(7, 0, K.skin[2], 1, 9); T9(3, 2, K.skin[2], 2, 5);   // the bare back
+    T9(1, 8, pants[0], 6, 2); T9(6, 8, pants[2], 1, 2);
+    if (K.bottom && K.bId === 'skirt') { T9(0, 9, '#b02838', 8, 4); for (const x of [1, 4, 6]) T9(x, 9, '#34347c', 1, 4); T9(0, 11, '#34347c', 8); T9(7, 9, '#701c34', 1, 4); }
+    const q = K.top;
+    if (q && /^bikini/.test(K.topId)) { T9(0, 3, q[0], 8); T9(4, 3, q[2]); T9(2, 0, q[0]); T9(5, 0, q[0]); }
+    else if (q && (K.topId === 'swimsuit' || K.topId === 'tank_red')) { T9(1, 3, q[0], 6, 6); T9(0, 4, q[0], 8, 5); T9(1, 0, q[0], 2, 3); T9(5, 0, q[0], 2, 3); T9(0, 4, q[1], 1, 5); T9(7, 4, q[2], 1, 5); }
+    else if (q) { T9(0, 0, q[0], 8, 9); T9(0, 0, q[1], 1, 9); T9(7, 0, q[2], 1, 9); if (SWIM_BACK[K.topId]) SWIM_BACK[K.topId](T9, q); else T9(4, 3, q[2], 1, 5); }
+    if (K.vest) { const v = K.vest; T9(0, 1, v[0], 8, 7); T9(0, 1, v[1], 1, 7); T9(7, 1, v[2], 1, 7); T9(1, 3, v[1], 6); T9(1, 6, v[2], 6); }
+    for (const [x, y] of [[0, 0], [7, 0], [0, 8], [7, 8]]) if (y || !/^(skirt)$/.test(K.bId)) g.clearRect(X + x, ty + y, 1, 1);   // rounded shoulders and waist
+    arm(-1, false); arm(1, false);                                  // the arm coming forward, over the water
+    const h = K.head.data; let x0 = 99, x1 = -1, y1 = -1, yF = 99;  // the head, over the shoulders
+    for (let y = 0; y < WS; y++) for (let x = 0; x < WS; x++) if (h[(y * WS + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); yF = Math.min(yF, y); y1 = Math.max(y1, y); }
+    const hy0 = ty - 5 - yF, hx0 = 5;
+    for (const pass of [0, 1]) for (let y = yF; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * WS + x) * 4; if (h[i + 3]) F(hx0 + x, hy0 + y + 1 - pass, pass ? `rgb(${h[i]},${h[i + 1]},${h[i + 2]})` : 'rgba(24,20,40,0.45)'); }
+    btOutline(c);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,110,170,0.42)'; g.fillRect(0, by + 1, W, H); g.fillStyle = 'rgba(40,110,170,0.22)'; g.fillRect(0, by - 2, W, 3);   // legs under water, as the diver's
+    g.globalCompositeOperation = 'source-over';
+    for (const s of [-1, 1]) { const p = (f / SWIM_N + (s > 0 ? 0.5 : 0)) % 1; if (p >= 0.5 && p < 0.66) { const n = p < 0.56 ? 0 : 1, x = at(s, 9, 2), y = ty - 9 + n; F(x - 1 - n, y, '#e4f4ff'); F(x + 2 + n, y - 1 + n, '#e4f4ff'); if (!n) F(x, y - 1, '#b8dcf8'); } }   // a little splash where the hand goes in
+    return c;
+  }
+  /** Draw a swimmer on the move (look strip spr) at x, y facing a; false if the strip doesn't say what it's wearing. */
+  function drawSwim(spr, step, x, y, a) {
+    if (!spr || !spr.look) return false;
+    const S = spr.swim || (spr.swim = { K: swimKit(spr.look), f: [] }), f = ((Math.floor((step || 0) / (SWIM_PX * 8 / SWIM_N)) % SWIM_N) + SWIM_N) % SWIM_N;   // a hand goes in at each stroke sound
+    const im = S.f[f] || (S.f[f] = swimBody(S.K, f));
+    drawRot(im, 0, 0, im.width, im.height, x, y, a, null, 16);
+    return true;
+  }
+  // ==== end HH-SWIM ====
   /** Rings of disturbed water round a swimmer (or a wader's legs). */
   function drawRipples(x, y, r0, strong) {
     const X = Math.round(x - CX), Y = Math.round(y - CY);
@@ -9815,6 +10032,7 @@ window.RetroSFX = (() => {
     const w = SC === CITY ? player.water : 0;
     if (w) drawRipples(player.x, player.y, w === 2 ? 6 : 5, w === 2);
     const down = state.mode === 'dead' || player.downT > 0;
+    if (w === 2 && player.moving && !down && drawSwim(PLAYER_SPR, player.swimStep, player.x, player.y, player.a)) return;   // HH-SWIM
     drawRot(w === 1 ? PLAYER_WADE : PLAYER_SPR, playerFrame() * WS, 0, WS, WS, player.x, player.y, down ? player.downA : player.a, w ? null : down ? [1, 1] : [1, 2], 16);
   }
   function renderInterior() {
@@ -10189,7 +10407,9 @@ window.RetroSFX = (() => {
   // ===================================================================
   // fuel: every vehicle burns gas as it drives (NPC drivers more gently) and fills up at a pump
   // ===================================================================
-  const PUMPS = META.pumps || [];                            // { x, y (hose point), park [x, y, a] (the bay), stand [x, y] }
+  const PUMPS = META.pumps || [];
+  for (const q of PUMPS) if (q.park[0] === 663 && q.park[1] === 2309) q.park[1] = 2319;   // HH-PARKPATH: the village station's canopy posts stood in line with this bay: the car stands just clear of them
+  if (Array.isArray(META.parked)) META.parked = META.parked.filter((p) => !(Math.abs(p.x - 663) < 30 && Math.abs(p.y - 2327) < 6));   // (and nobody leaves a car across the way in)                            // { x, y (hose point), park [x, y, a] (the bay), stand [x, y] }
   const TANK = 15000;                                        // px a full tank lasts the player
   const NPC_BURN = 1 / 3;                                    // NPC drivers burn a third as much
   const NPC_RESERVE = 0.04;                                  // an NPC's tank never drops below this: they always make it to a pump
@@ -10234,22 +10454,21 @@ window.RetroSFX = (() => {
     c.svc = keep;
     return true;
   }
-  function pullIn(c) {                                       // from the road into the bay along a curve, nose in line with it
-    const q = c.fuelTrip.q;
-    c.pull = { x0: c.x, y0: c.y, t: 0, dur: clamp(dist(c.x, c.y, q.park[0], q.park[1]) / 34, 0.8, 3.2) };
-    c.route = null; c.vx = c.vy = c.speed = 0;
-  }
-  function tickPull(c, dt) {
-    const P = c.pull, q = c.fuelTrip.q, [px, py, pa] = q.park;
-    P.t += dt / P.dur;
-    const k = Math.min(1, P.t), e = k * k * (3 - 2 * k);
-    const ex = px - hx(pa) * 40, ey = py - hy(pa) * 40;      // lined up behind the bay first
-    c.x = (1 - e) ** 2 * P.x0 + 2 * (1 - e) * e * ex + e * e * px;
-    c.y = (1 - e) ** 2 * P.y0 + 2 * (1 - e) * e * ey + e * e * py;
-    const dx = 2 * (1 - e) * (ex - P.x0) + 2 * e * (px - ex), dy = 2 * (1 - e) * (ey - P.y0) + 2 * e * (py - ey);
-    if (Math.hypot(dx, dy) > 0.5) c.a = Math.atan2(dx, -dy);
-    c.speed = 20 * (1 - k); c.lx = c.x; c.ly = c.y;
-    if (k >= 1) { c.pull = null; c.a = pa; c.speed = 0; beginRefuel(c); }
+  /** At the gas station: drive round to the bay (HH-PARKPATH), or to another free one if there's no way in to it. */
+  function pullIn(c) {
+    const T_ = c.fuelTrip, others = PUMPS.filter((q) => q !== T_.q && dist(q.x, q.y, T_.q.x, T_.q.y) < 200 && !(q.taken && !q.taken.gone && q.taken.fuelTrip) && !cars.some((o) => o !== c && !o.gone && dist(o.x, o.y, q.park[0], q.park[1]) < 18));
+    const bays = [T_.q, ...others.sort((a, b) => dist(c.x, c.y, a.park[0], a.park[1]) - dist(c.x, c.y, b.park[0], b.park[1])).slice(0, 4)];
+    // (facing either way in the bay, whichever is less of a turn first)
+    const ways = bays.flatMap((q) => { const [x, y, a] = q.park, w = [[x, y, a], [x, y, a + Math.PI]]; return Math.cos(angDiff(c.a, a)) >= 0 ? w : w.reverse(); });
+    parkInto(c, ways, (k, P) => {
+      const q = bays.find((b) => dist(b.park[0], b.park[1], P[0], P[1]) < 12) || T_.q;
+      if (T_.q.taken === k) T_.q.taken = null;
+      T_.q = q; q.taken = k; k.route = null; k.a = P[2]; k.speed = 0;
+      beginRefuel(k);
+    }, (k) => {                                                // every bay is shut in: carry on, and look again later
+      k.fuel = Math.max(k.fuel, 0.4); endRefuel(k);
+      if (k.svc && k.who) nextStop(k); else driveTo(k, T_.resume && T_.resume.park ? T_.resume : k.who ? homeLoc(k.who) : placeLoc('gas'));
+    });
   }
   /** The filler cap: on the car's side nearest the pump, toward the back. */
   function fillerOf(c, q) {
@@ -11516,7 +11735,7 @@ window.RetroSFX = (() => {
   }
   function openApp(id) {
     if (pcSoon(id)) return;
-    if (id === 'maps') { closePhone(); openMap(); return; }
+    if (id === 'maps') { devMap(); return; }
     PHONE.app = id; PHONE.sel = 0; PHONE.scroll = 0; PHONE.view = null; PHONE.sub = null;
     if (id === 'stocks') stkReset();
     PHONE.loadT = phone().load;                                         // slower phones take a moment to open apps
@@ -12020,14 +12239,15 @@ window.RetroSFX = (() => {
     if (type === 'down') {
       const b = phoneRect();
       if (PHONE.xr && inRect(PHONE.xr, gx, gy)) { closePhone(); return; }   // HH-CLOSEL: the X outside the phone (top left)
+      if (PHONE.br && inRect(PHONE.br, gx, gy)) { phoneBack(); return; }    // HH-DEVBACK: the BACK button
       if (!inRect(b, gx, gy)) return;                                      // (a tap outside it does nothing)
-      const S = screenRect();
-      if (!inRect(S, gx, gy)) {                                            // the bezel: home / back
-        if (gy > S[1] + S[3]) phoneBack();
+      const S = screenRect(), P = phone();
+      if (!inRect(S, gx, gy)) {                                            // the bezel: only the button you can see (HH-DEVBACK)
+        if (P.ui === 'lcd' && gy > S[1] + S[3] && Math.abs(gx - (b[0] + b[2] / 2)) < 12) phoneBack();
         return;
       }
-      if (PHONE.call) { if (gy > S[1] + S[3] - 22) endCall(); return; }
-      if (gy < S[1] + 14 && (PHONE.app || PHONE.view)) { phoneBack(); return; }   // the title bar goes back
+      if (PHONE.call) { if (gy > S[1] + S[3] - 26 && Math.abs(gx - (S[0] + S[2] / 2)) < 16) endCall(); return; }   // the red button
+      if (!P.pc && gy < phoneLayout().top - 1 && gx < S[0] + 16 && (PHONE.app || PHONE.view)) { phoneBack(); return; }   // the arrow in the title bar
       PHONE.drag = { y0: gy, s0: PHONE.scroll, moved: false, x: gx, y: gy };
       return;
     }
@@ -12120,8 +12340,9 @@ window.RetroSFX = (() => {
     if (!lcd) { ctx.fillStyle = top ? 'rgba(255,255,255,0.12)' : '#1e3260'; ctx.fillRect(S[0], ty - 1, S[2], 10); }
     else { ctx.fillStyle = '#7a9a68'; ctx.fillRect(S[0], ty - 1, S[2], 7); }
     if (P.pc) pcAddress(S, ty, P);
-    if (PHONE.app || PHONE.view) drawText(font, '<', S[0] + 2, ty);
-    drawText(lcd ? 'pager' : 'gold', title, S[0] + Math.round((S[2] - textW('gold', title)) / 2), ty);
+    if (PHONE.app || PHONE.view) { if (!P.pc) devArrow(S[0] + 3, ty + (lcd ? 2 : 4), ink); }   // HH-DEVBACK
+    if (P.pc) { const a = pcBar(S); drawText('gold', title, a[0] + Math.round((a[1] - textW('gold', title)) / 2), ty); }
+    else drawText(lcd ? 'pager' : 'gold', title, Math.max(S[0] + (PHONE.app || PHONE.view ? 10 : 0), S[0] + Math.round((S[2] - textW('gold', title)) / 2)), ty);
     if (PHONE.call) drawCall(S, P);
     else if (PHONE.loadT > 0) drawLoading(S, P);
     else if (PHONE.view) drawContact(S, P, PHONE.view);
@@ -12136,6 +12357,12 @@ window.RetroSFX = (() => {
     FONT_LOCK = null;
     ctx.restore();
     if (top && !P.pc) rrect(S[0] + S[2] / 2 - 12, S[1] + S[3] - 4, 24, 2, 1, 'rgba(255,255,255,0.7)');   // the home bar
+  }
+  /** HH-DEVBACK: BACK beside the phone, under the X, with its key under it. */
+  function drawPhoneBack() {
+    const b = phoneRect(), rx = Math.max(6 + backW(), b[0] - 6), y = b[1] + 24, k = ctl('ESC', '', 'B');
+    PHONE.br = drawBackBtn(rx, y, false);
+    if (k) drawText('pager', k, rx - Math.round((backW() + textW('pager', k)) / 2), y + 16);
   }
   function drawLoading(S, P) {
     const k = 1 - PHONE.loadT / P.load, cx = S[0] + S[2] / 2, cy = S[1] + S[3] / 2;
@@ -12481,7 +12708,7 @@ window.RetroSFX = (() => {
   /** HH-ENGINE: is this car's engine on (c.running)? A running car needs no tools. */
   const engineOn = (c) => !!c && !c.dead && !(c.burn > 0) && c.running === true;
   /** Does this parked car need breaking into (vs GET IN CAR)? Only when its engine is off. */
-  const needsBreakIn = (c) => !c.driver && !engineOn(c) && !c.K.cop && !c.home && !c.opened && !c.dead && !(c.burn > 0);
+  const needsBreakIn = (c) => !c.driver && !engineOn(c) && !c.K.cop && !c.home && !c.opened && !carIsYours(c) && !c.dead && !(c.burn > 0);
   /** The best car gear the player carries: 0 none, 2 lockout tools, 3 key cloning kit. */
   const gearTier = () => (hasItem('keycloner') ? 3 : hasItem('lockout') ? 2 : 0);
   let HW = null;                                                 // the attempt under way: { c, tier, t, dur, hp, noticed, roll, px, py }
@@ -12489,7 +12716,7 @@ window.RetroSFX = (() => {
     if (c.driver === 'cop') return 'JACK POLICE CAR';
     if (c.driver === 'npc') return 'STEAL CAR';
     if (c.K.cop) return 'TAKE POLICE CAR';
-    if (engineOn(c) && !c.home && !c.opened) return 'TAKE RUNNING CAR';   // HH-ENGINE: left running, no tools needed
+    if (engineOn(c) && !c.home && !c.opened && !carIsYours(c)) return 'TAKE RUNNING CAR';   // HH-ENGINE: left running, no tools needed
     if (!needsBreakIn(c)) return 'GET IN CAR';
     if (HW && HW.c === c) return 'STOP';
     return HOTWIRE[carTier(c)].label;
@@ -12667,7 +12894,7 @@ window.RetroSFX = (() => {
     c.running = !c.dead && !(c.burn > 0) && !c.home && c.fuel > 0;
   })(exitCar);
   enterCar = ((f) => (c) => {                                    // taking a running car: no tools, and the key's in it
-    const was = { drv: c.driver, on: !!c.driver || engineOn(c), mine: !!c.home || !!c.opened, cop: !!(c.K && c.K.cop) };
+    const was = { drv: c.driver, on: !!c.driver || engineOn(c), mine: !!c.home || !!c.opened || carIsYours(c), cop: !!(c.K && c.K.cop) };
     const ok = f(c);
     if (ok && player.car === c) {
       if (was.on) c.opened = true;
@@ -13448,7 +13675,7 @@ window.RetroSFX = (() => {
       }]);
       rows.push(['DECLINE', null, () => { D.board.splice(Math.min(JOB.from || 0, D.board.length), 0, JOB); delete JOB.from; JOB = null; PHONE.sel = 0; SFX.play('phone_tap'); }]);
     } else {
-      rows.push([JOB.stage === 'pickup' ? 'GO TO THE HUB' : 'DROP ' + (JOB.i + 1) + '/' + JOB.drops.length, null, () => { closePhone(); openMap(); }]);
+      rows.push([JOB.stage === 'pickup' ? 'GO TO THE HUB' : 'DROP ' + (JOB.i + 1) + '/' + JOB.drops.length, null, devMap]);
       rows.push(['CANCEL BLOCK', null, () => {
         JOB = null; D.cancels++; D.streak = 0; drRate(D, 1); savePhone();
         phoneMsg('BLOCK CANCELLED. RATING DOWN.'); SFX.play('deny');
@@ -13626,8 +13853,14 @@ window.RetroSFX = (() => {
     const x = S[0] + S[2] - 10;
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y0 + 5, 1, 1); ctx.fillRect(x + 2, y0 + 3, 3, 1); ctx.fillRect(x + 1, y0 + 1, 5, 1);
   }
-  function pcAddress(S, ty, P) {                                                  // the address bar around the title
-    rrect(S[0] + 12, ty - 1, S[2] - 24, 9, 2, P.ui === 'top' ? 'rgba(0,0,0,0.25)' : '#2c4682');
+  /** HH-DEVBACK: where the browser's BACK button starts (clear of the X when the monitor fills the view) and the address bar's [x, width]. */
+  const phoneXAt = () => { const b = phoneRect(); return [Math.max(2, b[0] - 22), b[1] + 2]; };
+  const pcBackX = (S) => Math.max(S[0] + 3, phoneXAt()[0] + 19);
+  const pcBar = (S) => { const x = pcBackX(S) + devChipW() + 4; return [x, S[0] + S[2] - 4 - x]; };
+  function pcAddress(S, ty, P) {                                                  // BACK, then the address bar around the title
+    const bx = pcBackX(S), a = pcBar(S);
+    PHONE.br = [bx - 4, S[1], devChip(bx, ty - 1) + 7, ty + 11 - S[1]];
+    rrect(a[0], ty - 1, a[1], 9, 2, P.ui === 'top' ? 'rgba(0,0,0,0.25)' : '#2c4682');
   }
   function drawPcFoot(S, P, rows) {                                               // the home page footer: what the site does
     if (PHONE.msg) return;
@@ -16056,7 +16289,7 @@ window.RetroSFX = (() => {
         if (!n) { phoneMsg('NO ATMS FOUND'); SFX.play('deny'); return; }
         MARK = null;                                                 // so setMark marks it even if it was marked already
         setMark({ id: 'atm:' + n.a.door, name: 'ATM', x: n.a.x, y: n.a.y });
-        closePhone(); openMap();
+        devMap();
         if (state.map) { state.map.x = n.a.x; state.map.y = n.a.y; }    // centred on the ATM
       }],
       ['HISTORY', null, () => { PHONE.sub = 'hist'; PHONE.sel = 0; PHONE.scroll = 0; SFX.play('phone_tap'); }],
@@ -16509,6 +16742,7 @@ window.RetroSFX = (() => {
   // shoved each other along the kerb). Spaces now sit CURB_STEP apart. self: the car parking (null: a car of 18 x 8).
   const CURB_STEP = 40;
   const curbFree = (x, y, self, a) => !cars.some((o) => {
+    if (o !== self && !o.gone && o.lotRun && o.lotRun.P && dist(o.lotRun.P[0], o.lotRun.P[1], x, y) < CURB_STEP - 2) return true;   // HH-PARKPATH: someone is on their way in to it
     if (o === self || o.gone || Math.abs(o.x - x) > 64 || Math.abs(o.y - y) > 64) return false;
     const d = dist(o.x, o.y, x, y);
     if (a == null) return d < 28;
@@ -17836,7 +18070,7 @@ window.RetroSFX = (() => {
       nodes = [prev, ...((len(A) + te.len * (1 - t.i / te.pts.length)) <= (len(B) + te.len * (t.i / te.pts.length)) ? (pa || pb) : (pb || pa))];
     }
     c.nodes = nodes.filter((v, i, arr) => i === 0 || v !== arr[i - 1]);
-    c.dest = loc; c.driver = 'npc'; c.cruise = rnd(40, 50);
+    c.dest = loc; c.driver = 'npc'; c.cruise = rnd(40, 50); c.parkTry = c.kerbAt = c.pkT = null;
     planRoute(c);
   }
   /** HH-CONDOPARK: the nearest free kerb space on any street within 360 px of where they're going (null if none). */
@@ -17876,8 +18110,29 @@ window.RetroSFX = (() => {
       } catch (e) { return false; }
     };
   }
-  function parkCar(c) {                                        // arrived: pull in to the kerb and get out
-    const n = c.who, loc = c.dest, P0 = freeCurb(loc.park, c) || nearCurb(loc, c), P = P0 || loc.park;   // (the next free kerb space if theirs is taken)
+  /** HH-PARKPATH: arrived: drive in to the space (or the next one there's a way in to), then get out. Out of sight it's just put there. */
+  function parkCar(c) {
+    const loc = c.dest, P = freeCurb(c.kerbAt || loc.park, c) || nearCurb(loc, c);
+    if (!P || dist(c.x, c.y, P[0], P[1]) < 3 || !(pkSeen(c.x, c.y) || pkSeen(P[0], P[1]))) { parkAt(c, P); return; }
+    const list = [P], K = isCurb(P) ? P : curbSpot(P[0], P[1]);
+    if (K) {
+      const r = nearestRoad(K[0], K[1]);
+      for (let k = K === P ? 1 : 0; k <= 4; k++) for (const sg of k ? [1, -1] : [1]) {
+        const x = K[0] + r.tx * CURB_STEP * k * sg, y = K[1] + r.ty * CURB_STEP * k * sg;
+        if (curbOk(x, y) && curbFootClear(x, y, K[2]) && curbFree(x, y, c, K[2])) list.push([x, y, K[2]]);
+      }
+    }
+    parkInto(c, list, parkAt, (q) => {                          // no way in to any of these: on to a free kerb space further along (once)
+      const N = !q.kerbTry && q.who && nearCurb(loc, q);
+      if (!N) { parkAt(q, null); return; }
+      const svc = q.svc, cr = q.cruise;
+      driveTo(q, { park: N, spot: loc.spot });
+      q.dest = loc; q.kerbAt = N; q.kerbTry = true; q.svc = svc; q.cruise = cr;
+    });
+  }
+  function parkAt(c, P0) {                                     // in their space: stop and get out (P0 null: there's no space)
+    const n = c.who, loc = c.dest, P = P0 || loc.park;
+    c.kerbAt = null; c.kerbTry = false;
     if (!P0 && n) {
       // HH-CONDOPARK: every kerb space nearby is full. They get out by their own space and the car is put away, as if
       // in the building's garage, until a space frees up (it comes back when they next drive). In view it drives
@@ -17982,7 +18237,10 @@ window.RetroSFX = (() => {
       }
       nudgeOff(p);
       if (playerOnFoot() && dist(G.tx, G.ty, player.x, player.y) < 14) G.t = 0;    // you're standing where they were heading
-      const dx = G.tx - p.x, dy = G.ty - p.y;
+      let dx = G.tx - p.x, dy = G.ty - p.y;
+      const gw = Math.hypot(dx, dy) > 3 ? giveWay(p, G.tx, G.ty, dt, null) : null;                         // HH-GIVEWAY
+      if (gw === 'hold') { p.a = angTo(p.x, p.y, player.x, player.y); p.heldT = T; G.t = Math.min(G.t, 0.5); return; }
+      if (gw) { dx = (gw[0] - p.x) * 4; dy = (gw[1] - p.y) * 4; }
       if (Math.hypot(dx, dy) > 3) { p.a = Math.atan2(dx, -dy); if (stepWalker(p, dx, dy, p.speed * 0.6, dt)) p.step += p.speed * 0.6 * dt; else G.t = 0; }
       if (onScreen(p.x, p.y, -8) && G.loc.place) learn(n, 'place', G.loc.place);
       return;
@@ -17993,7 +18251,8 @@ window.RetroSFX = (() => {
         else if ((G.jobT += dt) < 1.5) return;                 // working out the way (a frame or two, usually)
       }
       const q = G.pts[G.i], dx = q[0] - p.x, dy = q[1] - p.y, d = Math.hypot(dx, dy);
-      if (d < 4) {
+      const last = G.i >= G.pts.length - 1;                     // HH-GIVEWAY: a point you're standing on counts as reached (not a door or their car)
+      if (d < 4 || (d < 26 && youOn(q[0], q[1]) && (!last || (!G.loc.door && !G.then)))) {
         G.i++;
         if (G.i < G.pts.length) return;
         arrive(p);
@@ -18001,7 +18260,7 @@ window.RetroSFX = (() => {
       }
       // HH-NIGHTOWL: late at night, someone who has spent 8 s within a few steps of the door they're heading for (a
       // crowd of parked cars in the way, say) just goes in, rather than milling about outside half the night.
-      if (G.loc.door && !G.then && footLevel() < 0.36 && dist(p.x, p.y, G.loc.spot[0], G.loc.spot[1]) < 70 && (G.nearT = (G.nearT || 0) + dt) > 8) { arrive(p); return; }
+      if (G.loc.door && !G.then && footLevel() < 0.36 && dist(p.x, p.y, G.loc.spot[0], G.loc.spot[1]) < 70 && !heldByYou(p) && (G.nearT = (G.nearT || 0) + dt) > 8) { arrive(p); return; }
       const sp = WALKNAV.roadAt(p.x, p.y) ? p.speed * 1.6 : p.speed;        // a brisk walk across the road
       if (seek(p, q[0], q[1], sp, dt, true)) p.step += sp * dt;   // walks round whatever is in the way (you too)
       if (p.nav && p.nav.fails >= 12) {                        // truly no way through: skip this point, or give up on it
@@ -18035,15 +18294,31 @@ window.RetroSFX = (() => {
     if (onScreen(c.x, c.y, 0)) learn(n, 'car');
     driveTo(c, trip.to);
   }
+  function pullUp(c, P) {
+    if (c.patient) { hospitalize(c.patient); c.patient = null; }
+    c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0; c.driver = null; c.route = null; c.dest = null; c.siren = false; c.patrol = true;
+  }
   function npcCarArrived(c) {                                  // called by npcAI for cars with a destination
-    if (c.prog < c.parkProg - 4) return false;
+    // HH-PARKPATH: in view, it starts to turn in a little before it's level with the space
+    if (c.parkTry) { parkInto(c); return true; }
+    const P_ = c.kerbAt || c.dest.park, seen = pkSeen(c.x, c.y) || pkSeen(P_[0], P_[1]), parks = !c.svc && !(c.fuelTrip && c.dest.pump);
+    if (c.prog < c.parkProg - (seen && !c.svc && dist(c.x, c.y, P_[0], P_[1]) < 170 ? PKP.EARLY : 4)) return false;
+    if (seen && !c.svc && !c.emsJob && pkHold(c)) return true;
+    if (seen && c.emsJob && dist(c.x, c.y, c.emsJob.park[0], c.emsJob.park[1]) >= 3) {     // (no way in: it stops right where it is)
+      const go = (k, P) => { if (k.emsJob) { k.emsJob.park = P || [k.x, k.y, k.a]; emsParked(k); } };
+      parkInto(c, [c.emsJob.park], go, go);
+      return true;
+    }
+    if (seen && parks && !c.who) {
+      const go = (k, P) => pullUp(k, P || [k.x, k.y, k.a]);
+      parkInto(c, [P_], go, go);
+      return true;
+    }
     if (c.emsJob) { emsParked(c); return true; }
     if (c.fuelTrip && c.dest && c.dest.pump) { pullIn(c); return true; }      // at the gas station: into the bay
     if (c.svc) { svcArrived(c); return true; }                              // a bus / van / truck at one of its stops
     if (!c.who) {                                              // an ambulance back at the hospital (or any unnamed car): pull in
-      if (c.patient) { hospitalize(c.patient); c.patient = null; }
-      const P = c.dest.park;
-      c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0; c.driver = null; c.route = null; c.dest = null; c.siren = false; c.patrol = true;
+      pullUp(c, c.dest.park);
       return true;
     }
     parkCar(c);
@@ -18515,7 +18790,7 @@ window.RetroSFX = (() => {
     if (!W) return false;
     const ins = state.inside;
     if (state.talk && state.talk.who === o) { o.a = angTo(o.x, o.y, player.x, player.y); o.state = 'idle'; return true; }
-    W.t += dt;
+    if (heldByYou(o)) W.bt = W.t; else W.t += dt;                  // HH-GIVEWAY: waiting for you isn't being stuck
     if (W.door !== undefined) {                                   // at the door: through it and gone
       W.door += dt; o.a = Math.PI; o.state = 'walk';
       if (stepWalker(o, 0, 1, o.speed, dt)) o.step += o.speed * dt;
@@ -19977,9 +20252,9 @@ window.RetroSFX = (() => {
     p.state = 'walk';
     const tgt = p.path[p.idx], dx = tgt[0] - p.x, dy = tgt[1] - p.y, dd = Math.hypot(dx, dy);
     if (dd < 1.5) { p.idx += p.dir; if (p.idx >= p.path.length || p.idx < 0) { p.dir *= -1; p.idx += p.dir * 2; } p.idx = clamp(p.idx, 0, p.path.length - 1); return; }
+    if (youOn(tgt[0], tgt[1]) && dd < 26 && p.idx + p.dir >= 0 && p.idx + p.dir < p.path.length) { p.idx += p.dir; return; }   // HH-GIVEWAY
     p.a = Math.atan2(dx, -dy);
-    const k = Math.min(dd, p.speed * dt);
-    if (stepWalker(p, dx, dy, k / Math.max(dt, 1e-4), dt)) p.step += k;   // HH-WALKFIX
+    if (seek(p, tgt[0], tgt[1], p.speed, dt, true)) p.step += p.speed * dt;
   }
   /** One step along p.path toward the player: waypoint by waypoint to the segment they're beside, then along it to the
    *  point level with them, then straight over. */
@@ -20455,7 +20730,7 @@ window.RetroSFX = (() => {
   /** Touch: a tap on a landmark icon marks it (again clears it); a tap elsewhere on the map moves the crosshair there. */
   function tapMap(gx, gy) {
     const M = state.map, P = mapProj(M);
-    if (gy < MAP_TOP) { if (gx < 16) closeMap(); return; }            // the X in the title bar (HH-CLOSEL: top left)
+    if (gy < MAP_TOP) { if (gx < 16) closeMap(); else if (M.dev && gx < 22 + devChipW()) mapBack(); return; }            // the X in the title bar (HH-CLOSEL: top left)
     if (gy > VH - mapBot()) return;
     const touch = INPUT === 'touch';                               // HH-MAPTOUCH: touch has no crosshair; a tap never moves the map
     const L = landmarkAt(M, gx, gy, touch ? 10 : 8);
@@ -20470,6 +20745,7 @@ window.RetroSFX = (() => {
       const P = mapProj(M), L = landmarkAt(M, P.cx, P.cy, 7);
       if (L) setMark(L); else if (MARK) setMark(null); else SFX.play('deny');
     }
+    if (pressed.has('pause') && M.dev) { mapBack(); return; }       // HH-DEVBACK
     if (pressed.has('map') || pressed.has('pause')) { closeMap(); return; }
     if (pressed.has('fire')) { M.z = M.zz ? (M.zz > 11 ? 0 : 1) : 1 - M.z; M.zz = null; SFX.play('map_close'); }   // (HH-MAPPINCH: from a pinched zoom, the other step)
     let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
@@ -20553,7 +20829,7 @@ window.RetroSFX = (() => {
     ctx.restore();
     // title bar: where the crosshair is; hint bar: the controls
     drawPanel(0, 0, VW, MAP_TOP);
-    drawText('gold', 'X', 5, 4); drawText('gold', 'MAP', 17, 4);   // HH-CLOSEL: the X at the top left
+    drawText('gold', 'X', 5, 4); if (M.dev) devChip(18, 3); drawText('gold', 'MAP', M.dev ? 22 + devChipW() : 17, 4);   // HH-CLOSEL: the X at the top left
     const dn = districtAt(M.x, M.y);
     if (dn) drawText('white', dn, VW - 18 - textW('white', dn), 4);
     if (INPUT === 'touch') return;                                 // HH-MAPNOHINT
@@ -20825,14 +21101,15 @@ window.RetroSFX = (() => {
     else if (d < p.bestD - 0.5) { p.bestD = d; p.noProg = 0; }
     else if ((p.noProg += dt) > 6 && depth !== 2) {             // seek() works round things; this is the last resort
       p.noProg = 0; p.progFor = null; p.route = null; p.target = null; p.moving = false; p.state = 'bidle'; p.timer = rnd(0.3, 1);
-      for (let r = 2; r <= 8; r += 2) { const a = rnd(0, TAU); if (canStand(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)) { p.x += Math.cos(a) * r; p.y += Math.sin(a) * r; break; } }
+      if (!heldByYou(p)) for (let r = 2; r <= 8; r += 2) { const a = rnd(0, TAU); if (canStand(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)) { p.x += Math.cos(a) * r; p.y += Math.sin(a) * r; break; } }
       return false;
     }
     if (depth === 2 ? !boatInWay(p.x, p.y, p.x + mx * sp * dt, p.y + my * sp * dt) && stepWalker(p, mx, my, sp, dt) : seek(p, t.x, t.y, sp, dt, true)) {
       if (depth === 2) p.swimStep += sp * dt; else p.step += sp * dt;
       p.moving = true; p.stuckT = 0;
       if (depth === 1 && onScreen(p.x, p.y) && Math.floor(p.step / (2 * WALK_FRAME_PX)) !== before) SFX.play('step_surf', { x: p.x, y: p.y });
-    } else if ((p.stuckT = (p.stuckT || 0) + dt) > 4) { p.stuckT = 0; p.target = null; p.route = null; p.moving = false; p.state = 'bidle'; p.timer = rnd(0.5, 2); }
+    } else if (heldByYou(p) && (p.moving = false, p.stuckT = 0, true)) { /* standing waiting for you: HH-GIVEWAY */ }
+    else if ((p.stuckT = (p.stuckT || 0) + dt) > 4) { p.stuckT = 0; p.target = null; p.route = null; p.moving = false; p.state = 'bidle'; p.timer = rnd(0.5, 2); }
     return false;
   }
   function updateBeachPed(p, dt) {
@@ -20978,6 +21255,7 @@ window.RetroSFX = (() => {
     else if (p.moving || p.state === 'flee') f = POSE.walk0 + ((Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames);
     else f = POSE.idle;
     if (depth) drawRipples(p.x, p.y, depth === 2 ? 6 : 5, depth === 2);
+    if (depth === 2 && p.moving && p.state !== 'down' && p.state !== 'lie' && drawSwim(spr, p.swimStep, p.x, p.y, a)) return;   // HH-SWIM
     drawRot(spr, f * WS, 0, WS, WS, p.x, p.y, a, shadow, 16);
   }
   function drawBeachExtras() {
@@ -21247,6 +21525,7 @@ window.RetroSFX = (() => {
   function drawSwimmers() {
     for (const s of swimmers) {
       drawRipples(s.x, s.y, 6, s.moving);
+      if (s.moving && drawSwim(s.spr, s.step, s.x, s.y, s.a)) continue;   // HH-SWIM
       drawRot(s.spr, swimFrame(s, s.moving, s.step) * WS, 0, WS, WS, s.x, s.y, s.a, null, 16);
     }
   }
@@ -21262,7 +21541,7 @@ window.RetroSFX = (() => {
     }
     // the same poses as the player: walk cycle, idle, punches in a fist fight, and the gun drawn (cops closing in,
     // anyone in a gunfight), standing or walking
-    const moving = (p.jump || p.state === 'walk' || p.state === 'flee' || p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && !(p.dizzyT > 0);
+    const moving = (p.jump || p.state === 'walk' || p.state === 'flee' || p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && !(p.dizzyT > 0) && !heldByYou(p);
     const stride = (Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames;
     const armed = L.o.weapon && ((p.state === 'chase' && dist(p.x, p.y, player.x, player.y) < 60) || (p.state === 'gun' && p.drawT <= 0));
     const f = p.punchAnim > 0 ? (p.punchAnim > 0.2 ? POSE.punch0 : POSE.punch1)
@@ -21611,7 +21890,7 @@ window.RetroSFX = (() => {
     if (SHOP.open) narrow(drawShop, DIM);                           // BYTEZONE phones (game paused)
     if (STORE.open) narrow(drawStore, DIM);                         // a shop's menu (game paused)
     if (CAS.open) narrow(drawCasino, DIM);                          // a casino game (game paused)
-    if (PHONE.open && phone()) { drawPhone(); const b = phoneRect(); PHONE.xr = drawXBtn(Math.max(2, b[0] - 22), b[1] + 2); }   // HH-CLOSEL: the X just left of the phone's top
+    if (PHONE.open && phone()) { PHONE.br = null; drawPhone(); const xa = phoneXAt(); PHONE.xr = drawXBtn(xa[0], xa[1]); if (!PHONE.pc) drawPhoneBack(); }   // HH-CLOSEL: the X just left of the phone's top
     drawLovePop();                         // the phone (game paused)
     if (TVSHOP.open) narrow(drawTvShop, DIM);                      // BYTEZONE TVs + consoles (game paused)
     if (TVX.open) drawConsole();                                    // the console view at home (game paused)
@@ -22021,7 +22300,7 @@ window.RetroSFX = (() => {
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(L.x, L.y, Math.round(L.w * 0.35), 1);        // a little glare
     // what the keys do, under the TV (not while playing: the game shows its own)
     if (TVX.scr === 'home' || TVX.scr === 'store') {
-      const h = TVX.scr === 'home' ? ctl('E SELECT  ESC POWER OFF', 'TAP TO PICK', 'A SELECT  B POWER OFF') : ctl('E BUY  ESC BACK', 'TAP A GAME, THEN BUY', 'A BUY  B BACK');
+      const h = TVX.scr === 'home' ? ctl('E SELECT  ESC BACK', 'TAP TO PICK', 'A SELECT  B BACK') : ctl('E BUY  ESC BACK', 'TAP A GAME, THEN BUY', 'A BUY  B BACK');
       const hy = Math.min(VH - 10, L.y + L.h + 9);
       if (L.y + L.h + 9 <= VH - 10) { ctx.fillStyle = 'rgba(6,4,14,0.7)'; ctx.fillRect(Math.round(VW / 2 - textW('pager', h) / 2) - 3, hy - 1, textW('pager', h) + 6, 10); }
       drawText('pager', h, Math.round(VW / 2 - textW('pager', h) / 2), hy);
@@ -22082,13 +22361,14 @@ window.RetroSFX = (() => {
     }
     // top bar: console name, clock
     ctx.fillStyle = C.id === 'blip' ? '#181030' : 'rgba(0,0,0,0.35)'; ctx.fillRect(L.x, L.y, L.w, 10);
-    drawText(C.id === 'blip' ? 'gold' : 'white', C.name, L.x + 3, L.y + 1);
+    const nx = devChip(L.x + 1, L.y + 1) + 5, nf = C.id === 'blip' ? 'gold' : 'white';   // HH-DEVBACK
+    drawText(nf, C.name, L.x + nx, L.y + 1);
     const ck = clockText();
-    if (textW('pager', C.name) + textW('pager', ck) + 12 < L.w) drawText('pager', ck, L.x + L.w - 3 - textW('pager', ck), L.y + 1);
+    if (nx + textW(nf, C.name) + textW('pager', ck) + 8 < L.w) drawText('pager', ck, L.x + L.w - 3 - textW('pager', ck), L.y + 1);
   }
   function drawConHome(L, C) {
     conBg(L, C);
-    TVX.rects = [{ r: [L.x - 6, L.y + L.h + 1, 12, 12], kind: 'off' }];
+    TVX.rects = [{ r: [L.x - 4, L.y - 4, devChipW() + 6, 16], kind: 'off' }];
     // the STORE button
     const sb = [L.x + 3, L.y + 13, textW('white', 'STORE') + 14, 12], onS = TVX.row === 0;
     rrect(sb[0], sb[1], sb[2], sb[3], 3, onS ? C.accent : 'rgba(255,255,255,0.14)');
@@ -22130,11 +22410,11 @@ window.RetroSFX = (() => {
   function drawConStore(L, C) {
     conBg(L, C);
     const S = storeLayout();
-    TVX.rects = [{ r: [L.x, L.y, L.w, 11], kind: 'back' }];
-    const title = 'STORE', bank = 'BANK $' + player.bank;
+    TVX.rects = [{ r: [L.x - 4, L.y - 4, devChipW() + 6, 15], kind: 'back' }];
     ctx.fillStyle = C.id === 'blip' ? '#181030' : '#0a1028'; ctx.fillRect(L.x, L.y, L.w, 10);
-    ctx.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) ctx.fillRect(L.x + 3 + i, L.y + 5 - i, 1, 1 + i * 2);      // a back arrow
-    drawText('white', title, L.x + 9, L.y + 1);
+    const tx = devChip(L.x + 1, L.y + 1) + 5, free = L.w - tx - 3, title = 'STORE';                 // HH-DEVBACK
+    const cash = '$' + player.bank, bank = textW('green', 'BANK ' + cash) + textW('white', title) + 6 <= free ? 'BANK ' + cash : cash;
+    if (textW('green', bank) + textW('white', title) + 4 <= free) drawText('white', title, L.x + tx, L.y + 1);
     drawText('green', bank, L.x + L.w - 3 - textW('green', bank), L.y + 1);
     for (let k = 0; k < S.vis; k++) {
       const i = TVX.sscroll + k, g = GAMES[i];
@@ -22525,16 +22805,21 @@ window.RetroSFX = (() => {
     if (pressed.has('down') || pressed.has('next')) { B.sel = (B.sel + 1) % rows.length; SFX.play('menu_move'); }
     if (pressed.has('act') || pressed.has('fire')) zgBoxBuy(rows[B.sel]);
   }
+  /** HH-DEVBACK: BACK, like Esc / B: closes the gun box, unpauses, or leaves to the console's home screen. */
+  function zgBack() {
+    if (ZG.box) { ZG.box = null; SFX.play('menu_move'); } else if (ZG.paused) { ZG.paused = false; SFX.play('menu_move'); } else zgQuit();
+  }
+  function zgBackChip() { ZG.rects.unshift({ r: [-4, -4, devChip(1, 1) + 6, 16], kind: 'back' }); }
   function zgTap(x, y) {                                        // a tap on the TV screen (x, y inside it)
     const R = (ZG.rects || []).find((o) => inRect(o.r, x, y));
-    if (ZG.mode === 'title') { if (R && R.kind === 'back') { zgPadLabels(false); TVX.scr = 'home'; TVX.row = 1; } else { zgNew(); SFX.play('menu_move'); } return; }
-    if (!R) { if (ZG.box) ZG.box = null; return; }
+    if (R && R.kind === 'back') { zgBack(); return; }
+    if (ZG.mode === 'title') { zgNew(); SFX.play('menu_move'); return; }
+    if (!R) return;
     if (R.kind === 'retry') { zgNew(); SFX.play('menu_move'); }
     else if (R.kind === 'quit') zgQuit();
     else if (R.kind === 'resume') ZG.paused = false;
-    else if (R.kind === 'pause' && ZG.mode === 'play') { ZG.paused = true; ZG.sel = 0; }
+    else if (R.kind === 'pause' && ZG.mode === 'play') { ZG.paused = true; ZG.sel = 0; SFX.play('menu_move'); }
     else if (R.kind === 'boxrow') { if (ZG.box.sel === R.i) zgBoxBuy(zgBoxRows()[R.i]); else ZG.box.sel = R.i; }
-    else if (R.kind === 'boxclose') ZG.box = null;
   }
   // ---- drawing (inside the TV screen: 0,0 is its top left, w x h its size)
   function zgDraw(w, h) {
@@ -22603,7 +22888,7 @@ window.RetroSFX = (() => {
     if (ZG.mode === 'dying') { ctx.fillStyle = 'rgba(90,0,10,' + Math.min(0.55, ZG.deadT * 0.25).toFixed(2) + ')'; ctx.fillRect(0, 0, w, h); if (ZG.deadT > 2.2) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, (ZG.deadT - 2.2) / 0.8).toFixed(2) + ')'; ctx.fillRect(0, 0, w, h); } }
     zgHud(w, h);
     if (ZG.box) zgDrawBox(w, h);
-    if (ZG.paused) zgDrawMenu(w, h, 'PAUSED', [['RESUME', 'resume'], ['QUIT', 'quit']], ZG.sel, true);
+    if (ZG.paused) zgDrawMenu(w, h, 'PAUSED', [['RESUME', 'resume'], ['QUIT', 'quit']], ZG.sel, true), zgBackChip();
     if (ZG.mode === 'summary') zgDrawSummary(w, h);
   }
   function zgHeart(x, y, on) {
@@ -22621,7 +22906,12 @@ window.RetroSFX = (() => {
     drawText('gold', pts, 23 + textW('red', r) + 3, 0);
     const am = p.reloadT > 0 ? 'RELOAD' : G.mag + '/' + G.res, name = w >= 150 ? Dg.name + ' ' : '', af = p.reloadT > 0 ? 'orange' : G.mag === 0 ? 'red' : 'white';
     drawText(af, name + am, w - 2 - textW(af, name + am), 0);
-    ZG.rects.push({ r: [0, 0, 20, ZA.hud], kind: 'pause' });
+    if (ZG.mode === 'play' && !ZG.box && !ZG.paused) {           // HH-DEVBACK: a pause button you can see
+      ctx.fillStyle = 'rgba(8,8,12,0.8)'; ctx.fillRect(1, ZA.hud + 1, 13, 11);
+      ctx.fillStyle = '#7c74b8'; ctx.fillRect(1, ZA.hud + 1, 13, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(5, ZA.hud + 4, 2, 6); ctx.fillRect(8, ZA.hud + 4, 2, 6);
+      ZG.rects.push({ r: [-4, ZA.hud - 2, 22, 18], kind: 'pause' });
+    }
   }
   function zgDrawBox(w, h) {
     const rows = zgBoxRows(), B = ZG.box, rh = 9, vis = Math.max(2, Math.min(rows.length, Math.floor((h - ZA.hud - 15) / rh)));
@@ -22630,8 +22920,9 @@ window.RetroSFX = (() => {
     const pw = Math.min(w - 6, 132), ph = 13 + vis * rh, px = (w - pw) >> 1, py = ZA.hud + ((h - ZA.hud - ph) >> 1);
     rrect(px, py, pw, ph, 2, 'rgba(10,14,10,0.92)');
     ctx.strokeStyle = '#4a6a3a'; ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
-    drawText('green', 'GUN BOX', px + 3, py + 1);
-    drawText('white', 'X', px + pw - 8, py + 1); ZG.rects.push({ r: [px + pw - 12, py, 12, 11], kind: 'boxclose' });
+    const cw = devChip(px + 2, py + 2);                           // HH-DEVBACK
+    drawText('green', 'GUN BOX', px + cw + 6, py + 1);
+    ZG.rects.unshift({ r: [px - 4, py - 4, cw + 8, 15], kind: 'back' });
     for (let k = 0; k < vis; k++) {
       const i = B.top + k, r = rows[i];
       if (!r) break;
@@ -22676,13 +22967,12 @@ window.RetroSFX = (() => {
     if (best) lines.push('BEST: ROUND ' + best);
     if (h >= 80) lines.push(...wrap(ctl('MOVE WASD  SHOOT SPACE  USE E  SWAP Q  RELOAD R', 'STICK MOVES. FIRE SHOOTS. USE FIXES WINDOWS AND BUYS GUNS.', 'X SHOOTS  A USES  Y SWAPS  B RELOADS'), w - 8).slice(0, h >= 100 ? 3 : 2));
     for (const l of lines) { if (y > h - 9) break; const lf = l.startsWith('BEST') ? 'gold' : 'pager'; if (l) drawText(lf, l, (w - textW(lf, l)) >> 1, y); y += 9; }
-    const bk = ctl('ESC BACK', 'BACK', 'B BACK'), bw = textW('pager', bk);
-    if (y <= h - 9 || h < 80) { drawText('pager', bk, w - bw - 3, h - 9); ZG.rects.push({ r: [w - bw - 6, h - 11, bw + 6, 11], kind: 'back' }); }
+    zgBackChip();                                                  // HH-DEVBACK: always there, top left
   }
   function zgDrawSummary(w, h) {
     ctx.fillStyle = '#100406'; ctx.fillRect(0, 0, w, h);
     const k = w >= 180 ? 2 : 1, big = h >= 100;
-    let y = big ? 10 : 4;
+    let y = big ? 10 : 12;                                        // (clear of BACK)
     bigText('red', 'YOU DIED', (w - bigW('red', 'YOU DIED', k)) / 2, y, k); y += 10 * k + 3;
     const r = 'YOU MADE IT TO ROUND ' + ZG.round, rl = textW('gold', r) <= w - 6 ? [r] : ['ROUND ' + ZG.round];
     rl.forEach((l) => { drawText('gold', l, (w - textW('gold', l)) >> 1, y); y += 10; });
@@ -22701,6 +22991,7 @@ window.RetroSFX = (() => {
       ZG.rects.push({ r: [x, by, ws[i], 11], kind });
       x += ws[i] + gap;
     });
+    zgBackChip();
   }
 
   TV_OVER = () => TVSHOP.open || (TVX.open && !zgActive());
@@ -23364,7 +23655,7 @@ window.RetroSFX = (() => {
     if (p.dealer && (p.state === 'idle' || p.state === 'walk')) {
       const at = p.post, d = dist(p.x, p.y, at.x, at.y);
       if (state.talk && state.talk.who === p) { p.state = 'idle'; p.a = angTo(p.x, p.y, player.x, player.y); return; }
-      if (d > 4) { p.state = 'walk'; if (seek(p, at.x, at.y, 22, dt)) p.step += 22 * dt; return; }
+      if (d > 4) { p.state = 'walk'; if (seek(p, at.x, at.y, 22, dt, true)) p.step += 22 * dt; return; }
       p.state = 'idle'; p.timer = 99;
       if (dist(p.x, p.y, player.x, player.y) < 50) p.a = angTo(p.x, p.y, player.x, player.y);
       return;
@@ -24110,7 +24401,7 @@ window.RetroSFX = (() => {
       if (p.state === 'idle' || p.state === 'walk') {
         const at = p.post, d = dist(p.x, p.y, at.x, at.y);
         if (state.talk && state.talk.who === p) { p.state = 'idle'; p.a = angTo(p.x, p.y, player.x, player.y); return; }
-        if (d > 4) { p.state = 'walk'; if (seek(p, at.x, at.y, 26, dt)) p.step += 26 * dt; return; }
+        if (d > 4) { p.state = 'walk'; if (seek(p, at.x, at.y, 26, dt, true)) p.step += 26 * dt; return; }
         p.state = 'idle'; p.timer = 99;
         const pd = dist(p.x, p.y, player.x, player.y);
         p.a = pd < 44 ? angTo(p.x, p.y, player.x, player.y) : Math.PI;
@@ -31369,6 +31660,7 @@ window.RetroSFX = (() => {
   // ---- spaces: which is free, which one a person uses, and the kerb when the lot is full
   const lotsOf = (loc) => (loc && loc.place && LOTS_AT[loc.place]) || null;
   function lotFree(st, me) {
+    if (cars.some((o) => o !== me && !o.gone && o.lotRun && o.lotRun.P && Math.abs(o.lotRun.P[0] - st.x) < 12 && Math.abs(o.lotRun.P[1] - st.y) < 12)) return false;   // HH-PARKPATH
     if (st.res && st.res !== me && !st.res.gone && !st.res.dead && st.res.lotRun && st.res.lotRun.st === st) return false;
     for (const o of cars) if (o !== me && !o.gone && Math.abs(o.x - st.x) < 15 && Math.abs(o.y - st.y) < 15) return false;
     return true;
@@ -31484,6 +31776,187 @@ window.RetroSFX = (() => {
     }
     return pts;
   }
+  // ===================================================================
+  // HH-PARKPATH (2.8.4, user): a townsperson's car never goes through anything solid to park. It used to stop as much as
+  // 190 px short and jump to its space, follow a fixed curve into a pump bay, or a fixed curve through a lot, whatever
+  // stood there. Now every way in to a kerb space, a driveway, a pump bay or a lot space (and out of a lot) is a
+  // path the whole car fits along: the plain curve if it's clear, else a way round found by search (forward and in reverse,
+  // no tighter than the car can turn). tickLot follows it, waits for cars and people, and looks for another way past a car
+  // that stays put. No way in: the next space along, and failing that they get out and the car is driven off.
+  // parkPlan(c, goal [x, y, a]) -> points for lotRunOf, or null. parkClear(c, pts): does the car fit all the way along?
+  // ===================================================================
+  const PKP = { STEP: 6, MAX: 7000, MS: 4, SEEN: 120, EARLY: 46, at: -1 };
+  const pkSeen = (x, y) => onScreen(x, y, PKP.SEEN);
+  /** How many solid ground pixels are under car c at (x, y, a), taking it as pad px bigger all round. Every pixel counts,
+   * so a thin post can't slip between two test points. count(y, x0, x1): the solid ones in a stretch of one row. */
+  const pkRow = (y, x0, x1) => { let n = 0; for (let x = x0; x <= x1; x++) if (blocked(x, y)) n++; return n; };
+  function pkWorld(c, x, y, a, pad, count = pkRow) {
+    const f = hx(a), g = hy(a), w = c.hw + pad, l = c.hl + pad, h = Math.abs(g) * l + Math.abs(f) * w;
+    let n = 0;
+    for (let v = Math.floor(y - h); v <= y + h; v++) {
+      const dy = v + 0.5 - y;
+      let lo = -99, hi = 99;                                   // where |across| <= w and |along| <= l on this row
+      for (const [k, m, e] of [[-g, f, w], [f, g, l]]) {
+        if (Math.abs(k) < 1e-6) { if (Math.abs(m * dy) > e) hi = -100; continue; }
+        const p = (-e - m * dy) / k, q = (e - m * dy) / k;
+        lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q));
+      }
+      const x0 = Math.ceil(x + lo - 0.5), x1 = Math.floor(x + hi - 0.5);
+      if (x1 >= x0) n += count(v, x0, x1);
+    }
+    return n;
+  }
+  /** Would car c at (x, y, a) touch car o (gap px between them counts as touching)? */
+  function pkTouch(c, x, y, a, o, gap) {
+    const dx = o.x - x, dy = o.y - y;
+    if (Math.abs(dx) > 70 || Math.abs(dy) > 70) return false;
+    const f = hx(a), g = hy(a), p = hx(o.a), q = hy(o.a), co = Math.abs(f * p + g * q), si = Math.abs(f * q - g * p);
+    if (Math.abs(dx * f + dy * g) >= c.hl + gap + o.hl * co + o.hw * si) return false;
+    if (Math.abs(dx * -g + dy * f) >= c.hw + gap + o.hl * si + o.hw * co) return false;
+    if (Math.abs(dx * p + dy * q) >= o.hl + gap + c.hl * co + c.hw * si) return false;
+    return Math.abs(dx * -q + dy * p) < o.hw + gap + c.hl * si + c.hw * co;
+  }
+  const pkSolidCar = (o, c) => o !== c && !o.gone && !flyCar(o) && !(o.hz > 0);
+  /** Cars that are staying where they are. all: any car standing still now (one that has held us up a while) */
+  const pkParked = (c, all) => cars.filter((o) => pkSolidCar(o, c) && Math.abs(o.x - c.x) < 420 && Math.abs(o.y - c.y) < 420 && Math.abs(o.speed || 0) < 2 && (all || o.dead || !o.driver));
+  function parkClear(c, pts, others = pkParked(c)) {
+    return pts.every((p) => !pkWorld(c, p.x, p.y, p.a, 0.8) && !others.some((o) => pkTouch(c, p.x, p.y, p.a, o, 0)));
+  }
+  /** goal, or the nearest pose within 10 px of it that the car fits in (null if none). */
+  function pkGoal(c, G, others) {
+    const ok = (x, y) => !pkWorld(c, x, y, G[2], 1) && !others.some((o) => pkTouch(c, x, y, G[2], o, 1));
+    for (let r = 0; r <= 10; r += 2) for (let i = 0, n = r ? 12 : 1; i < n; i++) {
+      const x = G[0] + Math.cos(i * TAU / n) * r, y = G[1] + Math.sin(i * TAU / n) * r;
+      if (ok(x, y)) return [x, y, G[2]];
+    }
+    return null;
+  }
+  /** The search, a slice at a time (it yields when it has had PKP.MS ms this frame, so it never holds up a frame). */
+  function* parkPlan(c, goal, all) {
+    const others = pkParked(c, all), G = pkGoal(c, goal, others);
+    if (!G || dist(c.x, c.y, G[0], G[1]) > 330) return null;
+    const tight = pkWorld(c, c.x, c.y, c.a, 1.6) || pkWorld(c, G[0], G[1], G[2], 1.6) || others.some((o) => pkTouch(c, c.x, c.y, c.a, o, 1) || pkTouch(c, G[0], G[1], G[2], o, 1));
+    return (yield* pkSearch(c, G, others, 1.6)) || (tight ? yield* pkSearch(c, G, others, 1) : null);
+  }
+  /** Give a search its slice of this frame (one search a frame). undefined: not finished yet; null: no way; else the path. */
+  function pkStep(job) {
+    if (PKP.at === T) return undefined;
+    PKP.at = T; PKP.end = performance.now() + PKP.MS;
+    const r = job.next();
+    return r.done ? r.value || null : undefined;
+  }
+  function* pkSearch(c, G, others, pad) {
+    const R = Math.max(18, c.hl * 1.25), [gx, gy, ga] = G, st = PKP.STEP;
+    const h1 = pkWorld(c, c.x, c.y, c.a, -1), h0 = pkWorld(c, c.x, c.y, c.a, pad), touch0 = others.filter((o) => pkTouch(c, c.x, c.y, c.a, o, pad));
+    // a car that starts out rubbing against something may only come away from it
+    // (a running total of the solid ground pixels answers "is anything near here at all?" in one step, for speed)
+    const bx = Math.floor(Math.min(c.x, G[0])) - 90, by = Math.floor(Math.min(c.y, G[1])) - 90, bw = Math.ceil(Math.max(c.x, G[0])) + 90 - bx, bh = Math.ceil(Math.max(c.y, G[1])) + 90 - by;
+    const sum = new Int32Array((bw + 1) * (bh + 1));
+    for (let j = 0; j < bh; j++) for (let i = 0, row = 0; i < bw; i++) { if (blocked(bx + i, by + j)) row++; sum[(j + 1) * (bw + 1) + i + 1] = sum[j * (bw + 1) + i + 1] + row; }
+    yield;
+    const empty = (x, y, a) => {
+      const w = Math.abs(hx(a)) * (c.hl + pad) + Math.abs(hy(a)) * (c.hw + pad), h = Math.abs(hy(a)) * (c.hl + pad) + Math.abs(hx(a)) * (c.hw + pad);
+      const l = Math.floor(x - w) - bx, t = Math.floor(y - h) - by, r = Math.floor(x + w) - bx + 1, b = Math.floor(y + h) - by + 1, W1 = bw + 1;
+      return l >= 0 && t >= 0 && r <= bw && b <= bh && sum[b * W1 + r] - sum[t * W1 + r] - sum[b * W1 + l] + sum[t * W1 + l] === 0;
+    };
+    const row = (y, u, v) => { const W1 = bw + 1, j = y - by; u -= bx; v -= bx - 1; return u < 0 || j < 0 || v > bw || j >= bh ? 1 : sum[(j + 1) * W1 + v] - sum[j * W1 + v] - sum[(j + 1) * W1 + u] + sum[j * W1 + u]; };
+    const fits = (x, y, a, g) => {
+      const n = empty(x, y, a) ? 0 : pkWorld(c, x, y, a, pad, row);
+      if (n && !(g < 14 && n <= h0 && pkWorld(c, x, y, a, -1) <= h1)) return false;
+      for (const o of others) if (pkTouch(c, x, y, a, o, pad) && !(g < 14 && touch0.includes(o) && dist(x, y, o.x, o.y) >= dist(c.x, c.y, o.x, o.y) - 0.01)) return false;
+      return true;
+    };
+    const run = (pts, g) => pts.every((p, i) => fits(p.x, p.y, p.a, g + i * 2));
+    // straight to it along one curve?
+    const shot = (x, y, a, g, rev) => {
+      const s = rev ? -1 : 1, d = dist(x, y, gx, gy);
+      if (d < 1) return Math.abs(angDiff(a, ga)) < 0.05 ? [{ x, y, a, rev }] : null;
+      if ((gx - x) * hx(a) * s + (gy - y) * hy(a) * s < d * 0.3 || (gx - x) * hx(ga) * s + (gy - y) * hy(ga) * s < d * 0.3) return null;
+      const pts = [];
+      lotCurve(pts, [x, y], [hx(a) * s, hy(a) * s], [gx, gy], [hx(ga) * s, hy(ga) * s], rev);
+      for (let i = 1; i < pts.length; i++) if (Math.abs(angDiff(pts[i - 1].a, pts[i].a)) > dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) / (R * 0.8) + 0.02) return null;
+      return pts.length > 1 && run(pts, g) ? pts : null;
+    };
+    let P = shot(c.x, c.y, c.a, 0, false);
+    if (P) return P;
+    // how far it is from everywhere to the space, round what's in the way (6 px squares)
+    const Q = 6, x0 = Math.min(c.x, gx) - 100, y0 = Math.min(c.y, gy) - 100, W = Math.ceil((Math.max(c.x, gx) + 100 - x0) / Q), H = Math.ceil((Math.max(c.y, gy) + 100 - y0) / Q);
+    const D = new Float32Array(W * H).fill(-1), q = [], sq = (x, y) => { const i = Math.floor((x - x0) / Q), j = Math.floor((y - y0) / Q); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
+    const open = (i, j) => { const x = x0 + (i + 0.5) * Q, y = y0 + (j + 0.5) * Q, r = c.hw * 0.6; return !blocked(x, y) && !blocked(x - r, y) && !blocked(x + r, y) && !blocked(x, y - r) && !blocked(x, y + r); };
+    q.push(sq(gx, gy)); D[q[0]] = 0;
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], i = k % W, j = (k / W) | 0;
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + u, b = j + v, m = b * W + a;
+        if (a < 0 || b < 0 || a >= W || b >= H || D[m] >= 0 || !open(a, b)) continue;
+        D[m] = D[k] + Q; q.push(m);
+      }
+    }
+    yield;
+    const SF = CITY.surf, soft = (x, y) => { const s = SF[(y | 0) * CITY.w + (x | 0)]; return s !== 0 && s !== 1 && s !== 6; };
+    const far = (x, y) => { const k = sq(x, y); return k < 0 ? 1e6 : D[k] < 0 ? dist(x, y, gx, gy) + 80 : Math.max(D[k] * 0.75, dist(x, y, gx, gy)); };
+    const key = (x, y, a) => (Math.floor((x - x0) / 5) * 4096 + Math.floor((y - y0) / 5)) * 24 + (Math.round(((a % TAU) + TAU) / (TAU / 24)) % 24);
+    // best first (a binary heap on f)
+    const heap = [], up = (n) => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].f <= n.f) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
+    const pop = () => { const t = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1].f < heap[k].f) k++; if (heap[k].f >= n.f) break; heap[i] = heap[k]; i = k; } heap[i] = n; } return t; };
+    const best = new Map(), done = new Set();
+    up({ x: c.x, y: c.y, a: c.a, g: 0, l: 0, f: far(c.x, c.y), rev: false, from: null });
+    for (let n = 0; heap.length && n < PKP.MAX; n++) {
+      if (n % 8 === 0 && performance.now() > PKP.end) yield;
+      const N = pop(), kN = key(N.x, N.y, N.a);
+      if (done.has(kN)) continue;
+      done.add(kN);
+      const d = dist(N.x, N.y, gx, gy);
+      const end = d < 40 || n % 6 === 0 ? shot(N.x, N.y, N.a, N.l, false) || (d < 70 ? shot(N.x, N.y, N.a, N.l, true) : null) : null;
+      if (end) {
+        const legs = [];
+        for (let m = N; m.from; m = m.from) legs.push(m.pts);
+        P = [{ x: c.x, y: c.y, a: c.a, rev: false }];
+        for (const leg of legs.reverse()) P.push(...leg);
+        P.push(...end.slice(1));
+        return P;
+      }
+      for (const rev of [false, true]) for (const k of [0, 1 / R, -1 / R]) {
+        const s = rev ? -1 : 1, pts = [];
+        let x = N.x, y = N.y, a = N.a, ok = true;
+        for (let i = 1; i <= 3 && ok; i++) {
+          const m = a + s * k * st / 6; a += s * k * st / 3; x += hx(m) * s * st / 3; y += hy(m) * s * st / 3;
+          ok = fits(x, y, a, N.l + i * 2); pts.push({ x, y, a, rev });
+        }
+        if (!ok) continue;
+        const kk = key(x, y, a), g = N.g + st * (rev ? 1.6 : 1) * (k ? 1.08 : 1) * (soft(x, y) ? 1.5 : 1) + (N.from && N.rev !== rev ? 14 : 0);
+        if (done.has(kk) || (best.has(kk) && best.get(kk) <= g)) continue;
+        best.set(kk, g); up({ x, y, a, g, l: N.l + st, f: g + far(x, y) * 1.7, rev, from: N, pts });
+      }
+    }
+    return null;
+  }
+  /** Someone who got here first is still parking just by it: let them finish (15 s at most). */
+  function pkHold(c) {
+    if (c.pkT == null) c.pkT = T;
+    if (T - c.pkT > 15 || !cars.some((o) => o !== c && !o.gone && !o.dead && o.driver === 'npc' && (o.lotRun || o.parkTry) && (o.pkT ?? 1e9) < c.pkT && dist(o.x, o.y, c.x, c.y) < 62)) return false;
+    c.speed = c.vx = c.vy = 0;
+    return true;
+  }
+  /** Set off along a path to pose P; fin(c) runs once it's there. */
+  function parkRun(c, pts, P, fin) {
+    c.lotRun = Object.assign(lotRunOf(pts, null, 'park'), { P, fin });
+    c.parkTry = null;
+  }
+  /** Car c has come to where it parks: drive in to one of the spaces in list (nearest choice first), then fin(c, P).
+   * One space is looked at per frame. none(c): there's no way in to any of them. */
+  function parkInto(c, list, fin, none) {
+    c.speed = c.vx = c.vy = 0;
+    const J = c.parkTry = c.parkTry || { list, fin, none, i: 0, job: null };
+    if (!J.job) {
+      if (J.i >= J.list.length) { c.parkTry = null; J.none(c); return; }
+      J.job = parkPlan(c, J.list[J.i]);
+    }
+    const pts = pkStep(J.job), P = J.list[J.i];
+    if (pts === undefined) return;
+    J.job = null; J.i++;
+    if (pts && pts.length > 1) { const e = pts[pts.length - 1], G = [e.x, e.y, P[2]]; parkRun(c, pts, G, (q) => J.fin(q, G)); }
+  }
   function lotRunOf(pts, st, mode) {
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
@@ -31492,46 +31965,99 @@ window.RetroSFX = (() => {
   function lotEnter(c, lots) {
     const st = lotPick(c.who, lots, c);
     if (!st) return false;
-    c.lotRun = lotRunOf(lotInPath(c, st), st, 'in');
+    const pts = lotInPath(c, st);
+    if (!parkClear(c, pts) && (pkSeen(c.x, c.y) || pkSeen(st.x, st.y))) {    // HH-PARKPATH: something on that curve: a way round it, or another space
+      const more = lots.flatMap((L) => L.stalls).filter((s) => s !== st && lotFree(s, c)).sort((a, b) => dist(c.x, c.y, a.x, a.y) - dist(c.x, c.y, b.x, b.y)).slice(0, 4);
+      const all = [st, ...more];
+      parkInto(c, all.map((s) => [s.x, s.y, s.a]), (k, P) => {
+        const s = all.find((q) => dist(q.x, q.y, P[0], P[1]) < 12);
+        if (s && k.who) LOT_PICK.set(k.who.id, s);
+        parkAt(k, P);
+      }, (k) => { k.kerbAt = lotCurb(k.dest.place); parkCar(k); });
+      return true;
+    }
+    c.lotRun = Object.assign(lotRunOf(pts, st, 'in'), { P: [st.x, st.y, st.a] });
     st.res = c;
     return true;
   }
   function lotAbort(c) {
     const R = c.lotRun;
-    if (R && R.st.res === c) R.st.res = null;
+    if (R && R.st && R.st.res === c) R.st.res = null;
     c.lotRun = null;
+  }
+  /** HH-PARKPATH: look for a way round to where this path ends. True: found, and it's on it; false: none; undefined: still looking. */
+  function lotReplan(c, all) {
+    const R = c.lotRun, e = R.pts[R.pts.length - 1];
+    c.speed = c.vx = c.vy = 0; R.v = 0;
+    R.job = R.job || parkPlan(c, [e.x, e.y, e.a], all);
+    const pts = pkStep(R.job);
+    if (pts === undefined) return undefined;
+    R.job = null;
+    if (!pts || pts.length < 2) return false;
+    c.lotRun = Object.assign(R, lotRunOf(pts, R.st, R.mode), { held: 0, held2: 0, next: 0, next2: 0 });
+    return true;
   }
   function tickLot(c, dt) {
     const R = c.lotRun;
     if (c.dead || c === player.car || c.driver !== 'npc' || R.pts.length < 2) { lotAbort(c); return; }
+    if (R.mode === 'out' && !R.ok && !R.job && (!pkSeen(c.x, c.y) || parkClear(c, R.pts))) R.ok = true;
+    if (R.job || (R.mode === 'out' && !R.ok)) {                  // HH-PARKPATH: looking for a way round
+      const r = lotReplan(c);
+      if (r) R.ok = true;
+      else if (r === false && R.mode === 'out' && !R.ok) { lotAbort(c); if (c.dest) lotDriveTo0(c, c.dest); }   // no way out like that: under its own steering
+      return;
+    }
     const total = R.cum[R.cum.length - 1];
     let j = 0;
     while (j < R.cum.length - 2 && R.cum[j + 1] < R.s) j++;
+    const pose = (s) => {
+      let i = j; while (i < R.cum.length - 2 && R.cum[i + 1] < s) i++;
+      const p = R.pts[i], q = R.pts[i + 1], seg = R.cum[i + 1] - R.cum[i], f = seg > 0 ? clamp((s - R.cum[i]) / seg, 0, 1) : 1;
+      return [p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.a + angDiff(p.a, q.a) * f, q.rev];
+    };
     const rev = R.pts[Math.min(j + 1, R.pts.length - 1)].rev, sg = rev ? -1 : 1;
     const ax = c.x + hx(c.a) * sg * (c.hl + 5), ay = c.y + hy(c.a) * sg * (c.hl + 5);
-    let stop = false;
-    if (R.wait < 12) {                                          // someone just ahead (or behind, backing out): wait for them
-      for (const o of cars) if (o !== c && !o.gone && Math.abs(o.x - ax) < 11 && Math.abs(o.y - ay) < 11) { stop = true; break; }
-      if (!stop) for (const p of peds) if (Math.abs(p.x - ax) < 8 && Math.abs(p.y - ay) < 8) { stop = true; break; }
+    // HH-PARKPATH: it never drives into a car, however long it has waited: it goes round, or stays put
+    let by = null, stop = false;
+    const n1 = pose(Math.min(total, R.s + 3)), n2 = pose(Math.min(total, R.s + 9));
+    for (const o of cars) if (pkSolidCar(o, c) && Math.abs(o.x - c.x) < 70 && Math.abs(o.y - c.y) < 70) {
+      const hit = pkTouch(c, n1[0], n1[1], n1[2], o, 0) || pkTouch(c, n2[0], n2[1], n2[2], o, Math.abs(o.speed || 0) > 2 ? 3 : 0);
+      if (hit && !(pkTouch(c, c.x, c.y, c.a, o, 0) && dist(n2[0], n2[1], o.x, o.y) > dist(c.x, c.y, o.x, o.y))) { by = o; stop = true; break; }
+    }
+    if (!stop && R.wait < 12) {                                 // someone on foot just ahead (or behind, backing out): wait for them
+      for (const p of peds) if (Math.abs(p.x - ax) < 8 && Math.abs(p.y - ay) < 8) { stop = true; break; }
       if (!stop && !player.car && Math.abs(player.x - ax) < 8 && Math.abs(player.y - ay) < 8) stop = true;
     }
-    if (stop) { R.wait += dt; c.speed = 0; c.vx = c.vy = 0; return; }
-    const left = total - R.s, v = Math.min(rev ? 16 : 28, 7 + left * 0.8);
-    R.s = Math.min(total, R.s + v * dt);
-    while (j < R.cum.length - 2 && R.cum[j + 1] < R.s) j++;
-    const p = R.pts[j], q = R.pts[j + 1], seg = R.cum[j + 1] - R.cum[j], f = seg > 0 ? (R.s - R.cum[j]) / seg : 1;
-    c.x = p.x + (q.x - p.x) * f; c.y = p.y + (q.y - p.y) * f;
-    let da = q.a - p.a;
-    while (da > Math.PI) da -= TAU;
-    while (da < -Math.PI) da += TAU;
-    c.a = p.a + da * f;
-    c.speed = v * (q.rev ? -1 : 1); c.vx = hx(c.a) * c.speed; c.vy = hy(c.a) * c.speed; c.lx = c.x; c.ly = c.y;
+    if (stop) {
+      R.v = 0; c.speed = 0; c.vx = c.vy = 0;
+      if (!by) { R.wait += dt; return; }
+      R.held = (R.held || 0) + dt;
+      const still = Math.abs(by.speed || 0) < 2, parked = still && (by.dead || !by.driver);
+      if (R.held > (R.next || (parked ? 1 : 4 + c.id % 3))) {
+        R.next = R.held + 3;
+        if (still && lotReplan(c, !parked) !== false) return;
+        if (still && R.mode !== 'out' && R.held > 6 && c.route && c.dest) { lotAbort(c); return; }   // no way round it: pick another space from here
+        if (R.held > 12 && !pkSeen(c.x, c.y)) { if (R.mode === 'out') { const e = R.pts[R.pts.length - 1]; c.x = e.x; c.y = e.y; c.a = e.a; lotDone(c); } else c.gone = 1; }   // out of sight: it's gone on its way
+      }
+      return;
+    }
+    R.held = 0; R.next = 0;
+    let turn = j + 1; while (turn < R.pts.length - 1 && R.pts[turn + 1].rev === rev) turn++;   // where it changes between forward and reverse, or stops
+    const left = R.cum[turn] - R.s, want = Math.min(rev ? 16 : 28, 7 + left * 0.8);
+    if (R.v == null) R.v = clamp(Math.abs(c.speed), 7, 45);
+    R.v = R.v < want ? Math.min(want, R.v + 40 * dt) : Math.max(want, R.v - 90 * dt);
+    const v = R.v, s1 = Math.min(total, R.s + v * dt), p = pose(s1);
+    // something solid there that wasn't when it set off (a post put back up)? round it
+    if (pkWorld(c, p[0], p[1], p[2], -0.5) > pkWorld(c, c.x, c.y, c.a, -0.5) && R.P && pkSeen(c.x, c.y)) { R.v = 0; c.speed = 0; c.vx = c.vy = 0; R.held2 = (R.held2 || 0) + dt; if (R.held2 > (R.next2 || 0.5)) { R.next2 = R.held2 + 2; if (lotReplan(c, false) === false && R.held2 > 12) lotAbort(c); } return; }
+    R.s = s1; c.x = p[0]; c.y = p[1]; c.a = p[2];
+    c.speed = v * (p[3] ? -1 : 1); c.vx = hx(c.a) * c.speed; c.vy = hy(c.a) * c.speed; c.lx = c.x; c.ly = c.y;
     if (R.s >= total - 0.01) lotDone(c);
   }
   function lotDone(c) {
     const R = c.lotRun, st = R.st;
     c.lotRun = null;
-    if (st.res === c) st.res = null;
+    if (st && st.res === c) st.res = null;
+    if (R.mode === 'park') { c.speed = c.vx = c.vy = 0; if (c.dest) R.fin(c); return; }   // HH-PARKPATH
     if (R.mode === 'in') {
       const loc = c.dest;
       if (!loc || !c.who) { c.driver = null; c.route = null; c.dest = null; c.vx = c.vy = c.speed = 0; return; }
@@ -31546,11 +32072,13 @@ window.RetroSFX = (() => {
   // arriving at a shop with a lot: turn in and take a free space (full: the kerb by the entrance, as before)
   const lotArrived0 = npcCarArrived;
   npcCarArrived = function (c) {
+    if (c.parkTry) return lotArrived0(c);                      // HH-PARKPATH: picking its way in
     const lots = c.who && !c.emsJob && !c.fuelTrip && !c.svc && c.dest ? lotsOf(c.dest) : null;
     // passing the lot's way in: turn in now (the route itself runs on to the end of the street)
-    if (lots && lots.some((L) => Math.abs(L.anchor[0] - c.x) < 30 && Math.abs(L.anchor[1] - c.y) < 30 && Math.hypot(L.anchor[0] - c.x, L.anchor[1] - c.y) < 30) && lotEnter(c, lots)) return true;
-    if (c.prog < c.parkProg - 4) return false;
+    if (lots && lots.some((L) => Math.abs(L.anchor[0] - c.x) < 30 && Math.abs(L.anchor[1] - c.y) < 30 && Math.hypot(L.anchor[0] - c.x, L.anchor[1] - c.y) < 30) && ((pkSeen(c.x, c.y) && pkHold(c)) || lotEnter(c, lots))) return true;
     if (!lots) return lotArrived0(c);
+    if (c.prog < c.parkProg - 4) return false;
+    if (pkSeen(c.x, c.y) && pkHold(c)) return true;            // HH-PARKPATH
     if (lotEnter(c, lots)) return true;
     if (c.route && c.route.pts && c.route.cum) {                 // "arrived" short of the lot's way in: drive on to it
       const A = lots[0].anchor, P = c.route.pts, C = c.route.cum;
@@ -31563,9 +32091,8 @@ window.RetroSFX = (() => {
       }
       if (best > c.prog + 8) { c.parkProg = best + 30; return false; }
     }
-    const loc = c.dest, keep = loc.park, cb = lotCurb(loc.place);
-    if (cb) loc.park = cb;
-    try { parkCar(c); } finally { loc.park = keep; }
+    c.kerbAt = lotCurb(c.dest.place);
+    parkCar(c);
     return true;
   };
   // leaving from a space: back out, drive to the lot's way out, then the usual route from there
@@ -31962,14 +32489,6 @@ window.RetroSFX = (() => {
           a[i] = C[0]; a[i + 1] = C[1]; a[i + 2] = C[2];
         }
         g.putImageData(id, x0, y0);
-        const cx = 3609 - ox, cy = 1688 - oy;
-        for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
-          const d = Math.hypot(x, y);
-          const col = d > 8.4 ? null : d > 7 ? '#181428' : d > 5.4 ? '#c03830' : d > 3.8 ? '#e8e4d8' : d > 2 ? '#c03830' : '#e8e4d8';
-          if (col) { g.fillStyle = col; g.fillRect(cx + x, cy + y, 1, 1); }
-        }
-        g.fillStyle = '#181428';
-        g.fillRect(cx, cy - 8, 1, 5); g.fillRect(cx, cy + 4, 1, 5); g.fillRect(cx - 8, cy, 5, 1); g.fillRect(cx + 4, cy, 5, 1);
       }
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
@@ -32502,15 +33021,6 @@ window.RetroSFX = (() => {
         };
         awn(4230, 46, '#3c7848', '#f0e8d4');
         awn(4346, 46, '#d86030', '#f8f0e0');
-        const emblem = (id, cx, cy, u) => {                                             // a piece of what they sell, big on the roof
-          const im = furnArt(id, u);
-          if (!im) return;
-          g.fillStyle = '#201828'; g.fillRect(cx - im.width / 2 - 3 - ox, cy - im.height / 2 - 3 - oy, im.width + 6, im.height + 6);
-          g.fillStyle = '#f0e8d4'; g.fillRect(cx - im.width / 2 - 2 - ox, cy - im.height / 2 - 2 - oy, im.width + 4, im.height + 4);
-          g.drawImage(im, Math.round(cx - im.width / 2 - ox), Math.round(cy - im.height / 2 - oy));
-        };
-        emblem('sofa_leather', 4253, 1680, 9);
-        emblem('coffee_maker', 4369, 1660, 22);
       }
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
@@ -35013,7 +35523,7 @@ window.RetroSFX = (() => {
     return !!(it && (it.hidesFace || it.mask));
   }
   const idCarOk = (c) => !!c && !c.dead && !c.gone && !(c.burn > 0);
-  const idStolen = (c) => !!c && (c.idStolen || c === ID.stealing);
+  const idStolen = (c) => !!c && !carIsYours(c) && (c.idStolen || c === ID.stealing);
   function idSay(text) { ID.q = ID.q.filter((t) => t !== text); ID.q.push(text); }
   // ---- HH-IDWEAR: the clothes they know. Wearing either known piece (top or pants) is enough to match.
   const idWearKeys = () => ['top:' + outfit.top, 'bottom:' + outfit.bottom].filter((k) => !k.endsWith(':'));   // (HH-BARE: nothing on is nothing to know)
@@ -35102,8 +35612,8 @@ window.RetroSFX = (() => {
     if (ID.pend) {                                            // a loaded save: find the reported car again
       ID.pend.t -= dt;
       let best = null, bd = ID.pend.inCar ? 1e9 : 90;
-      if (player.car && player.car.kind === ID.pend.kind) best = player.car;
-      else for (const c of cars) if (c.kind === ID.pend.kind && idCarOk(c) && !c.driver && dist(c.x, c.y, ID.pend.x, ID.pend.y) < bd) { bd = dist(c.x, c.y, ID.pend.x, ID.pend.y); best = c; }
+      if (player.car && player.car.kind === ID.pend.kind && !carIsYours(player.car)) best = player.car;
+      else for (const c of cars) if (c.kind === ID.pend.kind && !carIsYours(c) && idCarOk(c) && !c.driver && dist(c.x, c.y, ID.pend.x, ID.pend.y) < bd) { bd = dist(c.x, c.y, ID.pend.x, ID.pend.y); best = c; }
       if (best) { best.idStolen = true; ID.car = { c: best, kind: best.kind, mem: ID.pend.mem, flash: 0 }; ID.pend = null; }
       else if (ID.pend.t <= 0) ID.pend = null;
     }
@@ -35161,7 +35671,7 @@ window.RetroSFX = (() => {
   }
   // ---- hooks into the police code
   // stealing: remember which car is being taken while the crime fires, and mark it stolen once you're in
-  enterCar = taskHook(enterCar, (c) => { const own = !!c.home && !c.idStolen; ID.stealing = own ? null : c; return { c, own }; }, (s) => {
+  enterCar = taskHook(enterCar, (c) => { const own = carIsYours(c) || (!!c.home && !c.idStolen); ID.stealing = own ? null : c; return { c, own }; }, (s) => {
     ID.stealing = null;
     if (s && player.car === s.c && !s.own) s.c.idStolen = true;
   });
@@ -35447,16 +35957,23 @@ window.RetroSFX = (() => {
   const vehRec = (c) => (c && c.vehDoor && VEH.list[c.vehDoor]) || null;
   const vehIsStolen = (c) => !!c && !c.vehBought && (c.idStolen || (vehRec(c) ? vehRec(c).st === 'stolen' : false));
   const vehCurrent = () => VEH.cur;
+  /** HH-OWNCAR: driveway entry `door` is this car's now. A car that was parked there before lets go of it, so the two
+   * can't swap OWNED and STOLEN. */
+  function vehClaim(c, door) {
+    for (const o of cars) if (o !== c && o.vehDoor === door) o.vehDoor = null;
+    c.vehDoor = door;
+  }
   /** parkAtHome just stored `c` in a driveway: put it on the list (or move its entry to the new driveway). */
   function vehParked(c, pre) {
     const door = c.home;
-    let r = pre.door && VEH.list[pre.door];
+    let r = pre.door && (pre.door === door || !GARAGE[pre.door]) && VEH.list[pre.door];   // (another car parked there since: that entry is its own)
     if (r && pre.door !== door) { delete VEH.list[pre.door]; }
     if (!r) r = VEH.list[door] && c.vehDoor === door ? VEH.list[door] : null;
     if (!r) r = { kind: c.kind, st: c.vehBought ? 'owned' : 'stolen', ided: false, told: false };
     r.kind = c.kind;
+    if (carIsYours(c)) { r.st = 'owned'; r.ided = false; c.idStolen = false; c.vehIded = false; }   // HH-OWNCAR
     if (c.vehIded || (ID.car && ID.car.c === c)) r.ided = true;
-    VEH.list[door] = r; c.vehDoor = door;
+    VEH.list[door] = r; vehClaim(c, door);
     if (r.st === 'stolen') c.idStolen = true;
     if (VEH.cur === c && player.car !== c) VEH.cur = null;   // parked at home: not in use any more
     vehSave();
@@ -35557,6 +36074,30 @@ window.RetroSFX = (() => {
     notice('A COP SPOTTED YOUR STOLEN CAR');
   }
   updatePolice = ((f) => function (dt) { const r = f.apply(this, arguments); try { vehTick(dt || 0); } catch (e) { /* never break the police */ } return r; })(updatePolice);
+  // HH-OWNCAR: the mark comes back with the car. From its driveway: the list says OWNED. From a save made at the wheel:
+  // where.car.own (a save from before 2.8.4 has none: an OWNED entry of that kind whose driveway is empty is this car).
+  placeGarage = ((f) => function () {
+    const r = f.apply(this, arguments);
+    try { for (const c of cars) { const v = c.home && VEH.list[c.home]; if (v && v.st === 'owned' && v.kind === c.kind) { c.vehBought = true; c.vehDoor = c.home; } } } catch (e) { /* no list */ }
+    return r;
+  })(placeGarage);
+  svWhere = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (r && r.car && player.car) { r.car.own = carIsYours(player.car); if (r.car.own && vehRec(player.car)) r.car.door = player.car.vehDoor; }
+    return r;
+  })(svWhere);
+  svPlace = ((f) => function (w) {
+    const r = f.apply(this, arguments), C = w && w.car, c = player.car;
+    try {
+      if (C && c && c.kind === C.kind && !C.home) {
+        const free = (d) => d && VEH.list[d] && VEH.list[d].st === 'owned' && VEH.list[d].kind === c.kind && !GARAGE[d];
+        const door = free(C.door) ? C.door : C.own === undefined ? Object.keys(VEH.list).find(free) : null;
+        if (C.own === true || door) c.vehBought = true;
+        if (door) vehClaim(c, door);
+      }
+    } catch (e) { /* placed as before */ }
+    return r;
+  })(svPlace);
   /** The rows the tab shows. */
   function vehRows() {
     const out = [];
@@ -35625,7 +36166,7 @@ window.RetroSFX = (() => {
     return f.apply(this, arguments);
   })(statusDrag);
   window.HH_VEHICLES = { VEH, list: () => VEH.list, rows: vehRows, current: vehCurrent, isStolen: vehIsStolen,
-    markBought: (c) => { if (c) { c.vehBought = true; c.idStolen = false; const r = vehRec(c); if (r) { r.st = 'owned'; vehSave(); } } }, repossess: vehRepossess };
+    markBought: (c) => { if (c) { c.vehBought = true; c.idStolen = false; if (c.vehDoor) vehClaim(c, c.vehDoor); const r = vehRec(c); if (r) { r.st = 'owned'; vehSave(); } } }, repossess: vehRepossess };
   // ==== end HH-VEHICLES ====
 
   // ===================================================================
@@ -35670,6 +36211,39 @@ window.RetroSFX = (() => {
     drawText(hot ? 'gold' : 'white', 'BACK', x + 12, y + 3);
     return [x - 4, y - 3, w + 8, BK_H + 5];
   }
+  // ==== HH-DEVBACK (2.8.4, user): every phone, computer and console screen has a BACK button you can see ====
+  // Phone: a BACK button beside the phone, under its X (PHONE.br). Computer: BACK at the left of the browser's address
+  // bar (PHONE.br). Console: BACK at the top left of the TV picture (TVX.rects 'back' / 'off', ZG.rects 'back'), and a
+  // pause button while DEAD SHIFT is being played. All of them do what Esc / B does. No other blank spot goes back.
+  // The map, AUTOS and REALTY opened from a phone or computer go BACK to that device (devPlace / devReturn).
+  // A new full-screen page opened by an app: `const at = devPlace()` before closePhone(), devReturn(at) on its BACK.
+  /** A small BACK button for inside a device's screen, 9 px tall; returns its width. */
+  const devChipW = () => textW('pager', 'BACK') + 14;
+  function devChip(x, y) {
+    const w = devChipW();
+    ctx.fillStyle = '#08080c'; ctx.fillRect(x, y, w, 9);
+    ctx.fillStyle = '#4c4680'; ctx.fillRect(x + 1, y + 1, w - 2, 7);
+    ctx.fillStyle = '#7c74b8'; ctx.fillRect(x + 1, y + 1, w - 2, 1);
+    devArrow(x + 3, y + 4, '#ffffff');
+    drawText('pager', 'BACK', x + 11, y + 1);
+    return w;
+  }
+  /** A left arrow, its point at (x, y). */
+  function devArrow(x, y, col) {
+    ctx.fillStyle = col;
+    for (let k = 0; k < 3; k++) ctx.fillRect(x + k, y - k, 1, 2 * k + 1);
+    ctx.fillRect(x + 3, y, 3, 1);
+  }
+  /** Which screen the phone / computer is on, to come back to. */
+  const devPlace = () => ({ pc: PHONE.pc, app: PHONE.app, sub: PHONE.sub, sel: PHONE.sel, scroll: PHONE.scroll });
+  function devReturn(at) {
+    if (!at || state.mode !== 'play' || state.talk || state.trans || (at.pc && !myPc())) return;
+    Object.assign(PHONE, { open: true, drag: null, loadT: 0, view: null, call: null, msg: null }, at);
+    SFX.play('phone_tap');
+  }
+  function devMap() { const at = devPlace(); closePhone(); openMap(); if (state.map) state.map.dev = at; }
+  function mapBack() { const at = state.map && state.map.dev; closeMap(); devReturn(at); }
+  // ==== end HH-DEVBACK ====
   /** One step up (d = -1) or down (d = 1) through n rows with BACK past both ends. Returns [sel, onBack]. */
   function backStep(sel, bk, n, d) {
     if (bk) return [d > 0 ? 0 : Math.max(0, n - 1), false];
@@ -36157,7 +36731,7 @@ window.RetroSFX = (() => {
       playerSprites();
 
       buildWardrobe();
-      window.HH_DEBUG = { INTERIORS, useScene, blocked, cellAt, DROPS: () => DROPS, dropItem, eatItem, itemOptions, openItemMenu, invMenuRowAt, tickBody, BEACH_SHOWERS, SHOWER_ON, showersHere, underShower, toggleShower, STATUS, STATS: () => STATS, openStatus, closeStatus, mood, levelOf, gainXp, seek, detourPath, lineClear, enterInterior, exitInterior, CAS, CAS_GAMES, openCasino, closeCasino, casButtons, eval5, best7, bjVal, KENO_PAY, LINE_PAY, PH: () => PH, PHONE, SHOP, PHONES, APPS, openPhone, closePhone, buyPhone, openShop, phoneRows, phoneLayout, screenRect, startCall, callOutcome, signalBars, job: () => JOB, setJob: (j) => { JOB = j; }, droprunOffer, missionTarget, mark: () => MARK, setMark, tapMap, landmarks: META.landmarks, mapPlaces, landmarkAt, mapProj, HOME_DOOR, startAtHome, openStore, closeStore, STORE, STORES, buyRow, decor: () => DECOR, wear: () => wearState(), outfit: () => outfit, inv: () => inv(), useItem, homeSpots, garage: () => GARAGE, inSpot, parkAtHome, exitCar, maxHealth, beginSleep, beginSit, beginWash, endHomeAct, tickNeeds, knockDown, namedPed, harm, hurtPed, startGunfight, startMelee, genericCop, deployCrew, gunOf, civGun, bullets: () => bullets, hospitalize, freeBed, wardQueue: () => wardQueue, ward: WARD, emsJobs: () => emsJobs, emsCalls: () => emsCalls, available, unlockAll: () => { for (const id of Object.keys(HOMES)) openDoors.set(id, ['*']); }, people: NPCS, social: () => SOCIAL, statusOf, soc, openTalk, openProfile, talk: () => state.talk, openDoors, day: () => day, setDay: (d) => { day = d; }, pools: () => ROLE_POOL, actions: () => menu, map: () => state.map, setClock: (h, sp) => { clock = ((h % 24) + 24) % 24; if (sp !== undefined) clockSpeed = sp; }, clock: () => clock, nightLevel, lamps: LAMPS, canStand, spawnCar, surfaceAt, animals: () => animals, lazy: () => LAZY.size, edges: RE, scene: () => SC.id, inside: () => state.inside, doors: DOORS, cam: () => cam, state: () => state, player: () => player, cars: () => cars, peds: () => peds, damage: (c, n) => damageCar(c, n, true),
+      window.HH_DEBUG = { heldByYou, INTERIORS, useScene, blocked, cellAt, DROPS: () => DROPS, dropItem, eatItem, itemOptions, openItemMenu, invMenuRowAt, tickBody, BEACH_SHOWERS, SHOWER_ON, showersHere, underShower, toggleShower, STATUS, STATS: () => STATS, openStatus, closeStatus, mood, levelOf, gainXp, seek, detourPath, lineClear, enterInterior, exitInterior, CAS, CAS_GAMES, openCasino, closeCasino, casButtons, eval5, best7, bjVal, KENO_PAY, LINE_PAY, PH: () => PH, PHONE, SHOP, PHONES, APPS, openPhone, closePhone, buyPhone, openShop, phoneRows, phoneLayout, screenRect, startCall, callOutcome, signalBars, job: () => JOB, setJob: (j) => { JOB = j; }, droprunOffer, missionTarget, mark: () => MARK, setMark, tapMap, landmarks: META.landmarks, mapPlaces, landmarkAt, mapProj, HOME_DOOR, startAtHome, openStore, closeStore, STORE, STORES, buyRow, decor: () => DECOR, wear: () => wearState(), outfit: () => outfit, inv: () => inv(), useItem, homeSpots, garage: () => GARAGE, inSpot, parkAtHome, exitCar, maxHealth, beginSleep, beginSit, beginWash, endHomeAct, tickNeeds, knockDown, namedPed, harm, hurtPed, startGunfight, startMelee, genericCop, deployCrew, gunOf, civGun, bullets: () => bullets, hospitalize, freeBed, wardQueue: () => wardQueue, ward: WARD, emsJobs: () => emsJobs, emsCalls: () => emsCalls, available, unlockAll: () => { for (const id of Object.keys(HOMES)) openDoors.set(id, ['*']); }, people: NPCS, social: () => SOCIAL, statusOf, soc, openTalk, openProfile, talk: () => state.talk, openDoors, day: () => day, setDay: (d) => { day = d; }, pools: () => ROLE_POOL, actions: () => menu, map: () => state.map, setClock: (h, sp) => { clock = ((h % 24) + 24) % 24; if (sp !== undefined) clockSpeed = sp; }, clock: () => clock, nightLevel, lamps: LAMPS, canStand, spawnCar, surfaceAt, animals: () => animals, lazy: () => LAZY.size, edges: RE, scene: () => SC.id, inside: () => state.inside, doors: DOORS, cam: () => cam, state: () => state, player: () => player, cars: () => cars, peds: () => peds, damage: (c, n) => damageCar(c, n, true),
         heli: () => heli, calls: () => calls, crime, copWhoSees, lineOfSight, outfit: () => outfit, setOutfit, playerFrame, depthAt, swimmers: () => swimmers,
         beachPeds: () => peds.filter((p) => p.beach), policeCalled, responseDelay, heatLinger, now: () => T, carPathClear, crowdLevel, isOpen, HOURS, shopLocked, kits: () => kits, beachWanted, beachDay, spots: SPOTS, dogs: () => dogs, tosses: () => tosses, pickupsList: () => pickups, atms: () => ATMS, ATM, atmRun, openAtm, inv: () => player.inv, INV, ITEMS, addItem, hasItem, openInventory, closeInventory, invPointer, invLayout, cycleWeapon, slotCount,
         pumps: PUMPS, canopies: CANOPIES, seekGas, freePump, startFill, gasPrice, drivesNow, nextStop, namedCar, CAR_KINDS, ambient: () => ambient(focus(), nowH()), enterCar };
@@ -36280,7 +36854,7 @@ window.RetroSFX = (() => {
   // calibre, bought only here: TARGET PISTOL (.22), .44 MAGNUM (.44), LEVER-ACTION RIFLE (.30-30), MARKSMAN RIFLE (.308).
   // The new ammo fields (player.ammo22 / ammo44 / ammo3030 / ammo308) start at 0 and are saved through saveAdd('sports').
   // A locked STOCK ROOM (level 1, ammo inside) and a BEHIND THE COUNTER zone (HH-SUS). The shopfront (door, orange and
-  // white awning, basketball roof sign) is painted onto map piece g5_2 as it loads (sportsChunk).
+  // white awning) is painted onto map piece g5_2 as it loads (sportsChunk).
   // ===================================================================
   const SPORTS_AMMO = ['ammo22', 'ammo44', 'ammo3030', 'ammo308'];
   Object.assign(GUNS, {
@@ -36368,13 +36942,6 @@ window.RetroSFX = (() => {
       }
       g.drawImage(e.img, 3663 - ox, 1730 - oy, 12, 6, 3392 - ox, 1718 - oy, 12, 6);  // a door like the donut shop's
       F(3392, 1724, 12, 1, '#585860');
-      const cx = 3398 - ox, cy = 1698 - oy;                                           // the basketball sign
-      for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
-        const d = Math.hypot(x, y);
-        if (d > 8.4) continue;
-        const seam = d > 7 || x === 0 || y === 0 || Math.abs(Math.hypot(x - 9, y) - 5.5) < 0.6 || Math.abs(Math.hypot(x + 9, y) - 5.5) < 0.6;
-        g.fillStyle = seam ? '#3a1c0c' : (x + y < -4 ? '#f0a050' : '#e07828'); g.fillRect(cx + x, cy + y, 1, 1);
-      }
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
   }
@@ -39641,6 +40208,21 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.8.4', date: 'DEC 22 2026', items: [
+      'PEOPLE WALK AROUND YOU WHEN YOU STAND IN THEIR WAY. IF THERE IS NO WAY PAST, THEY STOP AND WAIT.',
+      'MOTORCYCLES! SCOOTERS, DIRT BIKES AND STREET BIKES AT HARBOR USED CARS, CRUISERS AND TOURERS AT PRESTIGE MOTORS.',
+      'BULLET BIKES AT PRESTIGE MOTORS: THE FASTEST THINGS ON THE ROAD.',
+      'YOU SIT ON THE BIKE IN YOUR OWN CLOTHES. PEOPLE IN TOWN RIDE THEM TOO.',
+      'CRASH A BIKE AT SPEED AND YOU FLY OFF, HIT THE GROUND AND SLIDE.',
+      'BIKER HELMETS AT SUMMIT SPORTS. WEAR ONE AND A CRASH BARELY HURTS. WITHOUT ONE IT HURTS A LOT.',
+      'EVERY PHONE, COMPUTER AND GAME CONSOLE SCREEN NOW HAS A BACK BUTTON YOU CAN SEE.',
+      'THE MAP, AUTOS AND REALTY GO BACK TO YOUR PHONE OR COMPUTER WHEN YOU OPEN THEM FROM THERE.',
+      'GETTING INTO A CAR YOU BOUGHT IS NEVER A CRIME, WHEREVER YOU PARKED IT. NOBODY CALLS THE COPS ON YOU.',
+      'DRIVERS NOW STEER INTO THEIR PARKING SPACE. THEY GO AROUND BUILDINGS, POLES, TREES AND PARKED CARS, NEVER THROUGH THEM.',
+      'THE ICONS ON TOP OF STORES AND OTHER BUILDINGS ARE GONE.',
+      'EVERYONE SWINGS THEIR ARMS IN FRONT AND BEHIND WHEN THEY WALK. THE BACK SWING IS SHORTER.',
+      'NEW SWIMMING: YOU AND EVERYONE ELSE NOW LIE LEVEL IN THE WATER AND DO THE FRONT CRAWL, IN YOUR OWN CLOTHES.',
+    ] },
     { v: '2.8.3', date: 'DEC 22 2026', items: [
       'YOUR SCUBA DIVER IS REDRAWN WITH THE SAME SIZE PIXELS AS EVERYONE ELSE.',
       'YOUR PHONE STAYS PUT AWAY WHILE YOU ARE UNDER WATER.',
@@ -41357,8 +41939,8 @@ window.RetroSFX = (() => {
   // short) and the car is delivered to a driveway (when you own more than one house, you pick which one first).
   // The AUTOS phone app (from the APP STORE) and the AUTOS site on the home computer open the same menu with every
   // car from both lots, paid from the bank. A delivered car is parked in that driveway (GARAGE) and is listed OWNED
-  // on the Vehicles tab (HH_VEHICLES.markBought). No motorcycles or four-wheelers: the game has no sprites or
-  // handling for them yet. CARBUY_LOTS lists the cars; a kind CAR_KINDS doesn't have is left out of the menu.
+  // on the Vehicles tab (HH_VEHICLES.markBought). Motorcycles and bullet bikes are in HH-MOTO,
+  // which adds them to these lists. CARBUY_LOTS lists the cars; a kind CAR_KINDS doesn't have is left out of the menu.
   // ===================================================================
   const CARBUY_LOTS = [
     { id: 'used', name: 'HARBOR USED CARS', sign: 'USED CARS', near: ['warehouse', 'grocery', 'store', 'snack', 'diner'],
@@ -41403,7 +41985,7 @@ window.RetroSFX = (() => {
     if (CARBUY.open || T - CARBUY.busy < 3) return;
     const s = L.spot;
     CARBUY.busy = T;
-    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    say(player, 'I WANT TO BUY SOME WHEELS.', 1.6);
     later(1.0, () => {
       say(carbuyMan(L), pick(L.greet), 2.6);
       later(1.5, () => {
@@ -41429,7 +42011,7 @@ window.RetroSFX = (() => {
     if (CARBUY.open || carbuyOtherUp()) return false;
     const L = o.lot || null, list = carbuyItems(L);
     if (!list.length) return false;
-    Object.assign(CARBUY, { open: true, src: o.src, lot: L, title: L ? L.name : o.src === 'pc' ? 'AUTOS.COM' : 'AUTOS', list, sel: 0, step: 'pick', hsel: 0, homes: [], msg: null, msgT: 0, rects: [] });
+    Object.assign(CARBUY, { open: true, src: o.src, at: o.at || null, lot: L, title: L ? L.name : o.src === 'pc' ? 'AUTOS.COM' : 'AUTOS', list, sel: 0, step: 'pick', hsel: 0, homes: [], msg: null, msgT: 0, rects: [] });
     SFX.play('map_open');
     return true;
   }
@@ -41496,7 +42078,7 @@ window.RetroSFX = (() => {
   }
   function carbuyBack() {
     if (CARBUY.step === 'home') { CARBUY.step = 'pick'; SFX.play('menu_move'); return; }
-    carbuyClose();
+    carbuyClose(); devReturn(CARBUY.at);
   }
   function carbuyOk() {
     if (CARBUY.step === 'home') { const s = CARBUY.homes[CARBUY.hsel], it = CARBUY.list[CARBUY.sel]; if (s && it) carbuyDeliver(it, s); return; }
@@ -41619,13 +42201,13 @@ window.RetroSFX = (() => {
   }
   for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, carbuyPointer, { capture: true, passive: false });
   // ---- the phone app and the home computer's site
-  APPS.autos = { name: 'AUTOS', col: '#d04848', desc: 'BUY A CAR, DELIVERED HOME.' };
+  APPS.autos = { name: 'AUTOS', col: '#d04848', desc: 'BUY A CAR OR BIKE, DELIVERED HOME.' };
   openApp = ((f) => function (id) {
     if (id !== 'autos') return f.apply(this, arguments);
     if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
-    const pc = !!PHONE.pc;
+    const pc = !!PHONE.pc, at = devPlace();
     closePhone();
-    carbuyOpen({ src: pc ? 'pc' : 'phone' });
+    carbuyOpen({ src: pc ? 'pc' : 'phone', at });
   })(openApp);
   try { if (typeof appIcon === 'function') appIcon = ((f) => function (id) { return f.apply(this, id === 'autos' ? ['rides', ...[].slice.call(arguments, 1)] : arguments); })(appIcon); } catch (e) { /* its own icon */ }
   try {
@@ -41756,7 +42338,7 @@ window.RetroSFX = (() => {
   }
   function hbuyOpen(o) {
     if (HBUY.open || hbuyOtherUp()) return false;
-    Object.assign(HBUY, { open: true, src: o.src, title: o.src === 'pc' ? 'HOMEFINDER.COM' : 'REALTY', list: hbuyItems(), sel: 0, confirm: false, msg: null, msgT: 0, rects: [] });
+    Object.assign(HBUY, { open: true, src: o.src, at: o.at || null, title: o.src === 'pc' ? 'HOMEFINDER.COM' : 'REALTY', list: hbuyItems(), sel: 0, confirm: false, msg: null, msgT: 0, rects: [] });
     SFX.play('map_open');
     return true;
   }
@@ -41802,7 +42384,7 @@ window.RetroSFX = (() => {
     try {
       if (HBUY.msgT > 0 && (HBUY.msgT -= dt) <= 0) HBUY.msg = null;
       const P = pressed;
-      if (P.has('pause') || P.has('map') || P.has('inv')) { if (HBUY.confirm) { HBUY.confirm = false; SFX.play('menu_move'); } else hbuyClose(); return; }
+      if (P.has('pause') || P.has('map') || P.has('inv')) { if (HBUY.confirm) { HBUY.confirm = false; SFX.play('menu_move'); } else { hbuyClose(); devReturn(HBUY.at); } return; }
       if (P.has('left') || P.has('up')) hbuyStep(-1);
       else if (P.has('right') || P.has('down') || P.has('next')) hbuyStep(1);
       if (P.has('act')) hbuyBuy();
@@ -41821,7 +42403,7 @@ window.RetroSFX = (() => {
     drawPanel(2, 4, VW - 4, VH - 8);
     drawText('aqua', C.title, TITLE_X(), 9);
     const rb = drawBackBtn(BACK_RX(), 6, false);
-    if (rb) R.push({ r: rb, f: () => { if (C.confirm) C.confirm = false; else hbuyClose(); } });
+    if (rb) R.push({ r: rb, f: () => { if (C.confirm) C.confirm = false; else { hbuyClose(); devReturn(C.at); } } });
     const it = C.list[C.sel], mx = VW >> 1;
     if (!it) {
       let y = 50;
@@ -41901,9 +42483,9 @@ window.RetroSFX = (() => {
   openApp = ((f) => function (id) {
     if (id !== 'realty') return f.apply(this, arguments);
     if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
-    const pc = !!PHONE.pc;
+    const pc = !!PHONE.pc, at = devPlace();
     closePhone();
-    hbuyOpen({ src: pc ? 'pc' : 'phone' });
+    hbuyOpen({ src: pc ? 'pc' : 'phone', at });
   })(openApp);
   try { if (typeof appIcon === 'function') appIcon = ((f) => function (id) { return f.apply(this, id === 'realty' ? ['maps', ...[].slice.call(arguments, 1)] : arguments); })(appIcon); } catch (e) { /* its own icon */ }
   try {
@@ -44355,11 +44937,6 @@ window.RetroSFX = (() => {
       F(3595 + dx, 2845, 4, 1, '#c8e8f0'); F(3601 + dx, 2845, 4, 1, '#c8e8f0');
       F(3599 + dx, 2848, 1, 2, '#e8c048'); F(3600 + dx, 2848, 1, 2, '#e8c048');
       F(3593 + dx, 2852, 14, 1, '#585860');
-      const sx = 3588, sy = 2814;                                                      // the roof sign: a red board, hammer + wrench
-      F(sx - 1, sy - 1, 26, 14, '#181428'); F(sx, sy, 24, 12, '#c83838'); F(sx, sy, 24, 1, '#e06060');
-      F(sx + 4, sy + 2, 2, 8, '#f0ece0'); F(sx + 2, sy + 2, 6, 3, '#d0d0d8');              // the hammer
-      F(sx + 15, sy + 4, 2, 7, '#d0d0d8'); F(sx + 13, sy + 1, 6, 4, '#d0d0d8'); F(sx + 15, sy + 1, 2, 2, '#c83838'); F(sx + 14, sy + 9, 4, 2, '#d0d0d8');   // the wrench
-      F(sx - 1, sy + 13, 26, 2, 'rgba(0,0,0,0.25)');
       e.img = cv;
     } catch (err) { /* the piece keeps its old look */ }
   }
@@ -44615,7 +45192,7 @@ window.RetroSFX = (() => {
     const o = pmMan();
     if (!o || !PM_LOT || CARBUY.open || T - CARBUY.busy < 3) return;
     CARBUY.busy = T;
-    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    say(player, 'I WANT TO BUY SOME WHEELS.', 1.6);
     later(1.0, () => {
       const m = pmMan();
       if (m) say(m, pick(PM_LOT.greet), 2.6);
@@ -44629,7 +45206,7 @@ window.RetroSFX = (() => {
     if (state.mode !== 'play' || player.act) return [];
     const o = pmMan();
     if (!o || dist(px, py, o.x, o.y) > 46) return [];
-    return [{ id: 'carbuy_prestige', label: 'BUY A CAR', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: pmTalk }];
+    return [{ id: 'carbuy_prestige', label: 'BUY A CAR OR BIKE', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: pmTalk }];
   });
   carbuyDeliver = ((f) => function () {
     const r = f.apply(this, arguments);
@@ -44710,7 +45287,7 @@ window.RetroSFX = (() => {
     const o = ucMan();
     if (!o || !UC_LOT || CARBUY.open || T - CARBUY.busy < 3) return;
     CARBUY.busy = T;
-    say(player, 'I WANT TO BUY A CAR.', 1.6);
+    say(player, 'I WANT TO BUY SOME WHEELS.', 1.6);
     later(1.0, () => {
       const m = ucMan();
       if (m) say(m, pick(UC_LOT.greet), 2.6);
@@ -44724,7 +45301,7 @@ window.RetroSFX = (() => {
     if (state.mode !== 'play' || player.act) return [];
     const o = ucMan();
     if (!o || dist(px, py, o.x, o.y) > 46) return [];
-    return [{ id: 'carbuy_used', label: 'BUY A CAR', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: ucTalk }];
+    return [{ id: 'carbuy_used', label: 'BUY A CAR OR BIKE', x: o.x, y: o.y, r: 46, pri: 3, mark: 6, run: ucTalk }];
   });
   carbuyDeliver = ((f) => function () {
     const r = f.apply(this, arguments);
@@ -45195,7 +45772,7 @@ window.RetroSFX = (() => {
     if (!dep) return f.apply(this, arguments);
     const L = pedLook(p);
     if (!L || !L.o) return f.apply(this, arguments);
-    const moving = (p.state === 'walk' || p.state === 'flee' || p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && !(p.dizzyT > 0);
+    const moving = (p.state === 'walk' || p.state === 'flee' || p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && !(p.dizzyT > 0) && !heldByYou(p);
     let fr;
     if (dep === 2) fr = swimFrame(p, moving, p.swimStep || 0);
     else {
@@ -45205,6 +45782,7 @@ window.RetroSFX = (() => {
         : armed ? (p.kickT > 0 ? POSE.aim_kick : moving ? POSE.armed_walk0 + stride : POSE.aim) : moving ? POSE.walk0 + stride : POSE.idle;
     }
     drawRipples(p.x, p.y, dep === 2 ? 6 : 5, dep === 2);
+    if (dep === 2 && moving && drawSwim(copWaterSpr(L, true), p.swimStep, p.x, p.y, p.a)) return;   // HH-SWIM
     drawRot(copWaterSpr(L, dep === 2), fr * WS, 0, WS, WS, p.x, p.y, p.a, null, 16);
   })(drawPed);
   window.HH_COPSWIM = { COPSWIM, copWet, copSwimChase };
@@ -45569,7 +46147,8 @@ window.RetroSFX = (() => {
     if (state.mode !== 'play') return null;
     if (TUT.open) return W(R(TUT.rects));
     if (state.profile) return null;
-    if (TVX.open) return W(R(TVX.rects));
+    if (TVX.open && TVX.scr === 'game') { const l = tvLayout(); return W(R(ZG.rects).map((r) => [r[0] + l.x, r[1] + l.y, r[2], r[3]])); }   // HH-DEVBACK
+    if (TVX.open) return W(R(TVX.scr === 'home' || TVX.scr === 'store' ? TVX.rects : []));
     if (TVSHOP.open) return N(R(TVSHOP.rects));
     if (state.paused) {
       if (SV.halt || SV.overlay || SV.help) return null;
@@ -45677,7 +46256,7 @@ window.RetroSFX = (() => {
   // page; Q / Esc / M / B, a tap outside the list or the PLACES button again close it back to the map. On touch the rows
   // are about a fingertip high on any screen, and the button and rows are HH-TAPFIT targets.
   const PL = { rects: [], box: null, rep: 0, repK: 0 };
-  const plBtnRect = () => { const x = 17 + textW('gold', 'MAP') + 5; return [x, 0, textW('gold', 'PLACES') + 10, MAP_TOP]; };   // after the title
+  const plBtnRect = () => { const x = (state.map && state.map.dev ? 22 + devChipW() : 17) + textW('gold', 'MAP') + 5; return [x, 0, textW('gold', 'PLACES') + 10, MAP_TOP]; };   // after the title
   function plList() {
     const seen = new Set(), own = [], rest = [];
     for (const L of mapPlaces()) {
@@ -49177,13 +49756,6 @@ window.RetroSFX = (() => {
       F(x0, y0, w, 1, '#78b8c0'); F(x0, y0, 1, h, '#5aa0a8'); F(x1 - 1, y0, 1, h, '#285058');
       F(x0, y1 - 4, w, 1, '#a8d0d4'); F(x0, y1 - 3, w, 1, '#7aa8b0'); F(x0, y1 - 2, w, 1, '#2e5e68'); F(x0, y1 - 1, w, 1, '#181428');   // the front edge
       F(5193, y1 - 7, 10, 3, '#2a3a40'); F(5193, y1 - 4, 10, 4, '#14202a');                // the doorway
-      const sx = 5182, sy = 4955;                                                          // the roof sign: a fish on a white board
-      F(sx - 1, sy - 1, 34, 13, '#181428'); F(sx, sy, 32, 11, '#f0ece0'); F(sx, sy, 32, 1, '#ffffff');
-      for (const [dy, a0, a1] of [[2, 9, 17], [3, 7, 19], [4, 6, 21], [5, 6, 21], [6, 7, 19], [7, 9, 17]]) F(sx + a0, sy + dy, a1 - a0 + 1, 1, dy > 5 ? '#5a9ac8' : '#2a6a9a');   // the fish
-      for (const [dy, a0, a1] of [[2, 2, 3], [3, 3, 5], [4, 4, 5], [5, 4, 5], [6, 3, 5], [7, 2, 3]]) F(sx + a0, sy + dy, a1 - a0 + 1, 1, '#2a6a9a');   // its tail
-      F(sx + 11, sy + 1, 4, 1, '#2a6a9a'); F(sx + 18, sy + 4, 1, 1, '#f0ece0'); F(sx + 15, sy + 4, 1, 2, '#1c4a70');
-      F(sx + 26, sy + 2, 1, 7, '#c83838'); F(sx + 25, sy + 8, 3, 1, '#c83838');            // a hook
-      F(sx - 1, sy + 12, 34, 2, 'rgba(0,0,0,0.25)');
       F(5186, y1, 24, 1, '#5a2a10'); for (let x = 5186; x < 5210; x++) F(x, y1 + 1, 1, 4, ((x - 5186) >> 2) % 2 ? '#f0ece0' : '#e88a30');   // the awning
       F(5186, y1 + 5, 24, 1, 'rgba(0,0,0,0.25)');
       for (const rx of [5170, 5174, 5178]) { F(rx, 4984, 1, 6, '#8a6a30'); F(rx, 4983, 1, 1, '#f8f8f0'); }   // rods in a rack by the wall
@@ -49783,7 +50355,7 @@ window.RetroSFX = (() => {
         const dg = DIG[k + 1];
         for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 3; xx++) if (dg[yy][xx] === '1') F(px + 1 + xx, py + 1 + yy, 1, 1, '#181428');
       }
-      // the shop: a white roof with a navy edge, a boat on a sign, the doorway and a striped awning over it
+      // the shop: a white roof with a navy edge, the doorway and a striped awning over it
       const [x0, y0, x1, y1] = BT_DEALER, w = x1 - x0, h = y1 - y0;
       F(x0 + 4, y0 + 4, w, h, 'rgba(0,0,0,0.28)');
       F(x0 - 1, y0 - 1, w + 2, h + 2, '#181428');
@@ -49792,10 +50364,6 @@ window.RetroSFX = (() => {
       for (let x = x0 + 9; x < x1 - 8; x += 8) F(x, y0 + 5, 1, h - 14, '#c4c8d4');
       F(x0, y1 - 4, w, 1, '#3a5a8a'); F(x0, y1 - 3, w, 1, '#1e3a6a'); F(x0, y1 - 2, w, 1, '#16284a'); F(x0, y1 - 1, w, 1, '#181428');   // the navy front edge
       for (const [ax, ay] of [[x0 + 8, y0 + 8], [x1 - 20, y0 + 9]]) { F(ax - 1, ay - 1, 12, 10, '#181428'); F(ax, ay, 10, 8, '#9aa0ac'); F(ax, ay, 10, 1, '#c0c6d0'); F(ax + 2, ay + 2, 6, 4, '#6c7280'); }
-      const sx = x0 + 30, sy = y0 + 10;                            // the roof sign: a boat on the waves
-      F(sx - 1, sy - 1, 38, 17, '#181428'); F(sx, sy, 36, 15, '#1e5a7a'); F(sx, sy, 36, 1, '#3a8ab0');
-      for (let x = sx + 2; x < sx + 34; x++) F(x, sy + 11 + ((x >> 1) % 2), 1, 1, '#88c8e8');
-      F(sx + 9, sy + 8, 18, 2, '#f0f0f8'); F(sx + 11, sy + 10, 14, 1, '#f0f0f8'); F(sx + 17, sy + 2, 1, 6, '#f0f0f8'); F(sx + 18, sy + 3, 5, 4, '#e86a50');
       F(BT_DOOR[0], y1 - 7, BT_DOOR[1] - BT_DOOR[0], 3, '#385880'); F(BT_DOOR[0], y1 - 4, BT_DOOR[1] - BT_DOOR[0], 4, '#14202a');   // the doorway
       const aw0 = BT_DOOR[0] - 8, aw1 = BT_DOOR[1] + 8;
       F(aw0, y1, aw1 - aw0, 1, '#0e1638'); for (let x = aw0; x < aw1; x++) F(x, y1 + 1, 1, 4, ((x - aw0) >> 2) % 2 ? '#f0f0f8' : '#1e5a7a');
@@ -61134,6 +61702,442 @@ window.RetroSFX = (() => {
   window.HH_PROPS = { PRS, PR, PRT, PR_L, PR_BY, PRV, PR_HELP, PR_CONS, manage: prManage, learn: prLearn, promote: prPromote, mgr: prMgr, raid: prRaidStart, raidEnd: prRaidEnd, odds: prRaidOdds, heatDay: prHeatDay, price: prSetPrice, ask: prAsk, sweet: prSweet, loyal: prLoyal, sell: prSellProp, worth: prWorth, own: prOwn, stage: prStage, paint: prPaint, layout: prLayout, preview: prPreview, open: prOpen, list: prOpenList, map: prShowMap, buy: prBuyProp, book: prBook, hour: prHour, tick: prTick, finish: prFinish, hire: prHire, drop: prDrop, app: prMakeApp, apply: prApply, person: prPerson, staffOf: prStaffOf, suppliers: prSuppliers, sup: prSup, save: prSave, max: prMax, working: prWorking, look: (x, y) => cellAt(x, y),
     _: { talk: () => state.talk, king: (op, R) => opKingTalk(op, R), OPL, dealer: (p) => openDlTalk(p), spawnDealer: (D_) => dlSpawn(D_), DEALERS, tapStatus: (x, y) => tapStatus(x, y), news: newsAdd, chance: prChance, NPC_BY, PLACES, HOURS } };
   // ==== end HH-PROPERTY ====
+  // ==== HH-MOTO (2.8.4, user): motorcycles and bullet bikes, biker helmets, and coming off a bike in a crash ====
+  // Nine bikes in MT_TYPES, from a scooter to a hyperbike. A bike is a car (CAR_KINDS moto_*, K.moto) with its own push,
+  // brakes, steering and grip (laid over c.perf in drive()), sold in the same menus as the cars (HH-DEALER: the cheap ones at
+  // HARBOR USED CARS, the rest at PRESTIGE MOTORS, all of them in AUTOS), parked, fuelled, stolen and saved like any car.
+  //  - Riders: whoever drives one is drawn sitting on it, over the bike (mtRider: a riding pose painted in the person's own
+  //    skin, clothes, shoes, pack and armor colours, their own hair / hat / helmet on top). Sit-up bikes and bullet bikes
+  //    (tucked down over the tank) have their own pose. The player, traffic (MT_POOL looks, most in helmets), the named
+  //    people in MT_OWNERS, and a date riding behind you.
+  //  - Crashes: a bike that hits something with MT.THROW px/s or more (a wall, a car, a lamp post...) throws its rider. You
+  //    fly off the way you were going (HH-JUMP's arc, HH-CARBAIL's landing), tumbling, land lying down and slide. MT.dmg: a
+  //    helmet (ITEMS[..].crash, in the face slot) leaves a small hit, none a big one that grows with the speed. Slower
+  //    bumps are as in a car. Traffic riders get thrown the same way; a named rider only if you hit them.
+  //  - The bike goes down on its side (c.mtDown, mtLying) until someone gets on it again.
+  // Nothing new is saved (bikes are saved as cars are). Debug: window.HH_MOTO.
+  // ===================================================================
+  // [name, price, menu tag, dealer, top speed, push, brakes, steering, grip, durability, [accel, handling] out of 10, engine, lock tier, look, colour]
+  const MT_TYPES = {
+    moto_scooter: ['PUTTER 50 SCOOTER', 450, 'SCOOTER', 'used', 74, 0.75, 1, 1.15, 1, 90, [3, 7], 'mscoot', 1, 'scooter', '#58b8a8'],
+    moto_dirt: ['MUDLARK 250', 950, 'DIRT BIKE', 'used', 100, 1.15, 1.05, 1.25, 0.85, 110, [6, 8], 'mthump', 1, 'dirt', '#e8c020'],
+    moto_standard: ['CORONET 400', 1500, 'MOTORCYCLE', 'used', 116, 1.15, 1.1, 1.1, 1, 115, [6, 7], 'mtwin', 1, 'standard', '#b83030'],
+    moto_cruiser: ['ROADHOUSE 1200', 6200, 'CRUISER', 'prestige', 124, 1.15, 1, 0.92, 1, 145, [6, 5], 'mvee', 2, 'cruiser', '#2c2c38'],
+    moto_tourer: ['GRAND VOYAGER', 9800, 'TOURER', 'prestige', 132, 1.2, 1.05, 0.9, 1.05, 165, [6, 6], 'mvee', 2, 'tourer', '#28508c'],
+    moto_sport: ['KESTREL 600', 11500, 'BULLET BIKE', 'prestige', 158, 1.5, 1.2, 1.18, 1.1, 105, [9, 9], 'mscream', 3, 'sport', '#38b048'],
+    moto_sport_red: ['KESTREL 600 RED', 11500, 'BULLET BIKE', 'prestige', 158, 1.5, 1.2, 1.18, 1.1, 105, [9, 9], 'mscream', 3, 'sport', '#d82830'],
+    moto_super: ['KESTREL 1000 RR', 21000, 'BULLET BIKE', 'prestige', 178, 1.75, 1.3, 1.15, 1.15, 105, [10, 9], 'mscream', 3, 'super', '#2858d8'],
+    moto_hyper: ['PHANTOM H2', 42000, 'BULLET BIKE', 'prestige', 196, 2, 1.4, 1.12, 1.2, 110, [10, 10], 'mscream', 3, 'hyper', '#6a38b8'],
+  };
+  // who in town rides (their own colour; the clue, profile and job texts read car.desc)
+  const MT_OWNERS = { mateo: ['moto_sport', '#28c878', 'LIME BULLET BIKE'], jay: ['moto_super', '#ff5a1e', 'LAVA ORANGE BULLET BIKE'], vee: ['moto_dirt', '#78dc28', 'ACID GREEN DIRT BIKE'],
+    moe: ['moto_cruiser', '#8a2020', 'OXBLOOD CRUISER MOTORCYCLE'], dutch: ['moto_cruiser', '#20281e', 'BLACKED-OUT CHOPPER'] };
+  const MT_TRAFFIC = ['moto_scooter', 'moto_standard', 'moto_standard', 'moto_dirt', 'moto_cruiser', 'moto_cruiser', 'moto_tourer', 'moto_sport', 'moto_sport_red', 'moto_super'];
+  const MT = { THROW: 60, CARRY: 0.55, CMAX: 125, SLIDE: 0.85, SMAX: 115, FRIC: 2.4, fly: null, skip: null, ped: [], tip: false, news: -1,
+    /** The hit for coming off at impact v (px/s): a helmet leaves a few points, a bare head most of your health flat out. */
+    dmg: (v, helmet) => (helmet ? clamp(3 + (v - 60) * 0.06, 3, 12) : clamp(22 + (v - 60) * 0.42, 22, 85)) };
+  const isMoto = (c) => !!(c && c.K && c.K.moto);
+  const mtHelmet = () => { const I = player && player.inv; return !!(I && I.face && (ITEMS[I.face] || {}).crash); };
+
+  // ---- the bikes' pictures (front up, 9 px wide inside the dark edge, column 4 the middle)
+  const mtTone = (hex, k) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => clamp(Math.round(v * k + (k > 1 ? (k - 1) * 40 : 0)), 0, 255)).join(',') + ')'; };
+  const MT_TIRE = '#34343c', MT_CHROME = '#c4c8d4', MT_STEEL = '#80848f', MT_LAMP = '#f8f0c8', MT_TAIL = '#e83030', MT_GLASS = '#88c0e8';
+  // look: [length, seat row (the rider's hips), handlebar row, half the bars' width, tucked, seat row of someone behind, art]
+  const MT_LOOK = {
+    scooter: [17, 11, 4, 3, false, 14, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 3); F(3, 2, C.l, 3, 1); F(2, 3, C.m, 5, 2); F(4, 3, MT_LAMP); F(1, 4, MT_STEEL, 1, 1); F(7, 4, MT_STEEL, 1, 1);
+      F(3, 5, '#50505c', 3, 4); F(3, 6, '#6c6c7a', 3, 1); F(2, 9, C.m, 5, 6); F(2, 9, C.l, 1, 6); F(6, 9, C.d, 1, 6); F(3, 9, '#6a4028', 3, 5); F(3, 9, '#8a5838', 3, 1);
+      F(3, 15, C.d, 3, 1); F(4, 15, MT_TAIL); F(4, 16, MT_TIRE); }],
+    dirt: [19, 12, 5, 4, false, 15, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 5); F(4, 1, C.m, 1, 3); F(0, 5, MT_STEEL, 9, 1); F(0, 5, '#24242c'); F(8, 5, '#24242c'); F(3, 4, '#f0f0f0', 3, 2);
+      F(3, 7, C.m, 3, 4); F(3, 7, C.l, 1, 4); F(5, 7, C.d, 1, 4); F(3, 11, '#24242c', 3, 4); F(3, 11, '#484854', 3, 1); F(4, 15, C.m, 1, 3); F(3, 14, C.m, 3, 1);
+      F(6, 10, MT_STEEL, 1, 6); F(4, 17, MT_TAIL); F(4, 18, MT_TIRE); }],
+    standard: [19, 12, 5, 4, false, 15, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 4); F(3, 3, MT_STEEL, 1, 2); F(5, 3, MT_STEEL, 1, 2); F(4, 4, MT_LAMP); F(0, 5, MT_CHROME, 9, 1); F(0, 5, '#24242c'); F(8, 5, '#24242c');
+      F(3, 7, C.m, 3, 4); F(3, 7, C.l, 1, 4); F(5, 7, C.d, 1, 4); F(4, 8, MT_CHROME); F(2, 9, MT_STEEL, 1, 3); F(6, 9, MT_STEEL, 1, 7); F(3, 11, '#30242c', 3, 5); F(3, 11, '#54424c', 3, 1);
+      F(3, 16, C.m, 3, 1); F(4, 17, MT_TAIL); F(4, 18, MT_TIRE); }],
+    cruiser: [23, 14, 7, 4, false, 18, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 4); F(4, 2, C.m, 1, 2); F(3, 3, MT_CHROME, 1, 4); F(5, 3, MT_CHROME, 1, 4); F(3, 5, MT_CHROME, 3, 1); F(4, 5, MT_LAMP); F(0, 7, MT_CHROME, 9, 1); F(0, 7, '#24242c', 1, 2); F(8, 7, '#24242c', 1, 2);
+      F(3, 9, C.m, 3, 4); F(3, 9, C.l, 1, 4); F(5, 9, C.d, 1, 4); F(4, 10, MT_CHROME); F(2, 11, MT_CHROME, 1, 3); F(6, 11, MT_CHROME, 1, 3); F(3, 13, '#4a2c1c', 3, 6); F(3, 13, '#744a30', 3, 1);
+      F(3, 19, C.m, 3, 2); F(3, 19, C.l, 1, 2); F(6, 14, MT_CHROME, 1, 7); F(2, 15, MT_STEEL, 1, 4); F(4, 21, MT_TAIL); F(4, 22, MT_TIRE); }],
+    tourer: [24, 13, 6, 4, false, 17, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 2); F(3, 2, C.l, 3, 1); F(2, 3, C.m, 5, 1); F(4, 2, MT_LAMP); F(1, 4, C.m, 7, 2); F(2, 5, MT_GLASS, 5, 1); F(0, 6, MT_CHROME, 9, 1); F(3, 7, '#24242c', 3, 1);
+      F(3, 8, C.m, 3, 4); F(3, 8, C.l, 1, 4); F(5, 8, C.d, 1, 4); F(2, 9, MT_CHROME, 1, 3); F(6, 9, MT_CHROME, 1, 3); F(3, 12, '#30242c', 3, 7); F(3, 12, '#54424c', 3, 1);
+      F(0, 16, C.m, 2, 6); F(0, 16, C.l, 2, 1); F(7, 16, C.m, 2, 6); F(7, 16, C.l, 2, 1); F(2, 19, C.d, 5, 4); F(2, 19, C.m, 5, 3); F(2, 19, C.l, 5, 1); F(2, 22, MT_TAIL); F(6, 22, MT_TAIL); F(4, 23, MT_TIRE); }],
+    sport: [20, 13, 6, 3, true, 16, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 2); F(4, 1, C.m); F(3, 2, C.l, 3, 1); F(3, 2, MT_LAMP); F(5, 2, MT_LAMP); F(2, 3, C.m, 5, 4); F(2, 3, C.l, 1, 4); F(6, 3, C.d, 1, 4); F(3, 4, MT_GLASS, 3, 2); F(1, 6, '#24242c'); F(7, 6, '#24242c');
+      F(3, 7, C.m, 3, 4); F(3, 7, C.l, 1, 4); F(5, 7, C.d, 1, 4); F(4, 8, '#f0f0f4', 1, 2); F(2, 10, C.d, 1, 2); F(6, 10, C.d, 1, 2); F(3, 11, '#24242c', 3, 4); F(6, 12, MT_CHROME, 1, 5);
+      F(3, 15, C.m, 3, 2); F(4, 15, '#f0f0f4', 1, 3); F(4, 17, C.m); F(4, 18, MT_TAIL); F(4, 19, MT_TIRE); }],
+    super: [21, 14, 6, 3, true, 17, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 2); F(3, 2, C.l, 3, 1); F(3, 2, MT_LAMP); F(5, 2, MT_LAMP); F(1, 4, C.m, 7, 3); F(2, 3, C.m, 5, 5); F(2, 3, C.l, 1, 5); F(6, 3, C.d, 1, 5); F(3, 4, MT_GLASS, 3, 2); F(4, 3, '#f0f0f4');
+      F(3, 7, C.m, 3, 5); F(3, 7, C.l, 1, 5); F(5, 7, C.d, 1, 5); F(3, 8, '#f0f0f4'); F(5, 8, '#f0f0f4'); F(3, 12, '#1c1c24', 3, 4); F(6, 13, MT_CHROME, 1, 5); F(2, 13, MT_CHROME, 1, 5);
+      F(3, 16, C.m, 3, 2); F(3, 16, C.l, 1, 1); F(4, 18, C.d); F(3, 18, MT_TAIL); F(5, 18, MT_TAIL); F(3, 19, MT_TIRE, 3, 2); }],
+    hyper: [22, 14, 6, 3, true, 17, (F, C) => {
+      F(4, 0, MT_TIRE, 1, 2); F(4, 1, '#58f0f0'); F(3, 2, '#24242c', 3, 1); F(2, 3, '#24242c', 5, 5); F(1, 4, C.m, 1, 3); F(7, 4, C.m, 1, 3); F(2, 3, '#58f0f0'); F(6, 3, '#58f0f0'); F(3, 4, '#b8f0f8', 3, 2);
+      F(3, 7, C.m, 3, 5); F(3, 7, C.l, 1, 5); F(5, 7, '#24242c', 1, 5); F(4, 8, '#58f0f0', 1, 3); F(3, 12, '#1c1c24', 3, 4); F(6, 13, '#d8a040', 1, 5); F(2, 13, '#d8a040', 1, 5);
+      F(3, 16, C.m, 3, 2); F(4, 16, '#58f0f0', 1, 3); F(3, 18, C.d); F(5, 18, C.d); F(3, 19, MT_TAIL, 3, 1); F(3, 20, MT_TIRE, 3, 2); }],
+  };
+  const mtCols = (hex) => ({ m: hex, l: mtTone(hex, 1.35), d: mtTone(hex, 0.62) });
+  const mtArt = (look, hex) => btCanvas(9, MT_LOOK[look][0], (F) => MT_LOOK[look][6](F, mtCols(hex)));
+  /** The same bike lying on its side: both wheels round, the frame, tank and seat between them, the bars sticking out. */
+  function mtLying(look, hex) {
+    const n = MT_LOOK[look][0], C = mtCols(hex), sport = MT_LOOK[look][4], r = look === 'scooter' ? 2 : 3;
+    return btCanvas(11, n, (F, g) => {
+      const wheel = (cy) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (d <= r + 0.3) F(3 + x, cy + y, d > r - 0.8 ? MT_TIRE : d < 0.8 ? MT_CHROME : '#686c78'); } };
+      wheel(r); wheel(n - 1 - r);
+      F(3, r, MT_STEEL, 1, n - 2 * r - 1); F(4, r + 1, MT_CHROME, 1, 4); F(4, 2 * r, MT_STEEL, 2, n - 4 * r);
+      const t0 = Math.round(n * 0.33), t1 = Math.round(n * 0.55), t2 = Math.round(n * 0.82);
+      if (sport || look === 'scooter' || look === 'tourer') { F(5, 2, C.m, 3, t0); F(7, 2, C.l, 1, t0); F(8, 3, MT_GLASS, 1, 2); }
+      F(6, t0, C.m, 3, t1 - t0); F(8, t0, C.l, 1, t1 - t0); F(6, t1, '#30242c', 2, t2 - t1); F(6, t2 - 1, C.d, 2, 2);
+      F(7, t0 - 1, '#24242c', 4, 1); F(10, t0 - 1, MT_CHROME); F(4, t1 + 1, MT_CHROME, 1, t2 - t1);
+    });
+  }
+  for (const [id, B] of Object.entries(MT_TYPES)) {
+    IMG['car_' + id] = mtArt(B[13], B[14]); IMG['mtl_' + id] = mtLying(B[13], B[14]); IMG['mtw_' + id] = btWreck(IMG['car_' + id]);
+    CAR_KINDS[id] = { img: 'car_' + id, wreck: 'mtw_' + id, max: B[4], moto: { id, look: B[13], lie: 'mtl_' + id, acc: B[5], brk: B[6], steer: B[7], grip: B[8] } };
+    DURABILITY[id] = B[9]; CAR_TIER[id] = B[12]; BODY_TIER[id] = B[12]; ENG_KIND[id] = B[11]; ENG_BODY[id] = B[11];
+    VEH_BODY[id] = [B[2] === 'BULLET BIKE' ? 'BULLET BIKE' : B[2], B[10][0], B[10][1]];
+    const L = CARBUY_LOTS.find((q) => q.id === B[3]);
+    if (L) L.cars.push([id, B[0], B[1], B[2]]);
+  }
+  // engines: the car engines' loops at a bike's pitch
+  for (const [id, from, o] of [['mscoot', 'i4', { tone: 1.6, pops: 0 }], ['mthump', 'i4', { tone: 1.3, rev: 13 }], ['mtwin', 'i4', { tone: 1.2, rev: 12 }], ['mvee', 'v8', { tone: 0.92, rev: 10, clunk: 0.2, pops: 1 }],
+    ['mscream', 'sport', { tone: 1.32, rev: 20 }]]) ENG_P[id] = Object.assign({}, ENG_P[from], o);   // (.box: the gears, comes along)
+  registerPeopleCars = ((f) => function () {
+    const r = f.apply(this, arguments);
+    for (const n of NPCS) {
+      const O = MT_OWNERS[n.id], B = O && MT_TYPES[O[0]];
+      if (!B) continue;
+      n.car = Object.assign({}, n.car, { body: O[0], desc: O[2] });
+      IMG['ncar_' + n.id] = mtArt(B[13], O[1]); IMG['mtl_npc_' + n.id] = mtLying(B[13], O[1]);
+      CAR_KINDS['npc_' + n.id] = Object.assign({}, CAR_KINDS[O[0]], { img: 'ncar_' + n.id, body: O[0], moto: Object.assign({}, CAR_KINDS[O[0]].moto, { lie: 'mtl_npc_' + n.id }) });
+    }
+    return r;
+  })(registerPeopleCars);
+  // out front at the dealers: bikes on their stands between the cars
+  for (const [kind, x, y, a] of [['moto_scooter', 3938, 1170, 1.57], ['moto_dirt', 3978, 1170, 1.57], ['moto_standard', 4062, 1170, 1.57], ['moto_scooter', 4102, 1170, 1.57],
+    ['moto_sport', 4601, 3613, 2.9], ['moto_super', 4643, 3613, 3.4], ['moto_hyper', 4685, 3613, 2.9], ['moto_cruiser', 4727, 3613, 3.4], ['moto_tourer', 4769, 3613, 2.9]]) META.parked.push({ kind, x, y, a });
+
+  // ---- the helmets: worn in the face slot, sold at SUMMIT SPORTS
+  const MT_HELMETS = { biker_helmet: ['BIKER HELMET', '#d03034'], biker_helmet_black: ['BLACK BIKER HELMET', '#3c3e4c'], biker_helmet_white: ['WHITE BIKER HELMET', '#e8eaf0'] };
+  const MT_TINT = new Set(Object.values(MT_HELMETS).map((h) => h[1]));
+  for (const [id, [name, tint]] of Object.entries(MT_HELMETS)) {
+    ITEMS[id] = { name, icon: 'icon_' + id, face: 'hat', hat: 'swat_helmet', tint, crash: true, protect: 0.08, stack: 1 };
+    const c = document.createElement('canvas'); c.width = 14; c.height = 13;
+    const g = c.getContext('2d'), P = { k: '#181428', m: tint, l: mtTone(tint, 1.4), d: mtTone(tint, 0.62), v: '#28405c', V: '#88c0e8' };
+    ['....kkkkkk....', '..kkllmmmmkk..', '.kllmmmmmmmmk.', '.klmmmmmmmmmk.', 'klmmmmkkkkkkk.', 'kmmmmkvVVVvvvk', 'kmmmmkvVvvvvvk', 'kmmmmkvvvvvvvk', 'kmmmmmkkkkkkk.', 'kdmmmmmmmmmmk.', '.kdmmmmkkmmmk.', '.kddddddddddk.', '..kkkkkkkkkk..']
+      .forEach((r, y) => { for (let x = 0; x < r.length; x++) if (P[r[x]]) { g.fillStyle = P[r[x]]; g.fillRect(x, y, 1, 1); } });
+    IMG['icon_' + id] = c;
+    for (const k of ['sports', 'sports_goods', 'sports_masks']) if (STORES[k]) STORES[k].items.push([id, 120]);
+  }
+  ITEMS.combat_helmet.crash = true;                              // (any real helmet will do)
+  itemLines = ((f) => function (it) { const o = f.apply(this, arguments); if (it && it.crash) o.push('SAVES YOU IN', 'A BIKE CRASH'); return o; })(itemLines);
+  if (STORES.sports_masks) STORES.sports_masks.title = 'MASKS + HELMETS';
+  for (const b of (INTERIORS.sports && INTERIORS.sports.browse) || []) if (b[4] === 'BROWSE MASKS') b[4] = 'BROWSE MASKS + HELMETS';
+  const MT_SHELL = ['.lmmm.', 'lVVvvm', 'mvvvvd', 'mlmmmd', 'mlmmmd', 'mmmmmd', '.mddd.'];   // from above, visor to the front
+  gearStrip = ((f) => function (img, row, tint) {                 // a full-face shell with a visor, where the cap would be
+    const cv = f.apply(this, arguments);
+    if (!MT_TINT.has(tint) || cv.mtVisor) return cv;
+    cv.mtVisor = true;
+    const g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, WS).data, P = { m: tint, l: mtTone(tint, 1.4), d: mtTone(tint, 0.66), V: '#a8d8f0', v: '#30506c' };
+    for (let q = 0; q < WN; q++) {
+      if (/^(down|lie)/.test(WD.poses[q])) continue;
+      let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+      for (let x = 0; x < WS; x++) for (let y = 0; y < WS; y++) if (d[(y * cv.width + q * WS + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < 0) continue;
+      const X = q * WS + clamp(Math.round((x0 + x1 - 5) / 2), 0, WS - 6), Y = clamp(Math.round((y0 + y1 - 6) / 2), 0, WS - 7);
+      g.clearRect(q * WS, 0, WS, WS);
+      MT_SHELL.forEach((r, y) => { for (let x = 0; x < 6; x++) if (P[r[x]]) { g.fillStyle = P[r[x]]; g.fillRect(X + x, Y + y, 1, 1); } });
+    }
+    return cv;
+  })(gearStrip);
+
+  // ---- riders
+  const MT_W = 19, MT_H = 35, MT_CACHE = new Map(), MT_POOL = [];
+  /** The colour a layer mostly is, over all its frames (standing, the legs hardly show): [main, light, dark], or null. */
+  function mtMain(strip, row) {
+    const cv = document.createElement('canvas'); cv.width = WS * WN; cv.height = WS; const g = cv.getContext('2d');
+    g.drawImage(strip, 0, row * WS, WS * WN, WS, 0, 0, WS * WN, WS);
+    const d = g.getImageData(0, 0, WS * WN, WS).data, n = {}; let best = null;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const k = '#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''); n[k] = (n[k] || 0) + 1; if (!best || n[k] > n[best]) best = k; }
+    return best && [best, mtTone(best, 1.2), mtTone(best, 0.68)];
+  }
+  function mtLayer(o, cat, part) { const C = WCAT[cat], it = C && C.items.find((i) => i.id === o[cat]); return it && it.rows[part] != null ? mtMain(IMG[C.img], it.rows[part]) : null; }
+  /** Someone in outfit o riding a bike of this look (behind: on the back seat), to lay over the bike, centred on it. */
+  function mtRider(o, look, behind, pack) {
+    const [n, seat, bars, half, tuck0, back] = MT_LOOK[look], tuck = tuck0 && !behind, top = 17 - Math.floor((n + 2) / 2) + 1;   // canvas row of the bike's row 0
+    const cv = document.createElement('canvas'); cv.width = MT_W; cv.height = MT_H;
+    const g = cv.getContext('2d'), F = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const skin = mtLayer(o, 'skin', 'arms') || mtLayer(o, 'skin', 'head') || ['#d8a070', '#e8b080', '#a87850'];
+    const vs = o.gear && o.gear.body ? gearSource('body', o) : null, armor = vs && mtMain(gearStrip(vs[0], vs[1], vs[2]), 0);
+    const shirt = armor || mtLayer(o, 'top', 'torso') || skin, sleeve = mtLayer(o, 'top', 'sleeves') || skin, pants = mtLayer(o, 'bottom', 'main') || skin, shoe = mtLayer(o, 'shoes', 'main') || skin;
+    const s = top + (behind ? back : seat), b = top + (behind ? seat : bars), h = behind ? 3 : half, line = (x0, y0, x1, y1, f) => { const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= m; i++) f(Math.round(x0 + (x1 - x0) * i / m), Math.round(y0 + (y1 - y0) * i / m), i / m); };
+    const feet = look === 'cruiser' && !behind ? -3 : tuck ? 4 : 3, sh = tuck ? s - 4 : s - 2;   // where the boots and the shoulders are
+    for (const q of [-1, 1]) {
+      line(9 + q * 2, s, 9 + q * 4, s - (tuck ? 2 : 1), (x, y) => F(x, y, pants[0], 1, 2));     // the thigh, out to the knee
+      line(9 + q * 4, s - (tuck ? 1 : 0), 9 + q * 4, s + feet, (x, y) => F(x, y, pants[q < 0 ? 0 : 2]));   // and the shin
+      F(9 + q * 4, s + feet, shoe[0], 1, 2);
+    }
+    if (tuck) { F(7, sh, shirt[0], 5, s - sh + 2); F(6, sh, shirt[0], 7, 2); F(7, sh + 1, shirt[1], 1, s - sh); F(11, sh + 1, shirt[2], 1, s - sh); F(9, sh + 3, shirt[2], 1, s - sh - 2); }
+    else { F(6, sh, shirt[0], 7, 3); F(7, sh + 3, shirt[0], 5, s - sh - 1); F(6, sh, shirt[1], 7, 1); F(7, s + 1, shirt[2], 5, 1); }
+    for (const q of [-1, 1]) {
+      line(9 + q * 4, sh, 9 + q * Math.max(3, h), b, (x, y, t) => F(x, y, t > 0.99 ? skin[0] : t > 0.75 && sleeve === skin ? skin[0] : sleeve[q < 0 ? 1 : 2]));
+      F(9 + q * 4, sh + 1, sleeve[q < 0 ? 0 : 2]);
+    }
+    if (pack && pack.col) { F(7, s - 1, pack.col[0], 5, 3); F(7, s + 1, pack.col[1], 5, 1); F(7, s - 1, 'rgba(255,255,255,0.3)', 5, 1); }
+    // the head, as it looks standing: the skin, then the hair, hat, mask or helmet
+    const head = document.createElement('canvas'); head.width = head.height = WS; const hg = head.getContext('2d');
+    for (const [cat, part] of gearOrder(o)) {
+      let im = null, row = 0;
+      if (cat === 'gear') { if (part !== 'face' && part !== 'faceEdge') continue; const q = gearSource(part, o); if (!q) continue; im = part === 'faceEdge' ? gearEdge(gearStrip(q[0], q[1], q[2])) : gearStrip(q[0], q[1], q[2]); }
+      else if ((cat === 'skin' && part === 'head') || cat === 'hair') { const it = WCAT[cat].items.find((i) => i.id === o[cat]); if (!it || it.rows[part] == null) continue; im = IMG[WCAT[cat].img]; row = it.rows[part]; } else continue;
+      hg.drawImage(im, POSE.idle * WS, row * WS, WS, WS, 0, 0, WS, WS);
+    }
+    const hd = hg.getImageData(0, 0, WS, WS).data; let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+    for (let y = 0; y < WS; y++) for (let x = 0; x < WS; x++) if (hd[(y * WS + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 >= 0) {
+      const hx0 = 9 - Math.round((x1 - x0) / 2) - x0, hy0 = (tuck ? sh - 1 : sh - 2) - Math.round((y1 - y0) / 2) - y0;
+      g.fillStyle = 'rgba(24,20,40,0.55)'; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (hd[(y * WS + x) * 4 + 3]) g.fillRect(hx0 + x, hy0 + y + 1, 1, 1);   // (a dark edge under the head, so it reads off the shirt)
+      g.drawImage(head, hx0, hy0);
+    }
+    const a = g.getImageData(0, 0, MT_W, MT_H).data; btOutline(cv);
+    for (let y = b; y < s; y++) for (let x = 6; x < 13; x++) if (!a[(y * MT_W + x) * 4 + 3]) g.clearRect(x, y, 1, 1);   // the tank shows between the arms
+    return cv;
+  }
+  const mtKey = (o) => ['skin', 'hair', 'top', 'bottom', 'shoes'].map((k) => o[k]).join('|') + '|' + (o.gear ? (o.gear.face || '') + '+' + (o.gear.body || '') : '');
+  function mtRiderFor(o, look, behind, pack) {
+    const k = mtKey(o) + '|' + look + (behind ? 'b' : '') + (pack ? pack.icon || pack.name : '');
+    let cv = MT_CACHE.get(k);
+    if (!cv) { if (MT_CACHE.size > 80) MT_CACHE.clear(); MT_CACHE.set(k, (cv = mtRider(o, look, behind, pack))); }
+    return cv;
+  }
+  /** A look for someone in traffic: { o, spr }, from a small pool (they keep it if they come off the bike). */
+  function mtTrafficLook() {
+    if (MT_POOL.length < 9) {
+      const o = Object.assign(rollOutfit(pick(['civilian', 'thug', 'woman', 'civilian'])), { weapon: '' });
+      if (MT_POOL.length % 4 !== 3) o.gear = { face: pick(Object.keys(MT_HELMETS)), body: null };
+      const e = { o, spr: composeOutfit(o) }; MT_POOL.push(e); return e;
+    }
+    return pick(MT_POOL);
+  }
+  const mtPlayerO = () => Object.assign({}, outfit, gearLook());
+  /** Who is on bike c, back seat first: [[picture, ...]]. */
+  function mtRiders(c) {
+    const look = c.K.moto.look, out = [];
+    if (c === player.car) {
+      const n = LOVE.ride === c && lovePartner(), p = ITEMS[inv().pack];
+      if (n) out.push(mtRiderFor(npcLook(n).o, look, true));
+      out.push(mtRiderFor(mtPlayerO(), look, false, n ? null : p));
+    } else if (c.driver === 'npc') out.push(mtRiderFor((c.who ? npcLook(c.who) : c.mtLook || (c.mtLook = mtTrafficLook())).o, look, false));
+    return out;
+  }
+  drawCar = ((f) => function (c) {
+    if (!isMoto(c) || c.dead) return f.apply(this, arguments);
+    if (c.mtDown) { const im = IMG[c.K.moto.lie]; drawRot(im, 0, 0, im.width, im.height, c.x, c.y, c.a, [1, 1]); return; }
+    const r = f.apply(this, arguments);
+    try {
+      const L = mtRiders(c);
+      if (L.length) {                                              // leaning into the turn
+        const now = T, dt = now - (c.mtT ?? now), w = dt > 0 && dt < 0.2 ? clamp(angDiff(c.mtA ?? c.a, c.a) / dt * Math.abs(c.speed || 0) / 160, -1.6, 1.6) : 0;
+        c.mtLean = (c.mtLean || 0) + (w - (c.mtLean || 0)) * (dt > 0 ? Math.min(1, dt * 9) : 0); c.mtA = c.a; c.mtT = now;
+        for (const im of L) drawRot(im, 0, 0, MT_W, MT_H, c.x + Math.cos(c.a) * c.mtLean, c.y + Math.sin(c.a) * c.mtLean, c.a);
+      }
+    } catch (e) { /* the bike alone this frame */ }
+    return r;
+  })(drawCar);
+  csImg = ((f) => function (c) {                                   // in a garage, seen from the room: you're on it
+    const im = f.apply(this, arguments);
+    try {
+      if (isMoto(c) && c === player.car && im && im.width) {
+        const cv = document.createElement('canvas'); cv.width = MT_W; cv.height = MT_H; const g = cv.getContext('2d');
+        g.drawImage(im, 9 - (im.width >> 1), 17 - (im.height >> 1)); for (const q of mtRiders(c)) g.drawImage(q, 0, 0);
+        return cv;
+      }
+    } catch (e) { /* the bike alone */ }
+    return im;
+  })(csImg);
+
+  // ---- riding, traffic, words
+  drive = ((f) => function (c) {
+    if (!isMoto(c)) return f.apply(this, arguments);
+    const p0 = c.perf, p = p0 || BODY_PERF1, M = c.K.moto, q = Object.assign({}, p, { acc: p.acc * M.acc, brk: p.brk * M.brk, steer: p.steer * M.steer, grip: p.grip * M.grip });
+    c.perf = q;
+    try { return f.apply(this, arguments); } finally { if (c.perf === q) c.perf = p0; }
+  })(drive);
+  for (let k = 0; k < 2; k++) Object.defineProperty(TRAFFIC_MIX, TRAFFIC_MIX.length, { get: () => pick(MT_TRAFFIC), enumerable: true, configurable: true });   // 2 in 13
+  carRowLabel = ((f) => function (c) {
+    const s = f.apply(this, arguments);
+    return isMoto(c) && typeof s === 'string' ? (c.mtDown && s === 'GET IN CAR' ? 'PICK UP BIKE' : s.replace('GET IN CAR', 'RIDE BIKE').replace(/\bCAR\b/, 'BIKE')) : s;
+  })(carRowLabel);
+  enterCar = ((f) => function (c) { const r = f.apply(this, arguments); if (isMoto(c) && player.car === c) { c.mtDown = false; c.mtSpin = 0; } return r; })(enterCar);
+  ejectDriver = ((f) => function (c) {                             // the same person gets off who was riding
+    const look = isMoto(c) && !c.who ? c.mtLook || (c.mtLook = mtTrafficLook()) : null, p = f.apply(this, arguments);
+    if (look && p) p.look = look;
+    return p;
+  })(ejectDriver);
+  rainSound = ((f) => function (dt, where) { return f.call(this, dt, where === 'car' && player && isMoto(player.car) ? 'out' : where); })(rainSound);   // no roof
+
+  // ---- crashes
+  /** Bike c hit something at v px/s while going vx, vy: remembered, and settled once everything has moved (mtSettle). */
+  function mtHit(c, v, vx, vy, mine) {
+    if (!(v >= MT.THROW) || c.dead || !(c === player.car || c.driver === 'npc')) return;
+    if (!c.mtHit || v > c.mtHit.v) c.mtHit = { v, vx, vy, mine: !!mine || !!(c.mtHit && c.mtHit.mine) };
+  }
+  moveCar = ((f) => function (c) {
+    if (!isMoto(c) || c.dead) return f.apply(this, arguments);
+    const vx = c.vx, vy = c.vy, r = f.apply(this, arguments);
+    mtHit(c, Math.hypot(c.vx - vx, c.vy - vy) / 1.3, vx, vy);
+    return r;
+  })(moveCar);
+  knockProp = ((f) => function (p, c, s) {                         // a post, a hydrant, a tree... stops a bike (a bush doesn't)
+    const vx = c.vx, vy = c.vy, r = f.apply(this, arguments);
+    if (r && isMoto(c) && p.kind !== 'U' && s >= MT.THROW) { mtHit(c, s * (p.kind === 'T' ? 0.85 : 1), vx, vy); c.mtStop = true; }
+    return r;
+  })(knockProp);
+  carCollisions = ((f) => function () {
+    const M = SC === CITY ? cars.filter((c) => isMoto(c) && !c.gone && !c.dead) : [];
+    if (!M.length) return f.apply(this, arguments);
+    const near = cars.filter((o) => !o.gone && M.some((c) => Math.abs(o.x - c.x) < 50 && Math.abs(o.y - c.y) < 50)).map((o) => [o, o.vx, o.vy]);
+    const r = f.apply(this, arguments), hit = near.filter(([o, vx, vy]) => Math.hypot(o.vx - vx, o.vy - vy) > 8), pc = player.car, me = hit.find(([o]) => o === pc);
+    for (const [o, vx, vy] of hit) {
+      if (isMoto(o)) { mtHit(o, Math.hypot(o.vx - vx, o.vy - vy) / 0.8, vx, vy, me && o !== pc && Math.hypot(me[1], me[2]) > Math.hypot(vx, vy)); continue; }
+      const b = hit.find(([q]) => isMoto(q) && Math.hypot(q.x - o.x, q.y - o.y) < o.hl + q.hl + 4);
+      if (b && !hit.some(([q]) => q !== o && !isMoto(q) && Math.hypot(q.x - o.x, q.y - o.y) < o.hl + q.hl + 4)) {   // a bike is light: it barely moves a car
+        o.vx = vx + (o.vx - vx) * 0.3; o.vy = vy + (o.vy - vy) * 0.3; o.speed = o.vx * hx(o.a) + o.vy * hy(o.a);
+      }
+    }
+    return r;
+  })(carCollisions);
+  const mtScrape = (x, y, vx, vy, n = 6) => { for (let i = 0; i < n; i++) parts.push({ x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: vx * rnd(0.1, 0.5) + rnd(-22, 22), vy: vy * rnd(0.1, 0.5) + rnd(-22, 22), life: rnd(0.15, 0.35), t: 0, kind: 'spark' }); };
+  /** The bike goes down and slides off on its side. */
+  function mtDrop(c, h) {
+    c.mtDown = true; c.mtSpin = rnd(3, 7) * (Math.random() < 0.5 ? -1 : 1); c.siren = false; c.route = null; c.dest = null; c.wait = 0;
+    mtScrape(c.x, c.y, h.vx, h.vy, 9); damageCar(c, 6 + h.v * 0.12, false);
+  }
+  const mtIn = (c, x, y, pad) => { const dx = x - c.x, dy = y - c.y; return Math.abs(dx * Math.cos(c.a) + dy * Math.sin(c.a)) < c.hw + pad && Math.abs(dx * hx(c.a) + dy * hy(c.a)) < c.hl + pad; };
+  /** The car-sized things right in front that you go over the top of, and how far it is to the road behind them. */
+  function mtOver(bike, x, y, ux, uy) {
+    const over = new Set([bike]); let far = 0;
+    for (let d = 0; d <= 64; d += 3) {
+      const at = cars.filter((o) => !o.gone && o !== bike && o.hl <= 18 && layerOf(o) <= 0 && mtIn(o, x + ux * d, y + uy * d, BODY_R));
+      if (at.length) { for (const o of at) over.add(o); far = d + 6; } else if (d > (far || 20)) break;
+    }
+    return [over, far > 60 ? 0 : far];
+  }
+  /** You come off: up and over, the way you were going (or the way you were hit). */
+  function mtThrow(c, h) {
+    const own = Math.hypot(h.vx, h.vy), post = Math.hypot(c.vx, c.vy), x = c.x, y = c.y;
+    let vx = own >= post ? h.vx : c.vx, vy = own >= post ? h.vy : c.vy, v = Math.hypot(vx, vy) || 1, sp = Math.min(MT.CMAX, v * MT.CARRY);
+    if (post > 5 && roofH(x + vx / v * (c.hl + 6), y + vy / v * (c.hl + 6)) > 0) { vx = c.vx; vy = c.vy; v = post; sp = clamp(h.v * 0.4, 30, 60); }   // off a building: thrown back from it
+    const vz = Math.min(98, JMP.V0 + h.v * 0.16), [over, far] = mtOver(c, x, y, vx / v, vy / v), pal = LOVE.ride === c && lovePartner(), park = CBAIL.park;
+    CBAIL.park = true;
+    try { exitCar(true); } finally { CBAIL.park = park; }
+    if (player.car) return;
+    c.roll = true; c.running = false;
+    if (canStand(x, y)) { player.x = x; player.y = y; }
+    player.a = Math.atan2(vx, -vy);
+    CBAIL.on = true; CBAIL.lie = false; jumpStart();
+    sp = Math.max(sp, far / (2 * vz / JMP.G)); RZ.vx = vx / v * sp; RZ.vy = vy / v * sp; RZ.vz = -vz;
+    MT.fly = { v: h.v, helmet: mtHelmet(), over, x, y, t: 0 };
+    mtDrop(c, h); shake = Math.max(shake || 0, 0.35);
+    SFX.play('crash', { x, y, vol: Math.min(1, 0.4 + h.v / 160) });
+    if (pal && pal.ent && !pal.ent.inside) floorPed(pal.ent, c.x, c.y, rnd(3, 5));
+  }
+  /** Down: the hit lands with you. soft: in the water. */
+  function mtLand(soft) {
+    const q = MT.fly; MT.fly = null;
+    if (!q || state.mode !== 'play') return;
+    const n = MT.dmg(q.v, q.helmet) * (soft ? 0.3 : 1);
+    player.hurtT = 0; hurtPlayer(n, 0.8, !q.helmet && !soft);
+    if (SC === CITY && !soft && !q.helmet) bleed(player.x, player.y, Math.atan2(CBAIL.svy, CBAIL.svx), 9);
+    if (!q.helmet && !MT.tip && state.mode === 'play') { MT.tip = true; pqPush({ key: 'mthelmet', text: 'NO HELMET! SUMMIT SPORTS SELLS BIKER HELMETS. ONE TAKES MOST OF THE HURT OUT OF A CRASH.', len: 7 }); }
+    if (q.v > 90 && MT.news !== day) {
+      MT.news = day;
+      newsAdd({ id: 'moto' + day, head: 'RIDER THROWN IN BIKE CRASH', x: q.x, y: q.y, pri: 34, text: 'A MOTORCYCLIST CAME OFF AT SPEED IN ' + nwArea(q.x, q.y) + '. ' + (q.helmet ? 'A HELMET SAVED THE RIDER FROM WORSE, SAY WITNESSES.' : 'THE RIDER WORE NO HELMET. DOCTORS ASK EVERYONE ON TWO WHEELS TO WEAR ONE.') });
+    }
+  }
+  carBailDown = ((f) => function (a, vx, vy) {
+    if (!MT.fly) { CBAIL.FRIC = MT.fric0; return f.apply(this, arguments); }
+    const r = f.apply(this, arguments);
+    if (!CBAIL.lie) { mtLand(!!(player && player.water)); return r; }
+    const v = Math.hypot(vx || 0, vy || 0), sv = Math.min(MT.SMAX, v * MT.SLIDE);
+    if (v > 1) { CBAIL.svx = vx / v * sv; CBAIL.svy = vy / v * sv; mtScrape(player.x, player.y, vx, vy, 3); }
+    CBAIL.FRIC = MT.FRIC; player.downT = Math.max(player.downT, 1.4 + Math.min(0.9, MT.fly.v / 200));
+    mtLand(false);
+    return r;
+  })(carBailDown);
+  MT.fric0 = CBAIL.FRIC;
+  jumpCarH = ((f) => function () {                                 // you go over your own bike and the car you hit, not onto them
+    const L = MT.fly && [...MT.fly.over].filter((c) => !c.gone);
+    if (!L || !L.length) return f.apply(this, arguments);
+    for (const c of L) c.gone = true;
+    try { return f.apply(this, arguments); } finally { for (const c of L) c.gone = false; }
+  })(jumpCarH);
+  playerFrame = ((f) => function () { return MT.fly && state.mode === 'play' ? (((T * 9) | 0) % 2 ? POSE.down1 : POSE.down0) : f.apply(this, arguments); })(playerFrame);
+  /** Someone in traffic comes off: the same fall and slide, hurt the same way (h.mine: you hit them). */
+  function mtThrowNpc(c, h) {
+    if (c.who && !h.mine) return;
+    const o = c.who ? npcLook(c.who).o : (c.mtLook || (c.mtLook = mtTrafficLook())).o, helmet = !!(o.gear && (ITEMS[o.gear.face] || {}).crash);
+    const p = ejectDriver(c, false), v = Math.hypot(h.vx, h.vy), post = Math.hypot(c.vx, c.vy), vx = v >= post ? h.vx : c.vx, vy = v >= post ? h.vy : c.vy, m = Math.hypot(vx, vy) || 1;
+    c.driver = null; c.bailed = true; c.roll = true; c.running = false; mtDrop(c, h);
+    SFX.play('crash', { x: c.x, y: c.y, vol: Math.min(1, 0.3 + h.v / 180) });
+    if (!p) return;
+    if (canStand(c.x, c.y)) { p.x = c.x; p.y = c.y; }
+    harm(p, MT.dmg(h.v, helmet), 'hit', p.x - vx, p.y - vy, h.mine);
+    if (!helmet) bleed(p.x, p.y, Math.atan2(vy, vx), 6);
+    p.kx = p.ky = 0; p.downA = Math.atan2(vx, -vy) + rnd(-0.5, 0.5);
+    MT.ped.push({ p, vx: vx / m * Math.min(MT.CMAX, m * MT.CARRY), vy: vy / m * Math.min(MT.CMAX, m * MT.CARRY), z: 0, vz: 60 });
+    if (h.mine) crime('runover', p.x, p.y, p);
+  }
+  function mtTick(dt) {
+    if (!player || !Array.isArray(cars)) return;
+    if (SC === CITY && state.mode === 'play') for (const c of cars) {
+      if (!isMoto(c)) continue;
+      const h = c.mtHit; c.mtHit = null;
+      if (c.mtStop) { c.mtStop = false; c.vx *= 0.3; c.vy *= 0.3; c.speed *= 0.3; }
+      if (h && !c.dead && !c.gone) { if (c === player.car) { if (!(FLY.z > 0)) mtThrow(c, h); } else if (c.driver === 'npc') mtThrowNpc(c, h); }
+      if (c.mtDown && c.driver) c.mtDown = false;
+      if (c.mtDown) {                                               // on its side: scraping to a stop, turning
+        const v = Math.hypot(c.vx, c.vy), k = Math.exp(-dt * 1.6), a = c.a + (c.mtSpin || 0) * dt;
+        c.vx *= k; c.vy *= k; c.speed *= k; c.mtSpin = (c.mtSpin || 0) * Math.exp(-dt * 2.5);
+        if (Math.abs(c.mtSpin) > 0.05 && !carHitsWorld(c, c.x, c.y, a)) c.a = a;
+        if (v > 25 && Math.random() < dt * 25 && onScreen(c.x, c.y, 10)) mtScrape(c.x, c.y, c.vx, c.vy, 2);
+      }
+    }
+    const q = MT.fly;
+    if (q) {
+      q.t += dt; player.a += 8 * dt;                                // tumbling
+      if (!CBAIL.on || player.car || SC !== CITY || state.mode !== 'play' || q.t > 4) mtLand(!!player.water);   // (cut short: it still counts, once)
+    } else if (!CBAIL.lie && CBAIL.FRIC !== MT.fric0) CBAIL.FRIC = MT.fric0;
+    for (const b of MT.ped) {                                       // thrown riders: through the air, then along the ground
+      const p = b.p, x = p.x + b.vx * dt, y = p.y + b.vy * dt;
+      if (canStand(x, p.y)) p.x = x; else b.vx = 0;
+      if (canStand(p.x, y)) p.y = y; else b.vy = 0;
+      if (b.z > 0 || b.vz > 0) { b.vz -= JMP.G * dt; b.z = Math.max(0, b.z + b.vz * dt); p.mtZ = b.z; p.downA += 8 * dt; if (!b.z) { b.vz = 0; SFX.play('body_hit', { x: p.x, y: p.y }); } }
+      else { const k = Math.exp(-dt * MT.FRIC); b.vx *= k; b.vy *= k; }
+      if (p.state !== 'down' || !peds.includes(p) || (!b.z && Math.hypot(b.vx, b.vy) < 2)) { b.done = true; p.mtZ = 0; }
+    }
+    if (MT.ped.length) MT.ped = MT.ped.filter((b) => !b.done);
+  }
+  update = ((f) => function (dt) { const r = f.apply(this, arguments); try { if (!state.paused) mtTick(dt || 0); } catch (e) { MT.fly = null; MT.ped = []; } return r; })(update);
+  drawPed = ((f) => function (p) {
+    if (!(p.mtZ > 0)) return f.apply(this, arguments);
+    const s = jumpBig(p.mtZ), [ux, uy] = jumpUp(), px = p.x - CX, py = p.y - CY;
+    ctx.save(); ctx.translate(px + ux * p.mtZ * JMP.LIFT, py + uy * p.mtZ * JMP.LIFT); ctx.scale(s, s); ctx.translate(-px, -py);
+    try { f.apply(this, arguments); } finally { ctx.restore(); }
+  })(drawPed);
+  resetWorld = ((f) => function () { MT.fly = null; MT.ped = []; return f.apply(this, arguments); })(resetWorld);
+  dbgRows = ((f) => function () {
+    const L = f.apply(this, arguments);
+    L.splice(L.length - 1, 0, ['BULLET BIKE + HELMET', () => {
+      if (SC !== CITY || player.car) { svSay('GO OUTSIDE, ON FOOT, FIRST.', 'red'); return; }
+      const s = findFreeSpot(player.x + 16, player.y, 60) || player, c = spawnCar('moto_super', s.x, s.y, player.a, null);
+      c.opened = true; c.fuel = 1; c.vehBought = true; svSay(addItem('biker_helmet', 1) ? 'PARKED BESIDE YOU. HELMET IN YOUR BAG.' : 'PARKED BESIDE YOU. YOUR BAG IS FULL.', 'green');
+    }]);
+    return L;
+  })(dbgRows);
+  window.HH_MOTO = { MT, TYPES: MT_TYPES, isMoto, helmet: mtHelmet, hit: mtHit, rider: mtRider, riders: mtRiders, trafficLook: mtTrafficLook, LOOK: MT_LOOK };
+  // ==== end HH-MOTO ====
   // ==== HH-GIFT (2.8; 2.8.1, user: every version before 2.9): $50,000 into the bank, once, for anyone who plays 2.8 or any 2.8.x.
   // It stops by itself as soon as CHANGELOG opens 2.9. Claimed is recorded twice, under the same names since 2.8 (so nobody is paid
   // again on a later 2.8.x): in GIFT28.device, which has no hh_ prefix so a new game or a loaded backup can't clear it, and in
