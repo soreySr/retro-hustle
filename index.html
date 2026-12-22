@@ -25158,6 +25158,7 @@ window.RetroSFX = (() => {
   //     illegal optional true: the name shows in red (drug trade).
   //     save    optional true: this block saves the entry (only when cash is a plain number), so it comes back after
   //             a reload without the feature adding it again. Without it, add your entries again on every load.
+  //     note: () => [status, detail] shows in place of the money while it isn't trading (under construction).
   //   bizRemove(id)       sells or loses it (the row goes; earnings stay saved by id).
   //   bizList()           [{ id, name, type, where, daily, earned, pay, illegal }]
   //   bizEarned(id, n)    add n to a business's EARNED total (for features that pay out themselves).
@@ -25171,7 +25172,7 @@ window.RetroSFX = (() => {
     const e = {
       id, name: String(def.name || id).toUpperCase(), type: String(def.type || 'BUSINESS').toUpperCase(),
       where: def.where ? String(def.where).toUpperCase() : '', cash: cashFn ? def.cash : (+def.cash || 0),
-      pay: def.pay === false ? false : def.pay === 'cash' ? 'cash' : 'bank', illegal: !!def.illegal,
+      pay: def.pay === false ? false : def.pay === 'cash' ? 'cash' : 'bank', illegal: !!def.illegal, note: typeof def.note === 'function' ? def.note : null,
     };
     BIZ_REG.set(id, e);
     if (def.save && !cashFn) { BIZ_SV.saved[id] = { id, name: e.name, type: e.type, where: e.where, cash: e.cash, pay: e.pay, illegal: e.illegal }; bizSave(); }
@@ -25192,7 +25193,7 @@ window.RetroSFX = (() => {
   function bizList() {
     if (!BIZ_REG) return [];
     return [...BIZ_REG.values()].map((e) => ({ id: e.id, name: e.name, type: e.type, where: e.where, daily: bizDaily(e),
-      earned: BIZ_SV.earned[e.id] || 0, pay: e.pay, illegal: e.illegal }));
+      earned: BIZ_SV.earned[e.id] || 0, pay: e.pay, illegal: e.illegal, note: e.note ? e.note() : null }));
   }
   function bizEarned(id, n) {
     n = Math.round(+n || 0); if (!BIZ_SV || !n) return;
@@ -25249,9 +25250,9 @@ window.RetroSFX = (() => {
         if (!b) break;
         const y = L0 + k * rh;
         if (k % 2) { ctx.fillStyle = '#1e1b38'; ctx.fillRect(x0, y, xr - x0, rh - 1); }
-        const ds = (b.daily < 0 ? '-$' : '$') + Math.abs(b.daily) + '/DAY', df = b.daily < 0 ? 'red' : 'green';
+        const ds = b.note ? b.note[0] : (b.daily < 0 ? '-$' : '$') + Math.abs(b.daily) + '/DAY', df = b.note ? 'orange' : b.daily < 0 ? 'red' : 'green';
         drawText(df, ds, xr - 3 - textW(df, ds), y + 2);
-        const es = 'EARNED $' + b.earned;
+        const es = b.note ? b.note[1] : 'EARNED $' + b.earned;
         drawText('pager', es, xr - 3 - textW('pager', es), y + 11);
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 2, y, xr - x0 - textW(df, ds) - 14, rh); ctx.clip();
         drawText(b.illegal ? 'red' : 'white', b.name, x0 + 4, y + 2);
@@ -39318,8 +39319,14 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.8.1', date: 'DEC 22 2026', items: [
+      'THE $50,000 GIFT STAYS UNTIL VERSION 2.9. ONE TIME ONLY, SO IF YOU GOT IT ON 2.8 YOU ALREADY HAVE IT.',
+      'BUILDINGS FOR SALE AND THE PROPERTY OFFICE HAVE PROPER SHOPFRONTS LIKE THE REST OF TOWN.',
+      'FOR SALE SIGNS AND YOUR OWN BUSINESS SIGNS STAND UP IN 3D.',
+      'THE BUSINESS TAB SHOWS PLACES STILL UNDER CONSTRUCTION AND HOW FAR ALONG THEY ARE.',
+    ] },
     { v: '2.8', date: 'DEC 21 2026', items: [
-      'VERSION 2.8 GIFT: PLAY WHILE 2.8 IS THE LATEST VERSION AND GET $50,000 IN YOUR BANK, ONE TIME ONLY.',
+      'VERSION 2.8 GIFT: PLAY ANY VERSION BEFORE 2.9 AND GET $50,000 IN YOUR BANK, ONE TIME ONLY.',
       'KEYSTONE PROPERTIES SELLS 12 VACANT BUILDINGS. TALK TO MARGOT AT HER DESK IN MAPLE HILLS.',
       'TURN A BUILDING INTO ANY OF 20 BUSINESSES, LEGAL OR NOT, WITH 4 LAYOUTS EACH.',
       'PICK A BUILDER AND WATCH THE CREW WORK. ORDER STOCK, HIRE STAFF AND KEEP THEM HAPPY.',
@@ -59789,6 +59796,12 @@ window.RetroSFX = (() => {
     ITIN.clear();
     bizAdd({ id: 'prop_' + p.id, name: r.name, type: t.n, where: prDist(p), cash: () => prDaily(p), pay: false, illegal: !!t.bad });
   }
+  /** Under construction: on the BUSINESS tab already, with how far along it is (2.8.1, user). prRegister replaces it on opening day. */
+  function prRegisterBuild(p) {
+    const r = prOwn(p.id), t = r && PRT[r.type]; if (!t || r.done) return;
+    bizAdd({ id: 'prop_' + p.id, name: r.name, type: t.n, where: prDist(p), cash: 0, pay: false, illegal: !!t.bad,
+      note: () => (prStage(r) === 'sched' ? ['STARTS 7 AM', prLeft(r) + ' OF WORK'] : ['BUILDING ' + Math.floor(prProg(r) * 100) + '%', prLeft(r) + ' LEFT']) });
+  }
   // ---- closing one down: for a remodel (prRemodel) or for good (prSellProp)
   const prStockVal = (r) => (r.done ? Math.round(prTypeOf(r).goods.reduce((s, g, i) => s + g[1] * (r.stock[i] * 0.5 + r.orders.reduce((a, o) => a + (o.i === i ? o.n : 0), 0)), 0)) : 0);
   const prWorth = (p, r) => Math.round((p.price * 0.9 + (r.type ? PR_CONS[r.con].cost * 0.5 : 0)) / 100) * 100;
@@ -60143,24 +60156,68 @@ window.RetroSFX = (() => {
     }
     return r;
   })(drawDrops);
-  // on the street: each building's door, and a board beside it (FOR SALE, or what it is now)
+  // HH-PROPERTY (2.8.1, user): the fronts look like every other shop's, painted into the map pieces as they load: the doorway is a
+  // slot through the roof's edge and a striped awning stands out over the walk (the door itself is on the 3D wall)
+  const PR_AWN = [['#2c6a78', '#f0ece0'], ['#38608c', '#e8e8ee'], ['#8c3a38', '#f0e4d0'], ['#3c6a44', '#f0ece0'], ['#6a5030', '#ecdcc0'], ['#5a4478', '#e8e0f0']];
+  function prFronts(key, e) {
+    const m = /^g(\d+)_(\d+)$/.exec(key), S = CHUNKS.size; if (!m) return;
+    const ox = m[1] * S, oy = m[2] * S, L = [PR_OFF, ...PR_L].filter((p) => p && p.x + 20 > ox && p.x - 20 < ox + S && p.y + 8 > oy && p.y - 8 < oy + S); if (!L.length) return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height;
+      const g = cv.getContext('2d'), F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x - ox, y - oy, w, h); }; g.drawImage(e.img, 0, 0);
+      for (const p of L) {
+        const [a, b] = PR_AWN[p === PR_OFF ? 0 : 1 + hashStr(p.id) % 5], x = p.x - 18, y = p.y;
+        F(p.x - 7, y - 6, 14, 3, '#4a4a58'); F(p.x - 7, y - 3, 14, 1, '#6a6a78'); F(p.x - 7, y - 2, 14, 1, '#4a4a58'); F(p.x - 7, y - 1, 14, 1, '#2a2836');
+        for (let i = 0; i < 9; i++) { F(x + i * 4, y, 4, 5, i % 2 ? b : a); F(x + i * 4, y + 4, 4, 1, i % 2 ? '#c8c0b8' : '#1e2030'); }
+        F(x, y + 5, 36, 1, 'rgba(0,0,0,0.25)');
+      }
+      e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  }
+  sportsChunk = ((f) => function (key, e) { f.apply(this, arguments); prFronts(key, e); })(sportsChunk);
+  // on the street: a board beside the door, FOR SALE or the business's name (nothing in between: HH-PROPERTY 2.8.1, user)
   const PR_SIGN = {};
   function prSign(p) {
-    const r = prOwn(p.id), st = r ? prStage(r) : 'sale', key = st + (r && r.type || '') + (r && r.name || '');
+    const r = prOwn(p.id), st = r ? prStage(r) : 'sale'; if (st !== 'sale' && st !== 'open') return null;
+    const key = st + (r && r.type || '') + (r && r.name || '');
     if (PR_SIGN[p.id] && PR_SIGN[p.id].key === key) return PR_SIGN[p.id];
-    const s = st === 'sale' ? 'FOR SALE' : st === 'none' ? 'SOLD' : st === 'open' ? r.name : 'BUILDING', bad = st === 'open' && PRT[r.type].bad, w = nwTW('b', s) + 8 + (st === 'open' ? 7 : 0), c = document.createElement('canvas'); c.width = w; c.height = 16; c.key = key;
-    const P = prPen(c.getContext('2d')), col = st === 'sale' ? '#c03038' : st === 'none' ? '#2c6a78' : st === 'open' ? (bad ? '#4a4a58' : PRT[r.type].look[4]) : '#d89828';
-    P.F(3, 10, 2, 6, PR_K); P.F(w - 5, 10, 2, 6, PR_K); P.box(0, 0, w, 11, '#f0ece0'); P.F(1, 1, w - 2, 9, col);
+    const s = st === 'sale' ? 'FOR SALE' : r.name, bad = st === 'open' && PRT[r.type].bad, w = nwTW('b', s) + 8 + (st === 'open' ? 7 : 0), c = document.createElement('canvas'); c.width = w; c.height = 11; c.key = key;
+    const P = prPen(c.getContext('2d')), col = st === 'sale' ? '#c03038' : bad ? '#4a4a58' : PRT[r.type].look[4];
+    P.box(0, 0, w, 11, '#f0ece0'); P.F(1, 1, w - 2, 9, col);
     if (st === 'open') prGood(P.F, PRT[r.type].ic, 3, 3, 0); nwText(c.getContext('2d'), 'b', s, st === 'open' ? 11 : 4, 3, 1, '#f8f4e8');
     return (PR_SIGN[p.id] = c);
   }
+  // The board stands in the street in 3D (2.8.1, user), tipped back so its words read from above: a row of its picture at each
+  // height from Z0 (the near edge) to Z1 (the far one), an edge behind, two legs from the walk and a shadow under it.
+  const PR_SG = { dx: 20, y1: 12, Z0: 7, Z1: 18, leg: 4 }, prStrip = (w, h, c) => v3dMk(w, h, (g) => { g.fillStyle = c; g.fillRect(0, 0, w, h); });
+  function prSignCut(b) {
+    if (b.rows) return b;
+    const w = b.width;
+    b.rows = Array.from({ length: 11 }, (_, r) => v3dMk(w, 1, (g) => g.drawImage(b, 0, -r)));
+    b.edge = prStrip(w, 1, '#8a8478'); b.back = prStrip(w, 1, '#4a4450'); b.shade = prStrip(w, 9, '#100c20'); b.leg = prStrip(2, 1, '#6a5a4c'); b.legD = prStrip(1, 1, '#3a3038');
+    return b;
+  }
+  function prSignOps(C, ops) {
+    if (SC !== CITY || state.inside) return;
+    for (const p of PR_L) {
+      if (!onScreen(p.x + 40, p.y, 90)) continue;
+      const pic = prSign(p); if (!pic) continue;
+      const b = prSignCut(pic), G = PR_SG, x = p.x + G.dx, y1 = p.y + G.y1, w = b.width, N = 22, put = (z, o, X, Y, cv, a = null) => ops.push([z, o, { x: X, y: Y }, cv, a]);
+      put(0.1, 0, x + 3, y1 - 5, b.shade, 0.32);
+      for (const lx of [x + 4, x + w - 6]) for (let k = 0; k <= 8; k++) { const z = G.Z0 * k / 8, Y = y1 - 1 + G.leg * (1 - k / 8); put(z + 0.2, 0, lx, Y, b.leg); put(z + 0.21, 0, lx + 1, Y, b.legD); }
+      for (let k = 0; k < N; k++) {                                // near edge to far edge
+        const t = k / (N - 1), z = G.Z0 + (G.Z1 - G.Z0) * t, Y = y1 - 1 - 10 * t;
+        put(z - 1.6, 0, x, Y, b.back); put(z - 0.8, 0, x, Y, b.back); put(z, 1, x, Y, b.rows[10 - Math.round(10 * t)]);
+      }
+      put(G.Z1 - 0.1, 2, x, y1 - 12, b.edge); put(G.Z1 - 1, 0, x, y1 - 12.6, b.back);
+    }
+  }
+  V3D.extra.push(prSignOps);
   drawDoorsCity = ((f) => function () {
     const r = f.apply(this, arguments);
     for (const p of [...PR_L, PR_OFF]) {
       if (!p || !onScreen(p.x, p.y, 60)) continue;
       const X = Math.round(p.x - 7 - CX), Y = Math.round(p.y - 8 - CY), mine = p === PR_OFF || prOwn(p.id);
-      ctx.fillStyle = PR_K; ctx.fillRect(X, Y, 14, 9); ctx.fillStyle = mine ? '#8a5a34' : '#5a5464'; ctx.fillRect(X + 1, Y + 1, 12, 7); ctx.fillStyle = mine ? '#b8d8e8' : '#3a3648'; ctx.fillRect(X + 3, Y + 2, 8, 3); ctx.fillStyle = '#f0c850'; ctx.fillRect(X + 11, Y + 6, 1, 1);
-      if (p !== PR_OFF) ctx.drawImage(prSign(p), X + 17, Y + 3);
       if (p !== PR_OFF && mine && prOwn(p.id).raid) {              // a raid: tape over the door, red and blue on the wall
         for (let i = 0; i < 20; i++) { ctx.fillStyle = (i >> 1) % 2 ? '#181428' : '#f8d038'; ctx.fillRect(X - 3 + i, Y + 4 + Math.round(i / 5), 1, 2); }
         const on = ((T * 5) | 0) % 2; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [dx, c] of [[-14, on ? 'rgba(240,40,40,0.55)' : 'rgba(40,20,20,0.1)'], [28, on ? 'rgba(20,20,40,0.1)' : 'rgba(50,90,255,0.6)']]) { const g = ctx.createRadialGradient(X + dx, Y + 10, 1, X + dx, Y + 10, 30); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(X + dx - 30, Y - 20, 60, 60); } ctx.restore();
@@ -60584,7 +60641,6 @@ window.RetroSFX = (() => {
     const w = 118, h = 118, S = CHUNKS.size, x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y - h + 26), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); let ok = true;
     for (const pre of ['g', 'o']) for (let j = Math.floor(y0 / S); j <= Math.floor((y0 + h - 1) / S); j++) for (let i = Math.floor(x0 / S); i <= Math.floor((x0 + w - 1) / S); i++) { const key = pre + i + '_' + j; if (!D.assets[key]) continue; const im = chunkImg(key); if (!im) { ok = false; continue; } g.drawImage(im, i * S - x0, j * S - y0); }
     if (!ok) return null;
-    const X = p.x - 7 - x0, Y = p.y - 8 - y0, F = (a, b, d, e, q) => { g.fillStyle = q; g.fillRect(a, b, d, e); }; F(X, Y, 14, 9, PR_K); F(X + 1, Y + 1, 12, 7, '#8a5a34'); F(X + 3, Y + 2, 8, 3, '#b8d8e8'); g.drawImage(prSign(p), X + 17, Y + 3);
     return c;
   }
   // ---- what the buttons do
@@ -60627,7 +60683,7 @@ window.RetroSFX = (() => {
     const r = prOwn(p.id), c = PR_CONS[PR.con]; if (!r || (r.type && !r.done)) return; if (r.raid) { prMsg('NOT DURING A RAID', true); SFX.play('deny'); return; } if (!prPay(c.cost)) { prShort(); return; }
     if (r.done) { prRemodel(p, r, PR.type); prTask('propremodel'); }
     Object.assign(r, { type: PR.type, lay: PR.lay, con: PR.con, start: (day + 1) * 24 + 7, name: prCleanName(PR.name) || prDefName(p, PR.type) }); r.end = r.start + c.days * 24;
-    prSave(); prTask('propbuild'); SFX.play('atm_count'); PR.hist = []; PR.cur = null; PR.scr = 'prog'; prMsg('BOOKED! THE CREW STARTS TOMORROW');
+    prRegisterBuild(p); prSave(); prTask('propbuild'); SFX.play('atm_count'); PR.hist = []; PR.cur = null; PR.scr = 'prog'; prMsg('BOOKED! THE CREW STARTS TOMORROW');
   }
   function prOrder(r, i, n, c) { if (!prPay(c)) { prShort(); return; } r.orders.push({ i, n, day: day + 1 }); prSave(); prTask('propstock'); SFX.play('cash'); prMsg('ORDERED ' + n + '. HERE TOMORROW'); }
   function prOffer(p, r, a, n) {
@@ -60696,7 +60752,7 @@ window.RetroSFX = (() => {
     for (let k = 0; k < BIZ_UI.vis; k++) { const i = BIZ_UI.top + k; if (!L[i]) break; const y = y0 + k * BIZ_UI.rh; STATUS.rects.push({ kind: 'prbiz', i, id: L[i].id, r: [X + 4, y, W - 12, BIZ_UI.rh] }); if (INPUT !== 'touch' && i === BIZ_UI.sel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(X + 5.5, y + 0.5, W - 14, BIZ_UI.rh - 2); } }
     return r;
   })(drawBusinessTab);
-  const prBizOpen = (id) => { Object.assign(PR, { open: true, scr: 'biz', biz: id, hist: [], cur: null, sy: 0, help: null, msg: null, hold: true }); SFX.play('menu_move'); };
+  const prBizOpen = (id) => { const p = PR_BY[id.replace('prop_', '')], r = p && prOwn(p.id), wip = r && r.type && !r.done; Object.assign(PR, { open: true, scr: wip ? 'prog' : 'biz', p: wip ? p : PR.p, biz: id, hist: [], cur: null, sy: 0, help: null, msg: null, hold: true }); SFX.play('menu_move'); };
   tapStatus = ((f) => function (gx, gy) { const q = !STATUS.msg && STATUS.rects.find((o) => o.kind === 'prbiz' && inRect(o.r, gx, gy)); if (q) { BIZ_UI.sel = q.i; prBizOpen(q.id); return; } return f.apply(this, arguments); })(tapStatus);
   updateStatus = ((f) => function () {
     if (STATUS.tab !== 'business' || STATUS.msg) return f.apply(this, arguments);
@@ -60709,19 +60765,20 @@ window.RetroSFX = (() => {
   // ---- the start: owned places back in town, the fronts of the buildings, debug
   for (const p of PR_L) { delete HOURS[p.id]; V3D_FRONT[p.id] = { m: ['brick', 'stucco', 'concrete'][hashStr(p.id) % 3], w: ['#9a6a58', '#a8a090', '#8a8c98'][hashStr(p.id) % 3], t: '#3a3440', g: 'shop', b: '#5a5468', d: 'double' }; V3D_KIND[p.id] = 'town'; }
   V3D_FRONT.propoffice = { m: 'brick', w: '#8a6a5c', t: '#2c5a68', g: 'shop', b: '#2c6a78', b2: '#f0e8d0', d: 'glass' }; V3D_KIND.propoffice = 'town'; HOURS.propoffice = { open: 8, close: 19 };
-  for (const p of PR_L) if (prOwn(p.id) && prOwn(p.id).done) prRegister(p);
+  for (const p of PR_L) if (prOwn(p.id)) (prOwn(p.id).done ? prRegister : prRegisterBuild)(p);
   if (!MARK) loadMark();
   dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['FINISH MY BUILDINGS', () => { let n = 0; for (const p of PR_L) { const r = prOwn(p.id); if (r && r.type && !r.done) { prFinish(p, r); n++; } } prSave(); svSay(n ? n + ' FINISHED' : 'NOTHING IS BEING BUILT', n ? 'green' : 'red'); }]); return L; })(dbgRows);
   window.HH_PROPS = { PRS, PR, PRT, PR_L, PR_BY, PRV, PR_HELP, PR_CONS, manage: prManage, learn: prLearn, promote: prPromote, mgr: prMgr, raid: prRaidStart, raidEnd: prRaidEnd, odds: prRaidOdds, heatDay: prHeatDay, price: prSetPrice, ask: prAsk, sweet: prSweet, loyal: prLoyal, sell: prSellProp, worth: prWorth, own: prOwn, stage: prStage, paint: prPaint, layout: prLayout, preview: prPreview, open: prOpen, list: prOpenList, map: prShowMap, buy: prBuyProp, book: prBook, hour: prHour, tick: prTick, finish: prFinish, hire: prHire, drop: prDrop, app: prMakeApp, apply: prApply, person: prPerson, staffOf: prStaffOf, suppliers: prSuppliers, sup: prSup, save: prSave, max: prMax, working: prWorking, look: (x, y) => cellAt(x, y),
     _: { talk: () => state.talk, king: (op, R) => opKingTalk(op, R), OPL, dealer: (p) => openDlTalk(p), spawnDealer: (D_) => dlSpawn(D_), DEALERS, tapStatus: (x, y) => tapStatus(x, y), news: newsAdd, chance: prChance, NPC_BY, PLACES, HOURS } };
   // ==== end HH-PROPERTY ====
-  // ==== HH-GIFT (2.8, user): $50,000 into the bank, once, for anyone who plays version 2.8. The gift is tied to GIFT28.v: as soon as
-  // CHANGELOG opens a newer version it stops by itself, and players who never ran 2.8 don't get it. Claimed is recorded twice: in
-  // GIFT28.device, which has no hh_ prefix so a new game or a loaded backup can't clear it, and in GIFT28.save, which travels in backups. ====
-  const GIFT28 = { v: '2.8', amt: 50000, device: 'rhgift_2.8', save: 'hh_gift28', done: false };
+  // ==== HH-GIFT (2.8; 2.8.1, user: every version before 2.9): $50,000 into the bank, once, for anyone who plays 2.8 or any 2.8.x.
+  // It stops by itself as soon as CHANGELOG opens 2.9. Claimed is recorded twice, under the same names since 2.8 (so nobody is paid
+  // again on a later 2.8.x): in GIFT28.device, which has no hh_ prefix so a new game or a loaded backup can't clear it, and in
+  // GIFT28.save, which travels in backups. ====
+  const GIFT28 = { v: /^2\.8(\.|$)/, amt: 50000, device: 'rhgift_2.8', save: 'hh_gift28', done: false };
   function gift28Try() {
     GIFT28.done = true;                                               // one look per launch
-    if (CHANGELOG[0].v !== GIFT28.v) return;
+    if (!GIFT28.v.test(CHANGELOG[0].v)) return;
     const had = svGet(GIFT28.device) || svGet(GIFT28.save), at = had || String(Date.now());
     const kept = svSet(GIFT28.device, at) && svSet(GIFT28.save, at);
     if (had || (SV.ok && !kept)) return;                            // (couldn't record it: no gift, rather than one every launch)
