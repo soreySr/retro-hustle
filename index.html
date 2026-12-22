@@ -4339,7 +4339,7 @@ window.RetroSFX = (() => {
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((KTUI && KTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
+  const overlayUp = () => !!((KTUI && KTUI.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -5383,7 +5383,8 @@ window.RetroSFX = (() => {
   let heli = null;
   const heatRadius = (w) => 140 + 60 * w;
   const heatLinger = (w) => 6 + 2 * w;                 // seconds the heat zone stays after you slip out of it
-  const target = () => (player.car ? player.car : player);
+  let SR_TGT = null;                                                // HH-RACING: a police car after another racer
+  const target = () => (SR_TGT || (player.car ? player.car : player));
   function lineOfSight(ax, ay, bx, by) {
     const d = dist(ax, ay, bx, by), n = Math.ceil(d / 6);
     for (let i = 1; i < n; i++) { const t = i / n; if (cellAt(ax + (bx - ax) * t, ay + (by - ay) * t) === 2) return false; }
@@ -7804,7 +7805,8 @@ window.RetroSFX = (() => {
     if (state.mode === 'play') { if (state.talk) updateTalk(dt); else updatePlayer(dt); }
     for (const n of ins.npcs) {
       if (n.love) continue;                                     // your partner / your date: moved by tickLove
-      if (roomWalker(n, dt)) continue;                          // HH-ENTRY: walking in / out, or police coming for you
+      if (roomWalker(n, dt)) { if (n.hm && ins.intruder) hmPass(ins, n, dt); continue; }   // HH-ENTRY: walking in / out, or police coming for you
+      if (n.hm && hmTick(ins, n, dt)) continue;                 // HH-HOMENIGHT: asleep, woken up, looking round
       const d = dist(player.x, player.y, n.x, n.y);
       if (d < 7 && d > 0.01) {
         const k = (7 - d) / d, nx = player.x + (player.x - n.x) * k, ny = player.y + (player.y - n.y) * k;
@@ -10372,11 +10374,19 @@ window.RetroSFX = (() => {
   const armedWith = () => { const w = GUNS[player.weapon] && GUNS[player.weapon].held || player.weapon; return HELD.has(w) ? w : null; };   // HH-GUNS: .held
   let SPR_KEY = null;
   function playerSprites() {                          // the outfit (+ held weapon), recomposed only when either changes
-    const arm = armedWith() || '', key = arm + '|' + gearKey();     // HH-GEAR: what's in the face / body slots shows too
+    const arm = armedWith() || '', bare = inHomeShower(), key = arm + '|' + (bare ? 'shower' : gearKey());     // HH-GEAR: what's in the face / body slots shows too
     if (PLAYER_SPR && SPR_KEY === key) return;
-    const o = Object.assign({}, outfit, { weapon: arm, fem: playerFem() }, gearLook());
+    const o = Object.assign({}, outfit, { weapon: arm, fem: playerFem() }, bare ? showerLook() : gearLook());
     PLAYER_SPR = composeOutfit(o); PLAYER_WADE = composeOutfit(o, true); SPR_KEY = key;
   }
+  // HH-SHOWERBARE (2.9, user): on the shower's floor at home the player is drawn with nothing on (the HH-BARE skin layers); a step off it
+  // and the clothes show again. Only the drawing changes: `outfit`, the gear slots and the save never do, so nothing can get lost.
+  let SHOWER_BARE = false;
+  function inHomeShower() {
+    const q = SC && SC !== CITY && SC.home && SC.home.shower, m = SHOWER_BARE ? 1 : -1;   // (a pixel of slack, so the edge doesn't flicker)
+    return (SHOWER_BARE = !!q && !player.car && player.x < q.stand[0] + 11 + m && Math.abs(player.y - q.stand[1]) < 16);
+  }
+  const showerLook = () => ({ top: '', bottom: '', shoes: '', hair: HATS.has(outfit.hair) ? wearState().haircut : outfit.hair });
   const WALK_PX = WALK_FRAME_PX / 2;                  // 8 walk frames over the same stride as before
   const SWIM_PX = 3.6;                                // one swim frame per 3.6 px: a full stroke cycle every ~29 px
   // HH-BARE (2.1, user): the top, bottom and shoes slots can be empty (''): the skin layers under them show instead.
@@ -10733,7 +10743,8 @@ window.RetroSFX = (() => {
         const L = pedLook(n), B = it.beds[n.bed], cov = IMG[it.img + '_cover'];
         if (L) drawRot(L.spr, POSE.lie * WS, 0, WS, WS, n.x, n.y, n.a0, null, 16);
         if (cov) ctx.drawImage(cov, B.cover[0] + 1 - CX, B.cover[1] - CY);
-      } else if (n.roomWalk || n.raid) drawPed(n);              // HH-ENTRY: walking in / out, police
+      } else if (n.hm && hmDraw(it, n)) { /* HH-HOMENIGHT: in bed */
+      } else if (n.roomWalk || n.raid || hmWalking(n)) drawPed(n);              // HH-ENTRY: walking in / out, police
       else { const L = pedLook(n); if (L) drawRot(L.spr, (n.patient || n.knocked ? POSE.lie : loveFrame(n)) * WS, 0, WS, WS, n.x, n.y, n.patient || n.knocked ? n.a0 : n.a, [1, 2], 16); }
     }
     if (it.id === 'casino') casinoFloor('under');                 // dealers and the other players at the tables
@@ -12302,7 +12313,7 @@ window.RetroSFX = (() => {
   const PACK_SPR = {}, PACK_PAD = 4;
   function drawWornPack(pass) {
     const id = inv() && inv().pack;
-    if (!id || player.car || player.water === 2 || state.mode === 'dead' || player.downT > 0) return;
+    if (!id || player.car || player.water === 2 || state.mode === 'dead' || player.downT > 0 || inHomeShower()) return;   // HH-SHOWERBARE
     if (player.act && player.act.kind !== 'sit') return;
     if (player.hurtT > 0 && ((T * 16) | 0) % 2) return;        // blinks with the player when hurt
     const it = ITEMS[id];
@@ -17138,7 +17149,7 @@ window.RetroSFX = (() => {
     const ins = state.inside, out = [], food = STORES[ins.it.id] && STORES[ins.it.id].food;
     ins.npcs.forEach((n, i) => {
       if (Math.abs(n.x - px) > 40 || Math.abs(n.y - py) > 40) return;
-      if (n.raid || (n.roomWalk && n.roomWalk.out)) return;     // HH-ENTRY: police after you, someone on the way out
+      if (n.raid || (n.roomWalk && n.roomWalk.out) || (n.hm && n.hm.st === 'nap')) return;     // HH-ENTRY: police after you, someone on the way out (or asleep)
       if (ANIMAL[n.kind]) {
         out.push({ id: 'in' + i, label: 'PET ' + n.kind.toUpperCase(), x: n.x, y: n.y, r: 18, pri: 1, mark: 8,
           run: () => { if (ANIMAL[n.kind].sound) SFX.play(ANIMAL[n.kind].sound, { x: n.x, y: n.y }); floatText('AWW', n.x, n.y - 10, 'white'); } });
@@ -19235,7 +19246,7 @@ window.RetroSFX = (() => {
     for (const n of NPCS) {
       const st = statusOf(n, A);
       let here = false, post = null;
-      if (st.kind === 'home' && st.loc.door === door) here = !flats || hosts.includes(n.id) || ins.intruder;   // flat residents stay in their flats
+      if (st.kind === 'home' && st.loc.door === door) here = !flats || hosts.includes(n.id) || (ins.intruder && !hmAsleepAt(n));   // flat residents stay in their flats (HH-HOMENIGHT: asleep in them)
       else if (st.kind === 'at' && (st.loc.door === door || (!flats && st.loc.door && DOOR_BY[st.loc.door] && DOOR_BY[st.loc.door].interior === it.id && !LOCKABLE.has(it.id)))) {
         here = st.work || isOpen(door); if (st.work) post = n.job.post;     // nobody browses a closed shop
         if (drivesNow(n, st)) here = false;                                 // drivers are out on the road
@@ -19281,7 +19292,7 @@ window.RetroSFX = (() => {
     ins.npcs.push(o); n.ent = o;
     const st = statusOf(n);
     if (st.kind === 'home') learn(n, 'home'); else { learn(n, 'place', st.loc.place); if (st.work) learn(n, 'job'); }
-    if (ins.intruder && st.kind === 'home') caughtIntruder(n, o);
+    if (st.kind === 'home') hmArrive(n, o, ins);                    // HH-HOMENIGHT: in bed, or up; they have to see you
   }
   // HH-DINE (2.6, user; also every restaurant: diner, pizza, cafe, cider house, bar, snack shack, donut hut; the HH-DINE data
   // script gives the painted stools and booths chairs). In a room marked dine, people who come in to eat sit down on a free chair (one
@@ -19324,10 +19335,245 @@ window.RetroSFX = (() => {
   const INTRUDER = ['GET OUT OF MY HOUSE! I\'M CALLING THE COPS!', 'WHO ARE YOU?! GET OUT!', 'HEY! YOU CAN\'T BE IN HERE!', 'I\'VE GOT THE POLICE ON THE PHONE!'];
   function caughtIntruder(n, o) {
     changeRel(n, -25, o);
-    const k = state.inside.npcs.filter((q) => q.who && q !== o).length;
-    later(k * 0.9, () => say(o, INTRUDER[(hashStr(n.id) + k) % INTRUDER.length], 3));
+    say(o, pick(INTRUDER), 3);
     if (!state.inside.called) { state.inside.called = true; policeCalled(1, state.inside.door.out[0], state.inside.door.out[1]); }
   }
+  // ==== HH-HOMENIGHT (2.9, user): people asleep at home, and break-ins they don't always notice ====
+  //  - Bedtime: most people at home go to bed in the evening (about 9:15 PM to midnight, later if they get in late; one night in ten
+  //    somebody stays up) and sleep until a while before they go out (hmAsleepAt). Beds are the ones in the room art (HM_HOME). If you're
+  //    there when it gets late they walk to bed. Flats have no bedroom in their picture: whoever is asleep there is in their own flat.
+  //  - A break-in is only noticed by SIGHT (hmSees): the same room as you, awake, looking your way, nothing solid between in a room with
+  //    tall things in it (HM_HOME rooms' last value), for a moment (longer from across the room). Then caughtIntruder(): the shout, the
+  //    lost heart, the call to the police. Nobody knows you're in there before that.
+  //  - Noise wakes a sleeper, it doesn't give you away: a roll as you come in by how you forced the door (HM_LOUD), then a small chance
+  //    every second (more if you move about near the bed) and at louder things (hmNoise: emptying a dresser, the garage door). They say
+  //    'WHAT WAS THAT?' (HM_WAKE) and sit up; then they lie down again, or get up, look round a room or two and go back to bed.
+  //    Someone awake can hear the door too, and comes to look. Gunfire, a blast, police in the house or a shout wake everybody.
+  //  - o.hm = { st: 'nap' | 'stir' | 'up' | 'bed' (on the way there), ... } on a resident's body. Nothing here is saved.
+  //  - New places that ask "who saw it?" indoors: hmCanSee(o). Tests: window.HH_HOMENIGHT.
+  // =====================================================================
+  const HM_HOME = {                                               // rooms: x0, y0, x1, y1, tall things in it; beds: the top left of each (10 x 20)
+    house: { rooms: [[4, 4, 84, 68], [88, 4, 160, 68], [164, 4, 236, 68], [4, 72, 160, 156], [164, 72, 236, 156, 1]], beds: [[10, 10], [22, 10], [130, 10]] },
+    cottage: { rooms: [[4, 4, 100, 60], [104, 4, 204, 60], [4, 64, 132, 140], [136, 64, 204, 140]], beds: [[10, 10], [22, 10]] },
+    cabin: { rooms: [[4, 4, 140, 140], [144, 4, 204, 84], [144, 88, 204, 140]], beds: [[150, 8], [178, 8]] },
+    farmhouse: { rooms: [[4, 4, 100, 88], [104, 4, 148, 88], [152, 4, 236, 88], [4, 92, 140, 172], [144, 92, 236, 172]], beds: [[10, 10], [22, 10], [222, 10]] },
+  };
+  const HM_LOUD = { lockpick: 0.1, crowbar: 0.35, dynamite: 1 };  // the chance the way you came in wakes someone
+  const HM_WAKE = ['WHAT WAS THAT?', 'WHAT WAS THAT NOISE?', 'HUH? WHAT WAS THAT?', 'DID I HEAR SOMETHING?', 'IS SOMEBODY THERE?', 'MMH... HELLO?', 'WHO\'S THERE?'];
+  const HM_HEAR = ['WHAT WAS THAT?', 'WHAT WAS THAT NOISE?', 'WAS THAT THE DOOR?', 'HELLO? IS SOMEBODY THERE?'];
+  const HM_LOOK = ['HELLO?', 'ANYBODY THERE?', 'IS SOMEONE IN HERE?', 'I KNOW I HEARD SOMETHING.'];
+  const HM_NOTHING = ['MUST HAVE BEEN THE WIND.', 'JUST THE HOUSE CREAKING.', 'I MUST HAVE DREAMED IT.', 'IT\'S NOTHING. BACK TO SLEEP.'];
+  const HM_CLEAR = ['HUH. NOTHING.', 'NOBODY HERE. I\'M HEARING THINGS.', 'GUESS IT WAS NOTHING.'];
+  const HM_BED = ['I\'M OFF TO BED. LET YOURSELF OUT.', 'IT\'S LATE. I\'M GOING TO BED. GOODNIGHT.'];
+  const hmHow = new Map();                                        // door id -> how you forced it (until you go in)
+  /** Which bed is theirs: residents in order, one bed each (-1: none for them here). */
+  function hmBedOf(n) {
+    const d = n && n.home && DOOR_BY[n.home.door], P = d && HM_HOME[d.interior], h = d && HOMES[d.id];
+    const i = P && h ? h.residents.indexOf(n.id) : -1;
+    return i >= 0 && i < P.beds.length ? i : -1;
+  }
+  /** Is this about when they'd be asleep (at home)? Each person's own hours, a little different every night. */
+  function hmAsleepAt(n, A = nowH()) {
+    if (!n || n.dead || (typeof kcIs === 'function' && kcIs(n)) || (n.hmUp && A < n.hmUp)) return false;
+    const d = Math.floor((A - 12) / 24), me = seeded(hashStr(n.id) + 5), R = seeded(hashStr(n.id + ':' + d));
+    let bed = 22 + me() * 1.6 - ((n.age || 0) >= 60 ? 0.6 : 0) + (R() - 0.5) * 0.7;
+    if (R() < 0.1) bed += 2.5 + R() * 1.5;                        // a night they stay up
+    bed = Math.max(bed, (n.back || 0) + 0.6);
+    const wake = 24 + clamp((n.out || 8) - 0.9, 3.5, 8.5) + (R() - 0.5) * 0.4, t = A - d * 24;
+    return t >= bed && t < wake;
+  }
+  const hmIn = (r, x, y, p) => x >= r[0] - p && x <= r[2] + p && y >= r[1] - p && y <= r[3] + p;
+  /** The room both are in (a doorway belongs to the rooms on both sides), if any. */
+  const hmSameRoom = (P, ax, ay, bx, by) => P.rooms.find((r) => hmIn(r, ax, ay, 2.5) && hmIn(r, bx, by, 2.5)) || null;
+  /** Could o see you right now, if they're looking? Awake, in the same room, a clear view. */
+  function hmCanSee(o) {
+    if (!o || o.knocked || (o.hm && o.hm.st === 'nap')) return false;
+    const ins = state.inside, P = ins && HM_HOME[ins.it.id];
+    if (!P || !o.hm) return true;                                 // anywhere else: whoever asks checks the line of sight itself
+    const r = hmSameRoom(P, o.x, o.y, player.x, player.y);
+    return !!r && (!r[4] || lineOfSight(o.x, o.y, player.x, player.y));
+  }
+  function hmSees(o) {
+    const ins = state.inside, d = dist(o.x, o.y, player.x, player.y);
+    if (!hmCanSee(o)) return false;
+    if (!HM_HOME[ins.it.id] && (d > 170 || !lineOfSight(o.x, o.y, player.x, player.y))) return false;
+    return o.hm.st === 'stir' || Math.abs(angDiff(o.a, angTo(o.x, o.y, player.x, player.y))) < 1.75;   // (sitting up in bed: they look all round)
+  }
+  const hmBedXY = (it, i) => { const b = HM_HOME[it.id].beds[i]; return [b[0] + 5, b[1] + 9]; };
+  /** Where they stand to get in and out of that bed. */
+  function hmBedside(it, i) {
+    const [x, y] = HM_HOME[it.id].beds[i];
+    for (const [px, py] of [[x + 5, y + 26], [x + 16, y + 12], [x - 6, y + 12], [x + 5, y + 32]]) if (canStand(px, py) && roomReach(it, px, py)) return [px, py];
+    const f = findFreeSpot(x + 5, y + 26, 30);
+    return f ? [f.x, f.y] : [x + 5, y + 26];
+  }
+  function hmSpotIn(it, r) {                                      // somewhere open to stand in a room
+    for (let k = 0; k < 40; k++) {
+      const x = rnd(r[0] + 8, r[2] - 8), y = rnd(r[1] + 8, r[3] - 8);
+      if (canStand(x, y, 4) && roomReach(it, x, y)) return [x, y];
+    }
+    return null;
+  }
+  /** A resident takes their place in the room (addToRoom): in bed, or, when you broke in, anywhere in the house. */
+  function hmArrive(n, o, ins) {
+    if (o.love || o.staff || o.patient) return;
+    const P = HM_HOME[ins.it.id], bed = hmBedOf(n);
+    const H = o.hm = { st: 'up', bed, t: 0, seen: 0, near: 0, knows: false, hush: 0, idle: rnd(8, 25), go: null, todo: 0 };
+    if (ins.synced) { n.hmUp = Math.max(n.hmUp || 0, nowH() + 0.4); return; }      // just got home: in by the door
+    if (bed >= 0 && hmAsleepAt(n)) { if (o.slot >= 0) { ins.slots.delete(o.slot); o.slot = -1; } o.sit = false; o.dine = null; hmLie(ins, o); }
+    else if (P && ins.intruder) {
+      const q = hmSpotIn(ins.it, Math.random() < 0.4 ? P.rooms[0] : pick(P.rooms));
+      if (q && dist(q[0], q[1], player.x, player.y) > 24) { if (o.slot >= 0) { ins.slots.delete(o.slot); o.slot = -1; } [o.x, o.y] = q; o.a = o.a0 = rnd(0, TAU); }
+    }
+    if (ins.intruder && Math.random() < (HM_LOUD[ins.hmHow] || 0.2)) H.wakeT = rnd(1.5, 6);     // they heard you come in
+  }
+  function hmLie(ins, o) { const H = o.hm; [o.x, o.y] = hmBedXY(ins.it, H.bed); o.a = o.a0 = 0; H.st = 'nap'; H.go = null; H.t = 0; H.hush = 6; o.nav = null; delete o.state; }
+  /** Out of bed, on their feet beside it. */
+  function hmRise(ins, o) {
+    const H = o.hm;
+    if (H.st !== 'nap' && H.st !== 'stir') return;
+    [o.x, o.y] = hmBedside(ins.it, H.bed); o.a = o.a0 = Math.PI; H.st = 'up'; H.t = 0; H.idle = rnd(8, 25); o.nav = null;
+  }
+  /** Something woke them (or an awake person heard it). alarm: no doubt about it (a shot, a shout, police): up at once. */
+  function hmHear(ins, o, alarm, quiet) {
+    const H = o.hm;
+    if (!H || H.knows || o.knocked || H.st === 'stir') return;
+    const was = H.st;
+    if (was === 'nap') { H.st = 'stir'; H.t = alarm ? 0.6 : rnd(2.4, 3.8); H.woke = (H.woke || 0) + 1; H.alarm = !!alarm; H.said = false; }
+    else if (!H.todo) { H.todo = 2; H.go = null; H.t = 0.8; H.toDoor = true; }
+    if (alarm) o.who.hmUp = nowH() + 2;
+    if (quiet) return;
+    say(o, pick(was === 'nap' ? HM_WAKE : HM_HEAR), 2.6);
+    susMark(o, '?', 2.2);
+    SFX.play('talk', { x: o.x, y: o.y });
+  }
+  /** A noise in the house: each sleeper may wake (p; doubled in the same room). */
+  function hmNoise(p) {
+    const ins = state.inside, P = ins && HM_HOME[ins.it.id];
+    if (!P || !ins.intruder) return;
+    for (const o of ins.npcs) if (o.hm && o.hm.st === 'nap' && !(o.hm.hush > 0) && Math.random() < (hmSameRoom(P, o.x, o.y, player.x, player.y) ? p * 2 : p)) hmHear(ins, o);
+  }
+  /** Everybody up: gunfire, a blast, police, someone shouting. */
+  function hmAlarm(ins, except) {
+    for (const o of (ins && ins.npcs) || []) if (o.hm && o !== except && o.hm.st === 'nap') { const q = o; later(rnd(0.3, 1.6), () => { if (state.inside === ins && ins.npcs.includes(q)) hmHear(ins, q, true, true); }); }
+  }
+  function hmWalk(o, x, y, then) { o.hm.go = { x, y, then, t: 0 }; o.nav = null; o.speed = o.speed || 22; o.step = o.step || 0; o.sit = false; }
+  /** One step of the walk they're on; calls then() once there (or stuck). */
+  function hmWalkStep(o, dt) {
+    const G = o.hm.go;
+    G.t += dt;
+    if (dist(o.x, o.y, G.x, G.y) < 2.5 || G.t > 20 || (o.nav && o.nav.fails > 10)) { o.hm.go = null; o.nav = null; o.a0 = o.a; delete o.state; G.then(dist(o.x, o.y, G.x, G.y) < 14); return; }
+    o.state = 'walk';
+    if (seek(o, G.x, G.y, o.speed, dt, !state.inside.intruder)) o.step += o.speed * dt;
+  }
+  function hmToBed(ins, o) {
+    const H = o.hm, [x, y] = hmBedside(ins.it, H.bed);
+    H.st = 'bed'; H.todo = 0;
+    hmWalk(o, x, y, (ok) => { if (ok) hmLie(ins, o); else { H.st = 'up'; H.idle = rnd(3, 6); } });
+  }
+  /** Runs for everyone in the room from updateInterior; true = it moved them (the usual standing about is skipped). */
+  function hmTick(ins, o, dt) {
+    const H = o.hm;
+    if (!H || !o.who || o.love || o.kcD || o.kcHold) return false;
+    if (o.knocked || (o.hurtT != null && o.hurtT !== H.hurtT)) {      // you hit them: they know, once they're able to
+      H.hurtT = o.hurtT; H.hit = true;
+      if (H.st === 'nap' || H.st === 'stir') hmRise(ins, o);
+      H.st = 'up'; H.go = null; delete o.state;
+      if (o.knocked) return false;
+    }
+    if (state.mode !== 'play') return H.st === 'nap' || H.st === 'stir';
+    if (state.talk) { if (state.talk.who !== o && H.go) return true; return H.st === 'nap' || H.st === 'stir'; }
+    H.hush = Math.max(0, H.hush - dt);
+    const P = HM_HOME[ins.it.id], d = dist(o.x, o.y, player.x, player.y), late = H.bed >= 0 && hmAsleepAt(o.who);
+    if (ins.intruder && !H.knows && H.st !== 'nap') {                  // do they see you?
+      const sees = hmSees(o);
+      H.seen = sees ? H.seen + dt : Math.max(0, H.seen - dt * 0.7);
+      H.near = d < 16 && player.moving && hmCanSee(o) ? H.near + dt : 0;
+      if (H.near > 0.6 && !sees) o.a = o.a0 = angTo(o.x, o.y, player.x, player.y);     // someone right behind them: they turn round
+      if (H.hit || d < 7 || H.seen > 0.3 + d / 220) {
+        H.knows = true; H.go = null; H.todo = 0; delete o.state;
+        if (H.st === 'stir') hmRise(ins, o);
+        H.st = 'up'; o.who.hmUp = nowH() + 3;
+        o.a = angTo(o.x, o.y, player.x, player.y);
+        susMark(o, '!', 1.6);
+        caughtIntruder(o.who, o);
+        hmAlarm(ins, o);
+        return true;
+      }
+    }
+    if (H.knows) { if (hmCanSee(o)) o.a = o.a0 = angTo(o.x, o.y, player.x, player.y); return true; }
+    if (H.wakeT > 0 && (H.wakeT -= dt) <= 0) { hmHear(ins, o, ins.hmHow === 'dynamite'); return true; }
+    if (H.st === 'nap') {
+      if (!late) { hmRise(ins, o); return true; }                      // morning
+      if (ins.intruder && P && !(H.hush > 0) && (H.t += dt) >= 1) {
+        H.t = 0;
+        const mv = player.moving, same = !!hmSameRoom(P, o.x, o.y, player.x, player.y);
+        if (Math.random() < 0.002 + (mv ? 0.003 : 0) + (mv && same ? 0.008 : 0) + (mv && d < 22 ? 0.02 : 0)) hmHear(ins, o);
+      }
+      return true;
+    }
+    if (H.st === 'stir') {
+      if ((H.t -= dt) > 0) return true;
+      if (!H.alarm && !H.said && Math.random() < (H.woke > 1 ? 0.25 : 0.55)) { say(o, pick(HM_NOTHING), 2.2); H.said = true; H.t = 2; return true; }
+      if (H.said) { hmLie(ins, o); return true; }
+      hmRise(ins, o); H.todo = H.alarm ? 3 : 2; H.toDoor = H.alarm; H.alarm = false; H.t = 0.5;
+      return true;
+    }
+    if (H.go) { hmWalkStep(o, dt); return true; }
+    if (H.todo > 0 && P) {                                            // up and looking round: a room at a time, a good look in each
+      if ((H.t -= dt) > 0) { o.a = o.a0 + Math.sin(T * 2.2) * 1.1; return true; }
+      H.todo--;
+      if (H.todo === 0 && !H.toDoor) { say(o, pick(HM_CLEAR), 2.2); if (late) hmToBed(ins, o); else H.idle = rnd(10, 25); return true; }
+      const here = P.rooms.find((r) => hmIn(r, o.x, o.y, 2.5)), ex = roomDoorPt(ins.it);
+      const front = P.rooms.find((r) => hmIn(r, ex.x, ex.y, 2.5)), R = H.toDoor && front !== here ? front : pick(P.rooms.filter((r) => r !== here));
+      const q = R && hmSpotIn(ins.it, R);
+      if (H.toDoor) { H.toDoor = false; H.todo = Math.max(1, H.todo); }
+      if (q) hmWalk(o, q[0], q[1], () => { H.t = rnd(1.8, 3); if (Math.random() < 0.6) say(o, pick(HM_LOOK), 2); }); else H.t = 0.5;
+      return true;
+    }
+    if (late && P) {                                                 // bedtime with you there
+      if (!ins.intruder && d < 90) say(o, pick(HM_BED), 2.6);
+      hmToBed(ins, o); return true;
+    }
+    if (!ins.intruder || !P) return false;                            // company, or a lobby: the usual standing about
+    if ((H.idle -= dt) <= 0) {                                       // at home, no idea you're in: about the house now and then
+      H.idle = rnd(10, 30);
+      const q = hmSpotIn(ins.it, pick(P.rooms));
+      if (q) { hmWalk(o, q[0], q[1], () => {}); return true; }
+    }
+    if ((o.turnT -= dt) <= 0) { o.turnT = rnd(2, 6); o.a = o.a0 + rnd(-1.2, 1.2); }
+    return true;
+  }
+  /** Coming home or going out (roomWalker moves them) while you're in there uninvited: they can still see you. */
+  function hmPass(ins, o, dt) {
+    const H = o.hm;
+    if (H.knows || o.knocked || o.kcD || state.mode !== 'play' || state.talk) return;
+    const d = dist(o.x, o.y, player.x, player.y);
+    H.seen = hmSees(o) ? H.seen + dt : Math.max(0, H.seen - dt * 0.7);
+    if (d < 7 || H.seen > 0.3 + d / 220) { H.knows = true; o.who.hmUp = nowH() + 3; susMark(o, '!', 1.6); caughtIntruder(o.who, o); hmAlarm(ins, o); }
+  }
+  /** In bed: lying on the pillow, the bed's own blanket over them, Zs while they sleep. */
+  function hmDraw(it, o) {
+    const H = o.hm;
+    if (!H || (H.st !== 'nap' && H.st !== 'stir') || o.knocked) return false;
+    const L = pedLook(o), b = HM_HOME[it.id].beds[H.bed], X = b[0] - CX, Y = b[1] - CY, up = H.st === 'stir' ? 2 : 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(X + 1, Y - 6, 9, 25); ctx.clip();
+    if (L) drawRot(L.spr, POSE.lie * WS, 0, WS, WS, o.x, o.y + 1 - up, 0, null, 16);
+    ctx.restore();
+    const k = 10 + up;                                              // the blanket, turned down a little when they sit up
+    ctx.drawImage(IMG[it.img], b[0], b[1] + 9, 10, 11 - up, X, Y + k - 1, 10, 11 - up);
+    if (H.st === 'nap') for (let i = 0; i < 2; i++) {
+      const t = (T * 0.45 + i * 0.5 + b[0] * 0.13) % 1, x = Math.round(X + 9 + t * 5), y = Math.round(Y - t * 9), s = i ? 3 : 4;
+      if (t > 0.85) continue;
+      for (const [c, q] of [['#181428', 1], ['#d8e0ff', 0]]) { ctx.fillStyle = c; ctx.fillRect(x + q, y + q, s, 1); ctx.fillRect(x + q, y + s - 1 + q, s, 1); for (let j = 1; j < s - 1; j++) ctx.fillRect(x + s - 1 - j + q, y + j + q, 1, 1); }
+    }
+    return true;
+  }
+  /** Asleep, or no idea you're in the house. */
+  const hmUnaware = (o) => !!o.hm && (o.hm.st === 'nap' || (!!state.inside && !!state.inside.intruder && !o.hm.knows));
+  const hmWalking = (o) => !!(o.hm && o.hm.go && o.state === 'walk');
+  window.HH_HOMENIGHT = { HM_HOME, asleepAt: hmAsleepAt, bedOf: hmBedOf, canSee: hmCanSee, sees: hmSees, hear: hmHear, noise: hmNoise, alarm: hmAlarm, spotIn: hmSpotIn, lie: hmLie, NPCS, statusOf, breakIn: (d, h) => breakIn(d, h), inside: () => state.inside };
+  // ==== end HH-HOMENIGHT ====
   function onEnterInterior(ins) {                              // the people out on the street go abstract while you're inside
     policeAtDoor(ins);                                         // HH-ENTRY: did the police see you go in? (POLICE INDOORS)
     for (const n of NPCS) {
@@ -19338,6 +19584,7 @@ window.RetroSFX = (() => {
     }
     ins.intruder = brokenDoor.has(ins.door.id);
     brokenDoor.delete(ins.door.id);
+    ins.hmHow = hmHow.get(ins.door.id); hmHow.delete(ins.door.id);   // HH-HOMENIGHT
     peopleT = 0; syncInterior();
   }
   function onExitInterior() { policeFollowOut(state.inside); for (const n of NPCS) if (n.ent && n.ent.inside) n.ent = null; }   // HH-ENTRY: police come out after you
@@ -19565,6 +19812,7 @@ window.RetroSFX = (() => {
     ins.npcs.push(o); S.room.push(o);
     SFX.play('building_door', { x: o.x, y: o.y });
     if (S.room.length === 1) {
+      hmAlarm(ins);                                                 // HH-HOMENIGHT
       say(o, pick(RAID_LINES[o.swat ? 'swat' : 'cop']), 2.4);
       SFX.play('dispatch');
       let k = 0;                                                    // the people in here duck and shout
@@ -19679,7 +19927,10 @@ window.RetroSFX = (() => {
     later(1.1, () => {
       const home = who.map((id) => NPC_BY[id]).filter((n) => isHome(n));
       if (!home.length) { say(voice, who.length ? 'NO ANSWER.' : '...NOBODY SEEMS TO LIVE HERE.', 2); return; }
-      const n = home.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel;
+      const up = home.filter((q) => !hmAsleepAt(q) || Math.random() < 0.6);                      // HH-HOMENIGHT: fast asleep, they may not hear it
+      if (!up.length) { say(voice, 'NO ANSWER.', 2); return; }
+      const n = up.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel;
+      n.hmUp = Math.max(n.hmUp || 0, nowH() + 1);                                                // up to answer it, and for an hour after
       learn(n, 'home');
       if (r >= 60) {
         say(voice, n.lines.knock.in, 2.6);
@@ -19875,7 +20126,7 @@ window.RetroSFX = (() => {
     const ins = state.inside;
     if (!ins) return false;
     const stars = CRIME_STARS[kind] || 2;
-    const w = (ins.npcs || []).find((o) => !ANIMAL[o.kind] && !o.knocked && !o.patient && !o.love &&
+    const w = (ins.npcs || []).find((o) => !ANIMAL[o.kind] && !o.knocked && !o.patient && !o.love && (kind === 'blast' || hmCanSee(o)) &&
       dist(o.x, o.y, x, y) < (kind === 'blast' ? 400 : 150) && (kind === 'blast' || lineOfSight(o.x, o.y, x, y)));
     if (w) say(w, atStation(ins) ? stationLine(STATION_CALL, w) : pick(ROOM_SEEN), 2.6);   // HH-STATIONCOPS: no "call the police" in the station
     if (w || kind === 'blast') {                                  // a blast is heard out on the street too
@@ -19889,7 +20140,7 @@ window.RetroSFX = (() => {
   // ---- the street door forced open: pry / pick / blast (replaces the old BREAK IN, same task hook)
   function breakIn(d, how = 'crowbar') {
     if (how === 'lockpick') SFX.play('unlock', { x: d.out[0], y: d.out[1] }); else if (how !== 'dynamite') SFX.play('crash', { x: d.out[0], y: d.out[1] });
-    brokenDoor.add(d.id);
+    brokenDoor.add(d.id); hmHow.set(d.id, how);
     if (how !== 'dynamite') crime('breakin', d.out[0], d.out[1], null, 90);
     floatText(how === 'lockpick' ? 'LOCK PICKED' : how === 'dynamite' ? 'BLOWN OPEN' : 'FORCED OPEN', d.out[0], d.out[1] - 20, 'red');
     if (how !== 'dynamite') doorKarma(how);
@@ -19955,6 +20206,7 @@ window.RetroSFX = (() => {
     DR.fx.push({ x, y, t: 0, scene: state.inside.it.id });
     for (let i = 0; i < 16; i++) { const a = rnd(0, TAU), v = rnd(20, 60); DR.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: rnd(0.4, 1), p: 1, scene: state.inside.it.id }); }
     SFX.play('explosion', { x, y }); shake = 0.5;
+    hmAlarm(state.inside);                                        // HH-HOMENIGHT
     for (const n of state.inside.npcs) {
       if (ANIMAL[n.kind] || n.patient) continue;
       const d = dist(n.x, n.y, x, y);
@@ -22388,7 +22640,7 @@ window.RetroSFX = (() => {
     nx.globalAlpha = 0.4 * k; nx.beginPath(); nx.ellipse(mid[0], mid[1], c.hw + 3, c.hw + 3, 0, 0, TAU); nx.fill();
     ctx.fillStyle = 'rgba(255,248,214,' + (0.12 * k).toFixed(3) + ')'; poly(ctx); ctx.fill();
   }
-  const carLit = (c) => !c.dead && !c.gone && (c.driver || c === player.car);
+  const carLit = (c) => !c.dead && !c.gone && (c.driver || c === player.car || c.srLit);   // (srLit: HH-RACING, parked at the meet)
 
   function drawNight() {
     const sky = wxSky(skyAt(clock));                            // weather (cloud, rain) dims the sky too
@@ -25955,7 +26207,8 @@ window.RetroSFX = (() => {
     const hd = hdState(ins);
     hd.fight = true;
     if (hdHome(ins)) return;
-    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && (!quiet || dist(q.x, q.y, player.x, player.y) < 70));
+    if (!quiet) hmAlarm(ins); else hmNoise(0.3);                   // HH-HOMENIGHT: a shot wakes the house
+    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && (!quiet || !q.hm || q.hm.st !== 'nap') && (!quiet || dist(q.x, q.y, player.x, player.y) < 70));
     if (!near.length) return;
     if (!hd.screamT || T - hd.screamT > 2.5) {
       hd.screamT = T;
@@ -26090,7 +26343,7 @@ window.RetroSFX = (() => {
       if (T - (hit.hdSayT || -99) > 2) { hit.hdSayT = T; say(hit, pick(HD_OUCH), 1.6); }
     }
     if (hdHome(ins)) return;
-    const seen = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && !(q.hdWitT > T) && dist(q.x, q.y, fx, fy) < 100 && lineOfSight(q.x, q.y, fx, fy));
+    const seen = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && !(q.hdWitT > T) && hmCanSee(q) && dist(q.x, q.y, fx, fy) < 100 && lineOfSight(q.x, q.y, fx, fy));
     seen.forEach((q) => { q.hdWitT = T + 20; });
     const others = seen.filter((q) => q !== hit), caller = others.length ? pick(others) : seen[0];
     if (caller && Math.random() < 0.75) hdCall(ins, caller, caller === hit ? rnd(4.5, 6.5) : rnd(1.6, 3.2), pick(HD_PUNCH_CALL));
@@ -26860,6 +27113,10 @@ window.RetroSFX = (() => {
     ['kartwin', 'WIN A KART RACE', 'TOUCH THE GAS JUST AS THE LIGHTS GO OUT. TUCK IN BEHIND ANOTHER KART FOR A TOW.'],
     ['kartcup', 'WIN A KART CUP', 'CUPS ARE 3 OR 4 RACES FOR POINTS. THE ROOKIE CUP IS OPEN TO ANYONE.'],
     ['karttop', 'REACH THE TOP 5 IN THE KART RANKINGS', 'EVERY RACE MOVES YOUR RATING. BEAT BETTER DRIVERS TO CLIMB FASTER.'],
+    // HH-RACING: the street racing club
+    ['racejoin', 'JOIN THE STREET RACING CLUB', 'THE REDLINERS MEET IN A LOT NORTH EAST OF TOWN. TUESDAY, FRIDAY AND SATURDAY, 9 PM TO 3 AM. TALK TO ROXY VALE.'],
+    ['racerun', 'FINISH A STREET RACE', 'PARK YOUR CAR AT THE MEET AND ASK ROXY FOR A RACE. DRIVE THROUGH EVERY YELLOW GLOW, THEN THE RED ONE.'],
+    ['racewin', 'WIN A STREET RACE', 'ONLY 1ST PLACE GETS THE CASH. A FASTER CAR AND CLEAN CORNERS HELP.'],
     // HH-FLORIST: the flower and gift shop
     ['florist', 'VISIT PETALS + PRESENTS', 'THE FLOWER AND GIFT SHOP NEXT TO HARBOR LANES, AT THE TOP OF DOWNTOWN. OPEN 8 AM TO 7 PM.'],
     ['buybouquet', 'BUY A BOUQUET', 'PETALS + PRESENTS SELLS DAISIES, TULIPS, ROSES AND MORE. GIVE THEM AWAY OR PUT THEM ON A TABLE AT HOME.'],
@@ -35790,7 +36047,10 @@ window.RetroSFX = (() => {
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
       ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep()],   // HH-CAMCTRL
       ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
+      ['VERSION: ' + CHANGELOG[0].v, () => svSay('YOU ARE PLAYING VERSION ' + CHANGELOG[0].v + ', FROM ' + CHANGELOG[0].date + '.', 'gold')],   // HH-UPDCHECK
+      ['CHECK FOR UPDATES', () => updCheck()],
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
+    if (SV.menu === 'update') return updRows();                    // HH-UPDCHECK
     if (SV.menu === 'code') return DBG_KEYS.map((k) => [k, () => dbgKey(k)]);   // HH-DEBUGMENU: the passcode keypad
     if (SV.menu === 'debug') return dbgRows();
     if (SV.menu === 'manage') return [['BACK UP TO A FILE', () => svBackupFile()], ['LOAD A BACKUP FILE', () => svPickFile()],
@@ -35883,6 +36143,7 @@ window.RetroSFX = (() => {
     if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 2 || SV.sel === 3) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 2 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
+    if (pressed.has('pause') && SV.menu === 'update') { updBack(); SFX.play('menu_move'); return; }   // HH-UPDCHECK
     if (pressed.has('pause') && (SV.menu === 'code' || SV.menu === 'debug')) { dbgBack(); SFX.play('menu_move'); return; }   // HH-DEBUGMENU
     if (pressed.has('pause')) {
       if (SV.menu === 'main') svResume();
@@ -35891,7 +36152,7 @@ window.RetroSFX = (() => {
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' ? 50 : SV.menu === 'settings' ? 22 : SV.menu === 'manage' ? 28 : 20, rh = 15;
+    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? 22 : SV.menu === 'manage' ? 28 : 20, rh = 15;
     const W = 176, X = Math.round((VW - W) / 2);
     if (SV.menu === 'code') {                                      // HH-DEBUGMENU: a keypad, 3 across and 4 down
       const kt = 36, kh = 19, kw = (W - 24) / 3, H = kt + 4 * kh + 17, Y = Math.max(2, Math.round((VH - H) / 2));
@@ -35906,12 +36167,15 @@ window.RetroSFX = (() => {
     const B = svMenuBox(), { X, Y, W, H } = B;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
     drawPanel(X, Y, W, H);
-    const title = SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
+    const title = SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'update' ? 'UPDATES' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
     drawText('gold', title, X + (W - textW('gold', title)) / 2, Y + 6);
     let iy = Y + 18;
     if (SV.menu === 'confirm') {
       const lines = SV.conf && SV.conf.kind === 'reset' ? ['THIS ERASES YOUR PROGRESS', 'AND STARTS A NEW GAME. A', 'BACKUP CAN BRING IT BACK.'] : (SV.conf ? SV.conf.lines : []);
       lines.forEach((s, i) => { s = svFit(s, W - 12); drawText('pager', s, X + (W - textW('pager', s)) / 2, iy + i * 9); });
+    } else if (SV.menu === 'update') {                             // HH-UPDCHECK
+      const [f, t] = updText();
+      svWrapText(t, W - 16, f).forEach((s, i) => drawText(f, s, X + (W - textW(f, s)) / 2, iy + i * 10));
     } else if (SV.menu === 'manage') {
       const s = SV.ok ? svAgo() : 'THIS BROWSER WON\'T KEEP SAVES!';
       drawText(SV.ok ? 'pager' : 'red', svFit(s, W - 12), X + (W - textW('pager', svFit(s, W - 12))) / 2, iy - 2);
@@ -37113,7 +37377,7 @@ window.RetroSFX = (() => {
   /** Someone in the room who can see you right now. */
   function lootWitness() {
     const ins = state.inside;
-    return ins ? (ins.npcs || []).find((o) => !ANIMAL[o.kind] && !o.knocked && !o.patient && dist(o.x, o.y, player.x, player.y) < 150 &&
+    return ins ? (ins.npcs || []).find((o) => !ANIMAL[o.kind] && !o.knocked && !o.patient && (!o.hm || (hmCanSee(o) && hmSees(o))) && dist(o.x, o.y, player.x, player.y) < 150 &&
       lineOfSight(o.x, o.y, player.x, player.y)) || null : null;
   }
   /** After any change while a container is open: what left it was stolen. */
@@ -37137,6 +37401,7 @@ window.RetroSFX = (() => {
     if (!ins) return;
     ins.hlV = (ins.hlV || 0) + value;
     const w = lootWitness();
+    if (!w) hmNoise(0.05);                                         // HH-HOMENIGHT: drawers being emptied
     if (!w || ins.hlSeen) return;
     ins.hlSeen = true;
     if (w.who) changeRel(w.who, -30, w);
@@ -40917,6 +41182,18 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.9', date: 'DEC 22 2026', items: [
+      'STREET RACING CLUB MEETS SOME NIGHTS.',
+      'JOIN, RACE WAYPOINTS, WIN CASH.',
+      'EARN POINTS AND CLIMB THE RANKINGS.',
+      'BUMP RACERS OFTEN TO MAKE A RIVAL.',
+      'POLICE SOMETIMES CHASE STREET RACES.',
+      'MOST PEOPLE SLEEP AT NIGHT NOW.',
+      'BREAK-INS ONLY COUNT IF SOMEONE SEES YOU.',
+      'NOISE CAN WAKE SLEEPING PEOPLE.',
+      'CHECK YOUR VERSION AND UPDATES IN SETTINGS.',
+      'GO-KART CAMERA STAYS CENTERED ON YOU.',
+    ] },
     { v: '2.8.6', date: 'DEC 22 2026', items: [
       'THE UPTOWN MALL IS REBUILT: A BIGGER BUILDING WITH REAL SHOPS YOU WALK INTO, ROUND A FOUNTAIN.',
       'UPTOWN STYLE SELLS CLOTHES, SOLE STREET SELLS SHOES, BYTEZONE SELLS PHONES, COMPUTERS AND TVS, AND NEST HOME SELLS FURNITURE.',
@@ -41557,6 +41834,98 @@ window.RetroSFX = (() => {
     if ((!SV.menu || SV.menu === 'main') && window.HH_UPDATE_READY) r.push(['SAVE AND RESTART', () => updRestart('menu')]);
     return r;
   })(svMenuRows);
+  // ==== HH-UPDCHECK (2.9, user): pause menu > SETTINGS shows the VERSION and has CHECK FOR UPDATES. The check reads the
+  // version out of sw.js twice: from the site this copy runs on (what a restart would open) and from the public site
+  // (the newest release). A newer one here offers SAVE AND RESTART; one that is only on the public site says where it is,
+  // since restarting this copy wouldn't bring it. If the newest release can't be found out (offline, or a page that may
+  // not reach the site) it says so and never claims you're up to date.
+  // The offline worker keeps serving the old game until the new one is all downloaded, so SAVE AND RESTART waits for that.
+  // UPC.st: checking, latest, new, away (only on the public site), get (downloading), fail (no answer), stuck (no download). ====
+  const UPD_SITE = 'https://soreysr.github.io/retro-hustle/';
+  const UPC = { st: 'latest', v: null, full: null, n: 0 };
+  /** Compares two versions number by number (2.10 is newer than 2.9): > 0 when a is newer. */
+  function verCmp(a, b) {
+    const x = a.split('.'), y = b.split('.');
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (+x[i] || 0) - (+y[i] || 0); if (d) return d; }
+    return 0;
+  }
+  const updWait = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+  /** The release a site has, { v: '2.9', full: '2.9-<hash>' }, or null when it can't be read. */
+  async function updRead(url) {
+    try {
+      const t = await updWait(fetch(url, { cache: 'no-store', credentials: 'omit' }).then((r) => (r.ok ? r.text() : '')), 10000);
+      const m = /const VERSION = '(([\d.]+)-\w+)'/.exec(t);
+      return m ? { v: m[2], full: m[1] } : null;
+    } catch (e) { return null; }
+  }
+  /** The offline worker's registration once it has looked for a new game (null: this copy has none). */
+  async function updReg() {
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (!reg || !reg.active) return null;
+      try { await updWait(reg.update(), 10000); } catch (e) { /* offline: what it already has */ }
+      return reg;
+    } catch (e) { return null; }
+  }
+  async function updCheck() {
+    const n = ++UPC.n, cur = CHANGELOG[0].v;
+    UPC.st = 'checking'; UPC.v = UPC.full = null; SV.menu = 'update'; SV.sel = 0; SV.msg = null;
+    let here = null; try { here = new URL('sw.js', document.baseURI).href; } catch (e) { /* a page with no address */ }
+    const site = UPD_SITE + 'sw.js';
+    const [own, pub0, reg] = await Promise.all([here ? updRead(here) : null, here === site ? null : updRead(site), updReg()]);
+    if (n !== UPC.n) return;                                       // left the screen, or checked again
+    const pub = here === site ? own : pub0;
+    if (own) UPC.full = own.full;
+    if (own && verCmp(own.v, cur) > 0) { UPC.st = 'new'; UPC.v = own.v; }
+    else if (window.HH_UPDATE_READY || (reg && (reg.installing || reg.waiting))) UPC.st = 'new';   // same number, newer files
+    else if (pub && verCmp(pub.v, cur) > 0) { UPC.st = 'away'; UPC.v = pub.v; }
+    else UPC.st = pub ? 'latest' : 'fail';
+    SV.sel = 0;
+    if (SV.menu === 'update') SFX.play(UPC.st === 'fail' ? 'deny' : UPC.st === 'latest' ? 'menu_move' : 'pager');
+  }
+  /** Is the new game on the device, so a reload opens it? Waits for a download that is still going. */
+  async function updFetched() {
+    if (window.HH_UPDATE_READY) return true;
+    const reg = await updReg();
+    if (!reg) return true;                                         // no offline worker: a reload reads the site itself
+    const w = reg.installing || reg.waiting;
+    if (w) {
+      await new Promise((ok) => { const f = () => { if (w.state === 'activated' || w.state === 'redundant') ok(); }; w.addEventListener('statechange', f); f(); });
+      return w.state === 'activated';
+    }
+    try { return !!window.HH_UPDATE_READY || !!(UPC.full && await caches.has('retro-hustle-' + UPC.full)); } catch (e) { return false; }
+  }
+  async function updGo() {
+    const why = svWhyNot();
+    if (why) { svSay(why, 'red'); SFX.play('deny'); return; }      // before the wait, not after it
+    const n = ++UPC.n;
+    UPC.st = 'get'; SV.sel = 0; SV.msg = null;
+    let ok = false; try { ok = await updFetched(); } catch (e) { /* not there */ }
+    if (n !== UPC.n) return;                                       // backed out: the update notice offers it later
+    UPC.st = ok ? 'new' : 'stuck'; SV.sel = 0;
+    if (ok) updRestart('menu'); else SFX.play('deny');
+  }
+  function updBack() { UPC.n++; SV.menu = 'settings'; SV.sel = CAMF.ctrl ? 5 : 3; SV.msg = null; }   // back on CHECK FOR UPDATES
+  function updRows() {
+    if (UPC.st === 'new') return [['SAVE AND RESTART', () => { if (!UPD.going) updGo(); }], ['NOT NOW', () => updBack()]];
+    if (UPC.st === 'fail') return [['TRY AGAIN', () => updCheck()], ['BACK', () => updBack()]];
+    if (UPC.st === 'stuck') return [['TRY AGAIN', () => updGo()], ['BACK', () => updBack()]];
+    return [['BACK', () => updBack()]];
+  }
+  function updText() {
+    const cur = CHANGELOG[0].v, dots = '.'.repeat(1 + Math.floor(performance.now() / 400) % 3);
+    switch (UPC.st) {
+      case 'checking': return ['white', 'CHECKING FOR UPDATES' + dots];
+      case 'new': return ['green', UPC.v ? 'VERSION ' + UPC.v + ' IS OUT! YOU HAVE VERSION ' + cur + '.' : 'A NEW UPDATE IS READY!'];
+      case 'away': return ['green', 'VERSION ' + UPC.v + ' IS OUT AT SOREYSR.GITHUB.IO /RETRO-HUSTLE'];
+      case 'get': return ['white', 'GETTING THE UPDATE. THE GAME RESTARTS WHEN IT IS READY' + dots];
+      case 'stuck': return ['red', 'THE UPDATE DIDN\'T DOWNLOAD. TRY AGAIN IN A FEW MINUTES.'];
+      case 'fail': return ['red', 'COULDN\'T CHECK FOR UPDATES. YOU HAVE VERSION ' + cur + '.'];
+      default: return ['green', 'YOU HAVE THE LATEST VERSION, ' + cur + '.'];
+    }
+  }
+  window.HH_UPDCHECK = { UPC, verCmp, check: updCheck, text: updText };
+  // ==== end HH-UPDCHECK ====
   update = ((u) => function (dt) {
     u(dt);
     if (!window.HH_UPDATE_READY || state.mode !== 'play') return;
@@ -44501,7 +44870,7 @@ window.RetroSFX = (() => {
   function garToggle(G, want) {
     if (want == null) want = !G.want;
     if (!want && garBlocked(G)) { say(player, 'SOMETHING IS IN THE WAY.', 1.4); return false; }
-    G.want = want; G.idle = 0;
+    G.want = want; G.idle = 0; if (state.inside && state.inside.door === G.d) hmNoise(0.3);   /* HH-HOMENIGHT */
     SFX.play('unlock', { x: G.cx, y: G.cy });
     taskDone('garage');
     return true;
@@ -45364,7 +45733,7 @@ window.RetroSFX = (() => {
         if (smellPassT <= 0) {
           smellPassT = 14 + Math.random() * 16;
           const list = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
-          const p = list.find((q) => q && !q.cop && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 26);
+          const p = list.find((q) => q && !q.cop && !hmUnaware(q) && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 26);
           if (p) say(p, pick(SMELL_PASS), 2);
         }
       }
@@ -45431,7 +45800,7 @@ window.RetroSFX = (() => {
         if (barePassT <= 0) {
           barePassT = 12 + Math.random() * 14;
           const list = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
-          const p = list.find((q) => q && !q.cop && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 30 && !speech.some((s) => s.who === q));
+          const p = list.find((q) => q && !q.cop && !hmUnaware(q) && q.state !== 'down' && q.state !== 'flee' && dist(q.x, q.y, player.x, player.y) < 30 && !speech.some((s) => s.who === q));
           if (p) say(p, bareFill(pick(BARE_PASS), b), 2.4);
         }
       } else if (!b) barePassT = Math.max(barePassT, 6);
@@ -46792,7 +47161,7 @@ window.RetroSFX = (() => {
     hdKarma(-6, 'shot');
     hdRaise(ins);
     if (hdHome(ins)) return;
-    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && dist(q.x, q.y, n.x, n.y) < 100 && lineOfSight(q.x, q.y, n.x, n.y));
+    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && hmCanSee(q) && dist(q.x, q.y, n.x, n.y) < 100 && lineOfSight(q.x, q.y, n.x, n.y));
     if (!near.length) return;
     if (!hd.screamT || T - hd.screamT > 2.5) {
       hd.screamT = T;
@@ -64937,13 +65306,13 @@ window.RetroSFX = (() => {
   // ---- the camera: on your kart, looking where it's going, further out the faster it goes; turns with it on VEHICLE CAM: ACTIVE
   function ktCam(dt, snap) {
     const me = KT.me; if (!me) return;
-    const f = clamp(Math.hypot(me.vx, me.vy) / 150, 0, 1), k = snap ? 1 : 1 - Math.exp(-dt * 3), act = CAMF.car === 'active' && CAMF.ctrl;
+    const v = Math.hypot(me.vx, me.vy), f = clamp(v / 150, 0, 1), m = v > 1 ? f / v : 0, k = snap ? 1 : 1 - Math.exp(-dt * 3), act = CAMF.car === 'active' && CAMF.ctrl;
     const tz = 1.18 + 0.32 * f; KT.z += (tz - KT.z) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
     if (act) KT.a += angDiff(KT.a, me.a) * (snap ? 1 : 1 - Math.exp(-dt * 3.2)); else KT.a += angDiff(KT.a, 0) * (snap ? 1 : 1 - Math.exp(-dt * 4));
     if (KT.st === 'grid' && !act) { const i = (me.i + 8) % KT.R.N; KT.lx += (KT.R.tx[i] * 40 - KT.lx) * k; KT.ly += (KT.R.ty[i] * 26 - KT.ly) * k; }
-    else { const co = Math.cos(KT.a), si = Math.sin(KT.a), ux = me.vx * co + me.vy * si, uy = -me.vx * si + me.vy * co, gx = ux / 150 * VW * 0.26 * KT.z, gy = uy / 150 * VH * 0.3 * KT.z; KT.lx += (gx * co - gy * si - KT.lx) * k; KT.ly += (gx * si + gy * co - KT.ly) * k; }
+    else { const co = Math.cos(KT.a), si = Math.sin(KT.a), ux = me.vx * co + me.vy * si, uy = -me.vx * si + me.vy * co, gx = ux * m * VW * 0.14 * KT.z, gy = uy * m * VH * 0.2 * KT.z; KT.lx += (gx * co - gy * si - KT.lx) * k; KT.ly += (gx * si + gy * co - KT.ly) * k; }
     KT.cx = me.x + KT.lx; KT.cy = me.y + KT.ly;
-    cam.x = KT.cx - VW / 2; cam.y = KT.cy - VH / 2; clampCam();
+    cam.x = KT.cx - VW / 2; cam.y = KT.cy - VH / 2;   // (no clampCam: your kart stays in the middle of the view, looking a little ahead, right up to the hall's walls)
   }
   viewA = ((f) => function () { return ktDriving() && SC !== CITY ? KT.a : f.apply(this, arguments); })(viewA);
   viewZ = ((f) => function () { return ktDriving() && SC !== CITY ? KT.z : f.apply(this, arguments); })(viewZ);
@@ -65463,6 +65832,765 @@ window.RetroSFX = (() => {
   window.HH_KARTS = { get KT() { return KT; }, get KTS() { return KTS; }, KTUI, CLS: KT_CLS, CUPS: KT_CUPS, RIVALS: KT_RIVALS, route: ktR, line: ktLine, plan: ktPlan, bars: ktBarriers, race: ktRace, field: ktField, table: ktTable, open: ktOpen, leave: ktLeave, enter: ktEnter,
     step: ktStep, drive: ktDrive, kart: ktKart, put: ktPut, pace: ktSetPace, contacts: ktContacts, house: ktHouse, paint: ktPaint, results: ktResults, door: () => DOOR_BY.karts, pressed, keys };
   // ==== end HH-KARTS ====
+  // ==== HH-RACING (2.9, user): the street racing club, THE REDLINERS.
+  //  - THE MEET: Tuesday, Friday and Saturday, 9 PM to 3 AM, in the overgrown lot off the north east corner of town. Six
+  //    townspeople with quick cars stand by them (srScene), and ROXY VALE, who runs the club. Roxy is only ever there.
+  //  - JOIN by talking to Roxy; after that Roxy shows the rankings and starts races (srOpts, SRUI).
+  //  - RACES (SR_RACES) run over real roads: junction lists turned into one smooth line with a waypoint at each turn and along the
+  //    long straights (srPath). Yellow glow = the next waypoint, red glow and red arrow = the last one. Job markers, the map
+  //    marker and map places are hidden for the race.
+  //  - RIVALS drive their own cars with the normal car physics (srDrive steers, `drive` moves); c.driver is 'racer'.
+  //  - POLICE turn up in some races (SR.cops), after you and any racer they can see. Boxed in at a stop, you're arrested.
+  //  - POINTS (SR_PTS) go to all six after each race and add up. Only 1st is paid. Racing and touching the same person often
+  //    makes them your RIVAL (srRival).
+  // Saved in hh_core as the part 'racing'. Debug: window.HH_RACING. ====
+  const SR_LEAD = { id: 'sr_leader', name: 'ROXY VALE', pan: true };   // (pan: no relationship meter)
+  const SR_CLUB = 'THE REDLINERS';
+  const SR_NIGHTS = [2, 5, 6], SR_OPEN = 21, SR_SHUT = 3;           // TUE, FRI, SAT; the small hours belong to the night before
+  const SR_LOT = { x: 4985, y: 1290 };
+  const SR_SPOTS = [0, 1, 2, 3, 4, 5].map((i) => [4926 + i * 25, 1226]);
+  const SR_PTS = [10, 7, 5, 3, 2, 1];
+  const SR_R = 46;                                                 // how near a waypoint counts
+  const SR_COP_ODDS = 0.45;
+  /** Who races: a skill (share of your car's top speed) each. All have a quick car of their own. */
+  const SR_POOL = [['rico', 0.91], ['leo', 0.89], ['talia', 0.88], ['tomas', 0.87], ['jesse', 0.85], ['maya', 0.84], ['bellhop', 0.83], ['lily', 0.82], ['receptionist', 0.8]];
+  const SR_RACES = [
+    { id: 'dash', name: 'DOWNTOWN DASH', prize: 400, via: [45, 47, 68, 70, 49, 38, 35, 14, 12] },
+    { id: 'north', name: 'NORTH LOOP', prize: 500, via: [2, 131, 132, 139, 107, 6, 3] },
+    { id: 'village', name: 'VILLAGE RUN', prize: 500, via: [76, 129, 130, 135, 117, 119] },
+    { id: 'river', name: 'WINDING ROAD', prize: 600, via: [117, 120, 121, 125, 118, 73, 69] },
+    { id: 'zig', name: 'UPTOWN ZIGZAG', prize: 700, via: [1, 6, 16, 13, 24, 23, 33, 40] },
+    { id: 'south', name: 'SOUTH SHORE', prize: 800, via: [104, 105, 145, 133, 140, 72] },
+    { id: 'west', name: 'WEST COAST', prize: 900, via: [148, 147, 130, 135, 143, 10] },
+    { id: 'east', name: 'EAST COAST', prize: 1200, via: [149, 150, 133, 140] },
+  ];
+  // st: null (no race) | grid | race | over (you crossed the line) | results
+  var SR = { scene: null, st: null, t: 0, clock: 0, R: null, race: null, L: [], me: null, cops: null, ride: null, keepT: 0, broken: -1, near: -1, said: -1, footT: 0, boxT: 0, msg: null, msgT: 0, glow: null, res: null, held: new Set() };
+  var SRUI = { open: false, mode: '', sel: 0, t: 0, rects: [], items: [], hold: false, race: 0, top: 0 };
+  const srFresh = () => ({ v: 1, joined: false, pts: {}, races: 0, wins: 0, pods: 0, best: {}, w: {}, riv: {}, rival: null, h2h: {}, news: -9 });
+  let SRS = srFresh();
+  const srSkill = (id) => (SR_POOL.find((q) => q[0] === id) || [0, 0.85])[1];
+  const srName = (id) => (id === 'me' ? 'YOU' : id === 'rico' ? 'RICO SALAZAR' : NPC_BY[id] ? NPC_BY[id].name : '?');
+  const srShort = (id) => (id === 'me' ? 'YOU' : id === 'rico' ? 'RICO' : NPC_BY[id] ? NPC_BY[id].name.split(' ')[0] : '?');
+  const srRacing = () => SR.st !== null;
+  const srNight = () => day - (clock < SR_SHUT ? 1 : 0);
+  const srHours = () => (clock >= SR_OPEN || clock < SR_SHUT) && SR_NIGHTS.includes(gameDate(srNight() * 24 + 12).dow);
+  const srOpen = () => (srHours() && SR.broken !== srNight()) || SR.keepT > 0;
+  const srSay = (text, len = 5) => pqPush({ key: 'sr:' + text, text, len });
+
+  // ---- the line of a race: along the roads, smoothed, with how fast each bend can be taken
+  const SR_DS = 8, SR_PATH = {};
+  function srLine(pts, lane) {
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+    const r0 = { pts, cum, len: cum[cum.length - 1] }, N = Math.max(4, Math.round(r0.len / SR_DS));
+    let P = []; for (let i = 0; i <= N; i++) P.push(routePoint(r0, i * r0.len / N));
+    const nrm = (Q, i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(N, i + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / m, (b[1] - a[1]) / m]; };
+    if (lane) { const Q = P; P = Q.map((p, i) => { const [tx, ty] = nrm(Q, i); return [p[0] + ty * lane, p[1] - tx * lane]; }); }   // toward the middle of the road
+    for (let k = 0; k < 3; k++) { const Q = P; P = Q.map((p, i) => { if (!i || i === N) return p; let x = 0, y = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(N, i + 3); j++) { x += Q[j][0]; y += Q[j][1]; n++; } return [x / n, y / n]; }); }
+    const X = P.map((p) => p[0]), Y = P.map((p) => p[1]), S = [0], TX = [], TY = [], V = [];
+    for (let i = 1; i <= N; i++) S.push(S[i - 1] + dist(X[i - 1], Y[i - 1], X[i], Y[i]));
+    for (let i = 0; i <= N; i++) { const t = nrm(P, i); TX.push(t[0]); TY.push(t[1]); }
+    for (let i = 0; i <= N; i++) {
+      const a = Math.max(0, i - 2), b = Math.min(N, i + 2), bend = Math.abs(Math.atan2(TX[a] * TY[b] - TY[a] * TX[b], TX[a] * TX[b] + TY[a] * TY[b])) / Math.max(1, S[b] - S[a]);
+      V.push(clamp(2.1 / Math.max(bend, 1e-4), 48, 400));
+    }
+    for (let i = N - 1; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] * V[i + 1] + 2 * 170 * (S[i + 1] - S[i])));
+    return { N, X, Y, S, TX, TY, V, len: S[N] };
+  }
+  const srAt = (R, s) => { let lo = 0, hi = R.N; while (lo < hi) { const m = (lo + hi) >> 1; if (R.S[m] < s) lo = m + 1; else hi = m; } return lo; };
+  /** Where (x, y) is along R, looking between s0 and s1: [s, how far off to the right, distance]. */
+  function srProj(R, x, y, s0, s1) {
+    let b = 0, bd = 1e12;
+    for (let i = srAt(R, s0), e = srAt(R, s1); i <= e; i++) { const d = (R.X[i] - x) ** 2 + (R.Y[i] - y) ** 2; if (d < bd) { bd = d; b = i; } }
+    const dx = x - R.X[b], dy = y - R.Y[b];
+    return [R.S[b] + dx * R.TX[b] + dy * R.TY[b], -dx * R.TY[b] + dy * R.TX[b], Math.sqrt(bd)];
+  }
+  function srPath(def) {
+    if (SR_PATH[def.id]) return SR_PATH[def.id];
+    const nodes = [def.via[0]];
+    for (let i = 1; i < def.via.length; i++) { const p = def.via[i - 1], q = def.via[i]; nodes.push(...(linkBetween(p, q) ? [q] : nodePath(p, q).slice(1))); }   // (straight there when one road joins them)
+    const l = linkBetween(nodes[0], nodes[1]), E = RE[l.e].pts, a = l.rev ? E[E.length - 1] : E[0], b = l.rev ? E[E.length - 2] : E[1], m = dist(a[0], a[1], b[0], b[1]) || 1, tx = (b[0] - a[0]) / m, ty = (b[1] - a[1]) / m;
+    const r = laneRoute(a[0] - ty * LANE, a[1] + tx * LANE, nodes), R = srLine(r.pts, LANE * 0.6);
+    // waypoints: every turn named in the list, then more so that none is over 900 px from the last
+    const marks = [], end = R.len - 150; let hint = 0;
+    for (const n of def.via.slice(1, -1)) { const [s, , d] = srProj(R, RN[n][0], RN[n][1], hint, R.len); if (d < 80 && s > hint + 260 && s < end - 260 && s > 420) { marks.push(s); hint = s; } }
+    marks.push(end);
+    const W = []; let prev = 130;
+    for (const s of marks) { const n = Math.ceil((s - prev) / 900); for (let k = 1; k <= n; k++) W.push(prev + (s - prev) * k / n); prev = s; }
+    // (in the middle of the road: the line runs a little to the right of it)
+    R.W = W.map((s, i) => { const j = srAt(R, s), q = LANE * 0.4; return { s, x: R.X[j] + R.TY[j] * q, y: R.Y[j] - R.TX[j] * q, last: i === W.length - 1 }; });
+    R.nodes = nodes; R.def = def;
+    return (SR_PATH[def.id] = R);
+  }
+
+  // ---- the meet
+  const srLoveOwns = loveOwns;
+  loveOwns = ((f) => function (n) { return SR.held.has(n.id) || f.apply(this, arguments); })(loveOwns);      // the schedule leaves them to the club
+  loveHeld = ((f) => function (n) { return SR.held.has(n.id) || f.apply(this, arguments); })(loveHeld);
+  /** Free tonight: alive and well, not out with you, their car not taken, and not in the middle of something in view. */
+  function srFree(n) {
+    if (!n || n.dead || inHospital(n) || srLoveOwns(n) || n.carTaken === day || garageHas('npc_' + n.id) || !CAR_KINDS['npc_' + n.id]) return false;
+    if (n.ent && (n.ent.down || n.ent.state === 'down' || (!SR.trans && !n.ent.inside && onScreen(n.ent.x, n.ent.y, 20)))) return false;
+    return !(n.carEnt && (n.carEnt === player.car || (!SR.trans && onScreen(n.carEnt.x, n.carEnt.y, 20))));
+  }
+  function srTake(n) {                                             // off the street, ready to be put somewhere
+    const e = n.ent;
+    if (e) { if (e.driver !== undefined) e.gone = 1; else peds = peds.filter((p) => p !== e); }
+    if (n.carEnt) { n.carEnt.gone = 1; n.carEnt = null; }
+    n.ent = null; n.ov = null; SR.held.add(n.id);
+  }
+  function srLetGo(n) { SR.held.delete(n.id); }
+  let SR_LOOK = null;
+  function srLook() {
+    if (SR_LOOK) return SR_LOOK;
+    const o = { skin: 'tan', hair: 'long_blonde', top: 'tank_red', bottom: 'jeans_black', shoes: 'boots', weapon: '', fem: true };
+    return (SR_LOOK = { o, spr: composeOutfit(o) });
+  }
+  function srScene() {
+    srClear();
+    const S = (SR.scene = { m: [], lead: null, leadCar: null, leave: 0, t: 0 });
+    const ids = SR_POOL.map((q) => q[0]).filter((id) => srFree(NPC_BY[id])).map((id) => [id, (id === SRS.rival ? -1 : Math.random())]).sort((a, b) => a[1] - b[1]).slice(0, 6).map((q) => q[0]);
+    for (const c of cars) if (!c.who && !c.owner && c !== player.car && c !== SR.ride && !c.vehBought && !c.home && c.x > 4900 && c.x < 5080 && c.y > 1195 && c.y < 1330) c.gone = 1;
+    ids.forEach((id, i) => {
+      const n = NPC_BY[id], [x, y] = SR_SPOTS[i];
+      if (cars.some((c) => !c.gone && c.owner !== n && dist(c.x, c.y, x, y) < 20)) return;   // your car is in that space
+      srTake(n);
+      const c = namedCar(n, x, y, Math.PI, false), p = namedPed(n, x + (i % 2 ? 5 : -4), y + 25 + (i % 3) * 3, Math.PI + rnd(-0.7, 0.7));
+      c.srLit = i % 2 === 0; p.sr = true; p.state = 'idle'; p.timer = 3;
+      S.m.push({ id, n, c, p });
+    });
+    const lc = spawnCar('exotic_red', SR_LOT.x + 38, SR_LOT.y + 12, Math.PI * 1.25, null); lc.srLit = true; lc.running = true;
+    const p = { kind: 'civilian', x: SR_LOT.x, y: SR_LOT.y, a: Math.PI, path: [[SR_LOT.x, SR_LOT.y], [SR_LOT.x + 1, SR_LOT.y]], idx: 0, dir: 1, speed: 20, state: 'idle', timer: 3, step: 0, cop: false, threat: null, look: srLook(), hp: 100, sr: true, srLead: true };
+    peds.push(p); S.lead = p; S.leadCar = lc;
+  }
+  function srClear() {
+    const S = SR.scene; if (!S) return;
+    SR.scene = null;
+    for (const m of S.m) { srLetGo(m.n); if (m.n.ent === m.p || m.n.ent === m.c) { peds = peds.filter((q) => q !== m.p); m.n.ent = null; } if (m.c !== player.car && !m.c.driver || m.c.driver === 'racer') m.c.gone = 1; if (m.n.carEnt === m.c) m.n.carEnt = null; }
+    if (S.lead && S.lead.state === 'idle') peds = peds.filter((q) => q !== S.lead);
+    if (S.leadCar && S.leadCar !== player.car && (!S.leadCar.driver || S.leadCar.driver === 'racer')) S.leadCar.gone = 1;
+  }
+  /** Trouble: everybody makes their own way out of there. Roxy is back at the next meet. */
+  function srBreakUp() {
+    const S = SR.scene; if (!S) return;
+    SR.scene = null; SR.broken = srNight(); SR.keepT = 0;
+    for (const m of S.m) { srLetGo(m.n); m.p.sr = false; m.c.srLit = false; if (m.p.state === 'idle') { m.p.state = 'flee'; m.p.timer = 5; m.p.threat = { x: player.x, y: player.y }; } }
+    if (S.lead) { S.lead.sr = false; S.lead.path = nearestPedPath(S.lead.x, S.lead.y); if (S.lead.state === 'idle') { S.lead.state = 'flee'; S.lead.timer = 6; S.lead.threat = { x: player.x, y: player.y }; } }
+    S.leadCar.srLit = false;
+    srSay('THE RACERS SCATTERED. TRY THE NEXT MEET.');
+  }
+  /** Closing time with you still there: they walk to their cars and drive off down the road. */
+  function srLeave() {
+    const S = SR.scene; S.leave = 0.01;
+    if (state.talk && state.talk.sr) closeTalk();
+    say(S.lead, 'THAT\'S IT FOR TONIGHT. RIDE SAFE!', 3);
+    const all = [...S.m, { c: S.leadCar, p: S.lead, n: null }];
+    all.forEach((m, i) => {
+      const c = m.c; m.wait = 2 + i * 1.6;
+      const pts = [[c.x, c.y], [c.x + hx(c.a) * 34, c.y + hy(c.a) * 34], [4950, 1345], [4893, 1425], [4871, 1475]], end = RN[19];
+      pts.push([4871 - LANE + 2, 1540], [end[0] - LANE, end[1] - 60], [end[0] - LANE, RN[40][1] - 80]);
+      m.R = srLine(pts, 0);
+    });
+    S.go = all;
+  }
+  function srSceneTick(dt) {
+    const S = SR.scene; if (!S) return;
+    S.t += dt;
+    if (S.leave) {
+      S.leave += dt;
+      for (const m of S.go) {
+        const c = m.c, p = m.p;
+        if (m.done || c.gone || c === player.car || c.dead || (!m.in && p.state !== 'idle')) { if (!m.done) { m.done = true; if (m.n) srLetGo(m.n); p.sr = false; } continue; }
+        if (!m.in) {
+          if (S.leave < m.wait) continue;
+          const tx = c.x - Math.cos(c.a) * (c.hw + 4), ty = c.y - Math.sin(c.a) * (c.hw + 4);
+          if (dist(p.x, p.y, tx, ty) > 3 && S.leave < m.wait + 5) { p.srGo = [tx, ty]; continue; }
+          p.srGo = null; m.in = true; peds = peds.filter((q) => q !== p); c.driver = 'racer'; if (m.n) { c.who = m.n; m.n.ent = c; }
+          c.sr = { R: m.R, s: 0, off: 0, base: 0, top: 58, slow: true, id: m.n ? m.n.id : 'lead', st: 0 }; SFX.play('door', { x: c.x, y: c.y });
+        } else if ((!onScreen(c.x, c.y, 50) && c.sr.s > 120) || c.sr.s > m.R.len - 30) { m.done = true; c.gone = 1; if (m.n) { m.n.ent = null; m.n.carEnt = null; srLetGo(m.n); } }
+      }
+      if (S.go.every((m) => m.done)) SR.scene = null;
+      return;
+    }
+    const ok = (p) => p && p.state === 'idle' && peds.includes(p) && !(p.dizzyT > 0);
+    if (!ok(S.lead) || state.wanted > 1 && dist(player.x, player.y, SR_LOT.x, SR_LOT.y) < 220) { srBreakUp(); return; }
+    S.lead.timer = 3;
+    if (S.leadCar.driver) { srBreakUp(); return; }                  // you took the boss's car
+    const you = dist(player.x, player.y, S.lead.x, S.lead.y);
+    if (you < 70 && !(state.talk && state.talk.who === S.lead)) S.lead.a += clamp(angDiff(S.lead.a, angTo(S.lead.x, S.lead.y, player.x, player.y)), -4 * dt, 4 * dt);
+    for (const m of S.m.slice()) {
+      if (ok(m.p) && !m.c.gone && !m.c.dead && !m.c.driver) { if (!(state.talk && state.talk.who === m.p)) m.p.timer = 3; continue; }
+      S.m.splice(S.m.indexOf(m), 1); srLetGo(m.n); m.p.sr = false; m.c.srLit = false;
+      if (m.p.state === 'idle') m.p.timer = 1;
+    }
+  }
+  updatePed = ((f) => function (p, dt) {
+    if (!p.sr || p.state !== 'idle' || p.dizzyT > 0 || p.down) return f.apply(this, arguments);
+    if (dodgeCars(p, dt)) return;
+    if (p.srGo) { const [x, y] = p.srGo, d = dist(p.x, p.y, x, y); if (d > 1) { p.x += (x - p.x) / d * 30 * dt; p.y += (y - p.y) / d * 30 * dt; p.a = angTo(p.x, p.y, x, y); p.step += 30 * dt; } }
+  })(updatePed);
+  drawPed = ((f) => function (p) {                                  // (idle, but walking to the car)
+    if (!p.srGo || p.state !== 'idle') return f.apply(this, arguments);
+    p.state = 'walk'; try { return f.apply(this, arguments); } finally { p.state = 'idle'; }
+  })(drawPed);
+  /** Each frame in the city, no race on: sets up and clears the meet, and the notices about it. */
+  function srMeetTick(dt) {
+    const d = dist(player.x, player.y, SR_LOT.x, SR_LOT.y), on = srOpen(), S = SR.scene;
+    if (player.car && player.car !== SR.ride && !player.car.K.cop) SR.ride = player.car;
+    if (SR.keepT > 0) SR.keepT -= dt;
+    if (S) {
+      if (d > 620) srClear();
+      else if (!on && !S.leave) { if (!onScreen(SR_LOT.x, SR_LOT.y, 120)) srClear(); else srLeave(); }
+    } else if (on && d < 560 && !state.wanted && !(onScreen(SR_LOT.x, SR_LOT.y, 90) && T > 6 && !SR.trans)) srScene();
+    srSceneTick(dt);
+    const n = srNight();
+    if (!on || state.wanted || state.talk) return;
+    if (SR.scene && !SR.scene.leave && SR.near !== n && d < 230) { SR.near = n; if (!SRS.joined) srSay('STREET RACERS ARE MEETING HERE. TALK TO ' + SR_LEAD.name + '.', 6); }
+    if (SR.said !== n && SR.near !== n && clock >= SR_OPEN) { SR.said = n; srSay(SRS.joined ? SR_CLUB + ' MEET TONIGHT, NORTH EAST LOT.' : 'ENGINES ROAR IN A LOT NORTH EAST OF TOWN. SEE THE MAP.', 6); }
+  }
+
+  // ---- talking to Roxy
+  const srPrize = (n) => '$' + n.toLocaleString('en-US');
+  /** The car you'd race in: the last one you drove, left near the lot. A string says why not. */
+  function srRide() {
+    const c = SR.ride;
+    if (!c || c.gone || !cars.includes(c) || dist(c.x, c.y, SR_LOT.x, SR_LOT.y) > 300) return 'WALKING? BRING A CAR AND PARK IT HERE.';
+    if (c.dead || c.burn > 0 || c.health < (c.maxHp || 100) * 0.3) return 'THAT WRECK WON\'T MAKE IT. GET IT FIXED.';
+    if (c.driver || isBoat(c) || isHeli(c) || c.K.cop || NO_FUEL.has(c.kind)) return 'NOT IN THAT. BRING A REAL CAR.';
+    if (c.fuel <= 0.02) return 'YOUR TANK IS EMPTY. FILL UP FIRST.';
+    return c;
+  }
+  function srTalk(p) {
+    const t = (state.talk = { n: SR_LEAD, who: p, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), sr: true });
+    p.a = angTo(p.x, p.y, player.x, player.y); SFX.play('talk', { x: p.x, y: p.y });
+    say2(t, SRS.joined ? pick(['THERE YOU ARE. ENGINE WARM?', 'HEY, RACER. WHAT\'LL IT BE?', 'GOOD NIGHT FOR IT. ROADS ARE EMPTY.']) : 'LOST? THIS IS A PRIVATE PARTY. UNLESS YOU CAN DRIVE.');
+    t.opts = srOpts(t);
+  }
+  function srOpts(t) {
+    const o = [];
+    if (!SRS.joined) {
+      o.push(['WHO ARE YOU PEOPLE?', () => say2(t, SR_CLUB + '. WE RACE THE STREETS AT NIGHT. FIRST ONE TO THE RED LIGHT TAKES THE CASH.')]);
+      o.push(['I WANT TO JOIN THE CLUB.', () => {
+        SRS.joined = true; taskDone('racejoin'); xpReward(15); as2Want('racing'); SFX.play('cash');
+        say2(t, 'I LIKE YOU. YOU\'RE IN. PARK YOUR CAR HERE AND TELL ME WHEN YOU WANT TO RACE.');
+        srSay('YOU JOINED ' + SR_CLUB + '.');
+      }]);
+    } else {
+      o.push(['LET\'S RACE.', () => {
+        const c = srRide();
+        if (typeof c === 'string') { say2(t, c); return; }
+        if (state.wanted) { say2(t, 'NOT WITH THE COPS ON YOU. LOSE THEM.'); return; }
+        if (!SR.scene || SR.scene.m.length < 3) { say2(t, 'NOT ENOUGH DRIVERS LEFT TONIGHT. COME BACK NEXT MEET.'); return; }
+        closeTalk(); srMenu('pick'); return false;
+      }]);
+      o.push(['SHOW ME THE RANKINGS.', () => { closeTalk(); srMenu('rank'); return false; }]);
+    }
+    o.push(['WHEN DO YOU MEET?', () => say2(t, 'TUESDAY, FRIDAY AND SATURDAY. 9 AT NIGHT TILL 3. RIGHT HERE.')]);
+    if (SRS.joined) o.push(['WHAT ABOUT THE COPS?', () => say2(t, 'SOME NIGHTS THEY LEAVE US ALONE. SOME NIGHTS THEY DON\'T. DON\'T STOP, AND DON\'T GET BOXED IN.')]);
+    o.push(['GOODBYE.', () => goodbye(t)]);
+    return o;
+  }
+  rootOpts = ((f) => function (t) { return t.sr ? srOpts(t) : f.apply(this, arguments); })(rootOpts);
+  goodbye = ((f) => function (t) { if (!t.sr) return f.apply(this, arguments); say2(t, SRS.joined ? 'KEEP IT ON THE ROAD.' : 'COME BACK WHEN YOU WANT SOME SPEED.'); t.opts = []; t.end = 1.8; return false; })(goodbye);
+  addActionSource(() => {
+    const S = SR.scene; if (SC !== CITY || !S || S.leave || SR.st || S.lead.state !== 'idle') return [];
+    return [{ id: 'srtalk', label: 'TALK TO ' + SR_LEAD.name, icon: 'talk', x: S.lead.x, y: S.lead.y, r: 26, pri: 9, mark: 10, run: () => srTalk(S.lead) }];
+  });
+
+  // ---- a race
+  function srGo(def) {
+    const c = srRide(), S = SR.scene;
+    if (typeof c === 'string' || !S || S.m.length < 3 || state.trans) { SFX.play('deny'); return; }
+    SRUI.open = false; SFX.play('building_door');
+    state.trans = { t: 0, dur: 0.8, swapped: false, act: () => srStart(def, c) };
+  }
+  /** A place on the grid: [x, y, a]. Two to a row, i = 0 at the front right. */
+  function srGrid(R, i) {
+    const j = srAt(R, 132 - (i >> 1) * 34 - (i % 2) * 9), o = LANE * 0.4 * (i % 2 ? -1 : 1) + (i % 2 ? -LANE * 0.8 : LANE * 0);
+    return [R.X[j] - R.TY[j] * o, R.Y[j] + R.TX[j] * o, Math.atan2(R.TX[j], -R.TY[j])];
+  }
+  function srStart(def, c) {
+    const R = srPath(def), S = SR.scene;
+    const pool = S.m.slice().sort((a, b) => (a.id === SRS.rival ? -1 : b.id === SRS.rival ? 1 : Math.random() - 0.5)).slice(0, 5).map((m) => m.id);
+    srClear();
+    SR.race = def; SR.R = R; SR.st = 'grid'; SR.t = 0; SR.clock = 0; SR.n = -1; SR.footT = SR.boxT = 0; SR.res = null; SR.msg = null; SR.fin = 0; SR.mark = MARK; MARK = null;                    // (your own map marker comes back afterwards)
+    SR.cops = Math.random() < SR_COP_ODDS ? { at: rnd(0.12, 0.55), on: false } : null;
+    player.car = c; c.driver = 'player'; c.route = null; c.wait = 0; loveCar(true, c);
+    const slots = pool.map((id, i) => i < 3 ? i : i + 1).sort(() => Math.random() - 0.5);   // yours is the fourth
+    const put = (k, i) => { const [x, y, a] = srGrid(R, i); k.x = x; k.y = y; k.a = a; k.lx = x; k.ly = y; k.vx = k.vy = k.speed = 0; };
+    put(c, 3); player.x = c.x; player.y = c.y; player.a = c.a;
+    const tm = (c.perf || BODY_PERF1), top = clamp(c.K.max * tm.top * CHASEFIX.top * VEH_TUNE.top, 88, 185);
+    SR.me = { id: 'me', c, wp: 0, s: 60, done: 0, out: false, times: [], near: {}, hit: {}, fuel: c.fuel };
+    SR.L = [SR.me];
+    for (const o of cars) if (o !== c && !o.gone && o.driver !== 'player' && !o.owner && !o.home && !o.vehBought && dist(o.x, o.y, c.x, c.y) < 330 && (o.driver === 'npc' || nearestRoad(o.x, o.y).d < 16)) o.gone = 1;
+    for (const o of cars) if (!o.gone && o.owner && o.driver === 'npc' && dist(o.x, o.y, c.x, c.y) < 330) o.gone = 1;
+    pool.forEach((id, i) => {
+      const n = NPC_BY[id]; srTake(n);
+      const k = namedCar(n, 0, 0, 0, true); k.driver = 'racer'; put(k, slots[i]);
+      k.maxHp = k.health = k.maxHp * 3; k.fuel = 1;
+      k.sr = { R, id, s: 60, off: 0, base: rnd(-5, 5), top: top * (srSkill(id) + rnd(-0.025, 0.025) + (id === SRS.rival ? 0.025 : 0)), full: top, react: rnd(0.05, 0.45), st: 0 };
+      SR.L.push({ id, n, c: k, wp: 0, s: 60, done: 0, out: false, times: [] });
+    });
+    cars = cars.filter((q) => !q.gone);
+    SR.glow = { x: 0, y: 0, rx: 40, ry: 36, c: 'amber', k: 1.5 }; GLOWS.push(SR.glow);
+    for (const m of SR.L) { m.s = srProj(R, m.c.x, m.c.y, 0, 200)[0]; if (m.n) m.c.sr.s = m.s; }
+    snapCamera();
+  }
+  const srWP = () => (SR.st === 'race' || SR.st === 'grid' ? SR.R.W[SR.me.wp] : null);
+  function srOrder() {
+    return (SR.order = SR.L.slice().sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : a.out && b.out ? b.out - a.out : a.out ? 1 : b.out ? -1 : b.s - a.s)));
+  }
+  const srPos = () => srOrder().indexOf(SR.me) + 1;
+  function srShout(s, font = 'gold', t = 1.5) { SR.msg = { s, font }; SR.msgT = t; }
+  /** Out of the race: busted, wrecked, or given up. */
+  function srOut(m, why) {
+    if (m.out || m.done) return;
+    m.out = SR.clock + 0.001; m.why = why;
+    if (m.n) srSay(srShort(m.id) + (why === 'busted' ? ' GOT BUSTED.' : ' WRECKED OUT.'), 4);
+  }
+  function srRaceTick(dt) {
+    const R = SR.R, me = SR.me, c = player.car; SR.t += dt; if (SR.msgT > 0) SR.msgT -= dt;
+    if (state.mode !== 'play') { srCancel(); return; }
+    if (SC !== CITY) { srQuit(); return; }
+    for (const m of SR.L) if (m.n) { const k = m.c; if (!m.out && (k.gone || k.dead || k.burn > 0 || k.driver !== 'racer')) { if (k.burn > 0 && k.driver === 'racer') { k.driver = 'npc'; ejectDriver(k, false); k.driver = null; } srLetGo(m.n); srOut(m, 'wreck'); } }
+    if (SR.st === 'grid') {
+      const n = clamp(Math.floor((SR.t - 1.1) / 0.85), -1, 3);
+      if (n > SR.n) { SR.n = n; if (n < 3) { srShout(String(3 - n), 'red', 0.8); SFX.play('menu_move', { vol: 1, rate: 0.7 }); } else { SR.st = 'race'; SR.t = 0; srShout('GO!', 'green', 1.1); SFX.play('hoops_whistle'); } }
+      return;
+    }
+    SR.clock += dt;
+    if (c) { if (me.c !== c) { me.c = c; c.fuel = Math.max(c.fuel, 0.05); me.fuel = c.fuel; } c.fuel = me.fuel; SR.footT = 0; }   // a race costs no gas
+    if (SR.st === 'over') {
+      if (SR.t > 1.1 && (!c || Math.abs(c.speed) < 4 || SR.t > 3)) { srResults(); srMenu('over'); SR.st = 'results'; }
+      return;
+    }
+    // you: the next waypoint
+    const f = c || player, W = R.W[me.wp], s0 = me.wp ? R.W[me.wp - 1].s : 0, d = dist(f.x, f.y, W.x, W.y), p = srProj(R, f.x, f.y, Math.max(0, s0 - 160), W.s);
+    me.s = p[2] < 100 ? Math.max(s0 - 160, Math.min(p[0], W.s - 1)) : Math.max(0, W.s - d);
+    if (c && d < SR_R) {
+      me.wp++; me.times.push(SR.clock);
+      if (W.last) { srFinish(); return; }
+      SFX.play('cash', { vol: 0.6 }); srShout('WAYPOINT ' + me.wp + '/' + R.W.length, 'gold', 1);
+      if (R.W[me.wp].last) srSay('LAST ONE! GET TO THE RED LIGHT.', 3.5);
+    }
+    // the others
+    for (const m of SR.L) if (m.n && !m.out && !m.done) {
+      m.s = m.c.sr.s;
+      while (m.wp < R.W.length && m.s >= R.W[m.wp].s - SR_R * 0.6) { m.wp++; m.times.push(SR.clock); }
+      if (m.wp >= R.W.length) { m.done = SR.clock; SR.fin++; srSay(srShort(m.id) + ' FINISHED ' + ktOrd(SR.fin) + '.', 3); }
+      else if (c) {                                                 // company on the road, and contact, make rivals
+        const q = dist(m.c.x, m.c.y, c.x, c.y);
+        if (q < 70) me.near[m.id] = (me.near[m.id] || 0) + dt;
+        if (q < 34 && (m.hitT || -9) < T - 1.5 && srTouch(m.c, c)) { m.hitT = T; me.hit[m.id] = (me.hit[m.id] || 0) + 1; }
+      }
+    }
+    // the police: some races only, from some point on
+    if (SR.cops && !SR.cops.on && Math.max(...SR.L.map((m) => m.s)) > R.len * SR.cops.at && !state.wanted) {
+      SR.cops.on = true; raiseWanted(2); setHeat(f.x, f.y); state.lastSeen = T; state.seenX = f.x; state.seenY = f.y; state.respondAt = T; state.copT = 0; SR.cops.t = 0; srCopCar(170, false);
+      srSay('POLICE! KEEP MOVING AND FINISH THE RACE.', 4.5); SFX.play('dispatch');
+    }
+    srPolice(dt);
+    if (state.mode !== 'play') return;
+    if (!c) {
+      SR.footT += dt; const left = Math.ceil(25 - SR.footT);
+      if (SR.footT > 1.5) srShout('GET BACK IN A CAR: ' + Math.max(0, left), 'red', 0.3);
+      if (left <= 0) srQuit();
+    }
+  }
+  function srTouch(a, b) {
+    const C = (c) => [-1, 0, 1].map((k) => [c.x + hx(c.a) * k * (c.hl - c.hw), c.y + hy(c.a) * k * (c.hl - c.hw)]), A = C(a), B = C(b), r = a.hw + b.hw + 3.5;
+    return A.some((p) => B.some((q) => dist(p[0], p[1], q[0], q[1]) < r));
+  }
+  function srFinish() {
+    const me = SR.me; me.done = SR.clock; SR.fin++; SR.st = 'over'; SR.t = 0;
+    const p = srPos(); srShout(p === 1 ? 'YOU WIN!' : 'YOU FINISHED ' + ktOrd(p), p === 1 ? 'gold' : 'white', 4);
+    SFX.play('hoops_whistle'); if (p === 1) SFX.play('cash');
+    srCopsOff();
+  }
+  function srCopsOff() {
+    clearPolice();
+    for (const c of cars) if (c.driver === 'cop' && !onScreen(c.x, c.y, 10)) c.gone = 1;
+  }
+  function srResults() {
+    const R = SR.R, me = SR.me, def = SR.race;
+    for (const m of SR.L) if (!m.done && !m.out) m.est = SR.clock + (R.W[R.W.length - 1].s - m.s) / Math.max(70, m.c.sr ? m.c.sr.top * 0.8 : 90);
+    const key = (m) => (m.done ? m.done : m.est ? m.est : 1e6 - m.out), L = SR.L.slice().sort((a, b) => key(a) - key(b)), place = L.indexOf(me) + 1;
+    const rows = L.map((m, i) => ({ id: m.id, t: m.done || m.est || null, why: m.why, pts: m.out ? 0 : SR_PTS[i] || 0 }));
+    for (const q of rows) SRS.pts[q.id] = (SRS.pts[q.id] || 0) + q.pts;
+    SRS.races++; const quit = !!me.out, won = place === 1 && !quit, money = won ? def.prize : 0;
+    if (!quit) {
+      if (won) { SRS.wins++; player.money += money; }
+      if (place <= 3) SRS.pods++;
+      const b = SRS.best[def.id]; if (!b || me.done < b) { SRS.best[def.id] = Math.round(me.done * 100) / 100; SR.newBest = !!b; } else SR.newBest = false;
+      taskDone('racerun'); if (won) taskDone('racewin'); xpReward(won ? 40 : place <= 3 ? 25 : 15);
+    }
+    if (L[0] && L[0] !== me && !L[0].out) SRS.w[L[0].id] = (SRS.w[L[0].id] || 0) + 1;
+    const rv = srRival(L, place);
+    SR.res = { def, rows, place, money, quit, rv, best: SRS.best[def.id], newBest: SR.newBest && !quit };
+    if (day - SRS.news >= 2 && Math.random() < 0.7) { SRS.news = day; try { newsAdd({ id: 'srace' + day, head: 'STREET RACERS TEAR THROUGH TOWN', text: 'NEIGHBORS WERE WOKEN BY A PACK OF CARS RACING AT HIGH SPEED LAST NIGHT. POLICE ASK ANYONE WHO SAW THEM TO CALL.', pri: 45, x: R.X[0], y: R.Y[0] }); } catch (e) { /* no paper */ } }
+    as2Want('racing');
+  }
+  /** Who your rival is: a score for everyone you race, up with close finishes, time side by side and bumps, fading each race. */
+  function srRival(L, place) {
+    const me = SR.me;
+    for (const id of Object.keys(SRS.riv)) SRS.riv[id] *= 0.92;
+    L.forEach((m, i) => {
+      if (m === me) return;
+      const near = Math.abs(i + 1 - place) === 1 && !m.out && !me.out;
+      SRS.riv[m.id] = (SRS.riv[m.id] || 0) + 1 + (near ? 1.5 : 0) + Math.min(2.5, (me.near[m.id] || 0) / 8) + Math.min(4, me.hit[m.id] || 0);
+      const h = SRS.h2h[m.id] || (SRS.h2h[m.id] = [0, 0]); h[i + 1 > place ? 0 : 1]++;
+    });
+    const top = Object.entries(SRS.riv).filter(([id]) => { const h = SRS.h2h[id]; return h && h[0] + h[1] > 1; }).sort((a, b) => b[1] - a[1])[0], cur = SRS.rival ? SRS.riv[SRS.rival] || 0 : 0;
+    if (top && top[1] >= 8 && top[0] !== SRS.rival && (!SRS.rival || top[1] > cur + 2)) { SRS.rival = top[0]; return top[0]; }
+    return null;
+  }
+  /** You gave up, or were too long on foot: last place, no points. */
+  function srQuit() { if (SR.st !== 'race' && SR.st !== 'grid') return; srOut(SR.me, 'quit'); srCopsOff(); srResults(); SR.st = 'results'; srMenu('result'); }
+  function srEnd() {                                               // the race is taken down, wherever everyone is
+    for (const m of SR.L) if (m.n) { srLetGo(m.n); if (m.c && !m.c.dead && m.c.driver === 'racer') { m.c.gone = 1; if (m.n.ent === m.c) m.n.ent = null; if (m.n.carEnt === m.c) m.n.carEnt = null; } if (m.c) m.c.sr = null; }
+    const i = GLOWS.indexOf(SR.glow); if (i >= 0) GLOWS.splice(i, 1);
+    if (SR.mark && !MARK) MARK = SR.mark; SR.mark = null;
+    SR.glow = null; SR.st = null; SR.L = []; SR.me = null; SR.cops = null; SR.msg = null; SR.order = null; SRUI.open = false;
+    cars = cars.filter((c) => !c.gone);
+  }
+  /** Arrested or killed: no race, no points; the arrest goes on as usual. */
+  function srCancel() { const b = state.mode === 'busted'; srEnd(); srSay(b ? 'BUSTED! THE RACE IS CANCELLED.' : 'THE RACE IS CANCELLED.', 5); }
+  /** From the results: back to the lot, out of the car, next to Roxy. */
+  function srBack() {
+    if (state.trans) return;
+    SRUI.open = false; SFX.play('building_door');
+    state.trans = { t: 0, dur: 0.8, swapped: false, act: () => {
+      const c = player.car || (SR.me && SR.me.c), rv = SR.res && SR.res.rv;
+      srEnd(); srCopsOff(); for (const q of cars) if (q.unit && !q.driver || q.driver === 'cop') q.gone = 1;
+      if (c && !c.dead && !c.gone && cars.includes(c)) {
+        c.x = SR_LOT.x - 42; c.y = SR_LOT.y + 34; c.a = Math.PI * 0.25; c.lx = c.x; c.ly = c.y; c.vx = c.vy = c.speed = 0; SR.ride = c;
+        if (c === player.car) { player.car = null; c.driver = null; c.siren = false; loveCar(false, c); }
+        for (const q of cars) if (q !== c && !q.owner && !q.home && !q.vehBought && dist(q.x, q.y, c.x, c.y) < 26) q.gone = 1;
+      } else if (player.car) exitCar(true);
+      player.x = SR_LOT.x - 8; player.y = SR_LOT.y + 20; player.a = 0; player.act = null; player.downT = 0;
+      SR.keepT = 90; SR.near = srNight(); SR.trans = true; try { srScene(); } finally { SR.trans = false; }
+      snapCamera();
+      if (rv) srSay(srName(rv) + ' IS NOW YOUR RIVAL.', 6);
+    } };
+  }
+
+  // ---- how the others drive: along the line, slower for the bends, round whatever is in the way
+  function srDrive(c, dt) {
+    const m = c.sr, R = m.R, race = !m.slow;
+    if (race && (SR.st === 'grid' || (m.react > 0 && SR.st === 'race' && (m.react -= dt) > 0))) { c.speed = c.vx = c.vy = 0; return; }
+    const pr = srProj(R, c.x, c.y, Math.max(0, m.s - 60), Math.min(R.len, m.s + 90)); m.s = clamp(pr[0], 0, R.len); m.lat = pr[1];
+    const i = srAt(R, m.s), v0 = Math.max(0, c.speed), tx = R.TX[i], ty = R.TY[i];
+    // what's ahead, and which way round it
+    let ahead = null, ad = 1e9; const rows = [];
+    for (const o of cars) {
+      if (o === c || o.gone || Math.abs(o.x - c.x) > 190 || Math.abs(o.y - c.y) > 190) continue;
+      const q = srProj(R, o.x, o.y, Math.max(0, m.s - 20), Math.min(R.len, m.s + 180)); if (q[2] > 34) continue;
+      const along = q[0] - m.s, vo = o.vx * tx + o.vy * ty; if (along < 4 || along > 30 + v0 * 1.1 || vo > v0 + 6) continue;
+      rows.push([along, q[1], vo]);
+      if (Math.abs(q[1] - m.lat) < 15 && along < ad) { ad = along; ahead = o; m.av = vo; }
+    }
+    m.offT = (m.offT || 0) - dt;
+    if (m.offT <= 0) {
+      m.offT = 0.25; let best = m.base, bs = 1e9;
+      for (const o of [m.base, -20, -11, 9, 17]) { let k = Math.abs(o - m.base) * 0.5 + Math.abs(o - m.off) * 0.35; for (const q of rows) { const g = Math.abs(q[1] - o); if (g < 16) k += (16 - g) * (q[2] < -10 ? 5 : 3) * (1 - q[0] / 260); } if (k < bs) { bs = k; best = o; } }
+      m.off = best;
+    }
+    const L = 16 + v0 * 0.24, j = srAt(R, Math.min(R.len, m.s + L)), bend = R.V[j] < 90 ? 0.4 : 1, o = m.off * bend;
+    const gx = R.X[j] - R.TY[j] * o, gy = R.Y[j] + R.TX[j] * o, diff = angDiff(c.a, angTo(c.x, c.y, gx, gy));
+    // how fast: the car, the bend, and a little give so the pack stays together
+    let top = m.top;
+    if (race && SR.me) { const gap = m.s - SR.me.s; top *= gap > 220 ? 1 - Math.min(0.16, (gap - 220) / 3200) : gap < -160 ? 1 + Math.min(0.12, (-gap - 160) / 3000) : 1; }
+    let v = Math.min(top, R.V[i] * 0.97, R.V[srAt(R, Math.min(R.len, m.s + v0 * 0.14))]);
+    const end = race && R.W ? R.W[R.W.length - 1].s : R.len;
+    if (race && m.s > end) v = Math.min(v, clamp((R.len - 10 - m.s) * 0.9, 0, 90));
+    if (ahead && ad < c.hl + ahead.hl + 5 + Math.max(0, v0 - m.av) * 0.3) v = Math.min(v, Math.max(m.av * 0.95, 14));
+    if (Math.abs(diff) > 0.7) v = Math.min(v, 55);
+    if (c !== player.car) c.perf = { top: Math.max(0.3, top / (c.K.max * VEH_TUNE.top)), acc: race ? 0.95 : 0.7, brk: 1.1, steer: 1.25, grip: 1.3 };
+    let thr = v < 1 ? (v0 > 2 ? -1 : 0) : v0 < v - 2 ? 1 : v0 > v + 5 ? -0.8 : 0.25, st = clamp(diff * 2.8, -1, 1);
+    // stuck: back out, then (in view) slip through whatever holds it, or (out of view) hop on ahead
+    if (m.rev > 0) { m.rev -= dt; SR.in = true; try { drive(c, -1, -st, false, dt); } finally { SR.in = false; } return; }
+    if (v > 12 && Math.abs(c.speed) < 9) { m.st += dt; if (m.st > 0.9) { m.st = 0; m.rev = 0.7; m.tries = (m.tries || 0) + 1; m.s0 = m.s; c.phaseT = Math.max(c.phaseT || 0, 1.5); } } else { m.st = Math.max(0, m.st - dt); if (m.tries && m.s > m.s0 + 60) m.tries = 0; }
+    if ((m.tries || 0) >= 3 || pr[2] > 130) {
+      const vis_ = onScreen(c.x, c.y, 30);
+      for (let s = m.s + (vis_ ? 16 : 40); s < Math.min(end - 30, m.s + 260); s += 12) {
+        const k = srAt(R, s), a = Math.atan2(R.TX[k], -R.TY[k]);
+        if (carHitsWorld(c, R.X[k], R.Y[k], a) || cars.some((q) => q !== c && !q.gone && dist(q.x, q.y, R.X[k], R.Y[k]) < 30)) continue;
+        c.x = c.lx = R.X[k]; c.y = c.ly = R.Y[k]; c.a = a; c.speed = 20; c.vx = hx(a) * 20; c.vy = hy(a) * 20; m.s = R.S[k]; break;
+      }
+      m.tries = 0; SR.hops = (SR.hops || 0) + 1;
+    }
+    if (c.phaseT > 0) c.phaseT -= dt;
+    SR.in = true; try { drive(c, thr, st, false, dt); } finally { SR.in = false; }
+  }
+  drive = ((f) => function (c, thr, st, hb, dt) {
+    if (SR.in) return f.apply(this, arguments);
+    if (c.driver === 'racer' && c.sr) return srDrive(c, dt);
+    if (SR.st && c === player.car) {
+      if (SR.st === 'grid') { c.speed = c.vx = c.vy = 0; return; }
+      if (SR.st === 'over' || SR.st === 'results') return f.call(this, c, c.speed > 3 ? -0.75 : 0, 0, c.speed < 30, dt);
+    }
+    return f.apply(this, arguments);
+  })(drive);
+  enterCar = ((f) => function (c) { if (c && c.driver === 'racer') { SFX.play('deny'); return false; } return f.apply(this, arguments); })(enterCar);
+  damageCar = ((f) => function (c, d) {                             // (rubbing doors is part of it: a third of the damage in a race)
+    if (c && c === player.car && SR.st) { if (SR.st !== 'race') return; arguments[1] = d * 0.3; } return f.apply(this, arguments); })(damageCar);
+
+  // ---- the police in a race: each car goes for the nearest racer it can see, you included, and can pull them over
+  function srPolice(dt) {
+    if (!state.wanted) { SR.boxT = 0; return; }
+    let box = false; const pc = player.car;
+    if (SR.cops && SR.cops.on && (SR.cops.t -= dt) <= 0) { SR.cops.t = 9; if (cars.filter((c) => c.unit && !c.gone && !c.dead).length < 4) srCopCar(rnd(300, 420), true); }   // more of them wait up ahead
+    for (const c of cars) {
+      if (c.driver !== 'cop' || c.gone || c.dead) continue;
+      c.srScan = (c.srScan || 0) - dt;
+      if (c.srScan <= 0) {
+        c.srScan = 1.2; const you = pc || player; let bd = dist(c.x, c.y, you.x, you.y), b = null; if (c.srT) bd *= 1.3;
+        for (const m of SR.L) if (m.n && !m.out && !m.done) { const d = dist(c.x, c.y, m.c.x, m.c.y); if (d < 150 && d < bd * 0.9 && lineOfSight(c.x, c.y, m.c.x, m.c.y)) { bd = d; b = m; } }
+        c.srT = b;
+      }
+      const m = c.srT;
+      if (m && !m.out && !m.done) {
+        if (Math.abs(m.c.speed) < 22 && dist(c.x, c.y, m.c.x, m.c.y) < 34) { m.box = (m.box || 0) + dt; if (m.box > 1.6) srBustAI(m, c); } else m.box = Math.max(0, (m.box || 0) - dt);
+      } else c.srT = null;
+      if (pc && Math.abs(pc.speed) < 14 && dist(c.x, c.y, pc.x, pc.y) < pc.hl + c.hl + 9) box = true;
+    }
+    SR.boxT = box ? SR.boxT + dt : Math.max(0, SR.boxT - dt * 2);
+    if (SR.boxT > 1) srShout('BOXED IN! GET MOVING!', 'red', 0.3);
+    if (SR.boxT > 4) { SR.boxT = 0; bust(); }
+  }
+  /** A patrol car on the race's road, s px ahead of you facing you, or behind you. Never in view. */
+  function srCopCar(d, ahead) {
+    const R = SR.R;
+    for (let k = 0; k < 6; k++, d += 45) {
+      const s = SR.me.s + (ahead ? d : -d); if (s < 10 || s > R.len - 60) return;
+      const i = srAt(R, s), q = LANE * 0.6 * (ahead ? -2.2 : 1), x = R.X[i] - R.TY[i] * q, y = R.Y[i] + R.TX[i] * q, a = Math.atan2(R.TX[i], -R.TY[i]) + (ahead ? Math.PI : 0);
+      if (onScreen(x, y, 24) || cars.some((c) => !c.gone && dist(c.x, c.y, x, y) < 40)) continue;
+      const c = spawnCar('police', x, y, a, 'cop'); if (carHitsWorld(c, x, y, a)) { c.gone = 1; continue; }
+      c.unit = true; c.crew = [{ kind: 'cop' }]; c.sawT = T; c.speed = ahead ? 20 : 100; c.vx = hx(a) * c.speed; c.vy = hy(a) * c.speed; return;
+    }
+  }
+  function srBustAI(m, cop) {
+    srOut(m, 'busted'); srLetGo(m.n);
+    const k = m.c; k.sr = null; k.driver = null; k.speed = k.vx = k.vy = 0; k.who = null; k.srCop = true; m.n.ent = null; m.n.carEnt = null; cop.srT = null;
+    SFX.play('dispatch');
+  }
+  copAI = ((f) => function (c, dt) {
+    const m = SR.st === 'race' && c.srT;
+    if (!m || m.out || m.done || !state.wanted) return f.apply(this, arguments);
+    const seen = state.lastSeen, saw = c.sawT;
+    SR_TGT = m.c; state.lastSeen = T; c.sawT = T;
+    try { return f.apply(this, arguments); } finally { SR_TGT = null; state.lastSeen = seen; c.sawT = saw; }
+  })(copAI);
+
+  // ---- the map and the markers: only the race's waypoint, red for the last
+  missionTarget = ((f) => function () { if (!SR.st) return f.apply(this, arguments); const w = srWP(); return w ? { x: w.x, y: w.y, kind: 'race', last: w.last } : null; })(missionTarget);
+  markTarget = ((f) => function () { return SR.st ? null : f.apply(this, arguments); })(markTarget);
+  checkMark = ((f) => function () { if (!SR.st) return f.apply(this, arguments); })(checkMark);
+  IMG.mm_race = (() => {
+    const c = document.createElement('canvas'); c.width = 7; c.height = 7; const g = c.getContext('2d');
+    g.fillStyle = '#181428'; g.fillRect(0, 0, 7, 7); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { g.fillStyle = (x + y) % 2 ? '#e83040' : '#f8f8f8'; g.fillRect(x + 1, y + 1, 1, 1); }
+    return c;
+  })();
+  mapPlaces = ((f) => function () {
+    if (SR.st) return [];
+    const L = f.apply(this, arguments);
+    return srOpen() || (MARK && MARK.id === 'srmeet') ? L.concat([{ id: 'srmeet', name: 'STREET RACING MEET', x: SR_LOT.x, y: SR_LOT.y, icon: 'mm_race' }]) : L;
+  })(mapPlaces);
+  let SR_RED = null;
+  function srRedArrow() {
+    if (SR_RED) return SR_RED;
+    const im = IMG.icon_arrow, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), q = d.data; for (let i = 0; i < q.length; i += 4) { const hi = Math.max(q[i], q[i + 1], q[i + 2]); if (q[i + 3] && hi > 90) { q[i] = Math.min(255, hi + 10); q[i + 1] = Math.round(q[i + 1] * 0.22); q[i + 2] = Math.round(q[i + 2] * 0.3 + 12); } }
+    g.putImageData(d, 0, 0); return (SR_RED = c);
+  }
+  drawMap = ((f) => function () {
+    const r = f.apply(this, arguments), w = SR.st && srWP(), M = state.map;
+    if (w && w.last && M && ((T * 4) | 0) % 2) { let [X, Y] = mapProj(M).at(w.x, w.y); X = clamp(X, 3, VW - 5); Y = clamp(Y, MAP_TOP + 3, VH - mapBot() - 5); ctx.fillStyle = '#f03038'; ctx.fillRect(X - 1, Y - 1, 4, 4); }
+    return r;
+  })(drawMap);
+  /** The glowing circle on the road. */
+  function srCircle(w) {
+    const X = Math.round(w.x - CX), Y = Math.round(w.y - CY); if (X < -60 || Y < -60 || X > VW + 60 || Y > VH + 60) return;
+    const p = (Math.sin(T * 5) + 1) / 2, C = w.last ? '240,40,48' : '248,208,56', R = SR_R - 12;
+    ctx.save();
+    const g = ctx.createRadialGradient(X, Y, 2, X, Y, R + 6); g.addColorStop(0, 'rgba(' + C + ',' + (0.42 + p * 0.16) + ')'); g.addColorStop(0.7, 'rgba(' + C + ',0.26)'); g.addColorStop(1, 'rgba(' + C + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, R + 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(' + C + ',0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, Y, R - 3, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + p * 0.4) + ')'; ctx.beginPath(); ctx.arc(X, Y, (R - 6) * (1 - ((T * 0.8) % 1)), 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  drawChunks = ((f) => function (prefix, frame) {
+    const r = f.apply(this, arguments);
+    if (prefix === 'b' && SC === CITY && (SR.st === 'race' || SR.st === 'grid')) { const w = srWP(); if (w) { srCircle(w); if (SR.glow) { SR.glow.x = w.x; SR.glow.y = w.y; SR.glow.c = w.last ? 'red' : 'amber'; } } }
+    return r;
+  })(drawChunks);
+
+  // ---- the screen in a race: place, waypoints, time; a tag over your rival
+  function srHud() {
+    if (SR.st === 'race' && SRS.rival) {
+      const m = SR.L.find((q) => q.id === SRS.rival);
+      if (m && !m.out && onScreen(m.c.x, m.c.y, 0)) { const p = scrPt(m.c.x, m.c.y - 20), s = 'RIVAL'; drawText('red', s, Math.round(p.x - textW('red', s) / 2), Math.round(p.y - 4)); }
+    }
+    if (SR.st !== 'results') {
+      const w = 138, h = 21, x = Math.round((VW - w) / 2) - (WIDE ? 0 : 2), y = 21, n = SR.L.length, p = SR.order ? SR.order.indexOf(SR.me) + 1 : srPos(), W = SR.R.W;
+      drawPanel(x, y, w, h);
+      drawText('gold', ktOrd(p), x + 6, y + 7); drawText('pager', 'OF ' + n, x + 8 + textW('gold', ktOrd(p)), y + 7);
+      const a = Math.min(SR.me.wp, W.length) + '/' + W.length; drawText('white', a, x + 76 - (textW('white', a) >> 1), y + 7);
+      const t = ktTime(SR.clock).replace(/\.\d+$/, (q) => q.slice(0, 2)); drawText('aqua', t, x + w - 6 - textW('aqua', t), y + 7);
+      const L = SR.R.len; ctx.fillStyle = '#181428'; ctx.fillRect(x + 4, y + h - 4, w - 8, 2);            // how far along everyone is
+      for (const m of SR.L) if (!m.out) { ctx.fillStyle = m.id === 'me' ? '#f8d038' : m.id === SRS.rival ? '#f04048' : '#b0b0c8'; ctx.fillRect(x + 4 + Math.round((w - 10) * clamp(m.s / L, 0, 1)), y + h - 4, 2, 2); }
+    }
+    if (SR.msg && SR.msgT > 0 && !SRUI.open) { const k = SR.msg.s.length < 4 ? 4 : SR.msg.s.length < 16 ? 2 : 1, w = bigW(SR.msg.font, SR.msg.s, k); bigText(SR.msg.font, SR.msg.s, Math.round((VW - w) / 2), k > 2 ? 50 : 47, k); }
+  }
+
+  // ---- the menus
+  function srMenu(mode) { SRUI.open = true; SRUI.mode = mode; SRUI.t = 0; SRUI.top = 0; SRUI.sel = mode === 'pick' ? SRUI.race : 0; pressed.clear(); SFX.play('menu_move'); }
+  function srClose() { SRUI.open = false; pressed.clear(); SFX.play('map_close'); }
+  const srTable = () => SR_POOL.map((q) => q[0]).filter((id) => NPC_BY[id] && !NPC_BY[id].dead).concat('me').sort((a, b) => (SRS.pts[b] || 0) - (SRS.pts[a] || 0) || (a === 'me' ? 1 : b === 'me' ? -1 : srSkill(b) - srSkill(a)));
+  function srUiUpdate(dt) {
+    const C = SRUI, P = pressed, I = C.items, n = I.length; C.t += dt;
+    if (C.t < (C.mode === 'over' ? 0.6 : 0.25)) return;
+    if (P.has('pause') || P.has('map') || P.has('inv')) { if (C.mode === 'over') srMenu('result'); else if (C.mode === 'result') srBack(); else srClose(); return; }
+    const d = P.has('up') || P.has('left') ? -1 : P.has('down') || P.has('right') || P.has('next') ? 1 : 0;
+    if (d && n > 1) { C.sel = (C.sel + d + n) % n; SFX.play('menu_move'); }
+    if (P.has('act') || P.has('fire')) { const q = I[C.sel] || I[0]; if (q) q.f(); }
+  }
+  let SR_MAPS = {};
+  /** The route on a little map of the roads (drawn once each). */
+  function srMini(def) {
+    if (SR_MAPS[def.id]) return SR_MAPS[def.id];
+    const R = srPath(def), w = 92, h = 72, z = 6720 / w, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), X = (x) => (x + 160) / z, Y = (y) => (y + 110) / z;
+    g.fillStyle = '#26402c'; g.fillRect(0, 0, w, h); g.lineWidth = 1; g.strokeStyle = '#5c6658'; g.beginPath(); for (const e of RE) e.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke();
+    g.strokeStyle = '#f8d038'; g.lineWidth = 1.6; g.beginPath(); for (let i = srAt(R, 100); R.S[i] < R.W[R.W.length - 1].s; i++) g.lineTo(X(R.X[i]), Y(R.Y[i])); g.stroke();
+    const j = srAt(R, 110), e = R.W[R.W.length - 1]; g.fillStyle = '#48e068'; g.fillRect(X(R.X[j]) - 1.5, Y(R.Y[j]) - 1.5, 4, 4); g.fillStyle = '#f03038'; g.fillRect(X(e.x) - 1.5, Y(e.y) - 1.5, 4, 4);
+    return (SR_MAPS[def.id] = cv);
+  }
+  function srUiDraw() {
+    const C = SRUI, R = (C.rects = []), I = (C.items = []), mx = VW >> 1, mid = (f, s, y, cx = mx) => drawText(f, s, Math.round(cx - textW(f, s) / 2), y);
+    const btn = (lab, x, y, w, f, green) => {
+      const on = C.sel === I.length; I.push({ f });
+      ctx.fillStyle = on ? '#f8d038' : '#08080c'; ctx.fillRect(x - 1, y - 1, w + 2, 15); ctx.fillStyle = green ? '#1c5c2c' : '#3a3458'; ctx.fillRect(x, y, w, 13); ctx.fillStyle = green ? '#48c060' : '#5c5688'; ctx.fillRect(x, y, w, 1);
+      const t = on ? 'gold' : 'white'; drawText(t, lab, Math.round(x + (w - textW(t, lab)) / 2), y + 3); R.push({ r: [x - 2, y - 2, w + 4, 17], f });
+    };
+    ctx.fillStyle = 'rgba(8,6,20,0.55)'; ctx.fillRect(0, 0, VW, VH);
+    if ((C.mode === 'over' || C.mode === 'result') && !SR.res) { C.open = false; return; }
+    if (C.mode === 'pit') {
+      const W = 140, H = 66, X = mx - 70, Y = (VH - H) >> 1; ktBox(X, Y, W, H); mid('gold', 'STREET RACE', Y + 5);
+      btn('KEEP RACING', X + 10, Y + 19, W - 20, srClose, true); btn('QUIT (NO POINTS)', X + 10, Y + 38, W - 20, srQuit); return;
+    }
+    if (C.mode === 'over') {
+      const r = SR.res, W = 160, H = 70, X = mx - 80, Y = (VH - H) >> 1; ktBox(X, Y, W, H); const k = bigW('gold', 'RACE OVER', 2); bigText('gold', 'RACE OVER', Math.round(mx - k / 2), Y + 9, 2);
+      mid('white', r.place === 1 ? 'YOU WON THE RACE!' : 'YOU CAME IN ' + ktOrd(r.place) + '.', Y + 33); btn('CONTINUE', X + 30, Y + H - 21, W - 60, () => srMenu('result'), true); return;
+    }
+    if (C.mode === 'result') {
+      const r = SR.res, W = Math.min(VW - 8, 232), X = (VW - W) >> 1, Y = 5, H = VH - 10; ktBox(X, Y, W, H);
+      mid('gold', r.quit ? 'YOU LEFT THE RACE' : r.place === 1 ? 'YOU WIN!' : 'YOU FINISHED ' + ktOrd(r.place), Y + 5); mid('pager', r.def.name, Y + 16);
+      const x1 = X + W - 60, x2 = X + W - 10; drawText('pager', 'TIME', x1 - textW('pager', 'TIME'), Y + 27); drawText('pager', 'POINTS', x2 - textW('pager', 'POINTS'), Y + 27);
+      r.rows.forEach((q, i) => {
+        const y = Y + 38 + i * 11, me = q.id === 'me', f = me ? 'gold' : 'white'; if (me) { ctx.fillStyle = '#34305c'; ctx.fillRect(X + 4, y - 2, W - 8, 11); }
+        drawText(i < 3 && q.t ? 'gold' : f, String(i + 1), X + 8, y); drawText(f, ktFit(f, srName(q.id), W - 128), X + 20, y);
+        if (q.id === SRS.rival) { const nx_ = X + 23 + textW(f, ktFit(f, srName(q.id), W - 128)); ctx.fillStyle = '#e03040'; ctx.fillRect(nx_, y + 1, 5, 5); }
+        const s = q.t ? (i && r.rows[0].t ? '+' + (q.t - r.rows[0].t).toFixed(1) : ktTime(q.t)) : q.why === 'busted' ? 'BUSTED' : 'OUT'; drawText(q.t ? f : 'red', s, x1 - textW(f, s), y); drawText(f, '+' + q.pts, x2 - textW(f, '+' + q.pts), y);
+      });
+      const y = Y + 39 + r.rows.length * 11, b = r.newBest ? 'NEW BEST TIME!' : r.best ? 'YOUR BEST ' + ktTime(r.best) : '';
+      mid(r.money ? 'green' : 'pager', r.money ? 'PRIZE ' + srPrize(r.money) + (b ? '   ' + b : '') : 'ONLY 1ST PLACE GETS PAID.', y + 1);
+      if (r.rv) mid('red', 'NEW RIVAL: ' + srName(r.rv), y + 11);
+      btn('CONTINUE', X + 8, Y + H - 19, W - 16, srBack, true); return;
+    }
+    ktBox(2, 4, VW - 4, VH - 8); const rb = drawBackBtn(BACK_RX(), 6, false); if (rb) R.push({ r: rb, f: srClose });
+    drawText('aqua', C.mode === 'rank' ? 'RACING RANKINGS' : 'PICK A RACE', TITLE_X(), 9);
+    if (C.mode === 'rank') {
+      const L = srTable(), cp = VW - 12, cw = VW - 60; drawText('pager', 'WINS', cw - textW('pager', 'WINS'), 23); drawText('pager', 'POINTS', cp - textW('pager', 'POINTS'), 23);
+      L.forEach((id, i) => {
+        const y = 33 + i * 10, me = id === 'me', rv = id === SRS.rival, f = me ? 'gold' : 'white'; if (me || rv) { ctx.fillStyle = me ? '#34305c' : '#4a1c30'; ctx.fillRect(6, y - 1, VW - 12, 10); }
+        drawText(i < 3 ? 'gold' : f, String(i + 1), 10, y); drawText(f, ktFit(f, srName(id), cw - 88), 30, y);
+        if (rv) { const x = 36 + textW(f, ktFit(f, srName(id), cw - 88)); drawText('red', 'RIVAL', x, y); }
+        const w = String(me ? SRS.wins : SRS.w[id] || 0), p = String(SRS.pts[id] || 0); drawText(f, w, cw - textW(f, w), y); drawText(f, p, cp - textW(f, p), y);
+      });
+      const h = SRS.rival && SRS.h2h[SRS.rival], y = VH - 20; ctx.fillStyle = '#5c5688'; ctx.fillRect(6, y - 4, VW - 12, 1);
+      if (SRS.rival) { drawText('red', 'YOUR RIVAL: ' + srShort(SRS.rival), 9, y); if (h) { const s = 'YOU ' + h[0] + ' - ' + h[1] + ' ' + srShort(SRS.rival); drawText('white', s, VW - 10 - textW('white', s), y); } }
+      else drawText('pager', SRS.races ? 'NO RIVAL YET. KEEP RACING.' : 'NO RACES YET. THE BOARD IS EMPTY.', 9, y);
+      return;
+    }
+    // pick a race
+    const pw = 96, W = VW - pw - 18, px = VW - pw - 8; if (C.sel > SR_RACES.length) C.sel = 0; if (C.sel < SR_RACES.length) C.race = C.sel;
+    SR_RACES.forEach((d, i) => {
+      const y = 24 + i * 15, on = C.race === i, go = () => srGo(d); I.push({ f: go }); R.push({ r: [6, y, W, 15], f: () => { if (C.sel === i) go(); else { C.sel = i; SFX.play('menu_move'); } } });
+      ctx.fillStyle = on ? '#34305c' : 'rgba(0,0,0,0.22)'; ctx.fillRect(6, y, W, 14); if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(6, y, 1, 14); }
+      drawText(on ? 'gold' : 'white', ktFit('white', d.name, W - 10), 10, y + 4);
+    });
+    const d = SR_RACES[C.race], P = srPath(d), cx = px + pw / 2; ctx.fillStyle = '#08080c'; ctx.fillRect(px + 1, 23, 94, 74); ctx.drawImage(srMini(d), px + 2, 24);
+    mid('gold', '1ST PLACE ' + srPrize(d.prize), 101, cx); mid('white', P.W.length + ' WAYPOINTS', 111, cx); mid('pager', SRS.best[d.id] ? 'BEST ' + ktTime(SRS.best[d.id]) : 'NOT RACED YET', 121, cx);
+    btn('RACE', px, VH - 23, pw, () => srGo(SR_RACES[C.race]), true);
+  }
+
+  // ---- hooks
+  update = ((u) => function (dt) {
+    if (SRUI.open && !state.trans) {
+      T += dt; pollPad(dt);
+      try { srUiUpdate(dt); } catch (e) { console.warn('racing menu', e); SRUI.open = false; if (SR.st === 'results') srBack(); }
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    }
+    const on = !!SR.st, sp = clockSpeed, t0 = T;
+    if (on) {
+      clockSpeed = sp * 0.25;                                       // the town's clock slows down for a race
+      if (!state.paused && !state.map && !fsOtherUp()) {
+        if (pressed.has('act') && player.car && !state.trans && (SR.st === 'race' || SR.st === 'grid')) { srMenu('pit'); clockSpeed = sp; return; }
+        for (const k of ['inv', 'phone', 'status']) pressed.delete(k);
+      }
+    }
+    let r; try { r = u.apply(this, arguments); } finally { if (on) clockSpeed = sp; }
+    if (T === t0 || state.mode === 'title' || state.paused) return r;
+    try {
+      if (state.trans) return r;
+      if (SR.st) srRaceTick(dt);
+      else if (SC === CITY && state.mode === 'play') srMeetTick(dt);
+    } catch (e) { console.warn('racing', e); if (SR.st) srEnd(); }
+    return r;
+  })(update);
+  render = ((f) => function () {
+    const w = SR.st && srWP(), ar = IMG.icon_arrow; let r;
+    if (w && w.last && ar) IMG.icon_arrow = srRedArrow();
+    try { r = f.apply(this, arguments); } finally { IMG.icon_arrow = ar; }
+    if (SR.st && !state.trans && state.mode === 'play' && !state.map && !state.paused) { try { srHud(); } catch (e) { console.warn('racing hud', e); } }
+    if (SRUI.open && !state.trans) { try { srUiDraw(); } catch (e) { console.warn('racing menu', e); SRUI.open = false; if (SR.st === 'results') srBack(); } }
+    return r;
+  })(render);
+  fsOtherUp = ((f) => function () { return SRUI.open || f.apply(this, arguments); })(fsOtherUp);
+  tapfitTargets = ((f) => function () { return SRUI.open ? { L: SRUI.rects.map((q) => q.r), o: 0 } : f.apply(this, arguments); })(tapfitTargets);
+  useLabel = ((f) => function () { return SR.st && player.car ? 'Quit' : f.apply(this, arguments); })(useLabel);
+  svWhyNot = ((f) => function () { return SR.st ? 'FINISH THE RACE FIRST.' : f.apply(this, arguments); })(svWhyNot);
+  /** Taps on the menus (and the rest of that tap) go to them while they're up. */
+  function srPointer(e) {
+    if (!SRUI.open && !SRUI.hold) return;
+    const cv = ctx.canvas, t = e.target; if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent);
+    if (!SRUI.open && down) { SRUI.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { if (!SRUI.open) SRUI.hold = false; }, 60); return; }
+    SRUI.hold = true; const b = cv.getBoundingClientRect(); if (!b.width || !b.height || SRUI.t < 0.25) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of SRUI.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, srPointer, { capture: true, passive: false });
+  saveAdd('racing', {
+    save: () => JSON.parse(JSON.stringify(SRS)),
+    load: (o) => {
+      const N = srFresh(), num = (v, d = 0) => (Number.isFinite(v) ? clamp(v, 0, 1e7) : d), who = SR_POOL.map((q) => q[0]);
+      if (o && typeof o === 'object') {
+        N.joined = o.joined === true; for (const k of ['races', 'wins', 'pods']) N[k] = num(o[k]) | 0; if (Number.isFinite(o.news)) N.news = o.news;
+        for (const id of [...who, 'me']) if (o.pts && o.pts[id]) N.pts[id] = num(o.pts[id]) | 0;
+        for (const id of who) { if (o.w && o.w[id]) N.w[id] = num(o.w[id]) | 0; if (o.riv && o.riv[id]) N.riv[id] = num(o.riv[id]); if (o.h2h && Array.isArray(o.h2h[id])) N.h2h[id] = [num(o.h2h[id][0]) | 0, num(o.h2h[id][1]) | 0]; }
+        for (const d of SR_RACES) if (o.best && o.best[d.id] > 5) N.best[d.id] = num(o.best[d.id]);
+        if (who.includes(o.rival)) N.rival = o.rival;
+      }
+      if (SR.st) srEnd(); srClear(); SRS = N; SRUI.open = false; SR.keepT = 0;
+    },
+  });
+  window.HH_RACING = { SR, SRUI, get SRS() { return SRS; }, RACES: SR_RACES, POOL: SR_POOL, LOT: SR_LOT, path: srPath, start: srStart, scene: srScene, clear: srClear, open: srOpen, menu: srMenu, back: srBack, quit: srQuit, table: srTable, proj: srProj, at: srAt };
+  // ==== end HH-RACING ====
+
   // ==== HH-GIFT (2.8; 2.8.1, user: every version before 2.9): $50,000 into the bank, once, for anyone who plays 2.8 or any 2.8.x.
   // It stops by itself as soon as CHANGELOG opens 2.9. Claimed is recorded twice, under the same names since 2.8 (so nobody is paid
   // again on a later 2.8.x): in GIFT28.device, which has no hh_ prefix so a new game or a loaded backup can't clear it, and in
