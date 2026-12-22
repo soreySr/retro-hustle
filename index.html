@@ -3763,7 +3763,7 @@ window.RetroSFX = (() => {
     if (PHONE.open) { canvas.setPointerCapture(e.pointerId); phonePointer('down', gx, gy); return; }
     if (state.talk) { const t = state.talk; canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'talk', x: gx, y: gy, scroll: t.scroll || 0, moved: false, slop: 8 * VW / r.width, v: 0, stop: Math.abs(t.vel || 0) > 40 }; t.vel = 0; return; }
     if (state.map) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'map', x: gx, y: gy, mx: state.map.x, my: state.map.y, moved: false }; return; }
-    if (phone() && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the phone icon
+    if (phone() && !DV.on && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the phone icon
     if (inRect(PANEL_EQ, gx, gy) && !state.map && !state.paused) { openInventory(); return; }   // tap the weapon panel: inventory
     tapMenu(gx, gy);
   });
@@ -4338,8 +4338,8 @@ window.RetroSFX = (() => {
     else run = 0;
     return { run, f, amp };
   }
-  // the sea's own colours, read off the water tiles: base, ripple highlight, the ripple's shadow, and one
-  // lighter step of the same ramp for foam. Waves are drawn only in these, so a wave is the same water.
+  // the old water tiles' colours: base, ripple highlight, the ripple's shadow, foam (HH-SEA below draws the water now; these
+  // are for the odd ripple line and the stand-in until it has read a map piece)
   const WATER_C = { base: '#3068c8', lite: '#88b0e8', dark: '#2858a8', foam: '#c4d8f4' };
   let WATER_PAT = null;
   /** The water tiles' ripple pattern (8 x 16 px, 4 frames, anchored to the world), as canvas patterns. */
@@ -4361,52 +4361,306 @@ window.RetroSFX = (() => {
     }
     return WATER_PAT;
   }
-  function drawSurf() {
-    if (!SHORE.y.length || CY + VH < shoreTop - 24) return;
-    const st = SHORE.step, fr = ((T * 3) | 0) % 4;                      // the same frame the water tiles show
-    const sheet = [], foam = [], lite = [], wet = [], crest = [];
-    for (let sx = 0; sx < VW; sx++) {
-      const wx = CX + sx, i = Math.round(wx / st);
-      const y0 = SHORE.y[i];
-      if (!(y0 > 0)) continue;
-      const lim = SHORE.lim[i], sy = y0 - CY;
-      if (sy < -24 || sy > VH + 24) continue;
-      const w = surfAt(wx, T);
-      const maxR = Math.min(lim, Math.round(3 + w.amp * 15));
-      const reach = Math.min(lim, Math.round((3 + w.amp * 15) * w.run));
-      if (w.f >= 0.3 && w.f < 0.95 && maxR > reach) wet.push(sx, sy - maxR, maxR - reach, Math.max(0, 1 - (w.f - 0.3) / 0.65));
-      if (reach > 0) {
-        sheet.push(sx, sy - reach, reach + 2);                             // the run-up is the sea itself, same ripples (+2: over the old edge)
-        if (w.f < 0.3) {                                                   // rushing in: a foam lip over a light crest
-          foam.push(sx, sy - reach);
-          if (reach > 1) lite.push(sx, sy - reach + 1);
-        } else {                                                           // sliding back: a thin light edge, fizzing
-          lite.push(sx, sy - reach);
-          if (((wx * 7 + fr * 3) % 11) < 2) foam.push(sx, sy - reach);
-        }
+  // ==== HH-SEA (2.8.3, user): the water, true to life in the game's own pixels ====
+  // Every water pixel on screen is worked out from the world position and the time (one array pass, SEA.FPS times a second),
+  // in place of the old 8 x 16 px ripple tile. What makes it read as water:
+  // - depth: pale turquoise over the sand, through blue, to navy far out (seaDepth: px from land, on an 8 px grid)
+  // - swell: two trains of long waves rolling at the shore; their backs catch the light, the troughs go dark
+  // - facets: two nets of ripples sliding over each other; where they cross, light. Bright glints on the crests
+  // - whitecaps out at sea, a lapping edge round docks, walls and banks. Lakes and creeks: greener, small ripples, no swell
+  // - the beach (seaBeach): wave lines come in, steepen, break into foam, run up the sand as a thin sheet you can see the
+  //   sand through with a lacy lip, and slide back leaving wet sand and a line of froth. surfAt() still sets the timing, so
+  //   the sounds and wading (inSurf) match what is drawn.
+  // Which pixels are water comes from the w map pieces (seaClass); until a piece is read, its old tile shows.
+  const SEA = { FPS: 12, M: 20, CUT: 5, S: 8, D: null, tex: null };
+  const seaHash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  /** The tables: a net of ripple lines (NET, 0 on a line), soft noise (SOFT), a sine, the colors. The textures are 256 px and tile. */
+  function seaTex() {
+    if (SEA.tex) return SEA.tex;
+    const N = 256, NET = new Uint8Array(N * N), SOFT = new Uint8Array(N * N), SIN = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) SIN[i] = Math.sin(i / 1024 * 2 * Math.PI);
+    const GX = 16, GY = 26, cw = N / GX, ch = N / GY, px = [], py = [];      // cells wider than they are tall: ripples lie along the shore
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { px.push((i + 0.1 + 0.8 * seaHash(i, j, 1)) * cw); py.push((j + 0.1 + 0.8 * seaHash(i, j, 2)) * ch); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const ci = Math.floor(x / cw), cj = Math.floor(y / ch); let a = 1e9, b = 1e9;
+      for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) {
+        const wi = (i + GX) % GX, wj = (j + GY) % GY, k = wj * GX + wi;
+        const dx = (px[k] + (i - wi) * cw - x) * 0.62, dy = py[k] + (j - wj) * ch - y, q = Math.sqrt(dx * dx + dy * dy);
+        if (q < a) { b = a; a = q; } else if (q < b) b = q;
       }
-      if (w.f >= 0.8) {                                                    // the next wave rolling in: a long ripple
-        const y = sy + Math.round((1 - (w.f - 0.8) / 0.2) * 16 * w.amp) + 1;
-        crest.push(sx, y, w.f > 0.94 && ((wx + fr) & 3) ? 1 : 0, w.f > 0.88 && w.amp > 0.7 ? 1 : 0);   // big ones stand up a row
-      } else if (w.f < 0.06) crest.push(sx, sy, 1, 0);                    // ... breaking on the sand
+      NET[y * N + x] = Math.min(255, (b - a) * 42);
     }
-    for (let k = 0; k < wet.length; k += 4) { ctx.fillStyle = `rgba(70,52,40,${(0.28 * wet[k + 3]).toFixed(3)})`; ctx.fillRect(wet[k], wet[k + 1], 1, wet[k + 2]); }
-    if (sheet.length) {
-      const ox = ((CX % 8) + 8) % 8, oy = ((CY % 16) + 16) % 16;           // keep the ripples on the world grid
-      ctx.save(); ctx.translate(-ox, -oy); ctx.fillStyle = waterPats()[fr];
-      for (let k = 0; k < sheet.length; k += 3) ctx.fillRect(sheet[k] + ox, sheet[k + 1] + oy, 1, sheet[k + 2]);
-      ctx.restore();
+    let lo = 9, hi = -9; const f = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let v = 0;
+      for (const [n, k] of [[8, 1], [16, 0.55], [32, 0.3]]) {
+        const s = N / n, i = Math.floor(x / s), j = Math.floor(y / s); let u = x / s - i, w = y / s - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w);
+        const h = (p, q) => seaHash(p % n, q % n, n);
+        v += k * ((h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w);
+      }
+      f[y * N + x] = v; if (v < lo) lo = v; if (v > hi) hi = v;
     }
-    for (let k = 0; k < crest.length; k += 4) {
-      ctx.fillStyle = WATER_C.dark; ctx.fillRect(crest[k], crest[k + 1] + 1, 1, 1);
-      ctx.fillStyle = WATER_C.lite; if (crest[k + 3]) ctx.fillRect(crest[k], crest[k + 1] - 1, 1, 1);
-      ctx.fillStyle = crest[k + 2] ? WATER_C.foam : WATER_C.lite; ctx.fillRect(crest[k], crest[k + 1], 1, 1);
+    for (let i = 0; i < N * N; i++) SOFT[i] = (f[i] - lo) / (hi - lo) * 255;
+    // FOAM: a finer net, bent by the noise and broken up, for froth and lace (0 = thick foam, 255 = none)
+    const FOAM = new Uint8Array(N * N), M = 40, qx = [], qy = [], cs = N / M;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { qx.push((i + 0.05 + 0.9 * seaHash(i, j, 5)) * cs); qy.push((j + 0.05 + 0.9 * seaHash(i, j, 6)) * cs); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const X = x + (SOFT[y << 8 | x] - 128) * 0.12, Y = y + (SOFT[((y + 90) & 255) << 8 | ((x + 50) & 255)] - 128) * 0.12, ci = Math.floor(X / cs), cj = Math.floor(Y / cs); let a = 1e9, b = 1e9;
+      for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+        const wi = (i + M) % M, wj = (j + M) % M, k = wj * M + wi, dx = (qx[k] + (i - wi) * cs - X) * 0.8, dy = qy[k] + (j - wj) * cs - Y, q = Math.sqrt(dx * dx + dy * dy);
+        if (q < a) { b = a; a = q; } else if (q < b) b = q;
+      }
+      FOAM[y << 8 | x] = Math.max(0, Math.min(255, (b - a) * 40 + (SOFT[((y * 4) & 255) << 8 | ((x * 4 + 31) & 255)] - 118) * 0.75 + (SOFT[y << 8 | ((x + 77) & 255)] - 128) * 0.3));
     }
-    ctx.fillStyle = WATER_C.lite;
-    for (let k = 0; k < lite.length; k += 2) ctx.fillRect(lite[k], lite[k + 1], 1, 1);
-    ctx.fillStyle = WATER_C.foam;
-    for (let k = 0; k < foam.length; k += 2) ctx.fillRect(foam[k], foam[k + 1], 1, 1);
+    // colors: [depth step][tone 0-7], dark trough to glint; one set for the sea, one for lakes and creeks
+    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), rgba = (c) => (255 << 24 | Math.round(c[2]) << 16 | Math.round(c[1]) << 8 | Math.round(c[0])) >>> 0;
+    const ramp = (steps, dark, lite, top) => {
+      const L = new Uint32Array(steps.length * 8);
+      steps.forEach((c, d) => { [[dark, 0.42], [dark, 0.26], [dark, 0.12], [c, 0], [lite, 0.13], [lite, 0.3], [lite, 0.55], [top, 0.86]].forEach(([to, k], t) => { L[d * 8 + t] = rgba(mix(c, to, k)); }); });
+      return L;
+    };
+    const SEAC = ramp([[118, 200, 196], [82, 180, 198], [58, 154, 198], [46, 130, 194], [38, 108, 184], [32, 90, 168], [27, 74, 150], [23, 60, 130]], [10, 28, 84], [150, 214, 236], [238, 250, 255]);
+    const LAKE = ramp([[104, 164, 146], [78, 150, 158], [60, 136, 164], [48, 120, 162], [42, 106, 154], [38, 96, 146], [36, 90, 140], [34, 86, 136]], [14, 40, 66], [150, 206, 208], [226, 244, 240]);
+    const BAY = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16 - 0.5);
+    return (SEA.tex = { NET, SOFT, FOAM, SIN, SEAC, LAKE, BAY });
   }
+  const seaStep = (d) => (d < 10 ? d / 10 : d < 28 ? 1 + (d - 10) / 18 : d < 60 ? 2 + (d - 28) / 32 : d < 120 ? 3 + (d - 60) / 60 : d < 240 ? 4 + (d - 120) / 120 : d < 520 ? 5 + (d - 240) / 280 : 6 + Math.min(1, (d - 520) / 700));
+  /** One screen column of beach at time t: where the run-up is, where the next wave lines are (null: no beach there). */
+  function seaColumn(x, t, o) {
+    const i = Math.round(x / SHORE.step), y0 = SHORE.y[i];
+    if (!(y0 > 0)) { o.y0 = 0; return o; }
+    const w = surfAt(x, t), lim = SHORE.lim[i], k = SEA.fade[i], A = 3 + w.amp * 15;
+    o.y0 = y0; o.k = k; o.f = w.f; o.amp = w.amp; o.lim = lim;
+    o.max = Math.min(lim, Math.round(A)); o.reach = Math.min(lim, Math.round(A * w.run));
+    const n = Math.floor(t / SURF_P + x / 560 + 0.35 * Math.sin(x / 270));
+    o.old = Math.min(lim, Math.round(3 + (0.62 + 0.38 * Math.sin((n - 1) * 2.3 + x / 190)) * 15));   // how far the wave before this one got
+    for (let q = 0; q < 3; q++) {
+      const u = 1 - w.f + q;                                          // waves until this one lands
+      o['c' + q] = 44 * Math.pow(u, 1.12);
+      o['a' + q] = (0.62 + 0.38 * Math.sin((n + 1 + q) * 2.3 + x / 190)) * k;
+    }
+    return o;
+  }
+  /** Fill rows j0..j1 of out (w px wide, its corner at world x0, y0) at time t. cls(x, y, len, into): the water class of a run of pixels. */
+  function seaPaint(out, w, x0, y0, t, j0, j1, clsRow, step = 1) {
+    const { NET, SOFT, FOAM, SIN, SEAC, LAKE, BAY } = seaTex(), F = SEA.D, S = SEA.S, row = SEA.row && SEA.row.length >= w ? SEA.row : (SEA.row = new Uint8Array(w + 8));
+    if (!SEA.cols || SEA.colKey !== x0 + ',' + w + ',' + t + ',' + step) {
+      SEA.colKey = x0 + ',' + w + ',' + t + ',' + step; SEA.cols = SEA.cols || []; if (!SEA.colY || SEA.colY.length < w) SEA.colY = new Int32Array(w + 8);
+      for (let i = 0; i < w; i++) SEA.colY[i] = (SEA.cols[i] = seaColumn(x0 + i * step, t, SEA.cols[i] || { y0: 0, k: 0, f: 0, amp: 0, lim: 0, max: 0, reach: 0, old: 0, c0: 0, a0: 0, c1: 0, a1: 0, c2: 0, a2: 0 })).y0;
+    }
+    const cols = SEA.cols, colY = SEA.colY, d1x = (t * 5.5) | 0, d1y = (t * -7) | 0, d2x = (t * -4) | 0, d2y = (t * -3) | 0, wx1 = (t * 2) | 0, s1 = (t * 150) | 0, s2 = (t * 205) | 0, s3 = (t * 330) | 0, fr = (t * 5) | 0;
+    for (let j = j0; j < j1; j++) {
+      const y = y0 + j * step, o = j * w; clsRow(x0, y, w, row, step);
+      const gy = Math.max(0, Math.min(F.h - 1.001, y / S - 0.5)), gj = gy | 0, gv = gy - gj, g0 = gj * F.w, sea = Math.max(0, Math.min(1, (y - 5050) / 90)); let nd = 0, d0 = 0, st0 = 0;
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i * step, cy = colY[i]; let k = row[i], s = 100000, c = null;
+        if (cy && y >= cy - 24 && y < cy + 150) { c = cols[i]; s = y - cy; if (!k && s >= -c.lim && s < 4) k = s < 0 ? 9 : 1; }
+        if (!k) { out[o + i] = 0; continue; }
+        const X = x & 255, Y = y & 255, bay = BAY[(y & 3) << 2 | (x & 3)];
+        const soft = SOFT[((y + 40) & 255) << 8 | ((x + wx1) & 255)];
+        if (k === 9 || (s < 3)) {                // on the sand, or the last few px before it
+          out[o + i] = seaSand(x, y, s, c, t, fr, FOAM, SOFT, bay); continue;
+        }
+        // depth
+        if (i >= nd) {                                                 // (every 4th pixel is plenty)
+          nd = i + 4; const gx = Math.max(0, Math.min(F.w - 1.001, x / S - 0.5)), gi = gx | 0, gu = gx - gi, q = g0 + gi, f = F.f;
+          d0 = (f[q] * (1 - gu) + f[q + 1] * gu) * (1 - gv) + (f[q + F.w] * (1 - gu) + f[q + F.w + 1] * gu) * gv; st0 = seaStep(d0);
+        }
+        const d = s < d0 ? s : d0;
+        const lake = sea < 1 && sea <= bay + 0.5;
+        // height: two swells (sea only), bent by the noise so no line is straight
+        const e = s < 60 ? s / 60 : 1;                                 // near the beach the wave lines take over
+        const h1 = SIN[(y * 23 + x * 3 + soft * 2 + s1) & 1023], h2 = SIN[(y * 34 - x * 11 + soft * 3 + s2) & 1023];
+        const H = lake ? 0 : (h1 * 0.62 + h2 * 0.38) * e;
+        const sh = (H * 2) | 0;                                        // the nets ride the swell
+        const n1 = NET[((y + d1y + sh) & 255) << 8 | ((x + d1x) & 255)], n2 = NET[((y * 1 + d2y + 97) & 255) << 8 | ((x + d2x + 61) & 255)];
+        const near = d < 48 ? 1 - d / 48 : 0, sum = n1 + n2;
+        let tone = 2.9 + H * 1.25 + (soft - 128) * 0.006 + bay * 0.2;
+        const far = lake ? 0.8 : d > 40 ? Math.min(1, (d - 40) / 90) : 0;                // open water: short choppy crests, light over dark
+        if (far > 0) {
+          const bn = SOFT[((y * 2 + 13) & 255) << 8 | ((x + wx1 * 2) & 255)], cp = SIN[(y * 104 + x * 9 + bn * 9 + s3) & 1023] * (0.55 + bn * 0.0035) + H * 0.35;
+          if (cp > 0.92) tone += 1.5 * far; else if (cp > 0.7) tone += 0.8 * far; else if (cp < -0.75) tone -= 0.8 * far;
+        }
+        if (sum < 34) tone += 1.7; else if (sum < 74) tone += 0.95 * (1 - far * 0.6); else if (sum > 300) tone -= 0.6 * (1 - far);
+        if (n1 < 26 && near > 0) tone += near * 0.9;                   // light nets on the sand below
+        if (lake) tone = tone * 0.9 + 0.25;
+        else if (sum < 16 && H > 0.42) tone = 7;                       // glints
+        else if (d > 170 && h1 > 0.86 && h2 > 0.3 && soft > 176 && n2 < 120) tone = n2 < 60 ? 7 : 6;   // whitecaps
+        // wave lines coming in
+        if (c && c.k > 0) {
+          const fm = FOAM[Y << 8 | X], wob = (SOFT[(Y << 8) | ((x * 2 + 90) & 255)] - 128) * 0.035;
+          const ff = c.f < 0.75 ? (1 - c.f / 0.75) * c.amp : c.f > 0.86 ? (c.f - 0.86) / 0.14 * c.a0 : 0;
+          if (ff > 0 && s < 24) {                                  // the froth the last wave left, thinning out
+            const lace = ff * (1 - s / 24) * (26 + soft * 0.34) * c.k;
+            if (fm < lace * 1.5) tone = fm < lace ? 8 : 6;
+          }
+          for (let p = 0; p < 3; p++) {
+            const cr = p === 0 ? c.c0 : p === 1 ? c.c1 : c.c2, am = p === 0 ? c.a0 : p === 1 ? c.a1 : c.a2, r = s - cr - wob;
+            if (r < -5 || r > 26) continue;
+            const br = Math.max(0, Math.min(1, (46 - cr) / 30)) * Math.min(1, am * 1.25), gap = SOFT[((p * 71 + 20) & 255) << 8 | ((x + p * 37) & 255)] / 255;
+            const th = 1 + br * 3.4 * (0.55 + gap);                    // how thick the breaking lip is
+            if (r < 0) tone = Math.min(tone, r > -2.2 ? 1.2 - br : 2.3);              // its steep face, in shade
+            else if (r < th) tone = br > 0.16 + gap * 0.3 ? (r < th * 0.75 || fm < 90 ? 8 : 6) : Math.max(tone, 5.2 + am);   // the lip: light, then foam
+            else if (br > 0.12 && r < th + 20 * br) {                  // foam left behind it, a net that thins out
+              const lace = (1 - (r - th) / (20 * br)) * (20 + soft * 0.38) * br;
+              if (fm < lace * 1.5) tone = fm < lace ? 8 : 6; else tone += 0.5;
+            } else if (r < 5) tone += 0.8 * am;
+          }
+        }
+        // the lapping edge round docks, walls and banks
+        if (s < 30) { /* the beach has its own edge */ } else if (k === 2) tone = lake ? 4.6 + ((x * 5 + y * 3 + fr) % 7 < 2 ? 1 : 0) : ((SOFT[((y * 3 + fr * 6) & 255) << 8 | ((x * 3) & 255)] > 158) ? 7 : n1 < 110 ? 5 : 4);
+        else if (k === 3 && !lake && n1 < 70) tone = 5.6;
+        let st = (s < d0 ? seaStep(s) : st0) + bay * 0.26 + (soft - 128) * 0.0045; st = st < 0 ? 0 : st > 7 ? 7 : (st + 0.5) | 0;
+        tone = tone < 0 ? 0 : tone >= 7.5 ? 8 : (tone + 0.5) | 0; if (tone > 7 && tone < 8) tone = 7;
+        let v = tone >= 8 ? 0xfffffcf4 : (lake ? LAKE : SEAC)[st << 3 | tone];
+        if (k > 3) v = (255 << 24 | ((v >> 16 & 255) * (k === 4 ? 0.62 : 0.45)) << 16 | ((v >> 8 & 255) * (k === 4 ? 0.58 : 0.4)) << 8 | (v & 255) * (k === 4 ? 0.55 : 0.4)) >>> 0;   // in the shadow of a wall or dock
+        out[o + i] = v;
+      }
+    }
+  }
+  /** A pixel of beach: s px seaward of the waterline (negative: up the sand). 0xAABBGGRR, see-through where the sand shows. */
+  function seaSand(x, y, s, c, t, fr, FOAM, SOFT, bay) {
+    const up = -s, r = c.reach, noise = SOFT[((y * 2) & 255) << 8 | ((x * 3) & 255)], bend = (SOFT[((y + 60) & 255) << 8 | ((x * 2) & 255)] - 128) * 0.022;
+    const inland = r + bend - up, back = c.f >= 0.3, drift = back ? ((c.f - 0.3) * 26) | 0 : 0, fm = FOAM[((y - drift) & 255) << 8 | (x & 255)];   // inland: px behind the edge of the sheet
+    if (s < 0 && (r <= 0 || inland < 0)) {                             // dry, or the wet sand the wave left (this one, or the one before)
+      const top = back ? c.max : c.old, age = back ? (c.f - 0.3) / 0.7 * 0.72 : 0.72 + c.f / 0.3 * 0.28, in2 = top + bend - up;
+      if (in2 < 0) return 0;
+      if (in2 < 1.5 && noise > 88 + age * 120) return ((((1 - age) * 215) | 0) << 24 | 0xf0f8fa) >>> 0;       // the line of froth at its top
+      if (back && inland > -8 && fm < 46 * (1 - age)) return ((((1 - age) * 170) | 0) << 24 | 0xecf4f6) >>> 0;   // bubbles sinking in
+      if (back && inland > -5 && fm > 120 && bay > 0) return ((((1 - age) * 110) | 0) << 24 | 0xd8c0a0) >>> 0;    // the sky in the wet
+      return ((((0.4 * (1 - age)) * (back && inland > -4 ? 1.2 : 1) * 255) | 0) << 24 | 0x2a3c54) >>> 0;
+    }
+    const lip = back ? 1 : 1.4 + 1.8 * c.amp + (noise - 128) * 0.008;
+    if (r > 0 && inland < lip) return back && noise < 100 ? (s < 0 ? 0xb8f4ecd2 : 0xffe8e4b8) : 0xfffffcf4;
+    const thick = back ? 80 * (1 - (c.f - 0.3) / 0.6) : c.f > 0 && r > 0 ? 108 - inland * 3.4 : 0;
+    if (fm < thick) return (s >= 0 ? (fm < thick * 0.62 ? 0xfffcf6ec : 0xffe4dcb4) : fm < thick * 0.62 ? 0xf0fffaf0 : 0xc8f0e6c8) >>> 0;        // foam lace on the sheet
+    const depth = Math.max(0, Math.min(1, (inland + Math.max(0, s) * 2) / 20)), g = depth + bay * 0.16;   // thin over the sand, thicker toward the sea
+    if (s >= 0) return g > 0.5 ? 0xffbcb464 : 0xffbab87c;                 // (over the old drawing: not see-through)
+    return (g > 0.74 ? 0xf2c4ba5c : g > 0.42 ? 0xd2c4bc6c : 0xaac6c484) >>> 0;
+  }
+  /** Px from land for every 8 px of the world. Piers and docks (land under about 40 px wide) don't count, so the water stays
+   *  deep round them, and it is deeper right off the boardwalk than off a beach. Also how far each beach column is from the beach's ends. */
+  function seaField() {
+    if (SEA.D) return SEA.D;
+    const S = SEA.S, w = Math.ceil(CITY.w / S), h = Math.ceil(CITY.h / S), M = CITY.mask, n = w * h, wet = new Uint8Array(n), a = new Uint8Array(n), f = new Float32Array(n), q = Math.SQRT2;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) wet[j * w + i] = M[Math.min(CITY.h - 1, j * S + 4) * CITY.w + Math.min(CITY.w - 1, i * S + 4)] === 3 ? 1 : 0;
+    const y0 = Math.floor(5090 / S), y1 = h, spread = (src, dst, di) => {
+      for (let j = y0; j < y1; j++) for (let i = 0; i < w; i++) {
+        let v = 0;
+        for (let k = -2; k <= 2 && !v; k++) { const ii = i + (di ? k : 0), jj = j + (di ? 0 : k); if (ii >= 0 && ii < w && jj < h && src[jj * w + ii]) v = 1; }
+        dst[j * w + i] = v;
+      }
+    };
+    a.set(wet); const b = wet.slice(); spread(wet, b, true); spread(b, a, false);
+    for (let k = 0; k < n; k++) f[k] = a[k] ? 1e5 : 0;
+    for (let j = y0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; if (!a[k]) f[k] = SHORE.y[Math.round(i * S / SHORE.step)] > 0 ? -1 : 7; else if (!wet[k]) f[k] = 1e5; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = j * w + i; let v = f[k];
+      if (i) v = Math.min(v, f[k - 1] + 1); if (j) { v = Math.min(v, f[k - w] + 1); if (i) v = Math.min(v, f[k - w - 1] + q); if (i < w - 1) v = Math.min(v, f[k - w + 1] + q); }
+      f[k] = v;
+    }
+    for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) {
+      const k = j * w + i; let v = f[k];
+      if (i < w - 1) v = Math.min(v, f[k + 1] + 1); if (j < h - 1) { v = Math.min(v, f[k + w] + 1); if (i) v = Math.min(v, f[k + w - 1] + q); if (i < w - 1) v = Math.min(v, f[k + w + 1] + q); }
+      f[k] = v;
+    }
+    for (let k = 0; k < n; k++) f[k] = Math.max(0, f[k]) * S;
+    const L = SHORE.y.length, fade = SEA.fade = new Float32Array(L + 1).fill(1); let run = 1e6;
+    for (let i = 0; i < L; i++) { run = SHORE.y[i] > 0 && SHORE.lim[i] > 0 ? run + 1 : 0; fade[i] = Math.min(1, run / 24); }
+    run = 1e6; for (let i = L - 1; i >= 0; i--) { run = SHORE.y[i] > 0 && SHORE.lim[i] > 0 ? run + 1 : 0; fade[i] = Math.min(fade[i], run / 24); }
+    return (SEA.D = { f, w, h });
+  }
+  const SEA_INK = new Map([[0x3068c8, 1], [0x88b0e8, 1], [0x2858a8, 1], [0x6088d8, 1], [0x204080, 4], [0x183060, 5]]);   // the old tile's colors: water, in shade, in deep shade
+  /** Read a w map piece: which of its pixels are water (1), by an edge (2, 3), in shade (4, 5). A few rows at a time; true when done. */
+  function seaClass(key, e, strips) {
+    let c = e.sea;
+    if (!c) {
+      const src = String(D.assets[key]), W = e.img.width / 4, H = e.img.height;
+      c = e.sea = { w: W, h: H, full: /sea_w(40)?\.png/.test(src), row: 0, edge: 0, px: null, ok: false };
+      if (c.full) { c.ok = true; return true; }
+      c.px = new Uint8Array(W * H);
+    }
+    if (c.ok) return true;
+    const W = c.w, H = c.h, N = 64, p = c.px;
+    if (!SEA.rd) { SEA.rd = document.createElement('canvas'); SEA.rg = SEA.rd.getContext('2d', { willReadFrequently: true }); }
+    while (strips-- > 0 && !c.ok) {
+      if (c.row < H) {
+        const n = Math.min(N, H - c.row); if (SEA.rd.width !== W || SEA.rd.height !== N) { SEA.rd.width = W; SEA.rd.height = N; }
+        SEA.rg.clearRect(0, 0, W, N); SEA.rg.drawImage(e.img, 0, c.row, W, n, 0, 0, W, n);
+        const a = SEA.rg.getImageData(0, 0, W, n).data; let last = -1, lk = 0;
+        for (let i = 0, o = c.row * W, m = W * n; i < m; i++) {
+          if (a[i * 4 + 3] < 128) continue;
+          const v = a[i * 4] << 16 | a[i * 4 + 1] << 8 | a[i * 4 + 2]; if (v !== last) { last = v; lk = SEA_INK.get(v) || 0; }
+          p[o + i] = lk;
+        }
+        c.row += n;
+      } else {
+        const y1 = Math.min(H, c.edge + N * 2);
+        for (let y = c.edge; y < y1; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x; if (p[i] !== 1) continue;
+          if ((x && !p[i - 1]) || (x < W - 1 && !p[i + 1]) || (y && !p[i - W]) || (y < H - 1 && !p[i + W])) p[i] = 2;
+          else if ((x > 1 && !p[i - 2]) || (x < W - 2 && !p[i + 2]) || (y > 1 && !p[i - 2 * W]) || (y < H - 2 && !p[i + 2 * W])) p[i] = 3;
+        }
+        c.edge = y1; if (y1 >= H) c.ok = true;
+      }
+    }
+    return c.ok;
+  }
+  /** The water classes of a run of pixels, off the map pieces. */
+  function seaRow(x0, y, w, row, step) {
+    const S = CHUNKS.size, j = Math.floor(y / S), yy = y - j * S; let i = 0;
+    while (i < w) {
+      const x = x0 + i * step, ci = Math.floor(x / S), n = Math.min(w, i + Math.ceil(((ci + 1) * S - x) / step)), e = LAZY.get('w' + ci + '_' + j), c = e && e.ok && e.sea;
+      if (!c || !c.ok || yy >= c.h) { while (i < n) row[i++] = 0; continue; }
+      if (c.full) { const r = c.w - (x - ci * S); for (let k = i; k < n; k++) row[k] = (k - i) * step < r ? 1 : 0; i = n; continue; }
+      for (let o = yy * c.w + x - ci * S, r = (yy + 1) * c.w; i < n; i++, o += step) row[i] = o < r ? c.px[o] : 0;
+    }
+  }
+  /** Start a new picture of the water: the view and a margin (every other pixel on a view zoomed far out). */
+  function seaStart(b) {
+    const M = SEA.M, st = VW * VH > 170000 ? 2 : 1; b.st = st;
+    b.x = Math.floor((CX - M) / st) * st; b.y = Math.floor((CY - M) / st) * st;
+    const w = Math.ceil((VW + 2 * M) / st) + 1, h = Math.ceil((VH + 2 * M) / st) + 1;
+    if (!b.cv || b.w !== w || b.h !== h) { b.cv = b.cv || document.createElement('canvas'); b.cv.width = b.w = w; b.cv.height = b.h = h; b.g = b.cv.getContext('2d'); b.id = b.g.createImageData(w, h); b.px = new Uint32Array(b.id.data.buffer); }
+    b.t = T; b.row = 0; b.ms = 0;
+  }
+  function seaWork(b, rows) {
+    const j1 = Math.min(b.h, b.row + rows);
+    const t0 = performance.now(); seaPaint(b.px, b.w, b.x, b.y, b.t, b.row, j1, seaRow, b.st); b.ms += performance.now() - t0;
+    b.row = j1; if (j1 < b.h) return false;
+    SEA.CUT = clamp(Math.ceil(SEA.CUT * 0.5 + b.ms * 0.25), 5, 10);       // a slow device: thinner slices, over more frames
+    b.g.putImageData(b.id, 0, 0); return true;
+  }
+  const seaCovers = (b) => b && b.cv && b.x <= CX && b.y <= CY && b.x + b.w * b.st >= CX + VW && b.y + b.h * b.st >= CY + VH;
+  /** Draw the water and the surf over the ground (render). Painted a slice a frame into a second picture, then swapped. */
+  function seaDraw() {
+    const S = CHUNKS.size, i0 = Math.floor(CX / S), i1 = Math.floor((CX + VW - 1) / S), j0 = Math.floor(CY / S), j1 = Math.floor((CY + VH - 1 + 24) / S);
+    const t0 = performance.now(), busy = () => performance.now() - t0 > 5;
+    let any = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = 'w' + i + '_' + j; if (!D.assets[k]) continue;
+      any = true; const im = chunkImg(k), e = LAZY.get(k);
+      while (im && !(e.sea && e.sea.ok) && !busy()) seaClass(k, e, 1);        // on screen and not read yet: soon
+    }
+    if (!busy()) for (const [k, e] of LAZY) if (k[0] === 'w' && e.ok && !(e.sea && e.sea.ok)) { seaClass(k, e, 1); break; }   // pieces coming up
+    if (!any) { SEA.front = null; return; }
+    seaTex(); seaField();
+    const B = SEA.bufs || (SEA.bufs = [{}, {}]);
+    if (SEA.job && !(SEA.job.vw === VW && SEA.job.vh === VH)) SEA.job = null;
+    if (!seaCovers(SEA.front)) {
+      const b = B[SEA.front === B[0] ? 1 : 0]; SEA.job = null; seaStart(b); seaWork(b, 1e9); SEA.front = b;
+    } else if (SEA.job) {
+      const b = SEA.job; if (seaWork(b, Math.ceil(b.h / SEA.CUT))) { SEA.front = b; SEA.job = null; }
+    } else if (T < SEA.front.t || T - SEA.front.t >= 1 / SEA.FPS) {
+      const b = B[SEA.front === B[0] ? 1 : 0]; seaStart(b); b.vw = VW; b.vh = VH; SEA.job = b; seaWork(b, Math.ceil(b.h / SEA.CUT));
+    }
+    const f = SEA.front; ctx.drawImage(f.cv, f.x - CX, f.y - CY, f.w * f.st, f.h * f.st);
+  }
+  /** The same water over part of the screen (cars going under). */
+  function seaFill() { const f = SEA.front; if (!f) return false; ctx.drawImage(f.cv, f.x - CX, f.y - CY, f.w * f.st, f.h * f.st); return true; }
+  setTimeout(() => { try { seaTex(); seaField(); } catch (e) { /* made at the first draw */ } }, 0);
+  window.HH_SEA = { SEA, seaPaint, seaField, seaTex };
+  // ==== end HH-SEA ====
   /** Is (x, y) under the sheet of water a wave has just run up the beach? */
   function inSurf(x, y) {
     const i = Math.round(x / SHORE.step), y0 = SHORE.y[i];
@@ -7293,7 +7547,7 @@ window.RetroSFX = (() => {
     prefetchChunks();
     drawChunks('g');
     drawChunks('w', ((T * 3) | 0) % 4);
-    drawSurf();
+    seaDraw();                                                      // HH-SEA: the water and the waves on the sand
     for (const dc of DECALS.values()) if (dc.ox < CX + VW && dc.ox + CHUNKS.size > CX && dc.oy < CY + VH && dc.oy + CHUNKS.size > CY) ctx.drawImage(dc, dc.ox - CX, dc.oy - CY);
     drawSmash('ground');                                            // HH-SMASH: knocked-over things lying about, puddles, stumps
     // boat under the pier
@@ -9390,7 +9644,7 @@ window.RetroSFX = (() => {
   function playerSprites() {                          // the outfit (+ held weapon), recomposed only when either changes
     const arm = armedWith() || '', key = arm + '|' + gearKey();     // HH-GEAR: what's in the face / body slots shows too
     if (PLAYER_SPR && SPR_KEY === key) return;
-    const o = Object.assign({}, outfit, { weapon: arm }, gearLook());
+    const o = Object.assign({}, outfit, { weapon: arm, fem: playerFem() }, gearLook());
     PLAYER_SPR = composeOutfit(o); PLAYER_WADE = composeOutfit(o, true); SPR_KEY = key;
   }
   const WALK_PX = WALK_FRAME_PX / 2;                  // 8 walk frames over the same stride as before
@@ -9408,6 +9662,65 @@ window.RetroSFX = (() => {
   }
   function saveOutfit() { try { localStorage.setItem('hh_outfit', JSON.stringify(outfit)); } catch (e) { /* private mode */ } }
   const UNDERWATER = 'rgba(22,54,136,0.62)';           // what's below the surface: a darker shade of the water
+  // HH-TORSO (2.8.3, user): women read apart from men at this size by a small clothed bust: a soft bump on the front (top)
+  // edge of the torso each side of the head, or a little shading when lying face up. It's drawn over the shirt in the
+  // shirt's own colours and under the arms, so it needs no art of its own and works with every top (and body armor).
+  // composeOutfit draws it for a look with fem: true: the player's female body (hh_look), women with a known age of
+  // FEM_AGE or more (femNpc), the 'woman' role and named women. With no top on it's the same plain shape in the skin's colour. Face down, nothing is drawn.
+  const FEM_AGE = 20;
+  const femNpc = (n) => !!n && n.gender === 'F' && n.age >= FEM_AGE;
+  const FEM_FIRST = new Set(['LINDA', 'GLORIA', 'MARGOT', 'IRENE', 'NADIA', 'BEATRICE', 'YOLANDA', 'HELEN', 'CAROL', 'SYLVIA', 'DENISE', 'PAULA', 'TERESA',
+    'JOANNE', 'VERA', 'ESTHER', 'MARISOL', 'GWEN', 'LORRAINE', 'AGNES', 'BONNIE', 'NINA', 'JUNE', 'LENA', 'CARLA', 'IVY', 'ROSA', 'KAT', 'MAYA', 'TESS',
+    'PRIYA', 'DORA', 'ZOE', 'GRETA', 'MARIA']);              // the made-up adults (owners, dealers, panhandlers) have a name but no gender
+  const femName = (name) => FEM_FIRST.has(String(name).split(' ')[0]);
+  let PLAYER_FEM = null;                              // read once; the creator clears it
+  function playerFem() {
+    if (PLAYER_FEM === null) { try { PLAYER_FEM = (JSON.parse(localStorage.getItem('hh_look') || 'null') || {}).g === 'F'; } catch (e) { PLAYER_FEM = false; } }
+    return PLAYER_FEM;
+  }
+  let BUST = null;
+  /** Per pose: [x, y, shade, x and y of the shirt pixel it takes its colour from]. Worked out once from the plain tee's torso, so it follows its twist. */
+  function bustPoints() {
+    if (BUST) return BUST;
+    const cv = document.createElement('canvas'); cv.width = WS * WN; cv.height = WS;
+    const g = cv.getContext('2d'); g.drawImage(IMG[WCAT.top.img], 0, -WCAT.top.items.find((i) => i.id === 'tee_white').rows.torso * WS);
+    const d = g.getImageData(0, 0, cv.width, WS).data;
+    return (BUST = WD.poses.map((pose, f) => {
+      if (/^(swim|down|lie_front)/.test(pose) || WD.under[f].includes('top.torso')) return [];
+      const edge = [];                                // the front-most torso pixel of each column
+      for (let x = 0; x < WS; x++) for (let y = 0; y < WS; y++) if (d[(y * WS * WN + f * WS + x) * 4 + 3]) { edge[x] = y; break; }
+      const xs = Object.keys(edge).map(Number), x0 = Math.min(...xs), x1 = Math.max(...xs), out = [];
+      for (const [a, b] of [[x0 + 1, x0 + 2], [x1 - 1, x1 - 2]]) {   // outer and inner column of each side
+        const ya = edge[a], yb = edge[b];
+        if (pose === 'lie') { const y = Math.max(ya, yb) + 1; out.push([a, y, 1.12, a, y], [b, y, 1.12, b, y], [a, y + 1, 0.8, a, y + 1], [b, y + 1, 0.8, b, y + 1]); continue; }
+        const top = Math.min(ya, yb) - 1;
+        for (let y = top; y < ya; y++) out.push([a, y, y === top ? 1.2 : 1, a, ya]);
+        for (let y = top; y < yb; y++) out.push([b, y, y === top ? 1.2 : 1, b, yb]);   // (blunt: a pixel further reads as cat ears)
+        out.push([a, ya, 0.72, a, ya]);               // the crease where it meets the chest
+      }
+      return out;
+    }));
+  }
+  /** The bust over the torso layers drawn so far (g); a pixel the shirt (or bare torso) doesn't cover takes its main colour. */
+  function drawBust(g, o) {
+    const top = WCAT.top.items.find((i) => i.id === o.top), bare = !top || top.rows.torso == null;   // no top on: the same plain shape in the skin's colours
+    const cat = bare ? WCAT.skin : WCAT.top, it = bare ? WCAT.skin.items.find((i) => i.id === o.skin) : top;
+    if (!it || it.rows.torso == null) return;
+    const W = WS * WN, id = g.getImageData(0, 0, W, WS), d = id.data, cv = document.createElement('canvas'); cv.width = W; cv.height = WS;
+    const sg = cv.getContext('2d'); sg.drawImage(IMG[cat.img], 0, -it.rows.torso * WS);
+    const s = sg.getImageData(0, 0, W, WS).data, n = {}, armor = !!(o.gear && o.gear.body);
+    let main = null;
+    for (let i = 0; i < s.length; i += 4) if (s[i + 3]) { const k = (s[i] << 16) | (s[i + 1] << 8) | s[i + 2]; n[k] = (n[k] || 0) + 1; if (main === null || n[k] > n[main]) main = k; }
+    if (main === null) return;
+    const put = [];
+    bustPoints().forEach((P, f) => { for (const [x, y, k, sx, sy] of P) {
+      const j = (sy * W + f * WS + sx) * 4, on = armor || s[j + 3] > 0;
+      const c = on ? [d[j], d[j + 1], d[j + 2]] : [main >> 16, (main >> 8) & 255, main & 255];
+      put.push([(y * W + f * WS + x) * 4, c.map((v) => Math.min(255, Math.round(v * k)))]);
+    } });
+    for (const [i, c] of put) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+    g.putImageData(id, 0, 0);
+  }
   /** Stack one outfit's layers into a strip with a frame per pose, then outline each frame. Layers the pose
    * puts below the waterline (WD.under; with wade, the legs in every pose) are flattened to UNDERWATER. */
   function composeOutfit(o, wade = false) {
@@ -9417,6 +9730,7 @@ window.RetroSFX = (() => {
     const wg = wet.getContext('2d');
     for (const [cat, part] of gearOrder(o)) {                  // HH-GEAR: masks, hats and armor slot in (o.gear)
       if (cat === 'gear') { gearLayer(part, o, g, wg, wade); continue; }
+      if (o.fem && cat === 'skin' && part === 'arms') drawBust(g, o);   // HH-TORSO: over the torso, under the arms
       const c = WCAT[cat], it = c.items.find((i) => i.id === o[cat]);
       if (!it || it.rows[part] == null) continue;
       const key = cat + '.' + part;
@@ -9441,6 +9755,7 @@ window.RetroSFX = (() => {
     return cv;
   }
   let PLAYER_WADE = null;
+  window.HH_TORSO = { composeOutfit, femNpc, femName, playerFem, bustPoints };   // (for tests)
   // ---- NPC looks: every person in the world wears a random layered outfit for their role (WD.roles, from
   // wardrobe.py NPC_ROLES), so they use the player's poses. Outfits are composed into a small pool per role,
   // lazily and at most LOOK_BUDGET per frame (until a pool fills, newcomers may share an existing look).
@@ -9449,7 +9764,7 @@ window.RetroSFX = (() => {
   const roleOf = (kind) => (WD.roles[kind] ? kind : 'civilian');
   function rollOutfit(role) {
     const R = WD.roles[role];
-    return { skin: pick(WCAT.skin.items).id, hair: pick(R.hair), top: pick(R.top), bottom: pick(R.bottom), shoes: pick(R.shoes), weapon: R.weapon || '' };
+    return { skin: pick(WCAT.skin.items).id, hair: pick(R.hair), top: pick(R.top), bottom: pick(R.bottom), shoes: pick(R.shoes), weapon: R.weapon || '', fem: role === 'woman' };
   }
   function lookFor(kind) {
     const role = roleOf(kind), pool = ROLE_POOL[role] || (ROLE_POOL[role] = []);
@@ -11171,6 +11486,7 @@ window.RetroSFX = (() => {
   }
   function openPhone() {
     if (!phone()) { say(player, "I DON'T HAVE A PHONE.", 1.6); SFX.play('deny'); return; }
+    if (DV.on) { say(player, 'NO PHONE UNDER WATER.', 1.6); SFX.play('deny'); return; }   // (2.8.3, user) HH-SCUBA
     if (state.mode !== 'play' || state.talk || state.trans || state.map || state.profile || INV.open || ATM.open || SHOP.open || STORE.open) return;
     Object.assign(PHONE, { open: true, pc: false, app: null, sel: 0, scroll: 0, drag: null, loadT: 0, view: null, call: null, msg: null, sub: null });
     SFX.play('phone_open');
@@ -11955,6 +12271,7 @@ window.RetroSFX = (() => {
     PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
+    if (DV.on) return;                                          // (2.8.3, user: no phone under water)
     const [x, y, w, h] = PHONE_BTN;
     rrect(x - 1, y - 1, w + 2, h + 2, 3, '#08080c'); rrect(x, y, w, h, 3, P.body1);
     ctx.fillStyle = P.ui === 'lcd' ? '#9cbc84' : '#3a5ab0'; ctx.fillRect(x + 2, y + (P.ui === 'lcd' ? 5 : 3), w - 4, P.ui === 'lcd' ? 11 : h - 7);
@@ -12565,7 +12882,7 @@ window.RetroSFX = (() => {
     else if (r.kind === 'nohat') o.hair = wearState().haircut;
     if (STORE.closet && canBare(r)) o[r.cat] = '';                    // HH-BARE: the preview shows it off
     const key = JSON.stringify(o);
-    if (!STORE.prev || STORE.prev.key !== key) STORE.prev = { key, spr: composeOutfit(o) };
+    if (!STORE.prev || STORE.prev.key !== key) STORE.prev = { key, spr: composeOutfit(Object.assign({ fem: playerFem() }, o)) };
     return STORE.prev.spr;
   }
   function itemLines(it) {
@@ -16100,7 +16417,7 @@ window.RetroSFX = (() => {
   // ---- looks and cars
   const NPC_LOOK = {};
   const npcLook = (n) => NPC_LOOK[n.id] || (NPC_LOOK[n.id] = (() => {             // officers carry the pistol layer
-    const o = Object.assign({ weapon: (n.job && n.job.place === 'police') || civGun(n) ? 'pistol' : '' }, n.look);
+    const o = Object.assign({ weapon: (n.job && n.job.place === 'police') || civGun(n) ? 'pistol' : '', fem: femNpc(n) }, n.look);
     return { o, spr: composeOutfit(o) };
   })());
   function registerPeopleCars() {
@@ -19553,7 +19870,7 @@ window.RetroSFX = (() => {
     if (per.spr) return per.spr;
     const o = rollOutfit('civilian'), has = (cat, id) => WCAT[cat] && WCAT[cat].items.some((i) => i.id === id);
     for (const cat of ['hair', 'top', 'bottom', 'shoes']) { const ok = (per.look[cat] || []).filter((id) => has(cat, id)); if (ok.length) o[cat] = pick(ok); }
-    o.weapon = '';
+    o.weapon = ''; o.fem = femName(per.name);
     return (per.spr = { o, spr: composeOutfit(o) });
   }
   const panAbout = () => peds.find((p) => p.pan && p.pan.phase !== 'gone');
@@ -20267,7 +20584,7 @@ window.RetroSFX = (() => {
     if (role === 'guard') return { skin, hair: 'visor', top: 'tank_red', bottom: 'trunks_red', shoes: 'barefoot' };
     if (role === 'dog') return { skin, hair: pick(['cap_red', 'short_brown', 'ponytail', 'long_black', 'sunhat']), top: pick(['tee_white', 'tee_green', 'tank_red', 'hawaiian']),
       bottom: pick(['shorts_red', 'shorts_denim', 'boardshorts']), shoes: pick(['sneakers_white', 'sandals', 'flipflops']) };
-    if (Math.random() < 0.5) { const top = pick(BEACHWEAR.top_f); return { skin, hair: pick(BEACHWEAR.hair_f), top, bottom: BOTTOM_FOR[top], shoes: pick(BEACHWEAR.shoes) }; }
+    if (Math.random() < 0.5) { const top = pick(BEACHWEAR.top_f); return { skin, hair: pick(BEACHWEAR.hair_f), top, bottom: BOTTOM_FOR[top], shoes: pick(BEACHWEAR.shoes), fem: true }; }
     return { skin, hair: pick(BEACHWEAR.hair_m), top: pick(BEACHWEAR.top_m), bottom: pick(BEACHWEAR.bottom_m), shoes: pick(BEACHWEAR.shoes) };
   }
   function sandPoint(nearX = null, spread = 140) {
@@ -20299,6 +20616,7 @@ window.RetroSFX = (() => {
     else if (beachy || role === 'dog') o = Object.assign({}, L);
     else if (n.gender === 'F') { const top = pk(BEACHWEAR.top_f); o = { skin: L.skin, hair: L.hair, top, bottom: BOTTOM_FOR[top], shoes: pk(BEACHWEAR.shoes) }; }
     else o = { skin: L.skin, hair: L.hair, top: pk(BEACHWEAR.top_m), bottom: pk(BEACHWEAR.bottom_m), shoes: pk(BEACHWEAR.shoes) };
+    o.fem = femNpc(n);                                              // HH-TORSO
     return (BEACH_LOOK[key] = { spr: composeOutfit(o), wade: composeOutfit(o, true) });
   }
   function beachPed(n, role, x, y, extra = {}) {
@@ -23030,7 +23348,7 @@ window.RetroSFX = (() => {
   }
   function dlLook(D) {
     if (DL.looks[D.id]) return DL.looks[D.id];
-    const o = rollOutfit('civilian'); o.weapon = '';
+    const o = rollOutfit('civilian'); o.weapon = ''; o.fem = femName(D.name);
     return (DL.looks[D.id] = { o, spr: composeOutfit(o) });
   }
   function dlSpawn(D) {
@@ -26782,7 +27100,7 @@ window.RetroSFX = (() => {
         days.sort((a, b) => a - b);
         const role = WD.roles.suit ? 'suit' : 'civilian', RO = WD.roles[role];
         const pk = (a) => a[Math.floor(R() * a.length)];
-        const look = { skin: pk(WCAT.skin.items).id, hair: pk(RO.hair), top: pk(RO.top), bottom: pk(RO.bottom), shoes: pk(RO.shoes), weapon: '' };
+        const look = { skin: pk(WCAT.skin.items).id, hair: pk(RO.hair), top: pk(RO.top), bottom: pk(RO.bottom), shoes: pk(RO.shoes), weapon: '', fem: femName(name) };
         B.owner = { name, days, start: s, end: s + len, look, spr: null };
         B.ownerName = name;
       }
@@ -34565,6 +34883,7 @@ window.RetroSFX = (() => {
   function ccFinish() {
     const o = ccLook();
     for (const k of Object.keys(o)) outfit[k] = o[k];
+    PLAYER_FEM = CC_SET[CC.g].g === 'F';                           // HH-TORSO
     saveOutfit(); PLAYER_SPR = null; playerSprites();
     WEAR = { owned: ['top:' + o.top, 'bottom:' + o.bottom, 'shoes:' + o.shoes].filter((k) => !k.endsWith(':')), haircut: o.hair }; saveWear();   // the clothes you start in are yours
     svSet('hh_look', JSON.stringify({ v: 1, g: CC_SET[CC.g].g }));
@@ -34591,11 +34910,11 @@ window.RetroSFX = (() => {
   }
   /** The look's sprite strip and its shadow, made once per look. */
   function ccSprite(o) {
-    const key = [o.skin, o.hair, o.top, o.bottom, o.shoes].join('|');
+    const key = [CC.g, o.skin, o.hair, o.top, o.bottom, o.shoes].join('|');
     let e = CC.spr.get(key);
     if (e) return e;
     if (CC.spr.size > 24) CC.spr.clear();
-    const spr = composeOutfit(Object.assign({ weapon: '' }, o)), sil = document.createElement('canvas');
+    const spr = composeOutfit(Object.assign({ weapon: '', fem: CC_SET[CC.g].g === 'F' }, o)), sil = document.createElement('canvas');
     sil.width = spr.width; sil.height = spr.height;
     const g = sil.getContext('2d'); g.drawImage(spr, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,40)'; g.fillRect(0, 0, sil.width, sil.height);
     CC.spr.set(key, e = { spr, sil });
@@ -35903,7 +36222,7 @@ window.RetroSFX = (() => {
     const PREV = POSE.walk2, Z = 4;
     const previews = [];
     function paint(cv, o) {
-      const strip = composeOutfit(o), g = cv.getContext('2d');
+      const strip = composeOutfit(Object.assign({ fem: playerFem() }, o)), g = cv.getContext('2d');
       g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height);
       g.drawImage(strip, PREV * WS, 0, WS, WS, 0, 0, WS * Z, WS * Z);
     }
@@ -39322,6 +39641,15 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '2.8.3', date: 'DEC 22 2026', items: [
+      'YOUR SCUBA DIVER IS REDRAWN WITH THE SAME SIZE PIXELS AS EVERYONE ELSE.',
+      'YOUR PHONE STAYS PUT AWAY WHILE YOU ARE UNDER WATER.',
+      'SWIMMING UP NOW STOPS JUST UNDER THE SURFACE. CHOOSE SURFACE WHEN YOU WANT TO COME UP.',
+      'YOU CAN DIVE CLOSER TO SHORE, FROM WHERE THE SEA FLOOR IS AT -15.',
+      'THE OCEAN IS REDRAWN: SHALLOWS TURN FROM TURQUOISE TO DEEP BLUE, WITH ROLLING SWELL, RIPPLES AND WHITECAPS.',
+      'WAVES BREAK INTO FOAM, WASH UP THE SAND AND SLIDE BACK, LEAVING IT WET.',
+      'LAKES AND CREEKS HAVE NEW WATER TOO.',
+    ] },
     { v: '2.8.2', date: 'DEC 22 2026', items: [
       'REEL DEAL FISHING MOVED OFF THE BEACH. IT HAS ITS OWN LOT WITH PARKING, RIGHT OF DEEP BLUE SCUBA.',
       'YOUR SCUBA DIVER IS SMALLER, THE SAME SIZE AS YOU ARE ON LAND.',
@@ -45262,7 +45590,7 @@ window.RetroSFX = (() => {
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
     if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
-    if (phone()) L.push(PHONE_BTN);
+    if (phone() && !DV.on) L.push(PHONE_BTN);
     L.push(PANEL_EQ);
     if (DECO && DECO.btn) L.push(DECO.btn);
     return W(L.concat(R(menu.rects)));
@@ -48017,7 +48345,7 @@ window.RetroSFX = (() => {
     };
     const fill = (alpha) => {
       ctx.save();
-      try { ctx.clip(); ctx.globalAlpha = alpha; ctx.translate(-ox, -oy); ctx.fillStyle = waterPats()[fr]; ctx.fillRect(X - hl - 8 + ox, Y - hl - 8 + oy, 2 * hl + 18, 2 * hl + 18); } finally { ctx.restore(); }
+      try { ctx.clip(); ctx.globalAlpha = alpha; if (seaFill()) return; ctx.translate(-ox, -oy); ctx.fillStyle = waterPats()[fr]; ctx.fillRect(X - hl - 8 + ox, Y - hl - 8 + oy, 2 * hl + 18, 2 * hl + 18); } finally { ctx.restore(); }
     };
     ctx.save();
     try {
@@ -54652,7 +54980,8 @@ window.RetroSFX = (() => {
   // height, as in flying but the other way up: 0 is the surface, down is negative; the sea bed grows as you sink toward it
   // (perspective D, as HH-FLY). UP / DOWN: touch buttons, on-screen arrows with keys or a mouse, PAGE UP / PAGE DOWN (or
   // SPACE / SHIFT), a controller's right stick or D-pad. The bed (dvBottom) falls away with distance from shore, from about
-  // -25 to about -340. Closer than DVC.IN px to land you can't go: come up first. Rising to 0 surfaces.
+  // -15 (2.8.3, user; it was -25) to about -340. Closer than DVC.IN px to land you can't go: come up first; big animals keep
+  // DVC.BIG px away. Swimming up stops at DVC.TOP, just under the surface: only the SURFACE action brings you out (2.8.3, user).
   // Air (DV.air, 0-1 per tank) runs only while you're under; notices at 50, 25 and 5 %; at 0 you lose health fast. It fills
   // again once you're out of the water (on land, or in a boat).
   // The sea bed is made by code from the position alone (dvChunk, dvDecor), so it's the same every visit: sand, rock and
@@ -54878,7 +55207,7 @@ window.RetroSFX = (() => {
     return mask && mask.dmask && tank && tank.tank && suit && suit.dsuit ? { mask, tank, suit, tankId: I.pack } : null;
   }
   // ---- the dive: state, how far from land, how deep the bed is
-  const DVC = { OUT: 120, IN: 112, D: 200, RATE: 26, RENEW: 3, X0: 0, Y0: 4960, S: 8, MAXB: 352, REACH: 16 };
+  const DVC = { OUT: 64, IN: 56, BIG: 112, TOP: -3, D: 200, RATE: 26, RENEW: 3, X0: 0, Y0: 4960, S: 8, MAXB: 352, REACH: 16 };
   const DV = { on: false, z: 0, air: {}, warned: 0, kUp: false, kDn: false, tUp: false, tDn: false, vx: 0, vy: 0, vz: 0,
     bp: 40, swim: 0, pitch: 0, reach: 0, breath: 0, pufft: 0, warnT: 0, t: 0, fish: [], big: [], bub: [], puff: [], glow: [], fishT: 0, bigT: 6, seen: [], p: -1, took: new Set(), wrecks: [], deep: 0, spotK: 0, hurtOk: false, hint: 0 };
   const dvHash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -54914,10 +55243,10 @@ window.RetroSFX = (() => {
   /** How deep the bed is at (x, y): deeper the farther out, with banks and a trench far out. */
   function dvBottom(x, y) {
     const d = dvDist(x, y), k = clamp((d - 110) / 200, 0, 1);
-    let b = 24 + Math.max(0, d - 110) * 0.165;
+    let b = 24 + Math.max(-60, d - 110) * 0.165;                    // about -15 where the dive zone starts
     b *= 1 + (dvNoise(x, y, 210, 3) - 0.5) * 0.36 * k + (dvNoise(x, y, 70, 4) - 0.5) * 0.14 * k;
     if (d > 1150) b += clamp((d - 1150) / 300, 0, 1) * clamp((dvNoise(x, y, 420, 5) - 0.42) * 4, 0, 1) * 130;
-    return clamp(b, 22, DVC.MAXB);
+    return clamp(b, 14, DVC.MAXB);
   }
   // ---- save
   const DV_KEY = 'hh_scuba';
@@ -54942,7 +55271,7 @@ window.RetroSFX = (() => {
     SFX.play('splash', { x: player.x, y: player.y });
     state.trans = { t: 0, dur: 0.9, swapped: false, dive: true, act: () => {
       if (!dvKit() || player.water !== 2) return;
-      Object.assign(DV, { on: true, z: -5, vx: 0, vy: 0, vz: -14, bp: dvBottom(player.x, player.y), fish: [], big: [], bub: [], puff: [], fishT: 0, bigT: rnd(8, 22), breath: 1.5, hint: 1.2, t: 0, swim: 0, pitch: -1, warnT: 0 });
+      Object.assign(DV, { on: true, z: -5, vx: 0, vy: 0, vz: -14, bp: dvBottom(player.x, player.y), fish: [], big: [], bub: [], puff: [], fishT: 0, bigT: rnd(8, 22), breath: 1.5, hint: 1.2, t: 0, swim: 0, pitch: -1, warnT: 0, topped: false });
       const a = dvAir(K.tankId); DV.warned = a <= 0.05 ? 3 : a <= 0.25 ? 2 : a <= 0.5 ? 1 : 0;
       const per = Math.floor(day / DVC.RENEW); if (per !== DV.p) { DV.p = per; DV.took.clear(); }
       if (LOCK.t) lockDrop(LOCK, true);
@@ -54997,19 +55326,22 @@ window.RetroSFX = (() => {
     // up and down
     const d = dvInput(), b = dvBottom(player.x, player.y);
     DV.vz += (d * (DVC.RATE + (sp - 40) * 0.6) - DV.vz) * Math.min(1, dt * 4);
-    DV.pitch += (d - DV.pitch) * Math.min(1, dt * 5);
+    DV.pitch += ((d > 0 && DV.z >= DVC.TOP ? 0 : d) - DV.pitch) * Math.min(1, dt * 5);
     let z = DV.z + DV.vz * dt;
     if (z < -K.suit.dsuit) { z = Math.min(0, Math.max(z, -K.suit.dsuit)); DV.vz = Math.max(0, DV.vz); if (d < 0) dvWarn('THIS SUIT IS ONLY GOOD TO -' + K.suit.dsuit + '. A BETTER ONE GOES DEEPER.'); }
     if (z < -(b - 4)) { z = -(b - 4); if (DV.vz < -8) { for (let i = 0; i < 7; i++) DV.puff.push({ x: player.x + rnd(-7, 7), y: player.y + rnd(-9, 9), t: 0, r: rnd(2, 5) }); } DV.vz = Math.max(0, DV.vz); }
     DV.z = z;
     DV.bp += (b - DV.bp) * Math.min(1, dt * 6);
     if (-DV.z > DV.deep) { DV.deep = -DV.z; if (DV.deep >= 200) taskDone('scubadeep'); }
-    if (DV.z >= -1 && DV.vz > 0) { DV.z = 0; dvSurface(); return; }
+    if (DV.z >= DVC.TOP && DV.vz >= 0) {                             // (2.8.3, user) just under the surface: SURFACE takes you out, swimming up doesn't
+      DV.z = DVC.TOP; DV.vz = 0;
+      if (d > 0 && !DV.topped) { DV.topped = true; notice('JUST UNDER THE SURFACE. CHOOSE SURFACE TO COME UP.'); }
+    }
     // air
     const id = K.tankId, was = dvAir(id), now = DV.air[id] = Math.max(0, was - dt / (K.tank.tank * 60));
     for (const [k, at, txt, snd] of [[1, 0.5, '50% AIR LEFT.', 0], [2, 0.25, '25% AIR LEFT. THINK ABOUT HEADING UP.', 1], [3, 0.05, '5% AIR LEFT! SURFACE NOW!', 1]]) if (DV.warned < k && now <= at) { DV.warned = k; notice(txt); SFX.play(snd ? 'dive_alarm' : 'menu_move'); dvSave(); }
     if (now <= 0) {
-      if (was > 0) notice('OUT OF AIR! GET TO THE SURFACE!');
+      if (was > 0) notice('OUT OF AIR! SWIM UP AND CHOOSE SURFACE!');
       DV.chokeT = (DV.chokeT || 0) - dt; if (DV.chokeT <= 0) { DV.chokeT = 1.4; SFX.play('dive_alarm'); shake = 0.15; }
       player.health = Math.max(0, player.health - 7 * dt);
       if (player.health <= 0) { player.health = 0; die(); player.pool = null; }
@@ -55090,7 +55422,7 @@ window.RetroSFX = (() => {
   function dvRows() {
     const L = [];
     let best = null, bd = 26;
-    const low = (q) => DV.z <= -dvBottom(q.x, q.y) + DVC.REACH;       // (2.8.2, user: no prompt until you are down close to the sea floor)
+    const low = (q) => { const b = dvBottom(q.x, q.y); return DV.z <= -b + Math.min(DVC.REACH, b * 0.6); };       // (2.8.2, user: no prompt until you are down close to the sea floor)
     for (const q of dvFindsNear(player.x, player.y, 30)) { if (!low(q)) continue; const d = dist(q.x, q.y, player.x, player.y); if (d < bd) { bd = d; best = q; } }
     if (best) {
       const q = best;
@@ -55152,7 +55484,7 @@ window.RetroSFX = (() => {
       drawText(f, s, X + bw + 5, y + 4); drawText('white', tm, x + w - 4 - textW('white', tm), y + 4);
     });
     if (!DV.on) return;
-    const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1], VH - 38)) : 58, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
+    const x0 = PHONE_BTN[0], y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1] + 14, VH - 38)) : 58, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
     const cw = Math.max(textW(f, 'DEPTH -000'), textW('white', s2)) + 8;
     let y = y0;
     if (INPUT !== 'touch') { const up = [x0, y0 - 14, 24, 13], dn = [x0, y0 + 1 + Math.ceil(21 * promptK()), 24, 13]; FLY.rects = { up, dn }; flyArrow(up, -1, dvInput() > 0); flyArrow(dn, 1, dvInput() < 0); }
@@ -55523,7 +55855,7 @@ window.RetroSFX = (() => {
     }
     const B = DV_BIG[id], art = dvBigArt(id), n = id === 'dolphin' ? Math.round(rnd(2, 3)) : id === 'jelly' ? Math.round(rnd(3, 5)) : 1, a = rnd(0, TAU), R = 215 + B[7];
     let X = 0, Y = 0, ok = false;
-    for (let k = 0; k < 10 && !ok; k++) { const q = a + k * 0.63; X = player.x + Math.cos(q) * R; Y = player.y + Math.sin(q) * R; ok = X > 0 && X < WW && Y < WH + 60 && dvDist(X, Y) > DVC.IN; }
+    for (let k = 0; k < 10 && !ok; k++) { const q = a + k * 0.63; X = player.x + Math.cos(q) * R; Y = player.y + Math.sin(q) * R; ok = X > 0 && X < WW && Y < WH + 60 && dvDist(X, Y) > DVC.BIG; }
     if (!ok) return null;
     const list = [];
     for (let i = 0; i < n; i++) {
@@ -55548,7 +55880,7 @@ window.RetroSFX = (() => {
       else if (Math.random() < dt * 0.25) q.wa += rnd(-0.5, 0.5);
       if ((q.id === 'octopus' || q.id === 'stingray' || q.id === 'turtle') && d < 26 && Math.abs(dz) < 26) { q.wa = to + Math.PI; q.dart = 1.6; }
       if (q.dart > 0) { q.dart -= dt; v *= 2.8; tr = 3; }
-      if (dvDist(q.x + hx(q.wa) * 50, q.y + hy(q.wa) * 50) < DVC.IN) q.wa += dt * 3 * q.sd;
+      if (dvDist(q.x + hx(q.wa) * 50, q.y + hy(q.wa) * 50) < DVC.BIG) q.wa += dt * 3 * q.sd;
       q.v += (v - q.v) * Math.min(1, dt * 1.6);
       if (q.id !== 'jelly') { q.a += clamp(angDiff(q.a, q.wa), -tr * dt, tr * dt); q.x += hx(q.a) * q.v * dt; q.y += hy(q.a) * q.v * dt; }
       const b = dvBottom(q.x, q.y); if (B[8]) q.z = -b + 3; else { q.z = clamp(q.z + (wz + Math.sin(q.t * 0.5) * 2) * dt, Math.min(-6, Math.max(B[4], -b + 10)), Math.max(-b + 10, Math.min(-4, B[3]))); }
@@ -55566,7 +55898,7 @@ window.RetroSFX = (() => {
   }
   function dvHurt(n, s) { if (player.hurtT > 0) return; DV.hurtOk = true; try { hurtPlayer(n); } finally { DV.hurtOk = false; } player.pool = null; if (player.health > 0) floatText(s, player.x, player.y - 14, 'red'); SFX.play('body_hit', { x: player.x, y: player.y }); }
   // ---- you in scuba gear, seen from above: fins, legs, tank and mask, level, rising or diving down
-  const DV_SP = new Map(), DV_SZ = 0.58;   // (2.8.2, user: the same size as you are out of the gear)
+  const DV_SP = new Map();
   function dvSample(img, row, dflt) {                               // the main colour of one row of the wardrobe pictures (your hair, your skin)
     try {
       const c = document.createElement('canvas'); c.width = c.height = WS; const g = c.getContext('2d'); g.drawImage(IMG[img], 0, row * WS, WS, WS, 0, 0, WS, WS);
@@ -55575,6 +55907,7 @@ window.RetroSFX = (() => {
       return best ? '#' + (+best).toString(16).padStart(6, '0') : dflt;
     } catch (e) { return dflt; }
   }
+  // (2.8.3, user) Drawn at the size it is shown, one square per game pixel like every other person: whole pixels only, never scaled.
   /** pose: 0 level, 1 rising, -1 going down; f 0-7 the kick; arms: 'side' | 'out' | 'reach'; wet: at the surface (legs under water). */
   function dvDiver(K, pose, f, arms, wet) {
     const I = player.inv, base = I.face + '|' + I.pack + '|' + I.body + '|' + outfit.skin + '|' + outfit.hair, key = base + '|' + pose + f + arms + (wet ? 'w' : '');
@@ -55586,39 +55919,45 @@ window.RetroSFX = (() => {
       col = { skin: dvSample(WCAT.skin.img, sk.rows.head, '#d8a070'), hair: hr && hr.rows.main != null ? dvSample(WCAT.hair.img, hr.rows.main, '#4a3020') : null }; DV_SP.set(base, col);
     }
     const S = K.suit, T0 = K.tank, M = K.mask, st = dvTone(S.tint), sk = dvTone(col.skin), hd = S.dsuit >= 200 ? dvTone(S.dsuit > 300 ? S.tint : '#30323e') : dvTone(col.hair || col.skin), twin = !!SC_TANKS[I.pack][7], ph = f / 8 * TAU;
-    const sq = pose ? 0.62 : 1, cy = 25, Y = (v) => cy + (v - 22) * sq;    // foreshortened when rising or diving
-    c = dvCv(32, 52, (F, g) => {
-      const line = (x0, y0, x1, y1, w, a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.3)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; F(x - w / 2, y, a, w, 1.4); if (b) F(x - w / 2, y, b, 1, 1); } };
+    const DK = '#22242e', up = pose > 0, dn = pose < 0, TL = pose ? 6 : 9, LL = pose ? 3 : 5, ty = pose ? 11 : 9, by = ty + TL;   // torso and leg length (shorter when rising or diving), shoulders, belt
+    c = dvCv(18, 34, (P, g) => {
+      const F = (x, y, col, w = 1, h = 1) => P(x + 1, y, col, w, h), at = (s, x, w) => s < 0 ? x : 16 - x - w;       // the body is 16 wide; at() mirrors a left side column to the right
       const legs = () => {
         for (const s of [-1, 1]) {
-          const k = Math.sin(ph + (s > 0 ? Math.PI : 0)), sp = arms === 'side' ? 0 : 1.6, kx = 16 + s * (3 + sp), ky = Y(30 - k * 0.8), ax = 16 + s * (2.8 + sp * 0.6) + k * 0.5, ay = Y(37 + k * 1.4), fl = (pose < 0 ? 12 : pose > 0 ? 7 : 9.5) + k * 2.2;
-          line(16 + s * 2.6, Y(24), kx, ky, 4, st[1], s < 0 ? st[2] : st[1]); line(kx, ky, ax, ay, 3, st[0], s < 0 ? st[1] : st[0]); F(kx - 1, ky, '#22242e', 2, 1);
-          for (let i = 0; i < fl; i++) { const w = 3 + Math.min(3, i * 0.45), x = ax + s * i * 0.16 + Math.sin(ph + (s > 0 ? Math.PI : 0) - i * 0.25) * 0.7; F(x - w / 2, ay + i, i < 3 ? '#22242e' : k > 0.2 ? furnShade(M.tint, 0.18) : M.tint, w, 1); if (i > 2) F(x - 0.5, ay + i, furnShade(M.tint, -0.45)); }
+          const k = Math.sin(ph + (s > 0 ? Math.PI : 0)), kn = Math.round(k), sp = arms === 'side' ? 0 : 1, x = at(s, 5 - sp, 2), ay = by + 1 + LL + kn, fl = (dn ? 7 : up ? 4 : 5) + (k > 0.3 ? 1 : 0), fx = at(s, 4 - sp, 3);
+          F(at(s, 5, 3), by + 1, st[1], 3, 1); F(x, by + 2, st[1], 2, ay - by - 2); F(s < 0 ? x : x + 1, by + 2, st[s < 0 ? 2 : 0], 1, ay - by - 2);
+          F(x, ay, DK, 2, 1);
+          const fin = k > 0.2 ? furnShade(M.tint, 0.18) : M.tint;
+          F(x, ay + 1, fin, 2, 1); F(fx, ay + 2, fin, 3, fl - 2); F(fx + 1, ay + 2, furnShade(M.tint, -0.45), 1, fl - 2);
         }
       };
       const armsD = () => {
+        const w = Math.round(Math.sin(ph) * 0.9);
         for (const s of [-1, 1]) {
-          const w = Math.sin(ph) * 1.4; let e, h;
-          if (arms === 'reach' && s > 0) { e = [22, 12]; h = [19, 1]; } else if (arms === 'side') { e = [16 + s * 7.4, 20]; h = [16 + s * 6.6, 26.5]; } else { e = [16 + s * 9.6, 17 + w * 0.6]; h = [16 + s * (8.4 + w), 10 + w * 0.7]; }
-          line(16 + s * 5.6, Y(14), e[0], Y(e[1]), 3, st[s < 0 ? 2 : 1], s < 0 ? st[3] : null); line(e[0], Y(e[1]), h[0], Y(h[1]), 3, st[s < 0 ? 2 : 1]); F(h[0] - 1.5, Y(h[1]) - 1, '#22242e', 3, 1); F(h[0] - 1.5, Y(h[1]) - (h[1] < 14 ? 3 : -0.4), sk[2], 3, 2);
+          const a = st[s < 0 ? 2 : 1], b = st[s < 0 ? 1 : 0], two = (x, y, h) => { F(at(s, x, 1), y, a, 1, h); F(at(s, x + 1, 1), y, b, 1, h); };
+          if (arms === 'reach' && s > 0) { F(12, ty, a, 2, 2); F(12, ty - 6, a, 1, 7); F(13, ty - 6, b, 1, 7); F(12, ty - 7, DK, 2, 1); F(12, ty - 9, sk[2], 2, 2); }
+          else if (arms === 'side') { const h = TL - 2; F(at(s, 3, 1), ty + 1, st[s < 0 ? 1 : 0], 1, h); F(at(s, 3, 1), ty + 1 + h, sk[2], 1, 2); }
+          else { const h = pose ? 2 : 3; F(at(s, 2, 3), ty + 1, a, 3, 2); two(2, ty + 1 - h + w, h - w); F(at(s, 2, 2), ty - h + w, DK, 2, 1); F(at(s, 2, 2), ty - 2 - h + w, sk[2], 2, 2); }
         }
       };
       const torso = () => {
-        dvBall(F, 16, Y(17.5), 6.6, 8 * sq + 0.8, st); F(10, Y(14), S.stripe, 1, 7 * sq); F(21, Y(14), S.stripe, 1, 7 * sq);
-        F(12, Y(12), '#22242e', 2, 11 * sq); F(18, Y(12), '#22242e', 2, 11 * sq); F(10, Y(22), '#22242e', 12, 1.4);
-        const tk = [T0.col[1], T0.col[0], T0.col[0], furnShade(T0.col[0], 0.55)], y0 = Y(11.5), y1 = Y(25), one = (x, w) => { for (let q = 0; q < w; q++) F(x + q, y0 + (q === 0 || q === w - 1 ? 1 : 0), q === 1 ? tk[3] : q === w - 1 ? tk[0] : tk[1], 1, y1 - y0 - (q === 0 || q === w - 1 ? 2 : 0)); F(x, y0 + (y1 - y0) * 0.36, '#22242e', w, 1); F(x, y0 + (y1 - y0) * 0.72, '#22242e', w, 1); F(x + 1, y0 - 2, '#c8ccd8', w - 2, 2); };
-        for (let q = y0; q < y1; q++) F(twin ? 11 : 13, q, '#181428', twin ? 10 : 6, 1);
-        if (twin) { one(11, 5); one(16, 5); F(13, y0 - 2, '#78808e', 6, 1); } else one(13, 6);
-        for (let i = 0; i < 6; i++) F(18 + Math.sin(i / 5 * Math.PI) * 3.4, y0 - 2 - i * 1.1 * sq, '#14141c');   // the hose round to the mouthpiece
+        F(5, ty, st[2], 6, 1); F(4, ty + 1, st[1], 8, TL - 2); F(5, by - 1, st[1], 6, 1);
+        F(4, ty + 1, st[2], 1, TL - 2); F(11, ty + 1, st[0], 1, TL - 2); F(5, ty + 1, S.stripe, 1, TL - 3); F(10, ty + 1, S.stripe, 1, TL - 3);
+        F(5, by, DK, 6, 1);
+        const y0 = ty + 1, h = TL - 1, lt = furnShade(T0.col[0], 0.55), md = T0.col[0], sh = T0.col[1];
+        if (twin) { for (const x of [5, 8]) { F(x, y0, md, 3, h); F(x, y0, lt, 1, h); F(x + 2, y0, furnShade(md, -0.45), 1, h); F(x, y0 + (h >> 1), DK, 3, 1); } F(6, ty, '#78808e', 4, 1); }
+        else { F(5, y0, '#181428', 6, h); F(6, y0, md, 4, h); F(6, y0, lt, 1, h); F(9, y0, sh, 1, h); F(6, y0 + (h >> 1), DK, 4, 1); F(7, ty, '#c8ccd8', 2, 1); }
+        F(10, ty, '#14141c'); F(11, ty - 1, '#14141c');              // the hose round to the mouthpiece
       };
       const head = () => {
-        const hy0 = Y(8), r = pose > 0 ? 4.9 : 4.3; dvBall(F, 16, hy0, r, r, hd);
-        F(16 - r, hy0 + 0.4, '#22242e', r * 2, 1);
-        F(13, hy0 - r - 0.6, M.tint, 6, 2); F(13, hy0 - r - 0.6, M.glass, 6, 1); F(14, hy0 - r - 0.6, '#ffffff'); F(12, hy0 - r + 1, sk[2], 1, 1); F(19, hy0 - r + 1, sk[2], 1, 1);
-        if (S.dsuit < 200 && outfit.hair === 'bald') dvBall(F, 16, hy0 + 0.6, 3, 3, sk);
+        const y = ty - (dn ? 4 : 5);
+        F(6, y, hd[2], 4, 5); F(5, y + 1, hd[2], 1, 3); F(10, y + 1, hd[0], 1, 3); F(9, y + 1, hd[1], 1, 4); F(6, y + 4, hd[1], 4, 1); F(6, y + 1, hd[3], 2, 1);
+        F(5, y + 2, DK, 6, 1);
+        F(6, y - 1, M.tint, 4, 1); F(6, y - 1, M.glass, 3, 1); F(6, y - 1, '#ffffff'); F(5, y, sk[2]); F(10, y, sk[2]);
+        if (S.dsuit < 200 && outfit.hair === 'bald') F(6, y + 3, sk[2], 3, 1);
       };
-      if (pose < 0) { head(); armsD(); torso(); legs(); } else { legs(); armsD(); torso(); head(); }
-      if (wet) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,110,170,0.5)'; g.fillRect(0, Y(25), 34, 40); g.fillStyle = 'rgba(40,110,170,0.22)'; g.fillRect(0, Y(19), 34, Y(25) - Y(19)); g.globalCompositeOperation = 'source-over'; }
+      if (dn) { head(); armsD(); torso(); legs(); } else { legs(); armsD(); torso(); head(); }
+      if (wet) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,110,170,0.5)'; g.fillRect(0, by + 1, 40, 40); g.fillStyle = 'rgba(40,110,170,0.22)'; g.fillRect(0, by - 2, 40, 3); g.globalCompositeOperation = 'source-over'; }
     });
     DV_SP.set(key, c);
     return c;
@@ -55631,7 +55970,7 @@ window.RetroSFX = (() => {
     if (player.hurtT > 0 && ((T * 16) | 0) % 2) return;
     drawRipples(player.x, player.y, 7, true);
     const im = dvDiver(dvKit(), 0, player.moving ? dvFrame(player.swimStep * 0.34) : dvFrame(T * 1.6), player.moving ? 'side' : 'out', true);
-    ctx.save(); ctx.translate(Math.round((player.x - CX) * RS) / RS, Math.round((player.y - CY) * RS) / RS); ctx.rotate(player.a); ctx.scale(DV_SZ, DV_SZ); ctx.drawImage(im, -im.width / 2, -im.height / 2); ctx.restore();
+    ctx.save(); ctx.translate(Math.round((player.x - CX) * RS) / RS, Math.round((player.y - CY) * RS) / RS); ctx.rotate(player.a); ctx.drawImage(im, -im.width / 2, -im.height / 2); ctx.restore();
   })(drawPlayer);
   drawWornPack = ((f) => function () { if (dvAtTop() || DV.on) return; return f.apply(this, arguments); })(drawWornPack);
   // ---- light: water colour by depth, light nets, rays, and how far the mask lets you see
@@ -55746,7 +56085,7 @@ window.RetroSFX = (() => {
       else {
         if (thick > 0.05 && DV.z - zb < 70) { const p = dvScr(player.x, player.y, zb); g.globalAlpha = 0.22 * (1 - (DV.z - zb) / 70); g.fillStyle = '#04101c'; g.beginPath(); g.ellipse(p[0] + 3, p[1] + 4, 5 * p[2] + 1, 13 * p[2] + 1, player.a - va, 0, TAU); g.fill(); g.globalAlpha = 1; }
         const dead = state.mode === 'dead', pose = dead ? 0 : DV.pitch > 0.45 ? 1 : DV.pitch < -0.45 ? -1 : 0, blink = player.hurtT > 0 && !dead && ((T * 16) | 0) % 2;
-        if (dvKit() && !blink) { const im = dvDiver(K, pose, dead ? 0 : dvFrame(DV.swim), DV.reach > 0 ? 'reach' : player.moving && !dead ? 'side' : 'out', false); dvPut(im, player.x, player.y + Math.sin(T * 1.5) * 0.6, DV.z, player.a + (dead ? Math.sin(T) * 0.3 : 0), DV_SZ); }
+        if (dvKit() && !blink) { const im = dvDiver(K, pose, dead ? 0 : dvFrame(DV.swim), DV.reach > 0 ? 'reach' : player.moving && !dead ? 'side' : 'out', false); dvPut(im, player.x, player.y + Math.sin(T * 1.5) * 0.6, DV.z, player.a + (dead ? Math.sin(T) * 0.3 : 0)); }
       }
       g.globalAlpha = 1;
     }
@@ -60077,7 +60416,7 @@ window.RetroSFX = (() => {
   const PR_ROOM = { ins: null, t: 0, custT: 4 };
   const prHere = () => { const ins = SC !== CITY ? state.inside : null; return ins && PR_BY[ins.door.id] ? PR_BY[ins.door.id] : null; };
   const PR_LOOKS = {};
-  function prLook(e) { if (PR_LOOKS[e.id]) return PR_LOOKS[e.id]; const o = Object.assign({ weapon: '' }, e.look); return (PR_LOOKS[e.id] = { o, spr: composeOutfit(o) }); }
+  function prLook(e) { if (PR_LOOKS[e.id]) return PR_LOOKS[e.id]; const o = Object.assign({ weapon: '' }, e.look); if (o.fem && !(e.age >= FEM_AGE)) o.fem = false; return (PR_LOOKS[e.id] = { o, spr: composeOutfit(o) }); }
   function prBody(ins, o, x, y, a, walk) {
     Object.assign(o, { who: null, x, y, a, a0: a, turnT: rnd(3, 7), callT: 99, inside: ins, slot: -1, staff: false });
     ins.npcs.push(o); if (walk) roomWalkIn(ins, o); return o;
