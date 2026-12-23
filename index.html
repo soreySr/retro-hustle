@@ -4441,7 +4441,7 @@ window.RetroSFX = (() => {
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((KTUI && KTUI.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
+  const overlayUp = () => !!((KTUI && KTUI.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -4520,7 +4520,7 @@ window.RetroSFX = (() => {
     if (PHONE.open) { canvas.setPointerCapture(e.pointerId); phonePointer('down', gx, gy); return; }
     if (state.talk) { const t = state.talk; canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'talk', x: gx, y: gy, scroll: t.scroll || 0, moved: false, slop: 8 * VW / r.width, v: 0, stop: Math.abs(t.vel || 0) > 40 }; t.vel = 0; return; }
     if (state.map) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'map', x: gx, y: gy, mx: state.map.x, my: state.map.y, moved: false }; return; }
-    if (phone() && !DV.on && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the phone icon
+    if (phone() && !DV.on && phoneBtnUp() && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the phone icon
     if (inRect(PANEL_EQ, gx, gy) && !state.map && !state.paused) { openInventory(); return; }   // tap the weapon panel: inventory
     tapMenu(gx, gy);
   });
@@ -8190,8 +8190,9 @@ window.RetroSFX = (() => {
     LOOPS.countryside.set({ gain: (1 - cityness) * (1 - 0.6 * sea) });
     LOOPS.river.set({ gain: clamp(1 - (wd - 60) / 200, 0, 1) });
     LOOPS.boat.set(boat.wait <= 0 ? { gain: 0.9 * (0.4 + 0.6 * clamp(Math.abs(boat.v ?? boat.speed) / boat.speed, 0, 1)), x: boat.x, y: boat.y } : { gain: 0 });
+    // seagulls: silent while you dive under water (user)
     state.gullT = (state.gullT ?? 4) - dt;
-    if (state.gullT <= 0) { state.gullT = rnd(5, 12); if (sea > 0.3) SFX.play('seagull', { x: cam.x + rnd(0, VW), y: isleOut(lx, ly) ? ly + rnd(-80, 80) : 2950 + SEA_DY, vol: rnd(0.6, 1) }); }
+    if (state.gullT <= 0) { state.gullT = rnd(5, 12); if (sea > 0.3 && !dvBusy()) SFX.play('seagull', { x: cam.x + rnd(0, VW), y: isleOut(lx, ly) ? ly + rnd(-80, 80) : 2950 + SEA_DY, vol: rnd(0.6, 1) }); }
     // songbirds: one call at a time from somewhere around you in the countryside, by day (a loop would repeat the same song)
     state.birdT = (state.birdT ?? 2) - dt;
     if (state.birdT <= 0) {
@@ -13616,12 +13617,15 @@ window.RetroSFX = (() => {
   { const again = () => { NOTCH.at = -1e9; };
     window.addEventListener('resize', again); window.addEventListener('hh-input', again);
     window.addEventListener('orientationchange', () => { again(); setTimeout(again, 200); }); }
+  /** Is the phone icon up? In a conversation it makes room for the talk box (user); the wide touch view keeps it higher up, clear of the box. */
+  const phoneBtnUp = () => WIDE || !state.talk;
   function drawPhoneButton() {
     PHONE_BTN[1] = WIDE ? 46 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the fuel gauge, clear of the stick
     PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
     if (DV.on) return;                                          // (2.8.3, user: no phone under water)
+    if (!phoneBtnUp()) return;
     const [x, y, w, h] = PHONE_BTN;
     rrect(x - 1, y - 1, w + 2, h + 2, 3, '#08080c'); rrect(x, y, w, h, 3, P.body1);
     ctx.fillStyle = P.ui === 'lcd' ? '#9cbc84' : '#3a5ab0'; ctx.fillRect(x + 2, y + (P.ui === 'lcd' ? 5 : 3), w - 4, P.ui === 'lcd' ? 11 : h - 7);
@@ -17557,6 +17561,7 @@ window.RetroSFX = (() => {
       if (p.state === 'down' || p.state === 'flee' || p.state === 'chase') continue;
       if (Math.abs(p.x - px) > 24 || Math.abs(p.y - py) > 24 || depthAt(p.x, p.y) === 2) continue;   // not swimmers
       if (p.mp) continue;                                       // HH-MPCITY: a friend (their own rows)
+      if (p.rev) continue;                                      // HH-EVENTS: the event has its own rows
       if (p.pan) { out.push(panAction(p)); continue; }          // a panhandler: their own conversation
       if (p.dealer) { out.push(dlAction(p)); continue; }        // HH-DEAL: a dealer's own conversation
       if (p.who) {                                             // someone with a name: a proper conversation, and their profile
@@ -20853,7 +20858,7 @@ window.RetroSFX = (() => {
       } else if (fish) {
         add('LS', 'A D', 'AIM', 0); hintFish(add); use();
       } else {
-        const boat = isBoat(c), own = act && /^bf/.test(String(act.id));
+        const boat = isBoat(c), own = act && /^(bf|rev)/.test(String(act.id));
         add('RT', 'W', 'GAS', 0); add('LT', 'S', boat ? 'REVERSE' : 'BRAKE', 0); add('LS', 'A D', 'STEER', 1);
         add('X', 'SPACE', gun ? 'SHOOT' : boat ? 'BRAKE' : 'HANDBRAKE', 0);
         add('A', 'E', SR.st ? 'QUIT RACE' : own ? String(act.label) : isMoto(c) ? 'GET OFF' : 'GET OUT', 0); if (n > 1) add('DUD', 'R', 'PICK', 1);
@@ -41800,6 +41805,14 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.0.1', date: 'DEC 22 2026', items: [
+      'RANDOM EVENTS HAPPEN EVERY FEW DAYS.',
+      'RETURN A DROPPED WALLET, OR KEEP IT.',
+      'FIND THE BALL IN SHELL GAMES.',
+      'STRANGERS MAY JUMP IN YOUR CAR.',
+      'PHONE NO LONGER COVERS CONVERSATIONS.',
+      'NO SEAGULL SOUNDS WHILE DIVING UNDERWATER.',
+    ] },
     { v: '3.0', date: 'DEC 22 2026', items: [
       'VISIT A FRIEND\'S REAL WORLD.',
       'BRING ONE OF YOUR CARS ALONG.',
@@ -47930,7 +47943,7 @@ window.RetroSFX = (() => {
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
     if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
-    if (phone() && !DV.on) L.push(PHONE_BTN);
+    if (phone() && !DV.on && phoneBtnUp()) L.push(PHONE_BTN);
     L.push(PANEL_EQ);
     if (DECO && DECO.btn) L.push(DECO.btn);
     return W(L.concat(R(menu.rects)));
@@ -68282,7 +68295,18 @@ window.RetroSFX = (() => {
   })(svMenuRows);
 
   // ---- 5. the world goes on behind menus, and what each frame needs
-  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, HBUY, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI].filter((m) => m && m.open);
+  // HH-EVENTS: the shell game's step. Down here with the menus, so the controller is read before it and the shared world runs on behind it
+  update = ((u) => function (dt) {
+    if (SHG.open && !state.trans && state.mode === 'play') {
+      T += dt;
+      try { shgUpdate(dt); } catch (e) { console.warn('shell game', e); shgClose(); }
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    }
+    if (SHG.open && state.mode !== 'play') shgClose();
+    return u.apply(this, arguments);
+  })(update);
+  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, HBUY, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI, SHG].filter((m) => m && m.open);
   function mpKeepGoing(u, self, args, dt) {
     const L = MP_MENUS(), was = L.map((m) => m.open), pz = state.paused, mp_ = state.map, pf = state.profile;
     if (!L.length && !pz && !mp_ && !pf) return;
@@ -69581,6 +69605,503 @@ window.RetroSFX = (() => {
   }
   // ==== end HH-CRAPSFRIENDS ====
   // ==== end HH-MPCITY ====
+
+  // ==== HH-EVENTS (3.0.1, user): random events. Once every few in-game days something happens to you out in the city ====
+  // One event in all every REV_GAP hours of game time (the user's rule: about one every few in-game days), never one of each. When one is
+  // due, the first moment that suits one of them starts it: the places and times are in REV_KIND.name.can(). Each kind comes up once before
+  // any comes up again (REVS.bag). An event you never noticed doesn't count and gets another try later (revMiss).
+  //  - wallet: somebody with a name drops their wallet near you. Give it back, skim it or keep it (green arrow to the owner, JOBS tab).
+  //  - shell:  a hustler with three cups on a busy sidewalk (SHG, the game's own window). From the third round on he may palm the ball: his
+  //            hand shows it for a moment, and calling him out is then the only way to win.
+  //  - drive:  somebody on the run jumps in beside you while you're stopped. Lose the cops for a cut, tell them to get out, or drive to the police.
+  //  - Never during a date, a race, a sport, a chase, a scene or another encounter (revFree), and muggers and panhandlers wait meanwhile.
+  //  - Friends (HH-MPCITY): only the host's game rolls for events. Its people are shared like anyone else; 'rev' messages say where the wallet or
+  //    the table is, so a friend can pick the wallet up (then it's theirs to return) or play their own rounds against the house.
+  // A new event: REV_KIND.name = { can(), start() -> its state or null, tick(o, dt), end(o) }. Saved with the game (saveAdd 'events'), it's the
+  // host's world, not something you carry. Debug: window.HH_EVENTS, and EVENT rows in the debug menu.
+  const REV_GAP = [48, 96], REV_FIRST = [18, 40], REV_HOLD = 48;       // hours: between events, before the first one, and to return a wallet
+  const REV = { on: null, chk: 0, stopT: 0, wait: 0, far: null, sendT: 0, sent: false };
+  const revFresh = () => ({ due: null, bag: [], n: 0, held: null });
+  let REVS = revFresh();
+  const REV_KIND = {};
+  const revSay = (text, len = 5) => pqPush({ key: 'rev:' + text, text, len });
+  const revGet = (n, x, y) => { player.money += n; state.displayMoney = player.money; floatText('+$' + n, x - 8, y - 12, 'green'); SFX.play('cash', { x, y }); };
+  const revNews = (o) => { try { newsAdd(o); } catch (e) { /* no paper */ } };
+  Object.assign(KARMA, { wallet: ['good', 3], walletkeep: ['bad', 3], walletskim: ['bad', 1], turnin: ['good', 3], getaway: ['bad', 2] });
+  Object.assign(REP_BAD_KARMA, { walletkeep: 2, walletskim: 1 });
+
+  /** Nothing else is going on that an event would spoil. */
+  function revFree() {
+    if (state.mode !== 'play' || SC !== CITY || state.inside || state.trans || overlayUp() || cutBusy() || state.wanted > 0 || calls.length) return false;
+    if (player.downT > 0 || player.act || state.fill || LOVE.date || JAIL.on || DV.on || SR.st || SR.scene || MUG.p || ORF.thief || panAbout() || mpRiding()) return false;
+    try { if (window.HH_HOOPS && HH_HOOPS.busy()) return false; } catch (e) { /* no hoops */ }
+    if (roofActive() || flyUp() || (player.layer || 0) > 0 || (!player.car && depthAt(player.x, player.y) === 2)) return false;
+    return !NJ.list.some((j) => j.st === 'active' && j.type === 'kp_getaway' && j.step);
+  }
+  /** (user) Events only happen where you are: out in the city, this close to the wallet, the table or the runner. Checked when one starts. */
+  const REV_NEAR = { wallet: 110, shell: 210, drive: 210 };
+  const revOut = () => SC === CITY && !state.inside && !state.trans;
+  const revNear = (o, k) => { const q = o.p || o; return revOut() && dist(q.x, q.y, player.x, player.y) <= REV_NEAR[k]; };
+  /** With friends: is that player standing within r of it? */
+  const revPalNear = (fr, o, r) => { const p = mpPalN(fr); return !!p && !!p.cur && p.cur.s === 'city' && dist(p.x, p.y, o.x, o.y) < r; };
+  const revDue = (gap) => { REVS.due = nowH() + rnd(gap[0], gap[1]); };
+  /** It really happened (you saw it): the next one is a few days off. */
+  function revCount(o) {
+    if (o.counted) return;
+    o.counted = true; if (o.test) return;
+    REVS.n++; REVS.bag.push(o.k); if (Object.keys(REV_KIND).every((k) => REVS.bag.includes(k))) REVS.bag = [o.k];
+    revDue(REV_GAP);
+  }
+  function revStart(k, test) {
+    if (REV.on) return null;
+    if (!revOut()) return null;
+    const o = REV_KIND[k].start(); if (!o) return null;
+    if (!revNear(o, k)) { if (REV_KIND[k].end) REV_KIND[k].end(o); return null; }
+    REV.on = Object.assign(o, { k, t: 0, test: !!test }); REV.sendT = 0;
+    return o;
+  }
+  function revStop() {
+    const o = REV.on; if (!o) return;
+    REV.on = null; REV.sendT = 0; if (!o.counted) REV.wait = 90;          // never noticed: another try in a while
+    if (REV_KIND[o.k].end) REV_KIND[o.k].end(o);
+  }
+  function revTick(dt) {
+    if (state.mode === 'title' || !player) return;
+    revHeldTick();
+    const c = player.car; REV.stopT = c && Math.abs(c.speed) < 6 ? REV.stopT + dt : 0;
+    if (REV.on) {
+      const o = REV.on;
+      if (!o.car && !revOut()) { o.away = (o.away || 0) + dt; if (o.away > 30) revStop(); }   // you went indoors: it waits a moment, then it's over
+      else { o.away = 0; o.t += dt; REV_KIND[o.k].tick(o, dt); }
+      revSend(dt); return;
+    }
+    revSend(dt);
+    if (VISIT || (REV.wait -= dt) > 0 || (REV.chk -= dt) > 0) return;
+    REV.chk = 4;
+    const h = nowH();
+    if (REVS.due === null || REVS.due - h > REV_GAP[1] + 1) revDue(REVS.n ? REV_GAP : REV_FIRST);
+    if (h < REVS.due || !revFree()) return;
+    const late = h - REVS.due > 24, L = Object.keys(REV_KIND).filter((k) => (late || !REVS.bag.includes(k)) && REV_KIND[k].can());
+    if (L.length && Math.random() < 0.3) revStart(pick(L));
+  }
+  update = ((f) => function (dt) {
+    const t0 = T, r = f.apply(this, arguments);
+    if (T !== t0 && !state.paused && !state.trans) try { revTick(dt); } catch (e) { console.warn('events', e); REV.on = null; }
+    return r;
+  })(update);
+  mugEligible = ((f) => function () { return REV.on ? false : f.apply(this, arguments); })(mugEligible);
+  panCanStart = ((f) => function () { return REV.on ? false : f.apply(this, arguments); })(panCanStart);
+
+  // ---- the people of an event: p.rev = { role }. While they're on their feet and not in trouble they do what the event says.
+  function revPed(kind, x, y, role, set) {
+    const p = { kind, x, y, a: 0, path: nearestPedPath(x, y), idx: 0, dir: 1, speed: 20, state: 'idle', timer: 0, step: rnd(0, 10), cop: false, threat: null, rev: { role } };
+    if (set) { const o = rollOutfit(kind); Object.assign(o, set, { weapon: '' }); p.look = { o, spr: composeOutfit(o) }; }
+    peds.push(p); return p;
+  }
+  const revOk = (p) => !!p && peds.includes(p) && !['down', 'flee', 'fight', 'gun', 'chase'].includes(p.state) && !(p.dizzyT > 0);
+  /** Done with the event: an ordinary stranger from here on. */
+  function revLet(p, flee) {
+    if (!p || !peds.includes(p)) return;
+    p.rev = null; if (p.state === 'down' || p.state === 'fight') return;
+    resumePath(p); if (flee) { p.state = 'flee'; p.timer = rnd(6, 9); p.threat = { x: player.x, y: player.y }; } else { p.state = 'walk'; p.timer = 0; }
+  }
+  updatePed = ((f) => function (p, dt) {
+    if (p.rev && !p.pup && revOk(p)) {
+      const R = p.rev;
+      if (R.role === 'stand') { p.state = 'idle'; p.a = R.a; if (R.look && dist(p.x, p.y, player.x, player.y) < 40 && !player.car) p.a = angTo(p.x, p.y, player.x, player.y); return; }
+      if (R.role === 'run') return;                                // (the event moves them)
+    }
+    return f.apply(this, arguments);
+  })(updatePed);
+  crime = ((f) => function (kind, x, y, victim) { if (victim && victim.revFoe) return; return f.apply(this, arguments); })(crime);
+  mpHold = ((f) => function (e) { return !!(e && e.rev) || f.apply(this, arguments); })(mpHold);
+
+  // ---- 1. THE DROPPED WALLET
+  const revIcon = (rows, pal) => { const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; const g = c.getContext('2d'); rows.forEach((r, y) => [...r].forEach((q, x) => { if (pal[q]) { g.fillStyle = pal[q]; g.fillRect(x, y, 1, 1); } })); return c; };
+  const REV_WALLET = revIcon(['..gggggg..', 'kkkkkkkkkk', 'kbbbbbbblk', 'kbbbbbbblk', 'kbbbbkkkkk', 'kbbbbkyykk', 'kddddkkkkk', 'kddddddddk', 'kkkkkkkkkk'], { k: '#181428', b: '#9a5c30', l: '#c08048', d: '#784420', y: '#f8d038', g: '#58b860' });
+  const revNpc = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(NPC_BY, id) ? NPC_BY[id] : null);
+  REV_KIND.wallet = {
+    who: () => peds.filter((p) => p.who && !p.cop && !p.beach && !p.love && !p.ems && p.state === 'walk' && !(p.layer > 0) && !isPartner(p.who) && !hurtFresh(p.who) && onScreen(p.x, p.y, -10)
+      && dist(p.x, p.y, player.x, player.y) > 22 && dist(p.x, p.y, player.x, player.y) < 110 && canStand(p.x, p.y) && depthAt(p.x, p.y) !== 2 && !WALKNAV.roadAt(p.x, p.y) && lineOfSight(p.x, p.y, player.x, player.y)),
+    can() { return !player.car && !REVS.held && clock >= 7 && clock < 20 && this.who().length > 0; },
+    start() {
+      const L = this.who(); if (!L.length) return null; const p = pick(L), amt = 10 * Math.round(rnd(4, 30));
+      SFX.play('pickup_item', { x: p.x, y: p.y }); revSay('SOMEBODY DROPPED A WALLET.');
+      return { npc: p.who.id, amt, x: p.x, y: p.y };
+    },
+    tick(o) {
+      revCount(o);
+      const d = dist(o.x, o.y, player.x, player.y);
+      if (d > 420 || (o.t > 100 && !onScreen(o.x, o.y, 10))) revStop();      // somebody else found it
+    },
+  };
+  /** Did the owner see you go through it? */
+  function revOwnerSaw(n) {
+    const p = n.ent; if (!p || p.inside || p.x === undefined || p.driver !== undefined || SC !== CITY || p.state === 'down') return false;
+    const d = dist(p.x, p.y, player.x, player.y); return d < 110 && lineOfSight(p.x, p.y, player.x, player.y) && (d < 26 || Math.abs(angDiff(p.a, angTo(p.x, p.y, player.x, player.y))) < 1.2);
+  }
+  /** The wallet in your hand: what now? */
+  function revWalletOpen(id, amt) {
+    const n = revNpc(id); if (!n) return;
+    const t = { n: { id: 'rev', name: 'WALLET', pan: true }, who: { x: player.x, y: player.y }, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), rev: 'wallet' };
+    state.talk = t; SFX.play('pickup_item', { x: player.x, y: player.y });
+    const half = 10 * Math.round(amt / 20), end = (s) => { say2(t, s); t.opts = []; t.end = 1.8; return false; };
+    const seen = (k) => { if (!revOwnerSaw(n)) return false; say(n.ent, 'HEY! THAT\'S MY WALLET!', 2.6); changeRel(n, k, n.ent); return true; };
+    t.revLeave = () => { REVS.held = { npc: id, amt, had: amt, at: nowH() }; };        // (closing the box: you hang on to it)
+    say2(t, 'THE ID SAYS ' + n.name + '. THERE\'S $' + amt + ' IN CASH INSIDE.');
+    t.opts = [
+      ['I\'LL GIVE IT BACK.', () => { t.revLeave(); t.revLeave = null; learn(n, 'seen'); return end('YOU HANG ON TO IT. THE GREEN ARROW POINTS TO ' + n.name + '.'); }],
+      ['TAKE $' + half + ', THEN GIVE IT BACK.', () => { t.revLeave = null; REVS.held = { npc: id, amt: amt - half, had: amt, at: nowH(), saw: seen(-10) }; karma('walletskim'); revGet(half, player.x, player.y); return end('$' + half + ' LIGHTER. THE GREEN ARROW POINTS TO ' + n.name + '.'); }],
+      ['KEEP IT ALL.', () => { t.revLeave = null; const s = seen(-25); karma('walletkeep'); crimRepAdd(1, 'wallet'); revGet(amt, player.x, player.y); return end(s ? n.name + ' SAW YOU DO IT.' : 'NOBODY SAW. THE WALLET GOES IN THE TRASH.'); }],
+    ];
+  }
+  goodbye = ((f) => function (t) { if (!t || !t.rev) return f.apply(this, arguments); closeTalk(); return false; })(goodbye);
+  closeTalk = ((f) => function () { const t = state.talk, r = f.apply(this, arguments); if (t && t.revLeave) { const g = t.revLeave; t.revLeave = null; g(); } return r; })(closeTalk);
+  function revPick() {                                              // off the ground: yours to decide about
+    const o = REV.on;
+    if (o && o.k === 'wallet') { revStop(); revWalletOpen(o.npc, o.amt); return; }
+    const F = REV.far; if (F && F.k === 'wallet') { REV.far = null; mpTo(F.fr, { t: 'rev', g: 1 }); }
+  }
+  const revWalletAt = () => (REV.on && REV.on.k === 'wallet' ? REV.on : REV.far && REV.far.k === 'wallet' && !REVS.held ? REV.far : null);
+  function revHeldTick() {
+    const H = REVS.held; if (!H || state.talk) return;
+    const n = revNpc(H.npc); if (n && !n.dead && nowH() - H.at < REV_HOLD && nowH() >= H.at - 1) return;
+    REVS.held = null;
+    if (!n || n.dead) { if (H.amt > 0) revGet(H.amt, player.x, player.y); revSay('NOBODY IS LEFT TO CLAIM THE WALLET.'); return; }
+    changeRel(n, -8); karma('walletkeep'); if (H.amt > 0) revGet(H.amt, player.x, player.y);
+    revSay('TOO LATE TO RETURN ' + n.name + '\'S WALLET. YOU KEEP THE CASH.', 6);
+  }
+  const REV_THX = { sunny: 'YOU FOUND IT! OH, YOU\'RE A LIFESAVER!', grumpy: 'HMPH. SO THERE ARE STILL HONEST PEOPLE. THANKS.', shy: 'OH! MY WALLET... THANK YOU. REALLY.', smooth: 'WELL, LOOK AT YOU. CLASS ACT. THANKS.',
+    nerdy: 'STATISTICALLY, I NEVER EXPECTED TO SEE THAT AGAIN. THANK YOU!', tough: 'YOU COULD\'VE KEPT IT. YOU DIDN\'T. RESPECT.', gentle: 'BLESS YOU. I WAS SO WORRIED.', wild: 'NO WAY! MY WALLET! YOU\'RE THE BEST!',
+    proper: 'HOW VERY DECENT OF YOU. THANK YOU KINDLY.', dreamy: 'IT CAME BACK TO ME... AND YOU BROUGHT IT. THANK YOU.' };
+  function revGiveBack(n, who) {
+    const H = REVS.held; if (!H) return;
+    mpClaim(who, 60);
+    const t = { n, who, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), rev: 'back' }, miss = H.had - H.amt;
+    state.talk = t; soc(n).met = true; if (who.state !== undefined) { who.state = 'idle'; who.timer = 99; }
+    who.a = angTo(who.x, who.y, player.x, player.y); player.a = angTo(player.x, player.y, who.x, who.y); SFX.play('talk', { x: who.x, y: who.y });
+    const end = (s) => { say2(t, s); t.opts = []; t.end = 1.8; return false; }, done = () => { REVS.held = null; };
+    if (miss <= 0) {
+      const tip = Math.random() < 0.6 ? Math.max(10, 5 * Math.round(H.had * rnd(0.1, 0.25) / 5)) : 0; done(); karma('wallet'); xpReward(25); changeRel(n, 15, who);
+      revNews({ id: 'revw' + day, head: 'LOST WALLET COMES HOME', text: n.name + ' GOT A LOST WALLET BACK WITH EVERY DOLLAR STILL IN IT. "THERE ARE GOOD PEOPLE IN THIS TOWN," ' + n.name.split(' ')[0] + ' SAID.', pri: 26 });
+      say2(t, (REV_THX[n.personality] || REV_THX.sunny) + (tip ? ' HERE, TAKE $' + tip + '.' : ''));
+      t.opts = tip ? [['THANK YOU. TAKE CARE.', () => { revGet(tip, player.x, player.y); return end('NO, THANK YOU.'); }], ['KEEP IT. JUST GLAD TO HELP.', () => { changeRel(n, 5, who); return end('YOU\'RE ONE OF A KIND.'); }]]
+        : [['ANY TIME.', () => end('I OWE YOU ONE.')]];
+      return;
+    }
+    if (!H.saw && Math.random() < 0.45) { done(); changeRel(n, 6, who); say2(t, 'MY WALLET! THANK YOU! I\'LL COUNT IT LATER. I TRUST YOU.'); t.opts = [['...SURE. TAKE CARE.', () => end('YOU TOO!')]]; return; }
+    say2(t, H.saw ? 'I SAW YOU TAKE MY MONEY. $' + miss + '. WELL?' : 'WAIT. THERE WAS $' + H.had + ' IN HERE. NOW THERE\'S $' + H.amt + '.');
+    t.opts = [];
+    if (player.money >= miss) t.opts.push(['SORRY. HERE\'S THE REST. ($' + miss + ')', () => { done(); player.money -= miss; state.displayMoney = player.money; floatText('-$' + miss, player.x - 8, player.y - 12, 'red'); SFX.play('cash'); changeRel(n, 4, who); return end('...ALRIGHT. AT LEAST YOU OWNED UP TO IT.'); }]);
+    t.opts.push(['THAT\'S HOW I FOUND IT.', () => { done(); if (!H.saw && Math.random() < 0.5) { changeRel(n, 3, who); return end('HM. SOMEBODY ELSE GOT TO IT FIRST, THEN. THANKS ANYWAY.'); } changeRel(n, -20, who); return end('DO I LOOK STUPID TO YOU? GET AWAY FROM ME.'); }]);
+    t.opts.push(['FINDER\'S FEE.', () => { done(); changeRel(n, -12, who); return end('UNBELIEVABLE. SOME FAVOR.'); }]);
+  }
+  addActionSource((px, py) => {
+    const out = [], W = SC === CITY ? revWalletAt() : null, H = REVS.held;
+    if (W) out.push({ id: 'revw', label: 'PICK UP THE WALLET', x: W.x, y: W.y, r: 15, pri: 7, mark: 6, run: revPick });
+    if (H) {
+      const L = SC === CITY ? peds.filter((p) => p.who && p.who.id === H.npc && !['down', 'flee', 'chase', 'fight', 'gun'].includes(p.state)) : state.inside ? state.inside.npcs.filter((q) => q.who && q.who.id === H.npc && !(q.hm && q.hm.st === 'nap')) : [];
+      for (const p of L) out.push({ id: 'revg', label: 'GIVE BACK THE WALLET', icon: 'talk', x: p.x, y: p.y, r: SC === CITY ? 22 : 30, pri: 6, mark: 7, run: () => revGiveBack(p.who, p) });
+    }
+    return out;
+  });
+  missionTarget = ((f) => function () {
+    const g = f.apply(this, arguments), H = REVS.held; if (g || !H || SC !== CITY) return g;
+    const p = njWhere(revNpc(H.npc)); return p ? { x: p.x, y: p.y, kind: 'nj' } : null;
+  })(missionTarget);
+  hhJobSource('events', () => {
+    const H = REVS.held, n = H && revNpc(H.npc); if (!n) return [];
+    return [{ id: 'wallet', name: 'RETURN A LOST WALLET', source: 'npc', from: n.name, progress: 'GIVE IT BACK TO ' + n.name, pay: '', due: T + Math.max(0, H.at + REV_HOLD - nowH()) * DAY_LEN / 24 }];
+  });
+
+  // ---- 2. THE SHELL GAME: the hustler, his table and the people round it
+  const REV_BUSY = ['DOWNTOWN', 'MIDTOWN', 'UPTOWN', 'MAIN STREET', 'STADIUM ROW', 'ARTS WHARF', 'BAYVIEW', 'GULL POINT BEACH'];
+  const SHG_CALL = ['STEP RIGHT UP! FIND THE BALL!', 'DOUBLE YOUR MONEY! IT\'S ALL IN THE EYES!', 'THREE CUPS, ONE BALL! WHO\'S FEELING LUCKY?', 'EASY MONEY, FOLKS! JUST FOLLOW THE BALL!'];
+  var SHG = { open: false, t: 0, ph: 'bet', phT: 0, sel: 3, bet: 1, round: 0, slots: [0, 1, 2], ball: 1, sw: [], si: 0, su: 0, dur: 0.4, cheat: false, palm: -1, pick: -1, say: '', saw: '', bank: 0, tab: null, stake: 0, up: 0, rects: [], items: [], hold: false };
+  const SHG_BETS = [10, 25, 50, 100, 200];
+  /** Room for a table on the sidewalk near you, out of view: [x, y] (he stands behind it, you in front). */
+  function revTableSpot() {
+    const free = (x, y) => canStand(x, y) && depthAt(x, y) !== 2 && !WALKNAV.roadAt(x, y) && !cars.some((c) => Math.abs(c.x - x) < 26 && Math.abs(c.y - y) < 26);
+    const L = [];
+    for (const [pi, i, t] of mugSpots()) {
+      const a = PED_PATHS[pi][i], b = PED_PATHS[pi][i + 1], x0 = a[0] + (b[0] - a[0]) * t, y0 = a[1] + (b[1] - a[1]) * t, len = dist(a[0], a[1], b[0], b[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+      for (const s of [14, -14, 10, -10]) {
+        const x = Math.round(x0 + nx * s), y = Math.round(y0 + ny * s);
+        if (!onScreen(x, y, 14) && [[0, 0], [-9, 0], [9, 0], [0, -11], [0, 13], [-19, 7], [19, 7]].every(([u, v]) => free(x + u, y + v)) && !DOORS.some((d) => d.out && dist(d.out[0], d.out[1], x, y) < 34)) L.push([x, y]);
+      }
+    }
+    return L.length ? pick(L) : null;
+  }
+  REV_KIND.shell = {
+    can() { return !player.car && clock >= 12 && clock < 19.5 && wxRain() < 0.2 && REV_BUSY.includes(districtAt(player.x, player.y)); },
+    start() {
+      const s = revTableSpot(); if (!s) return null; const [x, y] = s;
+      if (peds.some((p) => p.cop && p.state !== 'down' && dist(p.x, p.y, x, y) < 240)) return null;      // not with an officer about
+      const h = revPed('thug', x, y - 11, 'stand', { hair: 'cap_back', top: 'hawaiian' }); h.rev.a = Math.PI; h.rev.boss = true;
+      const W = [[-19, 5, 2], [19, 5, -2]].map(([u, v, a], i) => { const p = revPed(i ? 'woman' : 'civilian', x + u, y + v, 'stand'); p.look = null; delete p.look; p.rev.a = angTo(p.x, p.y, x, y); return p; });
+      return { x, y, h, W, sayT: 0, until: nowH() + 3, id: Math.random() };
+    },
+    tick(o, dt) {
+      const d = dist(o.x, o.y, player.x, player.y);
+      if (d < 130 && onScreen(o.x, o.y, -6)) { if (!o.counted) revSay('A STREET GAME IS SET UP NEARBY.'); if (o.seen === undefined) o.seen = o.t; revCount(o); }
+      if (!revOk(o.h)) { this.fold(o, 'gone'); return; }
+      if (d < 160 && (o.sayT -= dt) <= 0) { o.sayT = rnd(6, 10); say(o.h, pick(SHG_CALL), 2.8); }
+      const busy = SHG.open && SHG.tab === o && SHG.ph !== 'bet';           // (time for a few rounds first, and never in the middle of one)
+      const law = !busy && o.t - o.seen > 45 && peds.find((p) => p.cop && p.state !== 'down' && dist(p.x, p.y, o.x, o.y) < 56 && lineOfSight(p.x, p.y, o.x, o.y));
+      if (law || (state.wanted > 0 && d < 150)) { say(o.h, 'COPS! EVERYBODY SCATTER!', 2.4); this.fold(o, 'cops'); return; }
+      if (d > 520 || nowH() > o.until || clock >= 21) this.fold(o, 'home');
+    },
+    fold(o, why) {
+      if (why === 'gone' && o.h && o.h.state === 'down') { const amt = 10 * Math.round(rnd(4, 12)); ORF.cash.push({ x: o.x + 4, y: o.y + 5, amt, t: 0 }); }
+      const run = why === 'cops' || why === 'gone' || why === 'bust'; revLet(o.h, run); for (const p of o.W) revLet(p, run && why !== 'bust');
+      if (SHG.open && SHG.tab === o) shgClose();
+      if (REV.on === o) revStop();
+    },
+    end(o) { for (const p of [o.h, ...o.W]) if (p && p.rev) revLet(p, false); },
+  };
+  const revTable = () => (REV.on && REV.on.k === 'shell' ? REV.on : REV.far && REV.far.k === 'shell' ? REV.far : null);
+  addActionSource(() => {
+    const o = SC === CITY ? revTable() : null; if (!o) return [];
+    return [{ id: 'revs', label: 'PLAY THE SHELL GAME', x: o.x, y: o.y + 8, r: 24, pri: 8, mark: 9, run: () => shgOpen(o) }];
+  });
+  function revDrawTable(o) {
+    const X = Math.round(o.x - CX), Y = Math.round(o.y - CY); if (X < -30 || X > VW + 30 || Y < -30 || Y > VH + 30) return;
+    ctx.fillStyle = 'rgba(16,12,40,0.35)'; ctx.fillRect(X - 9, Y - 3, 21, 11); ctx.fillStyle = '#181428'; ctx.fillRect(X - 11, Y - 6, 22, 12); ctx.fillStyle = '#6a4426'; ctx.fillRect(X - 10, Y - 5, 20, 10); ctx.fillStyle = '#2c7a4c'; ctx.fillRect(X - 9, Y - 4, 18, 8);
+    for (const k of [-6, 0, 6]) { ctx.fillStyle = '#181428'; ctx.fillRect(X + k - 2, Y - 2, 4, 4); ctx.fillStyle = '#e05038'; ctx.fillRect(X + k - 1, Y - 2, 3, 3); ctx.fillStyle = '#f89070'; ctx.fillRect(X + k - 1, Y - 2, 1, 1); }
+  }
+  drawDrops = ((f) => function () {
+    const r = f.apply(this, arguments); if (SC !== CITY || state.mode === 'title') return r;
+    const S = revTable(), W = revWalletAt(); if (S) revDrawTable(S);
+    if (W) { const X = Math.round(W.x - CX - 5), Y = Math.round(W.y - CY - 4); if (X > -20 && X < VW + 20 && Y > -20 && Y < VH + 20) drawFloating(REV_WALLET, X, Y, T); }
+    return r;
+  })(drawDrops);
+
+  // ---- the game itself
+  const shgSet = (ph) => { SHG.ph = ph; SHG.phT = 0; };
+  function shgOpen(o) {
+    const C = SHG; if (C.tab !== o && C.id !== o.id) { C.round = 0; C.bank = 50 * Math.round(rnd(6, 14)); C.up = 0; C.id = o.id; }
+    Object.assign(C, { open: true, t: 0, tab: o, stake: 0, say: C.round ? 'BACK FOR MORE? I LIKE YOU.' : 'FOLLOW THE BALL, POINT AT THE CUP, DOUBLE YOUR MONEY. SIMPLE.', slots: [0, 1, 2], ball: 1 });
+    shgSet('bet'); C.sel = 3; while (C.bet > 0 && SHG_BETS[C.bet] > player.money) C.bet--;
+    pressed.clear(); SFX.play('menu_move');
+  }
+  function shgClose() {                                            // (a bet still on the table comes back: only the police or the end of the visit get here mid-round)
+    const C = SHG; if (C.stake) { player.money += C.stake; state.displayMoney = player.money; C.stake = 0; }
+    C.open = false; pressed.clear(); SFX.play('map_close');
+  }
+  const shgWord = (s) => { SHG.say = s; };
+  function shgBet(d) { const C = SHG; C.bet = clamp(C.bet + d, 0, SHG_BETS.length - 1); SFX.play('chips'); }
+  function shgDeal() {
+    const C = SHG, bet = SHG_BETS[C.bet];
+    if (player.money < bet) { shgWord('COME BACK WHEN YOU\'VE GOT THE CASH, FRIEND.'); SFX.play('deny'); return; }
+    if (C.bank < bet) { shgWord('WHOA, BIG SPENDER. I CAN ONLY COVER $' + C.bank + '.'); SFX.play('deny'); return; }
+    player.money -= bet; state.displayMoney = player.money; C.stake = bet; C.round++; SFX.play('chips');
+    const r = C.round, hi = bet >= 100 ? 1 : 0, n = Math.min(12, 3 + r + hi * 2); C.dur = Math.max(0.19, 0.46 - r * 0.035 - hi * 0.05);
+    C.cheat = r > 2 && Math.random() < Math.min(0.5, 0.12 * (r - 2) + hi * 0.14); C.palm = C.cheat ? 1 + ((Math.random() * (n - 2)) | 0) : -1;
+    C.slots = [0, 1, 2]; C.ball = (Math.random() * 3) | 0; C.sw = []; C.pick = -1; C.si = 0; C.su = 0;
+    for (let i = 0, was = -1; i < n; i++) { let k = (Math.random() * 3) | 0; if (k === was && Math.random() < 0.7) k = (k + 1) % 3; was = k; C.sw.push([[0, 1], [1, 2], [0, 2]][k]); }
+    shgWord(pick(['HERE IT IS. DON\'T BLINK.', 'EYES ON THE BALL...', 'WATCH CLOSE NOW.'])); shgSet('show');
+  }
+  function shgPick(slot) {
+    const C = SHG; C.pick = slot; C.right = !C.cheat && C.slots[slot] === C.ball; shgSet('lift'); SFX.play('card_deal');
+    if (C.right) { const w = C.stake * 2; C.bank -= C.stake; C.up += C.stake; C.stake = 0; player.money += w; state.displayMoney = player.money; SFX.play('casino_win'); if (C.up > 0 && !C.xp) { C.xp = true; xpReward(15); } shgWord(pick(['SHARP EYES! $' + w + ' FOR THE WINNER!', 'WELL, WELL. HERE\'S YOUR $' + w + '.'])); }
+    else { C.bank += C.stake; C.up -= C.stake; C.stake = 0; SFX.play('deny'); shgWord(C.cheat ? pick(['OOH, SO CLOSE! NOT THAT ONE.', 'EMPTY! BETTER LUCK NEXT TIME.']) : pick(['IT WAS RIGHT THERE! TRY AGAIN?', 'THE HAND IS QUICKER THAN THE EYE.'])); }
+  }
+  function shgCall() {
+    const C = SHG; if (!C.cheat) { C.bank += C.stake; C.up -= C.stake; C.stake = 0; C.pick = -2; C.right = false; SFX.play('deny'); shgWord('CHEATING? ME? THE BALL\'S RIGHT THERE. THAT\'S YOUR BET GONE.'); shgSet('lift'); return; }
+    const o = C.tab, how = Math.random(), bet = C.stake; C.stake = 0; player.money += bet; state.displayMoney = player.money; xpReward(25); repGood(2, 'hustler');
+    revNews({ id: 'revs' + day, head: 'STREET HUSTLER CAUGHT CHEATING', text: 'A SHARP-EYED PLAYER CAUGHT A SHELL GAME HUSTLER WITH THE BALL IN HIS HAND. THE CROWD WAS NOT IMPRESSED.', pri: 28 });
+    shgClose();
+    if (how < 0.4) { revGet(bet, player.x, player.y); revSay('HE PAID YOU $' + bet + ' EXTRA TO KEEP QUIET.'); } else revSay('CAUGHT HIM! YOU GET YOUR BET BACK.');
+    const did = how < 0.4 ? 0 : how < 0.72 ? 1 : 2; if (REV.on === o) revBusted(did); else if (o.fr !== undefined) { REV.far = null; mpTo(o.fr, { t: 'rev', b: did }); }
+  }
+  /** Caught: he slinks off, runs and drops his cash, or swings at whoever is nearest here. */
+  function revBusted(did) {
+    const o = REV.on; if (!o || o.k !== 'shell') return; const h = o.h;
+    if (did === 1) ORF.cash.push({ x: o.x + 5, y: o.y + 5, amt: 10 * Math.round(rnd(6, 16)), t: 0 });
+    REV_KIND.shell.fold(o, did === 0 ? 'home' : 'bust');
+    if (!revOk(h) && h.state !== 'flee') return;
+    say(h, did === 0 ? 'KEEP YOUR VOICE DOWN. SHOW\'S OVER, FOLKS.' : did === 1 ? 'YOU NEVER SAW ME!' : 'YOU\'VE GOT A BIG MOUTH!', 2.6);
+    if (did === 2) { h.revFoe = true; h._kmFoe = true; startMelee(h); }
+  }
+  function shgAgain() {
+    const C = SHG; if (C.bank < SHG_BETS[0]) { shgClose(); revSay('YOU CLEANED HIM OUT!'); const o = C.tab; if (REV.on === o) { say(o.h, 'THAT\'S ALL I\'VE GOT. I\'M DONE!', 2.6); REV_KIND.shell.fold(o, 'home'); } else if (o.fr !== undefined) { REV.far = null; mpTo(o.fr, { t: 'rev', b: 0 }); } return; }
+    while (C.bet > 0 && (SHG_BETS[C.bet] > player.money || SHG_BETS[C.bet] > C.bank)) C.bet--;
+    shgWord(pick(['GO AGAIN? RAISE IT IF YOU\'RE BRAVE.', 'ANOTHER ROUND? THE BALL IS WAITING.'])); C.slots = [0, 1, 2]; C.ball = 1; shgSet('bet'); C.sel = 3;
+  }
+  function shgUpdate(dt) {
+    const C = SHG, P = pressed, I = C.items, n = I.length; C.t += dt; C.phT += dt;
+    if (C.ph === 'show' && C.phT > 1.3) { C.si = 0; C.su = 0; shgSet('mix'); }
+    else if (C.ph === 'mix') {
+      C.su += dt / C.dur;
+      if (C.su >= 1) { const [a, b] = C.sw[C.si], s = C.slots, q = s[a]; s[a] = s[b]; s[b] = q; C.si++; C.su = 0; SFX.play('card_deal', { vol: 0.3 }); if (C.si >= C.sw.length) { shgSet('pick'); C.sel = 1; shgWord('SO. WHERE IS IT?'); } }
+    } else if (C.ph === 'lift' && C.phT > 2.1) shgAgain();
+    if (!C.open || C.t < 0.25) return;
+    if (P.has('pause') || P.has('map') || P.has('inv')) { if (C.ph === 'bet') shgClose(); else if (C.ph === 'pick') { shgWord('NO WALKING OFF NOW. PICK A CUP.'); SFX.play('deny'); } return; }
+    if (C.ph !== 'bet' && C.ph !== 'pick') return;
+    if (C.ph === 'pick' && (P.has('down') || P.has('up'))) { C.sel = C.sel === 3 ? 1 : 3; SFX.play('menu_move'); }
+    else { const d = P.has('left') || P.has('up') ? -1 : P.has('right') || P.has('down') || P.has('next') ? 1 : 0; if (d && n > 1) { C.sel = (C.sel + d + n) % n; SFX.play('menu_move'); } }
+    if (P.has('act') || P.has('fire')) { const q = I[C.sel]; if (q) q.f(); }
+  }
+  function shgCup(x, y, hot) {                                     // (x: its middle, y: its rim on the table)
+    x = Math.round(x); y = Math.round(y);
+    for (let i = 0; i < 26; i++) {
+      const w = 9 + Math.round(i * 0.2), Y = y - 26 + i, band = i > 17 && i < 21; ctx.fillStyle = '#181428'; ctx.fillRect(x - w - 1, Y, w * 2 + 2, 1); if (i === 0) continue;
+      ctx.fillStyle = band ? '#f8d038' : '#d04030'; ctx.fillRect(x - w, Y, w * 2, 1); ctx.fillStyle = band ? '#fff0a0' : '#f08060'; ctx.fillRect(x - w + 2, Y, 3, 1); ctx.fillStyle = band ? '#c09018' : '#902820'; ctx.fillRect(x + w - 4, Y, 4, 1);
+    }
+    ctx.fillStyle = '#181428'; ctx.fillRect(x - 15, y, 30, 1);
+    if (hot) { ctx.fillStyle = '#f8d038'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 3 + k, y - 36 + k + Math.round(Math.sin(T * 6)), 7 - k * 2, 1); }
+  }
+  function shgBall(x, y) { x = Math.round(x); y = Math.round(y); ctx.fillStyle = '#181428'; ctx.fillRect(x - 3, y - 8, 7, 8); ctx.fillRect(x - 4, y - 7, 9, 6); ctx.fillStyle = '#f0f0f4'; ctx.fillRect(x - 3, y - 7, 7, 6); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 7, 2, 2); ctx.fillStyle = '#a8b0c0'; ctx.fillRect(x - 2, y - 2, 5, 1); }
+  function shgHand(x, y, open) { ctx.fillStyle = '#181428'; ctx.fillRect(x - 8, y - 1, 16, 12); ctx.fillStyle = '#d89868'; ctx.fillRect(x - 7, y, 14, 7); for (let k = 0; k < 4; k++) ctx.fillRect(x - 7 + k * 4, y + 6, 2, open ? 4 : 2); ctx.fillStyle = '#4878c8'; ctx.fillRect(x - 8, y - 5, 16, 5); }
+  function shgDraw() {
+    const C = SHG, R = (C.rects = []), I = (C.items = []), mx = VW >> 1, W = Math.min(VW - 8, 226), H = Math.min(VH - 6, 150), X = mx - (W >> 1), Y = (VH - H) >> 1;
+    ctx.fillStyle = 'rgba(8,6,20,0.55)'; ctx.fillRect(0, 0, VW, VH); ktBox(X, Y, W, H);
+    const btn = (lab, x, y, w, f, green) => {
+      const on = C.sel === I.length; I.push({ f }); ctx.fillStyle = on ? '#f8d038' : '#08080c'; ctx.fillRect(x - 1, y - 1, w + 2, 17); ctx.fillStyle = green ? '#1c5c2c' : '#3a3458'; ctx.fillRect(x, y, w, 15); ctx.fillStyle = green ? '#48c060' : '#5c5688'; ctx.fillRect(x, y, w, 1);
+      const t = on ? 'gold' : 'white'; drawText(t, lab, Math.round(x + (w - textW(t, lab)) / 2), y + 4); R.push({ r: [x - 2, y - 2, w + 4, 20], f });
+    };
+    drawText('gold', 'FIND THE BALL', X + 7, Y + 5); const cash = 'YOU HAVE $' + Math.floor(player.money); drawText('white', cash, X + W - 7 - textW('white', cash), Y + 5);
+    wrap(C.say, W - 14).slice(0, 2).forEach((s, i) => drawText('pager', s, X + 7, Y + 17 + i * 9));
+    const ty = Y + 38, th = H - 64, base = ty + th - 9; ctx.fillStyle = '#181428'; ctx.fillRect(X + 6, ty - 1, W - 12, th + 2); ctx.fillStyle = '#6a4426'; ctx.fillRect(X + 7, ty, W - 14, th); ctx.fillStyle = '#246a42'; ctx.fillRect(X + 10, ty + 3, W - 20, th - 6); ctx.fillStyle = '#2c7a4c'; ctx.fillRect(X + 10, ty + 3, W - 20, 2);
+    const gap = Math.min(64, (W - 60) / 3), sx = (s) => mx + (s - 1) * gap, lift = (k) => { if (C.ph === 'show') return C.slots[k] === C.ball ? clamp(Math.min(C.phT * 5, (1.25 - C.phT) * 5), 0, 1) * 17 : 0; if (C.ph !== 'lift') return 0;
+      const all = C.phT > 0.8 && !C.cheat && C.slots[k] === C.ball; return k === C.pick ? clamp(C.phT * 5, 0, 1) * 17 : all ? clamp((C.phT - 0.8) * 5, 0, 1) * 17 : 0; };
+    const cups = [0, 1, 2].map((k) => ({ k, x: sx(k), y: base, z: 0 }));
+    if (C.ph === 'mix' && C.sw[C.si]) { const [a, b] = C.sw[C.si], u = C.su, e = u * u * (3 - 2 * u), s = Math.sin(u * Math.PI), dx = sx(b) - sx(a); cups[a].x += dx * e; cups[b].x -= dx * e; cups[a].y += s * 5; cups[a].z = 1; cups[b].y -= s * 9; cups[b].z = -1; }
+    // his hands, resting at the far edge; the one that takes the ball opens for a moment
+    const pk = C.ph === 'mix' && C.cheat && C.si === C.palm; shgHand(X + 26, ty + 5, false); shgHand(X + W - 26, ty + 5, pk);
+    if (pk) shgBall(X + W - 26, ty + 19);
+    cups.sort((p, q) => p.z - q.z || p.y - q.y).forEach((c) => { const up = lift(c.k); if (up > 1 && !(C.cheat && C.ph === 'lift') && C.slots[c.k] === C.ball) shgBall(c.x, c.y); shgCup(c.x, c.y - up, C.ph === 'pick' && C.sel === c.k); });
+    const by = Y + H - 20;
+    if (C.ph === 'bet') {
+      const a = X + 8; btn('-', a, by, 16, () => shgBet(-1)); const s = 'BET $' + SHG_BETS[C.bet]; drawText('gold', s, a + 20 + Math.round((58 - textW('gold', s)) / 2), by + 4); btn('+', a + 82, by, 16, () => shgBet(1));
+      const w = W - 118 - 8; btn('LEAVE', a + 104, by, (w >> 1) - 3, shgClose); btn('PLAY', a + 104 + (w >> 1) + 3, by, (w >> 1) - 3, shgDeal, true);
+    } else if (C.ph === 'pick') {
+      for (let k = 0; k < 3; k++) { const f = () => shgPick(k); I.push({ f }); R.push({ r: [sx(k) - (gap >> 1), ty, gap, th], f }); }
+      btn('CALL HIM A CHEAT', X + 40, by, W - 80, shgCall);
+    } else { const s = C.ph === 'mix' ? 'KEEP WATCHING...' : C.ph === 'show' ? 'THE BALL IS HERE' : C.right ? 'YOU WIN!' : C.pick === -2 ? 'WRONG CALL' : 'YOU LOSE'; drawText(C.ph === 'lift' ? (C.right ? 'green' : 'red') : 'white', s, Math.round(mx - textW('white', s) / 2), by + 4); }
+    if (C.sel >= I.length && I.length) C.sel = I.length - 1;
+  }
+  // (its update step sits with the other menus, just above MP_MENUS: the controller is read and the shared world runs on around it)
+  render = ((f) => function () { const r = f.apply(this, arguments); if (SHG.open && !state.trans) { try { shgDraw(); } catch (e) { console.warn('shell game', e); shgClose(); } } return r; })(render);
+  fsOtherUp = ((f) => function () { return SHG.open || f.apply(this, arguments); })(fsOtherUp);
+  tapfitTargets = ((f) => function () { return SHG.open ? { L: SHG.rects.map((q) => q.r), o: 0 } : f.apply(this, arguments); })(tapfitTargets);
+  svWhyNot = ((f) => function () { return SHG.open ? 'FINISH THE GAME FIRST.' : REV.on && REV.on.k === 'drive' && REV.on.ph !== 'come' ? 'NOT WITH A STRANGER IN YOUR CAR.' : f.apply(this, arguments); })(svWhyNot);
+  /** Taps on the shell game (and the rest of that tap) go to it while it's up. */
+  function shgPointer(e) {
+    if (!SHG.open && !SHG.hold) return;
+    const cv = ctx.canvas, t = e.target; if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent);
+    if (!SHG.open && down) { SHG.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { if (!SHG.open) SHG.hold = false; }, 60); return; }
+    SHG.hold = true; const b = cv.getBoundingClientRect(); if (!b.width || !b.height || SHG.t < 0.25) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of SHG.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, shgPointer, { capture: true, passive: false });
+
+  // ---- 3. DRIVE!
+  const revCarOk = (c) => !!(c && !c.mp && !c.dead && !(c.burn > 0) && !c.K.cop && !c.patient && !isMoto(c) && !isBoat(c) && !isHeli(c) && c.kind !== 'tractor' && c.kind !== 'ambulance');
+  const revRiding = () => (REV.on && REV.on.k === 'drive' && REV.on.ph !== 'come' ? REV.on : null);
+  REV_KIND.drive = {
+    can() { return revCarOk(player.car) && !LOVE.ride && REV.stopT > 1.6 && clock >= 6 && REV_BUSY.concat('COLLEGE PARK', 'IRONWORKS', 'OLD TOWN', 'GREENWAY').includes(districtAt(player.x, player.y)); },
+    start() {
+      const c = player.car, L = mugSpots(); if (!revCarOk(c) || !L.length) return null;
+      const [pi, i, t] = pick(L), a = PED_PATHS[pi][i], b = PED_PATHS[pi][i + 1], p = revPed('thug', a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 'run', { hair: 'beanie', top: 'hoodie_black' });
+      p.state = 'walk'; SFX.play('dispatch', { vol: 0.5 });
+      return { ph: 'come', p, car: c, x0: p.x, y0: p.y, cut: 10 * Math.round(rnd(30, 90)), sayT: 0.4, sit: 0 };
+    },
+    tick(o, dt) {
+      const c = o.car, p = o.p;
+      if (o.ph === 'come') {
+        if (!revOk(p)) { revStop(); return; }
+        const d = dist(p.x, p.y, c.x, c.y), v = Math.abs(c.speed);
+        if (player.car !== c || c.dead || d > 260 || o.t > 25 || state.wanted > 0) { say(p, 'AW, COME ON!', 2); revStop(); return; }
+        if (d < 150 && onScreen(p.x, p.y, -4) && (o.sayT -= dt) <= 0) { o.sayT = 3; say(p, v > 25 ? 'HEY! STOP THE CAR!' : pick(['OPEN UP! OPEN UP!', 'DON\'T GO ANYWHERE!', 'YOU! IN THE CAR! WAIT!']), 2); }
+        p.a = angTo(p.x, p.y, c.x, c.y);
+        if (d > c.hl + 9) { if (seek(p, c.x, c.y, 66, dt)) p.step += 66 * dt; p.state = 'walk'; return; }
+        if (v > 30) return;
+        peds = peds.filter((q) => q !== p); o.ph = 'in'; o.t0 = T; o.sx = c.x; o.sy = c.y; revCount(o);
+        SFX.play('door', { x: c.x, y: c.y }); speech = speech.filter((b) => b.who !== p); say(player, '"DRIVE! DRIVE! GO, GO, GO!"', 3.2);
+        revSay('LOSE THE COPS AND YOU GET A CUT. OR STOP AND TELL THEM TO GET OUT.', 8);
+        return;
+      }
+      if (state.mode !== 'play') { if (state.mode === 'busted') revNews({ id: 'revd' + day, head: 'ROBBER CAUGHT IN GETAWAY CAR', text: 'POLICE STOPPED A CAR AND FOUND A ROBBER WITH A BAG OF CASH IN THE PASSENGER SEAT. THE DRIVER WAS TAKEN IN TOO.', pri: 52, x: c.x, y: c.y }); revStop(); return; }
+      if (player.car !== c || c.dead || c.gone) { this.out(o, c.dead ? 'MY MONEY!' : 'WHERE ARE YOU GOING? FORGET IT, I\'LL RUN!', true); return; }
+      const st = DOOR_BY.police, ds = st ? dist(c.x, c.y, st.out[0], st.out[1]) : 1e9;
+      if (o.ph === 'in') {                                           // a few seconds to throw them out before the police see you together
+        if (T - o.t0 > 9 || dist(c.x, c.y, o.sx, o.sy) > 110) { o.ph = 'run'; o.runT = 0; policeCalled(2, c.x, c.y); state.respondAt = T + 1.5; SFX.play('wanted_up'); say(player, '"HERE THEY COME! LOSE THEM!"', 2.6); }
+      } else if (o.ph === 'run') {
+        o.runT += dt; if (state.wanted === 0 && o.runT > 2) { o.ph = 'safe'; say(player, '"WE LOST THEM! PULL OVER ANYWHERE."', 3); revSay('STOP THE CAR TO LET THEM OUT AND GET YOUR CUT.', 7); }
+      } else if (o.ph === 'safe' && Math.abs(c.speed) < 12) {
+        crimRepAdd(3, 'getaway'); karma('getaway'); xpReward(40);
+        revNews({ id: 'revd' + day, head: 'ROBBER VANISHES IN GETAWAY CAR', text: 'A ROBBER JUMPED INTO A WAITING CAR WITH A BAG OF CASH AND GOT AWAY. POLICE LOST THE CAR IN TRAFFIC.', pri: 50, police: 'NO ARRESTS YET.', x: o.x0, y: o.y0 });
+        revGet(o.cut, c.x, c.y); this.out(o, 'YOU\'RE GOOD. HERE\'S YOUR CUT. WE NEVER MET.', false); return;
+      }
+      // the police station: they work it out on the way in
+      if (ds < 210 && !o.warn) { o.warn = 1; o.mean = Math.random() < 0.4; say(player, o.mean ? '"THIS IS THE POLICE STATION! TURN AROUND OR ELSE!"' : '"WAIT. WHY ARE WE GOING THIS WAY?"', 3.2); }
+      if (ds < 75) {
+        if (o.mean) { SFX.play('gunshot', { x: c.x, y: c.y }); hurtPlayer(18, 0.8); say(player, 'THEY SHOT AT ME!', 2); if (state.mode !== 'play') return; }
+        const r = 50 * Math.round(rnd(3, 6)); if (state.wanted > 0) loseCops(); revGet(r, c.x, c.y); karma('turnin'); xpReward(40);
+        revNews({ id: 'revd' + day, head: 'DRIVER DELIVERS ROBBER TO POLICE', text: 'A ROBBER LOOKING FOR A GETAWAY CAR PICKED THE WRONG DRIVER. THEY WERE DRIVEN STRAIGHT TO THE POLICE STATION.', pri: 54, police: 'THE SUSPECT IS IN CUSTODY.', x: c.x, y: c.y });
+        revSay('YOU TURNED THEM IN. THE POLICE PAY YOU $' + r + '.', 6); SFX.play('door', { x: c.x, y: c.y }); revStop();
+      }
+    },
+    /** Out of the car, on foot. */
+    out(o, line, flee) {
+      const c = o.car, rx = Math.cos(c.a), ry = Math.sin(c.a), x = c.x + rx * (c.hw + 6), y = c.y + ry * (c.hw + 6), f = canStand(x, y) && !insideCar(x, y, 1, c) ? { x, y } : findFreeSpot(x, y, 60);
+      if (f && SC === CITY) { const p = revPed('thug', f.x, f.y, 'run', { hair: 'beanie', top: 'hoodie_black' }); revLet(p, flee); say(p, line, 2.8); SFX.play('door', { x: c.x, y: c.y }); }
+      revStop();
+    },
+    end(o) { if (o.ph === 'come') revLet(o.p, true); },
+  };
+  function revKick() {
+    const o = revRiding(); if (!o) return;
+    if (o.ph === 'in') { revSay('YOU STAYED OUT OF IT.'); REV_KIND.drive.out(o, pick(['COLD. REAL COLD!', 'YOU\'LL REGRET THIS!', 'FINE! I\'LL RUN!']), true); }
+    else { if (state.wanted > 0) revSay('THE COPS STILL WANT YOU.'); REV_KIND.drive.out(o, 'WE HAD A DEAL!', true); }
+  }
+  gatherActions = ((f) => function () {
+    const L = f.apply(this, arguments), o = revRiding(), c = player.car;
+    if (!o || o.ph === 'safe' || c !== o.car || Math.abs(c.speed) > 30 || state.mode !== 'play' || SC !== CITY || overlayUp() || state.trans) return L;
+    const at = { x: player.x, y: player.y, r: 99, d: 0 };
+    return L.concat([Object.assign({ id: 'revk', label: 'TELL THEM TO GET OUT', pri: 5, run: revKick }, at), Object.assign({ id: 'revx', label: 'GET OUT MYSELF', pri: 4, run: () => exitCar() }, at)]);
+  })(gatherActions);
+
+  // ---- with friends: where the wallet or the table is, once a second. g: may I have the wallet? gv: it's yours. b: caught cheating.
+  function revSend(dt) {
+    if (!MP.role || MP.st !== 'on') { REV.far = null; REV.sent = false; return; }
+    if (REV.far && mpNow() - REV.far.at > 3500) { if (SHG.open && SHG.tab === REV.far) shgClose(); REV.far = null; }
+    if ((REV.sendT -= dt) > 0) return; REV.sendT = 1;
+    const o = REV.on, k = o && (o.k === 'wallet' || o.k === 'shell') ? o.k : '';
+    if (k) { mpAll({ t: 'rev', k, x: mpR1(o.x), y: mpR1(o.y) }); REV.sent = true; } else if (REV.sent) { REV.sent = false; mpAll({ t: 'rev', k: '' }); }
+  }
+  MPX_ON.rev = (m, fr) => {
+    const o = REV.on;
+    if (m.g) { if (o && o.k === 'wallet' && revPalNear(fr, o, 70)) { mpTo(fr, { t: 'rev', gv: o.npc, amt: o.amt }); revStop(); } return; }
+    if (m.gv) { if (!REVS.held && !state.talk && state.mode === 'play' && revNpc(m.gv)) revWalletOpen(m.gv, Math.round(mpNum(m.amt, 10, 300, 40))); return; }
+    if (m.b !== undefined) { if (o && o.k === 'shell' && revPalNear(fr, o, 90)) revBusted(mpNum(m.b, 0, 2) | 0); return; }
+    if (m.k !== 'wallet' && m.k !== 'shell') { if (REV.far && REV.far.fr === fr) { if (SHG.open && SHG.tab === REV.far) shgClose(); REV.far = null; } return; }
+    const F = REV.far && REV.far.fr === fr && REV.far.k === m.k ? REV.far : (REV.far = { k: m.k, fr, id: Math.random() });
+    F.x = mpNum(m.x, -4e4, 4e4); F.y = mpNum(m.y, -4e4, 4e4); F.at = mpNow();
+  };
+
+  saveAdd('events', {
+    save: () => JSON.parse(JSON.stringify(REVS)),
+    load: (s) => {
+      const N = revFresh(), num = (v) => (Number.isFinite(v) ? v : null);
+      if (s && typeof s === 'object') {
+        N.due = num(s.due); N.n = Math.max(0, num(s.n) | 0); if (Array.isArray(s.bag)) N.bag = s.bag.filter((k) => Object.prototype.hasOwnProperty.call(REV_KIND, k)).slice(0, 9);
+        const h = s.held; if (h && !VISIT && revNpc(h.npc) && num(h.at) !== null) { const had = clamp(Math.round(num(h.had) || 0), 0, 300); N.held = { npc: h.npc, had, amt: clamp(Math.round(num(h.amt) || 0), 0, had), at: h.at, saw: h.saw === true }; }
+      }
+      REVS = N; REV.on = null; SHG.open = false;
+    },
+  });
+  dbgRows = ((f) => function () {
+    const L = f.apply(this, arguments), go = (k) => () => { svResume(); revStop(); if (!revStart(k, true)) revSay(k === 'drive' ? 'SIT IN A CAR ON A STREET FIRST.' : k === 'wallet' ? 'NOBODY WITH A NAME IS WALKING NEAR YOU.' : 'NO ROOM FOR A TABLE HERE. TRY DOWNTOWN.'); };
+    L.splice(L.length - 1, 0, ['EVENT: WALLET', go('wallet')], ['EVENT: SHELL GAME', go('shell')], ['EVENT: DRIVE!', go('drive')]); return L;
+  })(dbgRows);
+  window.HH_EVENTS = { REV, SHG, KIND: REV_KIND, get S() { return REVS; }, start: revStart, stop: revStop, free: revFree, tick: revTick };
+  // ==== end HH-EVENTS ====
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
