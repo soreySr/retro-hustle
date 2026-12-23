@@ -12315,6 +12315,7 @@ window.RetroSFX = (() => {
     if (STATUS.tab === 'vehicles') { drawVehiclesTab(X, Y, W, H); return; }   // HH-VEHICLES
     if (STATUS.tab === 'homes') { drawHomesTab(X, Y, W, H); return; }   // HH-HOMEBUY
     if (STATUS.tab === 'pets') { drawPetsTab(X, Y, W, H); return; }   // HH-PETS
+    if (STATUS.tab === 'mysteries') { drawMysteriesTab(X, Y, W, H); return; }   // HH-MYSTERIES
     Y += drawStatusDate(X, Y, W);                                 // HH-DATE: day, date and time across the top of STATS
     // left: mood + level
     const [emo, word] = mood(), cx = X + 34;
@@ -41898,6 +41899,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.2', date: 'DEC 23 2026', items: [
+      'NEW MYSTERIES TAB IN STATUS.',
+    ] },
     { v: '3.1.3', date: 'DEC 22 2026', items: ['???'] },
     { v: '3.1.2', date: 'DEC 22 2026', items: [
       '???',
@@ -70508,8 +70512,8 @@ window.RetroSFX = (() => {
   //  - Crew (fbCrew*): p.fbq.role 'crew'. Onlookers: role 'watch', in front of it but never close.
   //  - Burnt: FBS.burnt holds { id, h }. fbShutId(id) is what doors, opening hours, arrows, OPEN / CLOSED signs and people's plans ask. It reopens after
   //    FB_SHUT hours, out of your sight. People who live there sleep at the hostel, hotel or B+B meanwhile (homeLoc).
-  //  - From the 4th fire on they stand by and watch (role 'spy') and run when you come near: faster than you, and nothing stops them.
-  //  - After 5 fires they're found BEFORE it burns, with a burning stick (FBS.meet.k 6): walk up from behind, CONFRONT, talk (FB_Q). Two good answers
+  //  - From the 3rd fire on (FB_SPY; 3.2, user: was the 4th) they stand by and watch (role 'spy') and run when you come near: faster than you, and nothing stops them.
+  //  - After 4 fires (FB_MEET; 3.2, user: was 5) they're found BEFORE the 5th burns, with a burning stick (FBS.meet.k 6): walk up from behind, CONFRONT, talk (FB_Q). Two good answers
   //    and no bad one: they turn themselves in. Otherwise they throw it and get away. Seen too early: the same, and another chance next time.
   //  - After that talk (FBS.st 7) nobody sees them until the next evening a few days on: a flamethrower (FBS.meet.k 7), the same kind of talk, or a fight
   //    (fbDuel). Lose, and they're at the same building every evening from 7 PM.
@@ -70531,7 +70535,7 @@ window.RetroSFX = (() => {
     return (g(X, Y) * (1 - u) + g(X + 1, Y) * u) * (1 - v) + (g(X, Y + 1) * (1 - u) + g(X + 1, Y + 1) * u) * v;
   }
   const FB_FR = 16, FB_VAR = 3;                                         // frames in a flame's loop, and different flames of each size
-  const FB_SZ = { xl: [38, 50], l: [28, 38], m: [19, 26], s: [11, 16], t: [6, 9] };
+  const FB_SZ = { xl: [38, 50], l: [28, 38], m: [19, 26], s: [11, 16], r: [8, 11], t: [6, 9] };
   /** A sheet of flames of one size: FB_FR across, FB_VAR down. A tongue of noise streaming up through a flame's outline. */
   function fbFlame(z) {
     if (FBX.art[z]) return FBX.art[z];
@@ -70810,7 +70814,7 @@ window.RetroSFX = (() => {
   // back, a hose round the right side and the long nozzle in both hands
   const FB_PIC = {
     hose: [['.k.', 'kYk', 'kSk', 'kSk', 'kDk', '.D.', '.c.', '.c.', '.c.'], { k: '#181428', Y: '#e8b83c', S: '#c0c8d4', D: '#505868', c: '#c8a050' }],
-    torch: [['.w.', '.W.', '.w.', '.W.', '.w.', '.W.', 'KkK', '.K.'], { w: '#6a4024', W: '#8a5a34', k: '#e0702c', K: '#2a1a18' }],
+    torch: [['.w.', '.W.', '.w.', '.W.', '.w.', '.W.', '.w.', '.W.', '.w.', '.W.', 'KKK', 'KkK', '.K.'], { w: '#6a4024', W: '#8a5a34', k: '#e0702c', K: '#2a1a18' }],
     pack: [['.kkkkkkkk.', 'krRrkkrRrk', 'krRrkkrRrk', 'krRrggrRrk', 'kyyykkyyyk', 'krRrggrRrk', 'krRrkkrRrk', 'kdddkkdddk', '.kkkkkkkk.'], { k: '#181428', r: '#b8302c', R: '#ec7058', d: '#74201f', y: '#e8b83c', g: '#8890a0' }],
     gun: [['.k.', 'kSk', 'kDk', '.S.', '.s.', '.S.', '.s.', 'kSk', 'kDk', 'kSk', 'kdk', 'kDk'], { k: '#181428', S: '#c0c8d4', s: '#8890a0', D: '#505868', d: '#383848' }],
   };
@@ -70824,7 +70828,14 @@ window.RetroSFX = (() => {
   function fbGearPic(id) {
     if (FBX.art['g_' + id]) return FBX.art['g_' + id];
     const c = fbCv(48, 48), g = c.getContext('2d');
-    if (id === 'torch') g.drawImage(fbFlip(fbPic('torch')), 24, 10);
+    if (id === 'torch') {                                            // held out to their right, so the flame rises beside the stick and never over it (3.2, user)
+      for (let i = 0; i <= 12; i++) {
+        const x = 26 + Math.round(i * 0.55), y = 19 - i, burnt = i > 8;
+        g.fillStyle = '#181428'; g.fillRect(x - 1, y, 4, 1); if (i === 12) g.fillRect(x, y - 1, 2, 1);
+        g.fillStyle = burnt ? '#3a2420' : i % 4 === 1 ? '#7a4c2c' : '#b07a48'; g.fillRect(x, y, 1, 1);
+        g.fillStyle = burnt ? (i % 2 ? '#e0702c' : '#5a2c20') : i % 4 === 1 ? '#5c3820' : '#8a5a34'; g.fillRect(x + 1, y, 1, 1);
+      }
+    }
     else if (id === 'hose') g.drawImage(fbPic('hose'), 26, 10);
     else {
       g.drawImage(fbPic('gun'), 26, 7); g.drawImage(fbPic('pack'), 19, 25);
@@ -70835,7 +70846,7 @@ window.RetroSFX = (() => {
     return (FBX.art['g_' + id] = c);
   }
   const fbFlip = (im) => { const c = fbCv(im.width, im.height), g = c.getContext('2d'); g.translate(0, im.height); g.scale(1, -1); g.drawImage(im, 0, 0); return c; };
-  const FB_TIP = { torch: [1.5, 14], thrower: [3.5, 18], hose: [3.5, 15] };                 // right of them and ahead of them: the end of the stick, of the nozzle
+  const FB_TIP = { torch: [10, 16], thrower: [3.5, 18], hose: [3.5, 15] };                 // right of them and ahead of them: the end of the stick, of the nozzle
   const fbTip = (p, id) => { const [r, f] = FB_TIP[id]; return [p.x + Math.cos(p.a) * r + hx(p.a) * f, p.y + Math.sin(p.a) * r + hy(p.a) * f]; };
   drawPed = ((f) => function (p) {
     const G = p && p.fbGear, up = G && p.state !== 'down' && !p.knocked;
@@ -70852,7 +70863,7 @@ window.RetroSFX = (() => {
     for (const p of peds) {
       if (!p.fbGear || p.fbGear === 'hose' || p.state === 'down' || p.knocked) continue;
       const [x, y] = fbTip(p, p.fbGear);
-      if (p.fbGear === 'torch') { fbDrawFlame('s', x, y, 6, 3); if (Math.random() < 0.1) fbEmit('spark', x, y, 14, { vx: rnd(-6, 10), vy: rnd(-10, 2), vh: rnd(12, 26), life: rnd(0.4, 1) }); }
+      if (p.fbGear === 'torch') { fbDrawFlame('r', x, y, 6, 3); if (Math.random() < 0.1) fbEmit('spark', x, y, 14, { vx: rnd(-6, 10), vy: rnd(-10, 2), vh: rnd(12, 26), life: rnd(0.4, 1) }); }
       else if (!(p.fbFire > 0)) { const [X, Y] = v3dAt(x, y, 6); ctx.fillStyle = ((T * 14) | 0) % 2 ? '#7fd0ff' : '#ffc63e'; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); ctx.fillStyle = '#f98a1e'; ctx.fillRect(Math.round(X), Math.round(Y) - 1, 1, 1); }
     }
   }
@@ -70865,7 +70876,7 @@ window.RetroSFX = (() => {
     n = 0; for (const s of FBX.scorch) if (s.t < s.burn && n++ % 3 === 0) add(s.x, s.y, 20, 18, 0.35);
   }
   // ---- the mystery itself
-  const FB_GAP = 3, FB_SHUT = 168, FB_SPY = 4, FB_MEET = 5, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
+  const FB_GAP = 3, FB_SHUT = 168, FB_SPY = 3, FB_MEET = 4, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
   const FB_T = { crowd: 14, truck: 85, hose: 190, dur: 150, pack: 26 };        // seconds on the game clock (a game hour is 60)
   const FBT = { fires: [], thrower: null }, FBO = new Map();                    // FBO: id -> what's drawn for a building { key, B, k }
   const FBR = { chk: 0, ent: 0, car: null, men: [], watch: [], who: null, toss: null, end: null, act: null, said: 0, wT: 0, sendT: 0, far: false, cool: 0, awayT: 0, loop: null, told: false, sent: '' };
@@ -70898,28 +70909,30 @@ window.RetroSFX = (() => {
   }
 
   // ---- which building
-  const FB_NOT = new Set(['fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office']);
+  const FB_NOT = new Set(['fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office',
+    'library', 'post', 'cityhall', 'court', 'church', 'science', 'warehouse', 'mill', 'museum', 'uni', 'rec', 'ranger', 'camp', 'barn', 'stables', 'farmhouse', 'house', 'cottage', 'cabin', 'hostel', 'hotel', 'bnb']);   // only shops, businesses and empty buildings burn (3.2, user)
   const FB_BOX = new Map();
   function fbBox(id) { let B = FB_BOX.get(id); if (!B) { B = fbRect(DOOR_BY[id]); if (B) FB_BOX.set(id, B); } return B || null; }
   const fbMid = (B) => [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2];
   const fbHidden = (B, f) => { const m = 26, R = TURN.on ? 175 : 0, w = VW / 2 + m, h = VH / 2 + m; return R ? dist(clamp(f.x, B.x0, B.x1), clamp(f.y, B.y0, B.y1), f.x, f.y) > R : B.x0 > f.x + w || B.x1 < f.x - w || B.y0 > f.y + h || B.y1 < f.y - h; };
   function fbHere() { if (SC !== CITY && state.inside && state.inside.door) { const o = state.inside.door.out; return { x: o[0], y: o[1], d: state.inside.door.id }; } return { x: player.x, y: player.y, d: null }; }
+  const fbYours = (id) => !!(prMine && prMine(id));                  // a building you bought is never theirs to burn (3.2, user)
+  const fbVacant = (id) => !!(prShut && prShut(DOOR_BY[id]));        // for sale, nobody in it: fair game
   function fbOk(d) {
-    if (!d || !d.out || FB_NOT.has(d.interior) || fbShutId(d.id) || HBUY_OWNED[d.id] || (prMine && prMine(d.id)) || (prShut && prShut(d))) return false;
-    const h = HOMES[d.id]; if (h && (h.residents || []).some((r) => { const n = NPC_BY[r]; return n && (isPartner(n) || (fbIs(n))); })) return false;
+    if (!d || !d.out || FB_NOT.has(d.interior) || HOMES[d.id] || fbShutId(d.id) || HBUY_OWNED[d.id] || fbYours(d.id)) return false;
     return !(LOVE.date && LOVE.date.place === d.id);
   }
-  /** A building near you that you can't see right now: one of the nearest shops, or a house if there's no shop about. */
+  /** Any shop, business or empty building near you that you can't see right now, at random (3.2, user). With fewer than three close by, the nearest ones further out count too. */
   function fbPick(meet) {
     const f = fbHere(), L = [];
     for (const d of DOORS) {
       const q = d.out && dist(d.out[0], d.out[1], f.x, f.y); if (!d.out || q > (meet ? 420 : 520) || d.id === f.d || !fbOk(d)) continue;
-      L.push({ d, q, h: HOMES[d.id] ? 1 : 0 });
+      L.push({ d, q });
     }
-    L.sort((a, b) => a.h - b.h || a.q - b.q);
+    L.sort((a, b) => a.q - b.q);
     const out = [];
     for (const o of L) {
-      if (out.length && (out.length >= 3 || o.h !== out[0].h)) break;
+      if (out.length >= 3 && o.q > 340) break;
       const B = fbBox(o.d.id); if (!B || B.big || B.x1 - B.x0 > 210 || B.y1 - B.y0 > 170 || !fbHidden(B, f)) continue;
       if (meet && !fbStand(o.d.id)) continue;
       out.push(o);
@@ -70943,7 +70956,7 @@ window.RetroSFX = (() => {
   const FB_ORD = ['', 'FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH'];
   const fbName = (id) => nwDoorName(DOOR_BY[id]) || 'A HOUSE';
   function fbStart(id, o = {}) {
-    const d = DOOR_BY[id]; if (!d || FBS.on || fbShutId(id)) return false;
+    const d = DOOR_BY[id]; if (!d || FBS.on || fbShutId(id) || fbYours(id)) return false;
     fbCrewDrop(); FBS.n++; FBS.on = { id, h: nowH(), hz: null, slow: !!o.slow, n: FBS.n };
     FBS.burnt.push({ id, h: nowH() }); FBS.due = (day + FB_GAP) * 24 + 19 + rnd(-0.2, 0.3); ITIN.clear();
     for (const p of peds) if (p.who && p.goal && p.goal.loc && p.goal.loc.door === id) p.goal = null;
@@ -70951,7 +70964,7 @@ window.RetroSFX = (() => {
     const n = FBS.n, nm = fbName(id), wh = nwPlace(d.out[0], d.out[1], d).replace(/^AT /, '');
     revNews({ id: 'fb' + n + '_' + day, d, pri: 78 + Math.min(8, n), x: d.out[0], y: d.out[1],
       head: n === 1 ? 'FIRE GUTS ' + nm : n === 2 ? 'SECOND FIRE HITS TOWN' : n < 5 ? 'ANOTHER FIRE: ' + nm + ' BURNS' : (FB_ORD[n] || 'YET ANOTHER') + ' FIRE LEAVES TOWN IN FEAR',
-      text: 'A FIRE TORE THROUGH ' + wh + ' IN THE EVENING. FIREFIGHTERS FROM STATION 7 PUT IT OUT WHILE A CROWD WATCHED. NO ONE WAS HURT. ' + (HOMES[id] ? 'THE BUILDING CANNOT BE USED FOR A WEEK. ' : 'IT STAYS CLOSED FOR A WEEK. ')
+      text: 'A FIRE TORE THROUGH ' + wh + ' IN THE EVENING. FIREFIGHTERS FROM STATION 7 PUT IT OUT WHILE A CROWD WATCHED. NO ONE WAS HURT. ' + (fbVacant(id) ? 'THE BUILDING STOOD EMPTY. ' : 'IT STAYS CLOSED FOR A WEEK. ')
         + (n === 1 ? 'THE CAUSE IS NOT KNOWN.' : n === 2 ? 'IT IS THE SECOND FIRE IN DAYS. INVESTIGATORS ARE LOOKING INTO IT.' : 'POLICE NOW BELIEVE SOMEONE IS SETTING THESE FIRES ON PURPOSE. EACH ONE STARTED AROUND SEVEN IN THE EVENING.'),
       police: n > 2 ? 'NO SUSPECT HAS BEEN NAMED.' : null });
     return true;
@@ -71200,11 +71213,12 @@ window.RetroSFX = (() => {
   }
   function fbSweep(p) { peds = peds.filter((q) => q !== p); if (p.who) { if (p.who.ent === p) p.who.ent = null; p.who.ov = null; } }
   /** Closes the road round (x, y): passing cars that aren't in view yet don't come. */
-  function fbRoad(x, y, r) { for (const c of cars) if (c.driver === 'npc' && c !== player.car && c !== FBR.car && !c.who && !c.owner && !c.dest && !c.siren && !c.fbIn && !c.emsJob && dist(c.x, c.y, x, y) < r && !onScreen(c.x, c.y, 26)) c.gone = 1; }
+  function fbRoad(x, y, r, seen) { for (const c of cars) if (c.driver === 'npc' && c !== player.car && c !== FBR.car && !c.who && !c.owner && !c.dest && !c.siren && !c.fbIn && !c.emsJob && dist(c.x, c.y, x, y) < r && (seen || !onScreen(c.x, c.y, 26))) c.gone = 1; }
   function fbZoneTick(Z) {
     if (!Z) { if (FBR.zone) { FBR.zone = null; for (const p of peds) p.fbAway = null; } return; }
     if (!FBR.zone) FBR.zone = new WeakSet();
     for (const p of peds.slice()) { if (!fbShy(p)) continue; const d = dist(p.x, p.y, Z.x, Z.y); if (d < Z.r + 60 && !onScreen(p.x, p.y, 6)) { fbSweep(p); continue; } FBR.zone.add(p); }
+    { const q = FBR.who && FBR.who.fbq; if (q && (q.role === 'turn' || q.role === 'talk')) fbRoad((Z.x + player.x) / 2, (Z.y + player.y) / 2, 75, true); }   // and nothing parks between the two of you (3.2)
     fbRoad(Z.x, Z.y, Z.r + 110);                                   // passing traffic too: nobody gets run over mid-talk
   }
   updatePed = ((f) => function (p, dt) {
@@ -71253,7 +71267,7 @@ window.RetroSFX = (() => {
         ['PUT THE STICK DOWN.', 0, 'YOU SAY IT LIKE IT\'S EASY. IT STOPPED BEING EASY AFTER THE FIRST ONE.'],
         ['YOU\'RE SICK, YOU KNOW THAT?', -2, 'THERE IT IS. THAT\'S WHAT THEY ALL THINK ALREADY.']],
       [['NOBODY GOT HURT. YOU MADE SURE OF THAT.', 1, 'I CHECK. EVERY TIME. I KNOCK, I WAIT, I KNOCK AGAIN. HOW DID YOU KNOW THAT?'],
-        ['THE POLICE ARE LOOKING FOR YOU.', 0, 'LET THEM LOOK. THEY\'VE WALKED RIGHT PAST ME FIVE TIMES.'],
+        ['THE POLICE ARE LOOKING FOR YOU.', 0, 'LET THEM LOOK. THEY WALK RIGHT PAST ME EVERY TIME.'],
         ['I COULD JUST TAKE THAT STICK FROM YOU.', -2, 'TRY IT. I ONLY HAVE TO LET GO.']],
       [['STOP WHILE EVERYONE IS STILL ALIVE. COME WITH ME.', 1, ''], ['TURN YOURSELF IN, OR I CALL THE COPS.', 0, ''], ['PAY ME AND I NEVER SAW YOU.', -2, '']]],
     7: [[['LAST TIME YOU TOLD ME THINGS. I LISTENED.', 1, 'THEN YOU\'RE THE ONLY ONE WHO EVER DID. I THOUGHT ABOUT THAT. ALL WEEK.'],
@@ -71419,7 +71433,9 @@ window.RetroSFX = (() => {
     if (k) { FBS.meet = { id, h, k, again: false }; FBR.awayT = 0; fbSave(); } else fbStart(id);
   }
   function fbMeetTick(dt) {
-    const M = FBS.meet; if (!M) return; const p = FBR.who && peds.includes(FBR.who) ? FBR.who : null, night = clock >= 18.7 || clock < 4.5; if (FBR.who && !p) { if (FBR.who.who && FBR.who.who.ent === FBR.who) FBR.who.who.ent = null; FBR.who = null; }
+    const M = FBS.meet; if (!M) return; const p = FBR.who && peds.includes(FBR.who) ? FBR.who : null, night = clock >= 18.7 || clock < 4.5;
+    if (fbYours(M.id)) { if (p) fbGone(p); const id = SC === CITY && clock > 18.7 ? fbPick(true) : null; if (id) { M.id = id; fbSave(); } return; }   // you bought it since: another one
+    if (FBR.who && !p) { if (FBR.who.who && FBR.who.who.ent === FBR.who) FBR.who.who.ent = null; FBR.who = null; }
     const busy = p && p.fbq && ['turn', 'talk', 'duel', 'hold'].includes(p.fbq.role); if (busy || FBR.end) return;
     const B = fbBox(M.id), f = fbHere(); if (!B) { if (dist(DOOR_BY[M.id].out[0], DOOR_BY[M.id].out[1], f.x, f.y) < 500) FBS.meet = null; return; }
     const d = dist(...fbMid(B), f.x, f.y);
@@ -71441,7 +71457,7 @@ window.RetroSFX = (() => {
       if (!VISIT) {
         if (!FBS.done && K && K.done) { fbAssign(); if (fbWho()) fbDueTick(); }
         const f = fbHere(), n = FBS.burnt.length;                     // a week on: as good as new, once you're not looking
-        FBS.burnt = FBS.burnt.filter((q) => nowH() - q.h < FB_SHUT || (FBS.on && FBS.on.id === q.id) || (SC === CITY && fbBox(q.id) && !fbHidden(fbBox(q.id), f))); if (FBS.burnt.length !== n) { ITIN.clear(); fbSave(); }
+        FBS.burnt = FBS.burnt.filter((q) => (nowH() - q.h < FB_SHUT && !fbYours(q.id)) || (FBS.on && FBS.on.id === q.id) || (SC === CITY && fbBox(q.id) && !fbHidden(fbBox(q.id), f))); if (FBS.burnt.length !== n) { ITIN.clear(); fbSave(); }
       }
       fbList();
     }
@@ -71478,7 +71494,7 @@ window.RetroSFX = (() => {
     if (SC !== CITY) return;
     v3dCam(); fbCharTick(FBT.fires); for (const S of FBT.fires) fbDrawFire(S);
     for (const s of FBX.scorch) if (s.t < s.burn) fbDrawFlame(s.burn - s.t > 0.8 ? 's' : 't', s.x, s.y + 2, 0, s.n);
-    const Q = FBR.toss; if (Q) { const u = clamp(Q.t / 0.7, 0, 1), h = 8 + (Q.H - 4) * u + Math.sin(u * Math.PI) * 26, x = Q.x0 + (Q.x1 - Q.x0) * u, y = Q.y0 + (Q.y1 - Q.y0) * u, [X, Y] = v3dAt(x, y, h), im = fbPic('torch'); ctx.save(); ctx.translate(Math.round(X), Math.round(Y)); ctx.rotate(Math.round(u * 14) * TAU / 8); ctx.drawImage(im, -1, -4); ctx.restore(); fbDrawFlame('s', x, y, h, 5); }
+    const Q = FBR.toss; if (Q) { const u = clamp(Q.t / 0.7, 0, 1), h = 8 + (Q.H - 4) * u + Math.sin(u * Math.PI) * 26, x = Q.x0 + (Q.x1 - Q.x0) * u, y = Q.y0 + (Q.y1 - Q.y0) * u, [X, Y] = v3dAt(x, y, h), im = fbPic('torch'); ctx.save(); ctx.translate(Math.round(X), Math.round(Y)); ctx.rotate(Math.round(u * 14) * TAU / 8); ctx.drawImage(im, -1, -6); ctx.restore(); fbDrawFlame('r', x, y, h, 5); }
     fbDrawHeld(); fbDrawFly();
   })(drawNight);
   drawSmash = ((f) => function (w) { const r = f.apply(this, arguments); if (w === 'ground' && SC === CITY) { fbDrawScorch(); fbDrawHoses(); } return r; })(drawSmash);
@@ -71489,24 +71505,36 @@ window.RetroSFX = (() => {
   })(update);
 
   // ---- what people say
+  // {place} the last one that burned, {prev} the one before it, {k} how many so far, {area} where the arsonist lives
   const FB_TALK = [['DID YOU HEAR ABOUT THE FIRE AT {place}? YOU COULD SMELL IT ALL OVER TOWN.', 'I STILL SMELL SMOKE IN MY CLOTHES FROM THE FIRE AT {place}.', 'THE FIRE DEPARTMENT WAS OUT AT {place}. THEY SAY NOBODY GOT HURT, THANK GOODNESS.'],
-    ['TWO FIRES IN A WEEK? THAT\'S NOT BAD LUCK. THAT\'S SOMEBODY.', 'THEY STILL DON\'T KNOW WHAT STARTED THE FIRE AT {place}. MAKES YOU THINK.', 'I BOUGHT A SMOKE ALARM. TWO, ACTUALLY.'],
-    ['IT\'S ALWAYS AROUND SEVEN. HAVE YOU NOTICED? THE FIRES. ALWAYS AROUND SEVEN.', 'SOMEBODY SAYS THEY SAW A PERSON STANDING BY {place}, JUST WATCHING IT BURN. THEN THEY RAN.', 'THERE\'S A FIREBUG IN THIS TOWN. AND IT\'S ONE OF US.', 'I HEARD THE COPS FOUND A BURNT STICK BEHIND {place}.'],
-    ['WHOEVER SETS THE FIRES STANDS THERE FIRST. JUST STANDS THERE, FACING THE WALL. MY COUSIN SAW IT.', 'SOMEONE SMELLED GASOLINE AROUND {area}. I DON\'T EVEN WANT TO THINK ABOUT IT.', 'THEY SAY THE FIREBUG ISN\'T DANGEROUS, JUST LONELY. I SAY LOCK YOUR DOORS.']];
+    ['{k} FIRES NOW? THAT\'S NOT BAD LUCK. THAT\'S SOMEBODY.', 'THEY STILL DON\'T KNOW WHAT STARTED THE FIRE AT {place}. MAKES YOU THINK.', 'I BOUGHT A SMOKE ALARM. TWO, ACTUALLY.', 'FIRST {prev}, THEN {place}. WHAT\'S NEXT?'],
+    ['IT\'S ALWAYS AROUND SEVEN. HAVE YOU NOTICED? THE FIRES. ALWAYS AROUND SEVEN.', 'SOMEBODY SAYS THEY SAW A PERSON STANDING BY {place}, JUST WATCHING IT BURN. THEN THEY RAN.', 'THERE\'S A FIREBUG IN THIS TOWN. AND IT\'S ONE OF US.', 'I HEARD THE COPS FOUND A BURNT STICK BEHIND {place}.', 'I WALKED PAST {place}. ALL BLACK. IT USED TO BE JUST ANOTHER BUILDING.'],
+    ['WHOEVER SETS THE FIRES STANDS THERE FIRST. JUST STANDS THERE, FACING THE WALL. MY COUSIN SAW IT.', 'SOMEONE SMELLED GASOLINE AROUND {area}. I DON\'T EVEN WANT TO THINK ABOUT IT.', 'THEY SAY THE FIREBUG ISN\'T DANGEROUS, JUST LONELY. I SAY LOCK YOUR DOORS.', '{k} FIRES. I SLEEP WITH MY SHOES BY THE DOOR NOW.', 'NOBODY TALKS ABOUT ANYTHING BUT THE FIRES ANYMORE. ME INCLUDED, I GUESS.', '{prev}, {place}... I KEEP LOOKING AT BUILDINGS AND WONDERING.']];
+  const FB_HOW = ['', 'I\'VE BEEN BETTER. ', 'A LITTLE ON EDGE. ', 'OKAY, I GUESS. '];   // HOW'S IT GOING? answers start with one of these
+  /** How likely someone is to bring it up when you ask: more with every building that burns (3.2, user). Once a day each. */
+  const fbChance = () => [0, 0.2, 0.32, 0.45, 0.58, 0.7, 0.8][Math.min(6, FBS.n)];
   const FB_SLY = ['THE FIRES? TERRIBLE. DID YOU SEE HOW HIGH IT WENT, THOUGH?', 'PEOPLE STAND CLOSER TOGETHER WHEN SOMETHING BURNS. EVER NOTICE THAT?', 'I DON\'T SLEEP MUCH. I LIKE TO WALK IN THE EVENING. AROUND SEVEN.'];
   function fbRumor(n) {
     if (FBS.done) { const w = fbWho(); return w && n !== w && nowH() - FBS.doneH < 120 && Math.random() < 0.5 ? pick(['IT WAS {n}. THE FIRES. {n}! I STILL CAN\'T BELIEVE IT.', 'NO MORE FIRES. I NEVER WOULD HAVE GUESSED {n}.']).split('{n}').join(w.name) : null; }
-    if (!FBS.n || !FBS.burnt.length) return null; if (fbIs(n)) return Math.random() < 0.4 ? pick(FB_SLY) : null;
-    if (Math.random() > 0.35 || !daily(n, 'fbr')) return null;
-    const top = Math.min(FB_TALK.length - 1, FBS.n < 2 ? 0 : FBS.n < 3 ? 1 : FBS.n < 5 ? 2 : 3), q = FBS.burnt[FBS.burnt.length - 1], w = fbWho();
-    return pick(FB_TALK[Math.max(0, top - (Math.random() < 0.25 ? 1 : 0))]).replace('{place}', nwDoorName(DOOR_BY[q.id]) || 'THAT HOUSE').replace('{area}', w ? kcArea(w) : 'TOWN');
+    if (!FBS.n || !FBS.burnt.length) return null; if (Math.random() > fbChance() || !daily(n, 'fbr')) return null;
+    if (fbIs(n)) return Math.random() < 0.6 ? pick(FB_SLY) : null;
+    const top = Math.min(FB_TALK.length - 1, FBS.n < 2 ? 0 : FBS.n < 3 ? 1 : FBS.n < 4 ? 2 : 3), at = (i) => { const q = FBS.burnt[FBS.burnt.length - i]; return q ? nwDoorName(DOOR_BY[q.id]) || 'THAT PLACE' : null; }, w = fbWho();
+    const L = FB_TALK[Math.max(0, top - (Math.random() < 0.25 ? 1 : 0))].filter((s) => at(2) || !s.includes('{prev}'));
+    return pick(L).replace('{place}', at(1)).replace('{prev}', at(2)).replace('{k}', nwN(FBS.n)).replace('{area}', w ? kcArea(w) : 'TOWN');
   }
   gossip = ((f) => function (n) { const s = fbRumor(n); return s || f.apply(this, arguments); })(gossip);
   dtStart = ((f) => function (t, kind) {
-    const n = t && t.n, s = kind === 'w' && n && !t.phone && !FBS.done && Math.random() < 0.4 ? fbRumor(n) : null; if (!s) return f.apply(this, arguments);
+    const n = t && t.n, s = kind === 'w' && n && !FBS.done ? fbRumor(n) : null; if (!s) return f.apply(this, arguments);
     say2(t, s); t.sel = 0; if (fbIs(n)) { t.opts = rootOpts(t); return false; }
     t.opts = [['WHO WOULD DO THAT?', 'SOMEBODY WHO WANTS TO BE NOTICED, IF YOU ASK ME.'], ['STAY SAFE, OKAY?', 'YOU TOO. KEEP A BUCKET BY THE DOOR.'], ['PROBABLY JUST BAD WIRING.', 'I HOPE YOU\'RE RIGHT.']].map(([a, b]) => [a, () => { unuse(t, a); say2(t, b); t.opts = rootOpts(t); return false; }]); return false;
   })(dtStart);
+  rootOpts = ((f) => function (t) {                                  // HOW'S IT GOING? can turn to the fires too
+    const o = f.apply(this, arguments), n = t && t.n;
+    if (!FBS.n || FBS.done || !n || !n.lines || t.busy || t.fb || t.pan || t.mug || t.dl || t.biz || !Array.isArray(o)) return o;
+    const q = o.find((e) => e[0] === 'HOW\'S IT GOING?'), was = q && q[1]; if (!was) return o;
+    q[1] = function () { const s = fbRumor(n); if (!s) return was.apply(this, arguments); say2(t, pick(FB_HOW) + s); if (daily(n, 'chat')) changeRel(n, 1, t.who); };
+    return o;
+  })(rootOpts);
 
   // ---- with friends: what burns, how much of it, and who holds what
   function fbNet(dt) {
@@ -71526,7 +71554,7 @@ window.RetroSFX = (() => {
   function fbTest(k) {
     fbAssign(); if (FBR.who) fbGone(FBR.who); if (FBS.on) { FBS.on = null; for (const w of FBR.watch) fbFree(w); FBR.watch = []; fbCrewDrop(); } if (FBS.done) fbReset(); FBS.meet = null; FBR.toss = null; FBR.cool = 0;
     const w = fbWho(); if (!w || w.dead) { FBS.who = null; fbAssign(); }
-    if (k) { FBS.st = k === 7 ? 7 : 0; FBS.n = Math.max(FBS.n, k - 1); } const id = fbPick(!!k); if (!id) return null;
+    if (k) { FBS.st = k === 7 ? 7 : 0; FBS.n = Math.max(FBS.n, k - 2); } const id = fbPick(!!k); if (!id) return null;
     if (k) FBS.meet = { id, h: nowH(), k, again: false, test: true }; else fbStart(id);
     fbSave(); return id;
   }
@@ -71537,6 +71565,57 @@ window.RetroSFX = (() => {
   window.HH_FIREBUG = { canStand, FBT, FBX, FBR, FBO, FB_T, FB_Q, get S() { return FBS; }, set S(v) { FBS = v; }, test: fbTest, start: fbStart, pick: fbPick, box: fbBox, stand: fbStand, reset: fbReset, assign: fbAssign, who: fbWho, can: () => NPCS.filter(fbCan).map((n) => n.id), confront: fbConfront, zone: fbZone, shut: fbShutId, rumor: fbRumor, statusOf, homeLoc, harm: (p, d, h) => harm(p, d, h, player.x, player.y, true), NPC_BY, peds: () => peds, cars: () => cars, K: () => K, list: fbList, isOpen, shopLocked, rows: () => gatherActions(),
     texts: () => [...FB_TALK.flat(), ...FB_SLY, ...FB_LOOK, ...FB_LOOK2, ...FB_TAUNT, ...Object.values(FB_OPEN).flat(), ...Object.values(FB_YES).flat(), ...Object.values(FB_NO).flat(), ...Object.values(FB_Q).flat(2).map((q) => q[2])], labels: () => Object.values(FB_Q).flat(2).map((q) => q[0]) };
   // ==== end HH-FIREBUG ====
+
+  // ==== HH-MYSTERIES (3.2, user): STATUS > MYSTERIES, always the last tab. Every mystery in the game has a row: its
+  // name once it's solved, ????? until then, so the tab never says what is still out there.
+  // A NEW MYSTERY ONLY HAS TO CALL addMystery (anywhere, any time) and it's in the list:
+  //   id     its own short name          name   shown once solved, in capitals
+  //   key    its save key (hh_...), a JSON object      save()   that object as it is right now
+  //   won(s) null while it's unsolved, else the hour it ended (nowH). The tab shows the name and nothing more (user).
+  // Solved ones come first, in the order you solved them. On a visit you see your own, not your friend's.
+  function addMystery(m) { const L = addMystery.list || (addMystery.list = []), i = L.findIndex((q) => q.id === m.id); if (i < 0) L.push(m); else L[i] = m; }
+  addMystery({ id: 'nightcaller', name: 'THE NIGHT CALLER', key: 'hh_kc', save: () => K, won: mysEnd });
+  addMystery({ id: 'arsonist', name: 'THE ARSONIST', key: 'hh_fb', save: () => FBS, won: mysEnd });
+  function mysEnd(s) { return s.done ? +s.doneH || 0 : null; }
+  STATUS_TAB_NAME.mysteries = 'MYSTERIES'; STATUS_TABS.push('mysteries');
+  const MYS = { top: 0, vis: 4, rh: 14 };
+  /** The rows: { name } for the solved ones, null for each one that isn't. */
+  function mysRows() {
+    const won = []; let left = 0;
+    for (const m of addMystery.list) {
+      let w = null; try { const s = VISIT ? JSON.parse(mpvReal(m.key) || 'null') : m.save(); w = s ? m.won(s) : null; } catch (e) { w = null; }
+      if (w !== null) won.push({ h: w, name: m.name }); else left++;
+    }
+    return [...won.sort((a, b) => a.h - b.h), ...Array(left).fill(null)];
+  }
+  function mysScroll(d) { const t = clamp(MYS.top + d, 0, Math.max(0, addMystery.list.length - MYS.vis)); if (t !== MYS.top) { MYS.top = t; SFX.play('menu_move'); } }
+  function drawMysteriesTab(X, Y, W, H) {
+    const R = mysRows(), n = R.length, rh = MYS.rh, L0 = Y + 29, x0 = X + 5, xr = X + W - 8;
+    MYS.vis = Math.max(2, Math.floor((H - 34) / rh)); MYS.top = clamp(MYS.top, 0, Math.max(0, n - MYS.vis));
+    drawText('pager', 'SOLVED ' + R.filter(Boolean).length + '/' + n, X + 6, Y + 18);
+    if (n > MYS.vis) { const help = ctl('ARROWS SCROLL', 'DRAG TO SCROLL', 'UP/DOWN SCROLL'); drawText('pager', help, X + W - 6 - textW('pager', help), Y + 18); }
+    ctx.fillStyle = '#16142a'; ctx.fillRect(x0 - 1, L0 - 1, xr - x0 + 2, MYS.vis * rh + 1);
+    for (let k = 0; k < Math.min(MYS.vis, n); k++) {
+      const q = R[MYS.top + k], y = L0 + k * rh;
+      ctx.fillStyle = k % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x0, y, xr - x0, rh - 1);
+      drawText(q ? 'gold' : 'white', q ? q.name : '?????', x0 + 4, y + 3);
+    }
+    if (n > MYS.vis) {                                               // the scroll bar
+      const th = MYS.vis * rh, bh = Math.max(6, Math.round(th * MYS.vis / n)), by = L0 + Math.round((th - bh) * MYS.top / (n - MYS.vis));
+      ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh);
+    }
+  }
+  updateStatus = ((f) => function () {
+    if (STATUS.open && STATUS.tab === 'mysteries' && !STATUS.msg) { if (pressed.has('up')) mysScroll(-1); if (pressed.has('down')) mysScroll(1); }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  statusScroll = ((f) => function (d) { if (STATUS.tab === 'mysteries') { mysScroll(d); return; } return f.apply(this, arguments); })(statusScroll);
+  statusDrag = ((f) => function (D, gy) {
+    if (STATUS.tab === 'mysteries') { if (D.mtop === undefined) D.mtop = MYS.top; MYS.top = D.mtop; mysScroll(Math.round((D.y - gy) / MYS.rh)); return; }
+    return f.apply(this, arguments);
+  })(statusDrag);
+  window.HH_MYSTERIES = { add: addMystery, list: () => addMystery.list, rows: mysRows, MYS };
+  // ==== end HH-MYSTERIES ====
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
