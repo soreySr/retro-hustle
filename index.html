@@ -41894,6 +41894,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.1', date: 'DEC 22 2026', items: [
+      '???',
+    ] },
     { v: '3.0.3', date: 'DEC 22 2026', items: [
       '???',
     ] },
@@ -58730,43 +58733,53 @@ window.RetroSFX = (() => {
     return r;
   })(openTalk);
 
-  // ---- the close-ups (192 x 116, drawn once) and what lies in the rooms (KC_SPR, two art pixels to a game pixel, like the people).
+  // ---- the close-ups and what lies in the rooms (kcSpr), drawn once, one art pixel to a game pixel like the furniture (3.1, user).
+  // The numbers below are a finer grid (192 x 116 for a close-up): kcPad's s brings them down to the pixels that are drawn.
   // Everything round is a kcForm: a chain of capsules lit from the top left and cut down to a short row of colors.
   const KC_INK = '#181428', KC_SKIN = ['#4e2c30', '#7d4f48', '#a87864', '#cba188', '#e6c8ac'], KC_MEAT = ['#38060e', '#641019', '#8e1e28', '#b03a40', '#d0686a'];
   const KC_WOOD = ['#2c1812', '#4a2a1a', '#6a4024', '#8a5a34', '#ac7a4a'], KC_STEEL = ['#4a5268', '#707a90', '#98a2b4', '#c0c8d4', '#f0f4f8'], KC_BLOOD = ['#3c060e', '#6a0e18', '#8e1620', '#c04048'];
   const KC_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const kcHash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-  function kcPad(w, h) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), F = (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), a, b); };
-    const by = (x, y) => (KC_BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+  const KC_S = 2 / 3;
+  function kcPad(W0, H0, s) {
+    const w = Math.round(W0 * s), h = Math.round(H0 * s), c = document.createElement('canvas'); c.width = w; c.height = h;
+    let ox = 0, oy = 0; const off = (x, y) => { ox = x; oy = y; };      // moves what is drawn next
+    const g = c.getContext('2d'), P = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const F = (x, y, a, b, col) => { const X = Math.round((x + ox) * s), Y = Math.round((y + oy) * s); g.fillStyle = col; g.fillRect(X, Y, Math.max(1, Math.round((x + ox + a) * s) - X), Math.max(1, Math.round((y + oy + b) * s) - Y)); };
+    const by = (x, y) => (KC_BAYER[(Math.round((y + oy) * s) & 3) * 4 + (Math.round((x + ox) * s) & 3)] + 0.5) / 16;
     /** Every pixel of a box where test(x, y) holds; col is a color or a function of the pixel. */
     const fill = (x0, y0, x1, y1, test, col) => {
-      for (let y = Math.max(-12, Math.floor(y0)); y <= Math.min(h + 11, y1); y++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(w - 1, x1); x++) if (test(x, y)) F(x, y, 1, 1, typeof col === 'function' ? col(x, y) : col);
+      const X1 = Math.min(w - 1, Math.floor((x1 + ox) * s)), Y1 = Math.min(h - 1, Math.floor((y1 + oy) * s));
+      for (let Y = Math.max(0, Math.floor((y0 + oy) * s)); Y <= Y1; Y++) for (let X = Math.max(0, Math.floor((x0 + ox) * s)); X <= X1; X++) { const x = X / s - ox, y = Y / s - oy; if (test(x, y)) P(X, Y, typeof col === 'function' ? col(x, y) : col); }
     };
-    const ell = (x, y, rx, ry, col) => fill(x - rx, y - ry, x + rx, y + ry, (a, b) => (a - x) ** 2 / (rx * rx - rx * 0.4) + (b - y) ** 2 / (ry * ry - ry * 0.4) <= 1, col);
-    const rr = (x, y, a, b, r, col) => fill(x, y, x + a - 1, y + b - 1, (px, py) => { const dx = Math.max(x + r - px - 0.5, px + 0.5 - (x + a - r), 0), dy = Math.max(y + r - py - 0.5, py + 0.5 - (y + b - r), 0); return dx * dx + dy * dy <= r * r; }, col);
+    /** With line: that color on the shape's outermost pixels. */
+    const shape = (x0, y0, x1, y1, test, col, line) => { const d = 1 / s; fill(x0, y0, x1, y1, test, line ? (x, y) => (!test(x - d, y) || !test(x + d, y) || !test(x, y - d) || !test(x, y + d) ? line : typeof col === 'function' ? col(x, y) : col) : col); };
+    const ell = (x, y, rx, ry, col, line) => shape(x - rx, y - ry, x + rx, y + ry, (a, b) => (a + 0.5 / s - 0.5 - x) ** 2 / (rx * rx) + (b + 0.5 / s - 0.5 - y) ** 2 / (ry * ry) <= 1, col, line);
+    const rr = (x, y, a, b, r, col, line) => {
+      const q = 0.5 / s - 0.001, X = Math.round((x + ox) * s) / s - ox, Y = Math.round((y + oy) * s) / s - oy, U = Math.round((x + a + ox) * s) / s - ox, V = Math.round((y + b + oy) * s) / s - oy;
+      shape(X, Y, U, V, (px, py) => { px += q; py += q; if (px < X || py < Y || px > U || py > V) return false; const dx = Math.max(X + r - px, px - U + r, 0), dy = Math.max(Y + r - py, py - V + r, 0); return dx * dx + dy * dy <= r * r; }, col, line);
+    };
     const poly = (p, col) => {
       const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
       fill(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (x, y) => {
-        let on = false; x += 0.5; y += 0.5;
+        let on = false; x += 0.5 / s; y += 0.5 / s;
         for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) on = !on;
         return on;
       }, col);
     };
     const line = (x0, y0, x1, y1, col, t) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) F(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, t || 1, t || 1, col); };
     /** A color out of a row of them: v 0..1, with a little dither where two meet. */
-    const tone = (ramp, v, x, y, d) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length + (by(x, y) - 0.5) * (d === undefined ? 0.5 : d))))];
+    const tone = (ramp, v, x, y, d) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length + (by(x, y) - 0.5) * (d === undefined ? 0.5 : d) * 0.45)))];
     /** Capsules [x0, y0, r0, x1, y1, r1, lift] as one lit body. o: line (outline color, null = none), shade [dx, dy], tint(x, y, color), clip(x, y). */
     const form = (parts, ramp, o) => {
-      o = o || {};
+      o = o || {}; parts = parts.map(([a, b, r, d, e, q, l]) => [(a + ox) * s, (b + oy) * s, r * s, (d + ox) * s, (e + oy) * s, q * s, (l || 0) * s]);
       let ax = w, ay = h, bx = 0, bb = 0;
       for (const [x0, y0, r0, x1, y1, r1] of parts) { ax = Math.min(ax, x0 - r0, x1 - r1); ay = Math.min(ay, y0 - r0, y1 - r1); bx = Math.max(bx, x0 + r0, x1 + r1); bb = Math.max(bb, y0 + r0, y1 + r1); }
       ax = Math.floor(ax) - 2; ay = Math.floor(ay) - 2; bx = Math.ceil(bx) + 2; bb = Math.ceil(bb) + 2;
       const W = bx - ax + 1, H = bb - ay + 1, Z = new Float32Array(W * H).fill(-1), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : Z[y * W + x]);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const px = x + ax + 0.5, py = y + ay + 0.5; let z = -1;
-        if (o.clip && !o.clip(x + ax, y + ay)) continue;
+        if (o.clip && !o.clip((x + ax) / s - ox, (y + ay) / s - oy)) continue;
         for (const [x0, y0, r0, x1, y1, r1, lift] of parts) {
           const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / L)) : 0;
           const r = r0 + (r1 - r0) * t, d = (px - x0 - dx * t) ** 2 + (py - y0 - dy * t) ** 2;
@@ -58774,16 +58787,16 @@ window.RetroSFX = (() => {
         }
         Z[y * W + x] = z;
       }
-      if (o.shade) { g.fillStyle = 'rgba(16,10,24,0.35)'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) >= 0) g.fillRect(x + ax + o.shade[0], y + ay + o.shade[1], 1, 1); }
+      if (o.shade) { g.fillStyle = 'rgba(16,10,24,0.35)'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) >= 0) g.fillRect(x + ax + Math.round(o.shade[0] * s), y + ay + Math.round(o.shade[1] * s), 1, 1); }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const z = at(x, y);
-        if (z < 0) { if (o.line !== null && (at(x - 1, y) >= 0 || at(x + 1, y) >= 0 || at(x, y - 1) >= 0 || at(x, y + 1) >= 0) && !(o.clip && !o.clip(x + ax, y + ay))) F(x + ax, y + ay, 1, 1, o.line || ramp[0]); continue; }
+        if (z < 0) { if (o.line !== null && (at(x - 1, y) >= 0 || at(x + 1, y) >= 0 || at(x, y - 1) >= 0 || at(x, y + 1) >= 0) && !(o.clip && !o.clip((x + ax) / s - ox, (y + ay) / s - oy))) P(x + ax, y + ay, o.line || ramp[0]); continue; }
         const e = (q) => (q < 0 ? Math.max(0, z - 2) : q), nx = e(at(x - 1, y)) - e(at(x + 1, y)), ny = e(at(x, y - 1)) - e(at(x, y + 1)), k = 1 / Math.sqrt(nx * nx + ny * ny + 4);
         const v = 0.56 + 0.62 * (-0.5 * nx - 0.62 * ny) * k + 0.22 * (2 * k - 0.7);
-        const groove = Math.max(at(x - 1, y), at(x + 1, y), at(x, y - 1)) - z > 1.7;
-        let col = groove ? ramp[1] : tone(ramp, Math.max(0.22, v), x + ax, y + ay, 0.45);
-        if (o.tint) col = o.tint(x + ax, y + ay, col, v) || col;
-        F(x + ax, y + ay, 1, 1, col);
+        const groove = Math.max(at(x - 1, y), at(x + 1, y), at(x, y - 1)) - z > 1.8 * s;
+        let col = groove ? ramp[1] : tone(ramp, Math.max(0.22, v), (x + ax) / s - ox, (y + ay) / s - oy, 0.45);
+        if (o.tint) col = o.tint((x + ax) / s - ox, (y + ay) / s - oy, col, v) || col;
+        P(x + ax, y + ay, col);
       }
     };
     /** Spilled blood: blobs [x, y, rx, ry] run together, darker at the rim, one glint. */
@@ -58795,76 +58808,72 @@ window.RetroSFX = (() => {
     };
     const run = (x, y, n) => { F(x, y, 2, 2, KC_BLOOD[1]); F(x, y, 1, n, KC_BLOOD[2]); F(x + 1, y + 1, 1, n - 3, KC_BLOOD[1]); F(x - 1, y + n - 1, 3, 2, KC_BLOOD[2]); F(x, y + n + 1, 1, 1, KC_BLOOD[1]); F(x - 1, y + n - 1, 1, 1, KC_BLOOD[3]); };
     const spray = (x, y, dx, dy, n, s) => { for (let i = 0; i < n; i++) { const t = kcHash(s + i), u = kcHash(s + i * 3 + 50) - 0.5, z = kcHash(s + i * 7 + 9); F(x + dx * t - dy * u * 0.25, y + dy * t + dx * u * 0.25, z > 0.7 ? 2 : 1, z > 0.9 ? 2 : 1, KC_BLOOD[z > 0.5 ? 2 : 1]); } };
-    return { c, g, F, fill, ell, rr, poly, line, tone, form, pool, run, spray, by };
+    return { c, g, off, F, fill, ell, rr, poly, line, tone, form, pool, run, spray, by };
   }
   /** A cut end: skin, a rim of fat, muscle, and the bone. */
   function kcStump(p, x, y, rx, ry) {
     p.ell(x, y, rx + 1, ry + 1, KC_SKIN[1]); p.ell(x, y, rx, ry, '#d8b878'); p.ell(x, y, rx - 1, ry - 1, (a, b) => p.tone(KC_MEAT.slice(0, 4), 0.45 + (y - b) * 0.05, a, b, 1));
-    p.ell(x, y - ry * 0.25, Math.max(1.2, rx * 0.42), ry * 0.3, '#ece0c4'); p.F(x, y - ry * 0.25, 1, 1, '#a04a48');
-    p.ell(x, y + ry * 0.45, Math.max(1, rx * 0.3), ry * 0.2, '#ece0c4');
+    p.ell(x + 0.5, y - 1, 2.2, 2.6, '#ece0c4'); p.F(x, y - 1, 1, 1, '#a04a48');
   }
-  /** What lies in the rooms, two art pixels to a game pixel (drawn at half size by kcPut). */
+  /** What lies in the rooms, a pixel to a game pixel. */
   function kcSpr(id, R) {
     const key = 'spr_' + id, old = KC.art[key];
     if (old && old.R === R) return old.c;
-    const S = { tub: [56, 64], hand: [16, 18], table: [42, 26], box: [26, 18], wall: [72, 26], bag: [24, 26], trail: [480, 340] }[id], p = kcPad(S[0], S[1]), { g, F, fill, ell, rr, line, tone, form, pool } = p, H = kcHash, ink = KC_INK;
+    if (id === 'bag') {                                             // a full bin bag, tied (numbers are half pixels)
+      const p = kcPad(24, 26, 0.5), { F, ell, line, form } = p; ell(12, 21, 10, 4, 'rgba(16,12,24,0.4)');
+      form([[8, 16, 6, 14, 16, 6.4], [9, 12, 5, 13, 11, 5], [10, 3, 2.4, 11, 7, 1.9], [13, 3, 2.2, 11.5, 7, 1.9]], ['#181622', '#24242e', '#343440', '#4a4a5a', '#74748a'], { line: '#0c0a16' });
+      line(14, 11, 16, 15, '#5a5a6c'); F(10, 7, 4, 1, '#c8a040'); KC.art[key] = { R, c: p.c }; return p.c;
+    }
+    const S = { tub: [30, 34], hand: [8, 9], table: [23, 14], box: [14, 10], wall: [35, 12], trail: [240, 170] }[id], p = kcPad(S[0], S[1], 1), { F, fill, rr, tone, pool } = p, H = kcHash, ink = KC_INK;
+    const C = { o: '#38202a', L: '#e6c8ac', M: '#cba188', D: '#a87864', r: '#8e1620', R: '#6a0e18', w: '#b85450', b: '#8a5a34', B: '#4a2a1a', s: '#98a2b4', S: '#f0f4f8', d: 'rgba(24,20,44,0.35)' };
+    const map = (x, y, rows) => rows.forEach((q, b) => [...q].forEach((k, a) => { if (C[k]) F(x + a, y + b, 1, 1, C[k]); }));
     if (id === 'tub') {                                             // the water, a knee, the saw, and the arm over the edge
-      const w = R.tub[2] * 2, h = R.tub[3] * 2; rr(4, 8, w, h, 4, '#4a0a12'); rr(5, 9, w - 2, h - 2, 3, (x, y) => tone(['#38060e', '#4e0a12', '#661219'], 0.3 + (y - 8) / h / 2 + Math.sin(x * 0.3 + y * 0.7) * 0.16, x, y, 0.7));
-      g.translate(4 + w / 2 - 24, h - 12);                           // (the rest is drawn for water that ends at x 2 to 46, y 20)
-      for (const [x, y, n] of [[6, 16, 6], [20, 15, 5], [36, 6, 5], [38, 13, 4]]) { F(x, y, n, 1, '#8c2228'); F(x + 1, y, 2, 1, '#b85450'); }
-      form([[9.6, 12, 3.4, 12, 8.6, 3.8], [12, 8.6, 3.8, 15, 12, 3.4]], KC_SKIN, { line: '#2a060e', clip: (x, y) => y < 12 }); F(7, 12, 11, 1, '#8c2228');
-      line(24, 6, 33, 9, '#98a2b4', 2); line(24, 6, 29, 7, '#f0f4f8'); F(30, 9, 5, 2, '#6a2a32'); form([[20, 3, 1.6, 23, 4, 1.6], [23, 4, 1.6, 23, 8, 1.6], [23, 8, 1.6, 20, 7, 1.6], [20, 7, 1.6, 20, 3, 1.6]], KC_WOOD, { line: ink });
-      fill(32, 18, 41, 36, (x, y) => ((x - 38) / 3.6) ** 2 + ((y - 27) / 9) ** 2 <= 1, 'rgba(24,20,44,0.35)');
-      form([[29, 12, 2.7, 33, 17, 2.8], [33, 17, 2.8, 34.4, 25, 1.9], [34.4, 27, 2.3, 34.8, 28.4, 2.2], [32.7, 29, 1, 32.3, 33, 0.9, 0.6], [34.6, 30, 1, 34.6, 34.4, 0.9, 0.9], [36.6, 29, 1, 36.9, 33, 0.9, 0.6], [32.6, 26.6, 1.1, 30.8, 30, 0.9]], KC_SKIN, { line: '#38202a', clip: (x, y) => x + y > 40 });
-      line(33, 15, 34, 26, KC_BLOOD[2]); F(35, 24, 1, 5, KC_BLOOD[1]); F(26, 13, 5, 1, '#b85450');
-      F(12, 19, 1, 8, KC_BLOOD[2]); F(13, 19, 1, 3, KC_BLOOD[1]); F(24, 19, 1, 5, KC_BLOOD[2]); F(42, 18, 1, 6, KC_BLOOD[1]);
+      const w = R.tub[2], h = R.tub[3], x = 2 + Math.round((w - 21) / 2), y = 4 + h - 8;
+      rr(2, 4, w, h, 2, (a, b) => tone(['#40080f', '#520b13', '#64121a'], 0.3 + (b - 4) / h / 2 + Math.sin(a * 0.6 + b * 1.4) * 0.12, a, b, 0));
+      F(x + 1, y + 6, 3, 1, '#8c2228'); F(x + 17, y + 2, 3, 1, '#8c2228'); F(x + 9, y + 6, 2, 1, '#8c2228');
+      map(x + 1, y + 1, [' LL  ', 'LLMM ', 'LMMMD', 'wrwwr']); map(x + 7, y - 1, ['BBBB ', 'BbbB ', 'BbBBSS', 'BBBBsSs', '    s s']);
+      map(x + 11, y + 2, [' ww      ', 'wLLo     ', 'oLMMo    ', ' oLrMo   ', '  oLMDo  ', '   oLrDod', '   oLrDod', '   oLMDod', '   oLrDod', '    oLDod', '   oLMMDo', '  oLLrMDo', '  oMoLoDo', '   oMoMo ', '    o o  ']);
+      F(x + 3, y + 8, 1, 3, C.r); F(x + 11, y + 8, 1, 2, C.r); F(x + 11, y + 10, 1, 1, C.R);
     } else if (id === 'hand') {                                     // somebody's hand was on the fridge door
-      const c = '#8e1620', d = '#6a0e18'; ell(7.5, 9.5, 3.6, 3.2, c); for (const [x, y, n] of [[3, 3, 5], [6, 1, 6], [8, 1, 6], [11, 3, 5]]) { F(x, y, 2, n - 2, c); F(x, y + n - 1, 2, 1, d); }
-      line(12, 9, 14, 7, c, 2); F(6, 9, 2, 1, '#e0e4e8'); F(5, 13, 1, 4, d); F(9, 12, 1, 6, c); F(9, 17, 1, 1, d);
-    } else if (id === 'table') {                                    // the cloth, the tools, a saucer
-      rr(1, 2, 33, 23, 1, 'rgba(24,14,20,0.35)'); fill(0, 1, 32, 22, () => true, (x, y) => (y === 22 || x === 32 ? '#a8a498' : y === 1 ? '#fbf8ee' : x === 16 ? '#ccc8bc' : '#e2dfd2'));
-      ell(27, 12, 4.6, 3, '#a04448'); ell(27, 12, 2.8, 1.8, '#7c1820');
-      const tool = (y, n, h) => { F(2, y + 1, 7, 2, '#3a2016'); F(2, y, 7, 1, '#8a5a34'); F(9, y + h, n, 1, '#8c8a84'); F(9, y, n, h, '#98a2b4'); F(9, y, n, 1, '#4a5268'); F(9, y + h - 1, n - 1, 1, '#f4f8fc'); };
-      tool(3, 20, 3); tool(8, 14, 6); F(16, 11, 7, 2, KC_BLOOD[2]); F(18, 10, 3, 1, KC_BLOOD[1]); tool(16, 10, 2); tool(19, 19, 3); F(17, 20, 6, 1, KC_BLOOD[2]);
-      ell(37.5, 7, 4.6, 4.6, 'rgba(24,14,20,0.4)'); ell(37, 6, 4.4, 4.4, '#8c98a4'); ell(37, 6, 3.7, 3.7, '#f4f8f8'); form([[36, 5, 1.6, 37, 7.6, 1.2]], KC_SKIN, { line: null }); F(38, 6, 1, 3, KC_BLOOD[2]);
-      ell(37.5, 18, 4.6, 4.6, 'rgba(24,14,20,0.4)'); ell(37, 17, 4.4, 4.4, '#5a6478'); ell(37, 17, 3.6, 3.6, '#f4f8f8'); ell(37, 17, 2.9, 2.9, '#8a5420'); F(36, 16, 1, 1, '#e8bc78'); F(41, 16, 1, 3, '#dce2ea');
+      map(0, 0, ['  r r  ', 'r r r r', 'r r r r', 'rrrrrrr', ' rrrrr ', ' RrrrR ', '  r  R ', '  R    ']);
+    } else if (id === 'table') {                                    // the cloth, the tools, a saucer and a cup
+      F(1, 1, 16, 12, 'rgba(24,14,20,0.35)'); F(0, 0, 16, 12, '#e6e3d7'); F(0, 11, 16, 1, '#aca89c'); F(15, 0, 1, 12, '#c4c0b4');
+      F(1, 1, 3, 1, KC_WOOD[1]); F(4, 1, 10, 1, '#707a90'); F(4, 2, 8, 1, '#b4bcca'); F(1, 5, 3, 1, KC_WOOD[1]); F(4, 4, 6, 3, '#8c96aa'); F(4, 4, 6, 1, '#707a90'); F(4, 6, 6, 1, '#f4f8fc'); F(7, 5, 3, 2, C.r); F(11, 5, 3, 2, '#a04448'); F(11, 5, 1, 1, C.R);
+      F(1, 9, 3, 1, KC_WOOD[1]); F(4, 9, 9, 1, '#707a90'); F(7, 9, 3, 1, C.r); for (let x = 4; x < 13; x += 2) F(x, 10, 1, 1, '#8c96aa');
+      for (const y of [0, 6]) { F(19, y + 1, 3, 5, 'rgba(24,14,20,0.35)'); F(18, y + 2, 5, 3, 'rgba(24,14,20,0.35)'); F(18, y, 3, 5, '#f4f8f8'); F(17, y + 1, 5, 3, '#f4f8f8'); F(18, y + 4, 3, 1, '#a4b0bc'); F(21, y + 1, 1, 3, '#c0c8d0'); }
+      F(18, 1, 2, 2, '#cba188'); F(19, 3, 1, 1, '#a87864'); F(20, 2, 1, 2, C.r); F(18, 7, 3, 3, '#5a6478'); F(18, 7, 3, 2, '#9c6224'); F(18, 7, 1, 1, '#d09c50');
     } else if (id === 'box') {
-      rr(2, 3, 23, 15, 2, 'rgba(24,14,20,0.35)'); rr(0, 0, 24, 16, 2, ink); rr(1, 1, 22, 14, 1, KC_WOOD[2]); F(2, 1, 20, 1, KC_WOOD[4]); for (const [x, y, w, h] of [[2, 3, 8, 5], [11, 3, 11, 5], [2, 9, 8, 5], [11, 9, 11, 5]]) { F(x, y, w, h, '#5e1e30'); F(x, y, w, 1, '#3c1020'); }
-      for (const [x, y] of [[3, 4], [6, 4], [3, 6], [7, 6]]) { F(x, y, 2, 2, '#dca838'); F(x, y, 1, 1, '#f8e08c'); }
-      F(12, 4, 4, 3, '#c8dce4'); F(12, 4, 1, 2, '#a87864'); F(17, 5, 4, 3, '#e6d8bc'); F(17, 5, 1, 2, '#4e2e24'); for (let i = 0; i < 6; i++) F(3 + (i % 3) * 2 + (i > 2 ? 1 : 0), 10 + (i > 2 ? 2 : 0), 1, 2, i % 2 ? '#faf4e2' : '#c4b088');
-      line(12, 12, 16, 11, '#b88030'); line(12, 11, 16, 12, '#8a5a20'); F(13, 11, 1, 2, '#5470ac'); rr(18, 10, 4, 4, 1, '#dca838'); F(19, 11, 2, 2, '#ece8d8');
+      F(1, 1, 13, 9, 'rgba(24,14,20,0.35)'); F(0, 0, 13, 9, ink); F(1, 1, 11, 7, KC_WOOD[2]); for (const [x, y] of [[1, 1], [7, 1], [1, 5], [7, 5]]) { F(x, y, 5, 3, '#5e1e30'); F(x, y, 5, 1, '#3c1020'); }
+      F(2, 2, 1, 1, '#f8e08c'); F(4, 2, 1, 1, '#dca838'); F(3, 3, 1, 1, '#dca838'); F(7, 2, 2, 2, '#c8dce4'); F(10, 2, 2, 2, '#e6d8bc'); F(7, 2, 1, 1, '#a87864'); F(10, 2, 1, 1, '#4e2e24');
+      F(2, 6, 1, 1, '#faf4e2'); F(4, 6, 1, 1, '#faf4e2'); F(3, 7, 1, 1, '#c4b088'); F(5, 7, 1, 1, '#c4b088'); F(7, 7, 2, 1, '#b88030'); F(8, 6, 1, 1, '#b88030'); F(10, 6, 2, 2, '#dca838'); F(10, 6, 1, 1, '#fff4c0');
     } else if (id === 'wall') {
-      F(0, 0, 70, 24, ink); F(1, 1, 68, 22, KC_WOOD[2]); F(1, 1, 68, 1, KC_WOOD[4]); fill(3, 3, 66, 20, () => true, (x, y) => (H(x * 3.1 + y * 57.3) > 0.88 ? '#a07040' : '#b88850')); F(3, 3, 64, 1, '#8a5c30');
-      const Q = []; for (let i = 0; i < 6; i++) {
-        const x = 5 + i * 10 + (i === 5 ? 1 : 0), y = 5 + (i % 2) * 3, col = ['#7a3030', '#30583e', '#46467c', '#806428', '#643858', '#8a8270'][i]; F(x + 1, y + 1, 9, 12, 'rgba(40,20,10,0.4)'); F(x, y, 9, 12, '#ece6d6'); F(x + 1, y + 1, 7, 8, '#1a2038'); F(x + 3, y + 5, 3, 4, col); F(x + 3, y + 3, 3, 2, i % 2 ? '#cba188' : '#8c5c48'); F(x + 3, y + 2, 3, 1, '#2a1a14');
-        if (i < 5) { line(x + 1, y + 1, x + 7, y + 8, '#b41c24'); line(x + 7, y + 1, x + 1, y + 8, '#b41c24'); } Q.push([x + 4, y]);
+      F(0, 0, 35, 12, ink); F(1, 1, 33, 10, '#b88850'); F(1, 1, 33, 1, '#8a5c30'); for (let i = 0; i < 26; i++) F(1 + H(i) * 32, 2 + H(i + 60) * 8, 1, 1, '#a07040');
+      for (let i = 0; i < 5; i++) {
+        const x = 3 + i * 6, y = 3 + i % 2, me = i === 4; F(x + 1, y + 1, 5, 6, 'rgba(40,20,10,0.4)'); F(x, y, 5, 6, me ? '#fffdf0' : '#e4dece'); F(x + 1, y + 1, 3, 3, me ? '#8a8270' : '#1a2038'); F(x + 2, y + 2, 1, 2, me ? '#30583e' : ['#9c4840', '#4c7854', '#6464a0', '#a4843c'][i]);
+        if (!me) for (const [a, b] of [[1, 1], [3, 1], [1, 3], [3, 3]]) F(x + a, y + b, 1, 1, '#c8202a');
+        if (i) F(x - 3, y - (i % 2 ? 1 : 0), 5, 1, '#b0242c'); F(x + 2, y, 1, 1, '#ecc040');
       }
-      for (let i = 0; i < 5; i++) line(Q[i][0], Q[i][1], Q[i + 1][0], Q[i + 1][1], '#b0242c'); for (const [x, y] of Q) F(x, y, 1, 1, '#ecc040');
-    } else if (id === 'bag') {                                      // a full bin bag, tied
-      ell(12, 21, 10, 4, 'rgba(16,12,24,0.4)');
-      form([[8, 16, 6, 14, 16, 6.4], [9, 12, 5, 13, 11, 5], [11, 6, 1.6, 11.5, 9, 2.4], [9, 4, 1.2, 11, 6, 1.4], [14, 4, 1.2, 11.5, 6, 1.4]], ['#181622', '#24242e', '#343440', '#4a4a5a', '#74748a'], { line: '#0c0a16' });
-      line(6, 13, 9, 17, '#5a5a6c'); line(14, 11, 16, 15, '#5a5a6c'); line(12, 15, 11, 19, '#181622'); F(10, 7, 4, 1, '#c8a040');
-    } else {                                                        // something was dragged to the bath: two smears, thinner as they go
+    } else {                                                        // something was dragged to the bath: two broken smears
       let k = 0;
       for (let i = 0; i < R.path.length - 1; i++) {
-        const [x0, y0] = R.path[i].map((q) => q * 2), [x1, y1] = R.path[i + 1].map((q) => q * 2), n = Math.max(1, Math.round(dist(x0, y0, x1, y1))), ux = (x1 - x0) / n, uy = (y1 - y0) / n;
-        for (let j = 0; j < n; j++, k++) for (const [o, s] of [[-3, 0], [-2, 1], [2, 2], [3, 3], [4, 4]]) {
-          const wob = Math.sin(k * 0.06 + (s > 1 ? 2 : 0)) * 1.6, v = H(Math.floor(k / (5 + s)) * 13 + s * 101) * 0.75 + H(k * 3 + s * 17) * 0.25;
-          if (v > 0.52) F(x0 + ux * j - uy * (o + wob), y0 + uy * j + ux * (o + wob), 1, 1, v > 0.8 ? 'rgba(106,14,24,0.85)' : 'rgba(122,22,28,0.55)');
+        const [x0, y0] = R.path[i], [x1, y1] = R.path[i + 1], n = Math.max(1, Math.round(dist(x0, y0, x1, y1))), ux = (x1 - x0) / n, uy = (y1 - y0) / n;
+        for (let j = 0; j < n; j++, k++) for (const [o, q] of [[-2, 0], [1, 1], [2, 2]]) {
+          const wob = Math.sin(k * 0.12 + (q ? 2 : 0)) * 0.8, v = H(Math.floor(k / (4 + q)) * 13 + q * 101) * 0.8 + H(k * 3 + q * 17) * 0.2;
+          if (v > 0.55) F(x0 + ux * j - uy * (o + wob), y0 + uy * j + ux * (o + wob), 1, 1, v > 0.82 ? 'rgba(106,14,24,0.8)' : 'rgba(122,22,28,0.5)');
         }
-        if (i) pool([[x0, y0, 4 + H(i) * 2, 2.6], [x0 + 5, y0 + 2, 2.4, 1.6]], 0.85); else pool([[x0, y0, 7, 4], [x0 + 6, y0 + 3, 4, 2.6], [x0 - 5, y0 + 2, 3, 2]], 0.9);
-        for (let q = 0; q < 5; q++) F(x0 + (H(i * 9 + q) - 0.5) * 26, y0 + (H(i * 9 + q + 40) - 0.5) * 18, q ? 1 : 2, 1, KC_BLOOD[1]);
+        pool(i ? [[x0, y0, 2.6, 1.6], [x0 + 3, y0 + 1, 1.5, 1]] : [[x0, y0, 4, 2.4], [x0 + 3, y0 + 2, 2.4, 1.5]], 0.85);
+        for (let q = 0; q < 3; q++) F(x0 + (H(i * 9 + q) - 0.5) * 15, y0 + (H(i * 9 + q + 40) - 0.5) * 10, 1, 1, KC_BLOOD[1]);
       }
     }
     KC.art[key] = { R, c: p.c }; return p.c;
   }
-  const kcPut = (id, x, y, R) => { const im = kcSpr(id, R), s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, Math.round(x - CX), Math.round(y - CY), im.width / 2, im.height / 2); ctx.imageSmoothingEnabled = s; };
+  const kcPut = (id, x, y, R) => { const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(kcSpr(id, R), Math.round(x - CX), Math.round(y - CY)); ctx.imageSmoothingEnabled = s; };
   function kcArt(id) {
     if (KC.art[id]) return KC.art[id];
-    const p = kcPad(192, 116), { c, g, F, fill, ell, rr, poly, line, tone, form, pool, run, spray, by } = p, ink = KC_INK, H = kcHash;
+    const p = kcPad(192, 116, KC_S), { c, g, off, F, fill, ell, rr, poly, line, tone, form, pool, run, spray, by } = p, ink = KC_INK, H = kcHash;
     const wood = (y0, y1, plank) => fill(0, y0, 191, y1, () => true, (x, y) => {
-      const r = Math.floor(y / plank), q = y % plank; if (q === 0) return KC_WOOD[1]; if (q === 1) return '#9a6a3e';
-      const v = Math.sin(x * 0.045 + r * 9 + Math.sin(y * 0.9 + r) * 1.6) * 0.5 + Math.sin(y * 2.1 + x * 0.02 + r * 5) * 0.5; return (x + r * 71) % 150 === 0 ? KC_WOOD[1] : v > 0.62 ? '#94643a' : v < -0.66 ? '#744828' : KC_WOOD[3];
+      const r = Math.floor(y / plank), q = y % plank; if (q < 1.5) return KC_WOOD[1]; if (q < 3) return '#9a6a3e';
+      const v = Math.sin(x * 0.045 + r * 9 + Math.sin(y * 0.9 + r) * 1.6) * 0.5 + Math.sin(y * 2.1 + x * 0.02 + r * 5) * 0.5; return (x + r * 71) % 150 < 1.5 ? KC_WOOD[1] : v > 0.62 ? '#94643a' : v < -0.66 ? '#744828' : KC_WOOD[3];
     });
     if (id === 'fridge') {
       F(0, 0, 192, 116, '#8c96a8'); F(0, 0, 192, 2, '#c0c8d4'); rr(7, 5, 158, 124, 5, '#6c788e');
@@ -58872,20 +58881,19 @@ window.RetroSFX = (() => {
       F(70, 7, 32, 3, '#fffbe0'); F(70, 10, 32, 1, '#d8dcc8');
       F(166, 0, 26, 116, '#b4bccc'); F(165, 0, 2, 116, ink); F(167, 0, 2, 116, '#dce2ea'); F(189, 0, 3, 116, '#8c96a8');                // the door and what stands in it
       const rack = (y) => { F(170, y, 19, 9, '#d4dee6'); F(170, y, 19, 1, '#f8ffff'); F(170, y + 8, 19, 1, '#7c889c'); };
-      rr(172, 12, 7, 26, 3, ink); rr(173, 13, 5, 24, 2, '#9a2a24'); F(174, 9, 3, 5, '#e8e8e0'); F(174, 18, 1, 14, '#d06050'); rr(181, 18, 7, 20, 3, ink); rr(182, 19, 5, 18, 2, '#c8a030'); F(183, 15, 3, 5, '#6a4020'); F(183, 23, 1, 9, '#f0d878'); rack(32);
+      rr(172, 12, 7, 26, 3, '#9a2a24', ink); F(174, 9, 3, 5, '#e8e8e0'); F(174, 18, 1, 14, '#d06050'); rr(181, 18, 7, 20, 3, '#c8a030', ink); F(183, 15, 3, 5, '#6a4020'); F(183, 23, 1, 9, '#f0d878'); rack(32);
       for (const x of [175, 182]) { ell(x, 72, 3.4, 4.6, '#a88870'); ell(x - 0.4, 71.5, 2.6, 3.8, '#ecdcc4'); F(x - 2, 69, 1, 2, '#fffaf0'); } rack(74);
       const shelf = (y) => { F(9, y, 154, 5, '#7c90a8'); F(9, y, 154, 1, '#f8ffff'); F(9, y + 1, 154, 2, '#b4cad8'); F(9, y + 5, 154, 2, 'rgba(40,52,80,0.22)'); };
       shelf(43); shelf(84);
       const parcel = (x, y, w, h, s) => {                                                                                              // butcher's paper, string, a dated tag
-        F(x + 2, y + h, w, 1, 'rgba(40,40,70,0.4)'); rr(x, y, w, h, 3, '#5a3c28');
-        rr(x + 1, y + 1, w - 2, h - 2, 2, (a, b) => { const v = 0.95 - (b - y) / h * 0.62 - (a - x) / w * 0.2 + Math.sin(a * 0.9 + b * 0.55 + s) * 0.07; return tone(['#8c6844', '#ac8658', '#c8a474', '#dcbe90'], v, a, b, 0.7); });
+        F(x + 2, y + h, w, 1, 'rgba(40,40,70,0.4)'); rr(x, y, w, h, 3, (a, b) => { const v = 0.95 - (b - y) / h * 0.62 - (a - x) / w * 0.2 + Math.sin(a * 0.9 + b * 0.55 + s) * 0.07; return tone(['#8c6844', '#ac8658', '#c8a474', '#dcbe90'], v, a, b, 0.7); }, '#5a3c28');
         line(x + 2, y + 4, x + w * 0.4, y + 2, '#a07c50'); line(x + w * 0.55, y + 2, x + w - 3, y + 5, '#a07c50');
         const m = x + Math.round(w * 0.58); F(m, y + 1, 1, h - 2, '#f0e6d0'); F(m + 1, y + 1, 1, h - 2, '#7a5636'); F(x + 1, y + (h >> 1), w - 2, 1, '#f0e6d0'); F(x + 1, y + (h >> 1) + 1, w - 2, 1, '#7a5636'); F(m - 2, y + (h >> 1) - 2, 2, 2, '#f0e6d0'); F(m + 1, y + (h >> 1) - 2, 2, 2, '#f0e6d0');
         F(x + 4, y + 5, 9, 5, '#f4f0e4'); F(x + 5, y + 6, 6, 1, '#404860'); F(x + 5, y + 8, 4, 1, '#404860');
         fill(x + 2, y + h - 6, x + w * 0.5, y + h - 2, (a, b) => (b - y - h + 7) / 6 > Math.abs(a - x - w * 0.24) / (w * 0.24) * 0.9 + (by(a, b) - 0.5) * 0.4, (a, b) => (by(a, b) > 0.4 ? '#7a2422' : '#96483a'));
       };
       parcel(13, 21, 30, 22, 1); parcel(45, 27, 23, 16, 4); parcel(49, 14, 17, 13, 7); parcel(121, 20, 35, 23, 3); parcel(126, 63, 27, 21, 9);
-      rr(82, 14, 25, 29, 4, ink); rr(83, 15, 23, 27, 3, (x, y) => tone(['#5c7a50', '#7c9c62', '#9cb878', '#b8cc90'], 0.86 - Math.abs(x - 91) / 17 - (y > 38 ? 0.2 : 0), x, y, 0.8)); F(84, 17, 21, 2, '#d8e4c0');
+      rr(82, 14, 25, 29, 4, (x, y) => tone(['#5c7a50', '#7c9c62', '#9cb878', '#b8cc90'], 0.86 - Math.abs(x - 91) / 17 - (y > 38 ? 0.2 : 0), x, y, 0.8), ink); F(84, 17, 21, 2, '#d8e4c0');
       for (const [x, y, a, b] of [[90, 36, -1, 0], [99, 34, 1, -1], [93, 26, 0, 1]]) {                                                    // the jar
         ell(x, y, 5, 5, '#50603c'); ell(x, y, 4.3, 4.3, (u, v) => (u + v > x + y + 3 ? '#c4b8a4' : '#f0ead8')); line(x - 3, y + 2, x - 1, y + 1, '#c05858'); line(x + 2, y + 3, x + 1, y + 1, '#c05858'); F(x + 2, y - 3, 1, 1, '#c05858');
         ell(x + a, y + b, 2.3, 2.3, '#365c84'); F(x + a - 1, y + b - 1, 2, 2, '#101020'); F(x + a - 1, y + b - 2, 1, 1, '#ffffff');
@@ -58899,29 +58907,29 @@ window.RetroSFX = (() => {
       for (const [x, y] of [[85, 57], [89, 62], [88, 68], [83, 74]]) { F(x, y, 1, 2, KC_SKIN[2]); F(x + 2, y, 1, 2, KC_SKIN[2]); }
       line(55, 64, 70, 61, KC_SKIN[2]); line(58, 68, 72, 66, KC_SKIN[2]);
       kcStump(p, 28, 69, 4, 8); run(27, 80, 15); run(42, 83, 7);
-      rr(14, 94, 72, 30, 4, ink); rr(15, 95, 70, 30, 3, '#98a4b4'); F(17, 95, 66, 1, '#f0f8f8'); rr(18, 98, 64, 24, 3, '#4e0a14');                                         // a tray of cuts
+      rr(14, 94, 72, 30, 4, '#98a4b4', ink); F(17, 95, 66, 1, '#f0f8f8'); rr(18, 98, 64, 24, 3, '#4e0a14');                                         // a tray of cuts
       form([[27, 109, 8, 40, 107, 7.5], [33, 114, 6, 44, 114, 5]], KC_MEAT, { tint: (x, y, col) => (Math.abs(Math.sin(x * 0.42 + y * 0.8)) < 0.13 ? '#dcb0a0' : null) });
       form([[56, 106, 6, 72, 109, 7.5], [58, 114, 6, 74, 116, 5]], KC_MEAT, { tint: (x, y, col) => (Math.abs(Math.sin(x * 0.3 - y * 0.7)) < 0.12 ? '#dcb0a0' : null) });
-      ell(72, 107, 3.4, 3, '#ece0c4'); ell(72, 107, 1.6, 1.4, '#9a4444');
+      ell(72, 107, 3.6, 3.4, '#ece0c4'); F(71.5, 106.5, 1, 1, '#9a4444');
       poly([[100, 98], [105, 92], [115, 92], [118, 98], [118, 116], [100, 116]], ink); poly([[101, 98], [106, 93], [114, 93], [117, 98]], '#c4d4e4'); F(101, 98, 16, 18, '#f0f4f4'); F(101, 102, 16, 7, '#3c64b0'); F(103, 104, 9, 1, '#f0f4f4'); F(103, 106, 6, 1, '#f0f4f4'); F(113, 98, 4, 18, 'rgba(40,50,90,0.25)');
-      poly([[126, 106], [152, 98], [155, 106], [155, 116], [126, 116]], ink); poly([[128, 106], [151, 99], [154, 106]], '#f4dc84'); F(127, 107, 27, 9, '#dcb048'); ell(135, 112, 2.6, 2.6, '#a87c28'); ell(146, 110, 2, 2, '#a87c28');
+      poly([[125, 106], [152, 97], [156.6, 106], [156.6, 116], [125, 116]], ink); poly([[128, 106], [151, 99], [154, 106]], '#f4dc84'); F(127, 107, 27, 9, '#dcb048'); ell(135, 112, 2.6, 2.6, '#a87c28'); ell(146, 110, 2, 2, '#a87c28');
     } else if (id === 'bath') {
-      fill(0, 0, 191, 115, () => true, (x, y) => { const a = x % 16, b = (y + 4) % 16; if (!a || !b) return '#a4aeb4'; if (a === 1 || b === 1) return '#eef2f0'; if (a === 15 || b === 15) return '#c0c8cc'; return tone(['#c4ccd0', '#d2d8da', '#dee2e2'], 0.95 - y / 170 - Math.abs(x - 70) / 420 + (H(Math.floor(x / 16) * 7 + Math.floor((y + 4) / 16)) - 0.5) * 0.25, x, y, 0.5); });
-      spray(150, 0, 30, 9, 16, 3); g.save(); g.translate(0, -8);                                                                    // (the tub sits 8 px higher than its numbers)
+      fill(0, 0, 191, 115, () => true, (x, y) => { const a = x % 16, b = (y + 4) % 16; if (a < 1.5 || b < 1.5) return '#a4aeb4'; if (a < 3 || b < 3) return '#eef2f0'; return tone(['#c4ccd0', '#d2d8da', '#dee2e2'], 0.95 - y / 170 - Math.abs(x - 70) / 420 + (H(Math.floor(x / 16) * 7 + Math.floor((y + 4) / 16)) - 0.5) * 0.25, x, y, 0.5); });
+      spray(150, 0, 30, 9, 16, 3); off(0, -8);                                                                    // (the tub sits 8 px higher than its numbers)
       ell(97, 107, 93, 9, 'rgba(24,20,44,0.4)');
-      rr(9, 40, 174, 69, 13, ink); rr(10, 40, 172, 68, 12, (x, y) => tone(['#7c8698', '#9aa6b4', '#b8c4cc', '#d4dee2', '#e8eeee'], 0.98 - (y - 72) / 44 - Math.abs(x - 84) / 260, x, y, 0.8));   // the tub: front, rim, hollow
-      rr(6, 15, 180, 62, 16, ink); rr(7, 16, 178, 60, 15, (x, y) => (y > 71 ? '#c4d0d8' : tone(['#ccd6dc', '#e4ecee', '#fbffff'], 1 - (y - 16) / 130 - x / 700, x, y, 0.4))); F(22, 17, 140, 1, '#ffffff');
+      rr(9, 40, 174, 69, 13, (x, y) => tone(['#7c8698', '#9aa6b4', '#b8c4cc', '#d4dee2', '#e8eeee'], 0.98 - (y - 72) / 44 - Math.abs(x - 84) / 260, x, y, 0.8), ink);   // the tub: front, rim, hollow
+      rr(6, 15, 180, 62, 16, (x, y) => (y > 71 ? '#c4d0d8' : tone(['#ccd6dc', '#e4ecee', '#fbffff'], 1 - (y - 16) / 130 - x / 700, x, y, 0.4)), ink); F(22, 17, 140, 1, '#ffffff');
       rr(17, 22, 158, 47, 12, '#8894a4'); rr(18, 23, 156, 45, 11, (x, y) => (y < 27 ? '#a8b2bc' : '#b08c8c'));
       const wet = (x, y) => { const dx = Math.max(30 - x, x - 162, 0), dy = Math.max(38 - y, y - 56, 0); return dx * dx + dy * dy <= 110; };
       fill(18, 28, 174, 67, wet, (x, y) => tone(['#30050c', '#44080f', '#580c14', '#6c121a'], 0.3 + (y - 28) / 62 + Math.sin(x * 0.07 + y * 0.21) * 0.13 + Math.sin(x * 0.033 - y * 0.33) * 0.1, x, y, 0.8));
       for (const [x, y, n] of [[30, 58, 13], [52, 63, 9], [84, 61, 15], [104, 34, 11], [146, 35, 12], [158, 47, 9], [72, 30, 10], [154, 60, 8], [100, 52, 7]]) { F(x, y, n, 1, '#8c2228'); F(x + 2, y - 1, n >> 1, 1, '#b85450'); F(x + n - 1, y + 1, n >> 1, 1, '#6c121a'); }
       form([[38, 60, 7.4, 44, 54, 8], [60, 60, 7.4, 54, 54, 8]], ['#3a060e', '#4e0c14', '#5e141a'], { line: null }); form([[41, 58, 8, 47, 47, 8.6], [47, 47, 8.6, 58, 58, 8]], KC_SKIN, { line: '#30101a', clip: (x, y) => y < 54 + Math.sin(x * 0.7), tint: (x, y, col) => (y > 50 && by(x, y) > (54 - y) / 5 ? '#7c3034' : null) });   // a knee
       for (let x = 32; x < 67; x++) { const y = 54 + Math.round(Math.sin((x - 32) / 35 * Math.PI) * 2); if (x % 9 < 6) F(x, y, 1, 1, '#b85450'); }
-      g.save(); g.translate(-6, 0);
+      off(-6, -8);
       poly([[90, 26], [92, 40], [134, 53], [137, 48]], '#22040a'); poly([[88, 24], [87, 38], [134, 51], [137, 46]], (x, y) => { const d = (x - 88) / 48; return d > 0.42 + Math.sin(y) * 0.05 ? (d > 0.78 ? '#5a1c24' : '#7a3a40') : tone(KC_STEEL, 0.9 - (y - 24 - (x - 88) * 0.45) / 22, x, y, 0.7); });   // the saw, blade under water
       for (let i = 0; i < 16; i++) { const x = 88 + i * 3, y = 38 + i * 0.83; F(x, y, 2, 1, i < 7 ? KC_STEEL[2] : '#6a2a32'); F(x, y + 1, 1, 1, i < 7 ? KC_STEEL[1] : '#5a1c24'); }
       line(89, 24, 108, 32, '#ffffff'); pool([[100, 36, 5, 2], [95, 33, 3, 1.6]]);
-      form([[74, 13, 4, 88, 18, 4], [88, 18, 4, 90, 33, 4], [90, 33, 4, 78, 32, 4], [78, 32, 4, 74, 13, 3.6]], KC_WOOD, { line: ink, shade: [2, 3] }); F(88, 21, 2, 2, '#d8b868'); F(88, 30, 2, 2, '#d8b868'); g.restore();
+      form([[74, 13, 4, 88, 18, 4], [88, 18, 4, 90, 33, 4], [90, 33, 4, 78, 32, 4], [78, 32, 4, 74, 13, 3.6]], KC_WOOD, { line: ink, shade: [2, 3] }); F(88, 21, 2, 2, '#d8b868'); F(88, 30, 2, 2, '#d8b868'); off(0, -8);
       form([[24, 8, 4, 24, 20, 3.4], [24, 20, 3.4, 30, 30, 3, 1], [15, 10, 3.4, 33, 10, 3.4]], KC_STEEL, { line: ink, shade: [2, 3] }); F(29, 33, 2, 5, '#a8b8c8');                       // the tap
       // the arm: up out of the water, over the rim, the hand hanging
       form([[112, 38, 6, 126, 52, 7.4]], ['#3a060e', '#4e0c14', '#64161c', '#742428'], { line: null }); fill(136, 64, 163, 113, (x, y) => ((x - 149 - (y - 88) * 0.12) / 8) ** 2 + ((y - 88) / 26) ** 2 <= 1, 'rgba(24,20,44,0.35)');
@@ -58935,7 +58943,7 @@ window.RetroSFX = (() => {
         [137.8, 102, 2.5, 135.6, 109, 2.2, 1.6], [135.6, 109, 2.2, 136.4, 115.4, 1.7, 1], [141.4, 103, 2.6, 140.6, 111.4, 2.3, 2.2], [140.6, 111.4, 2.3, 141.4, 118.6, 1.8, 1.4], [145.4, 102.6, 2.5, 145.8, 110.6, 2.2, 1.8], [145.8, 110.6, 2.2, 146, 117.2, 1.7, 1], [149, 101, 2.2, 150.4, 107.4, 1.9, 1.2], [150.4, 107.4, 1.9, 150.2, 112.4, 1.5, 0.6],
         [137.6, 95, 2.9, 132.6, 100.6, 2.4, 0.8], [132.6, 100.6, 2.4, 131.6, 107, 1.8, 0.4]], KC_SKIN, { line: '#38202a', tint: wetArm, clip: (x, y) => out(x, y) > 0 });
       for (const [x, y] of [[136, 114], [141, 117], [145, 116], [149, 111], [131, 105]]) { F(x, y, 2, 2, '#ead6cc'); F(x, y + 1, 2, 1, '#8c5a5c'); }
-      run(120, 69, 16); run(126, 70, 7); F(136, 119, 1, 2, KC_BLOOD[2]); run(158, 69, 27); run(40, 70, 11); g.restore();
+      run(120, 69, 16); run(126, 70, 7); F(136, 119, 1, 2, KC_BLOOD[2]); run(158, 69, 27); run(40, 70, 11); off(0, 0);
     } else if (id === 'wall') {
       F(0, 0, 192, 116, KC_WOOD[2]); F(0, 0, 192, 1, KC_WOOD[4]); F(0, 0, 1, 116, KC_WOOD[4]); F(5, 5, 182, 106, KC_WOOD[0]);
       fill(6, 6, 185, 109, () => true, (x, y) => { const v = H(x * 3.1 + y * 57.3), u = H(Math.floor(x / 2) * 7.7 + Math.floor(y / 2) * 91.1); return v > 0.95 ? '#8a5c30' : u > 0.86 ? '#a47640' : v < 0.06 ? '#d0a468' : '#b88850'; });
@@ -58956,8 +58964,8 @@ window.RetroSFX = (() => {
         at.push([x + 15, y + 1]);
       });
       F(107, 65, 38, 44, 'rgba(40,20,10,0.45)'); F(105, 62, 38, 44, '#8c8474'); F(105, 62, 37, 43, '#fbf8ec');                             // the newest one: you
-      fill(108, 65, 138, 95, () => true, (x, y) => { const d = Math.hypot(x - 123, y - 80); if (x < 112) return '#2c3044'; if (x === 112) return '#6a6a70'; return (y % 10 === 5 && d < 15) ? '#5c5a5c' : tone(['#1c2030', '#34384a', '#5a5a60', '#8a8270', '#aca080'], 1.02 - d / 19, x, y, 0.8); });
-      try { fill(116, 84, 133, 90, (x, y) => ((x - 125) / 8) ** 2 + ((y - 86) / 4) ** 2 < 1, 'rgba(10,10,24,0.5)'); g.save(); g.imageSmoothingEnabled = false; g.translate(123, 80); g.rotate(Math.PI); g.drawImage(PLAYER_SPR, POSE.idle * WS, 0, WS, WS, -WS / 2, -WS / 2, WS, WS); g.restore(); } catch (e) { g.restore(); form([[123, 76, 4, 123, 86, 4]], KC_SKIN); }
+      fill(108, 65, 138, 95, () => true, (x, y) => { const d = Math.hypot(x - 123, y - 80); if (x < 112) return '#2c3044'; if (x < 113.5) return '#6a6a70'; return (y % 10 < 1.5 && d < 15) ? '#5c5a5c' : tone(['#1c2030', '#34384a', '#5a5a60', '#8a8270', '#aca080'], 1.02 - d / 19, x, y, 0.8); });
+      try { fill(116, 84, 133, 90, (x, y) => ((x - 125) / 8) ** 2 + ((y - 86) / 4) ** 2 < 1, 'rgba(10,10,24,0.5)'); g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(123 * KC_S), Math.round(80 * KC_S)); g.rotate(Math.PI); g.drawImage(PLAYER_SPR, POSE.idle * WS, 0, WS, WS, -WS / 2, -WS / 2, WS, WS); g.restore(); } catch (e) { g.restore(); form([[123, 76, 4, 123, 86, 4]], KC_SKIN); }
       for (let a = 0; a < 90; a++) { const t = a / 90 * 6.4; F(123 + Math.cos(t) * (13.2 + a * 0.012), 80 + Math.sin(t) * (12.6 + a * 0.012), a % 40 < 28 ? 2 : 1, 1, '#c8202a'); }
       F(111, 99, 22, 1, '#a01c24'); F(111, 102, 14, 1, '#a01c24');
       const S = [at[0], at[1], at[2], at[3], at[6], [123, 63], at[5], at[4]];
@@ -58965,7 +58973,7 @@ window.RetroSFX = (() => {
       for (const [x, y] of S) { F(x + 1, y + 2, 3, 2, 'rgba(30,14,10,0.4)'); ell(x + 0.5, y + 0.5, 2.4, 2.4, '#8a6418'); ell(x, y, 1.7, 1.7, '#ecc040'); F(x - 1, y - 1, 1, 1, '#fff4c0'); }
     } else if (id === 'box') {
       wood(0, 115, 24); fill(10, 8, 189, 115, (x, y) => x > 13 && y > 11, 'rgba(24,14,20,0.4)');
-      rr(8, 5, 176, 105, 4, ink); rr(9, 6, 174, 103, 3, (x, y) => (y < 9 || x < 12 ? '#8a5a38' : KC_WOOD[1]));
+      rr(8, 5, 176, 105, 4, (x, y) => (y < 9 || x < 12 ? '#8a5a38' : KC_WOOD[1]), ink);
       const cell = (x, y, w, h) => { F(x, y, w, h, '#2c0c18'); fill(x + 1, y + 1, x + w - 1, y + h - 1, () => true, (a, b) => (b < y + 4 || a < x + 3 ? '#3c1020' : tone(['#4c1626', '#5e1e30', '#702a3c'], 0.35 + (b - y) / h * 0.3 + (a - x) / w * 0.2 + Math.sin(a * 0.25 + b * 0.17) * 0.12, a, b, 1))); };
       cell(15, 12, 60, 44); cell(79, 12, 98, 44); cell(15, 60, 60, 43); cell(79, 60, 98, 43);
       const gold = ['#6a4210', '#a87420', '#dca838', '#f8e08c'], silver = ['#50586c', '#8c94a8', '#c4ccd8', '#ffffff'];
@@ -58975,7 +58983,7 @@ window.RetroSFX = (() => {
         if (k % 4 === 1 || k === 4) { poly([[x - 3, y - r - 1], [x, y - r - 4], [x + 4, y - r - 1], [x + 0.5, y - r + 2.5]], '#4c8ca8'); F(x - 1, y - r - 2, 2, 2, '#c8f4fc'); F(x, y - r - 3, 1, 1, '#ffffff'); }
       }
       [[83, 17, ['#a4c0d0', '#c8dce4']], [113, 23, ['#ccb894', '#e6d8bc']], [144, 16, ['#a8c4a0', '#cce0c4']]].forEach(([x, y, q], k) => {   // licenses
-        F(x + 2, y + 2, 30, 22, 'rgba(16,4,12,0.55)'); rr(x, y, 30, 22, 2, ink); rr(x + 1, y + 1, 28, 20, 1, (a, b) => ((a + b) % 9 === 0 ? q[0] : q[1])); F(x + 1, y + 2, 28, 3, ['#345490', '#7c3434', '#34683c'][k]); F(x + 3, y + 3, 12, 1, '#f0f0e8');
+        F(x + 2, y + 2, 30, 22, 'rgba(16,4,12,0.55)'); rr(x, y, 30, 22, 2, (a, b) => ((a + b) % 9 === 0 ? q[0] : q[1]), ink); F(x + 1, y + 2, 28, 3, ['#345490', '#7c3434', '#34683c'][k]); F(x + 3, y + 3, 12, 1, '#f0f0e8');
         F(x + 3, y + 7, 10, 12, '#8ca4b4'); form([[x + 8, y + 18, 3.6, x + 8, y + 19, 4]], [['#28304c', '#48547c', '#6878a4'], ['#401c1c', '#703434', '#985450'], ['#2c2c2c', '#505048', '#787868']][k], { line: null, clip: (a, b) => b < y + 19 && a > x + 2 && a < x + 13 });
         form([[x + 8, y + 11, 2.8, x + 8, y + 13, 2.4]], k === 1 ? ['#3c2018', '#5c3a2c', '#7c5240', '#986a54', '#b08068'] : KC_SKIN, { line: '#4e2c30' }); F(x + 5, y + 8, 6, 2, ['#2a1a14', '#14141c', '#8a6428'][k]); F(x + 7, y + 12, 1, 1, ink); F(x + 9, y + 12, 1, 1, ink);
         for (const [n, w] of [[7, 12], [10, 9], [13, 11], [17, 7]]) F(x + 15, y + n, w, 1, '#4c5470');
@@ -58985,33 +58993,33 @@ window.RetroSFX = (() => {
         const e = ['#8c7450', '#c4b088', '#e6dabc', '#faf4e2'], bl = i % 3 === 0; F(x + 1, y + 2, s * 2, s + 5, 'rgba(16,4,12,0.4)');
         form(s > 2.5 ? [[x + s * 0.55, y + s, s * 0.62, x + s * 0.55, y + s + 1, s * 0.6], [x + s * 1.45, y + s, s * 0.62, x + s * 1.45, y + s + 1, s * 0.6], [x + s * 0.5, y + s + 2, 1.5, x + s * 0.35, y + s * 2 + 3, 0.9], [x + s * 1.5, y + s + 2, 1.5, x + s * 1.65, y + s * 2 + 3, 0.9]] : [[x + s, y + s, s, x + s, y + s + 1, s * 0.9], [x + s, y + s + 2, 1.5, x + s, y + s * 2 + 4, 0.8]], e, { line: '#50382c', tint: (a, b) => (b > y + s + 4 - (bl ? 1 : 0) + H(a + i) * 2 ? (bl ? '#8a2828' : '#c0a070') : null) });
       };
-      for (let i = 0; i < 12; i++) tooth(19 + (i % 6) * 9.2, 65 + (i / 6 | 0) * 18 + H(i) * 2, i % 6 < 3 ? 3.6 - (i % 6) * 0.3 : 2.4 - (i % 6 - 3) * 0.2, i);
+      for (let i = 0; i < 12; i++) tooth(19 + (i % 6) * 9.2, 65 + (i / 6 | 0) * 18 + H(i) * 2, i % 6 < 3 ? 3.9 - (i % 6) * 0.3 : 2.8 - (i % 6 - 3) * 0.2, i);
       for (const [d, a] of [[2, 'rgba(16,4,12,0.45)'], [0, null]]) for (let s = 0; s < 13; s++) for (let i = Math.floor(H(s) * 5); i < 46 - H(s + 40) * 7; i++) {           // a lock of hair, tied
         const t = i / 45, sp = (s - 6) * (0.32 + Math.abs(t - 0.36) * 1.15), x = 88 + i, y = 82 + Math.sin(t * 5.2 + 0.5) * 5 + sp * (1 - Math.max(0, t - 0.75) * 2.2); F(x, y + d, 1, 1, a || ['#5c3a14', '#8a5a20', '#b88030', '#dcac54'][Math.floor(H(s * 3 + Math.floor(i / 9)) * 2.2 + (s < 7 ? 1.4 : 0))]);
       }
       form([[102, 81, 2, 102, 91, 2], [101, 86, 2.6, 96, 80, 2, 1], [101, 86, 2.6, 95, 92, 2, 1]], ['#1c2850', '#30447c', '#5470ac'], { line: '#101830' });
       F(148, 64, 12, 36, '#1c1418'); F(149, 64, 10, 36, '#4a3024'); F(149, 64, 1, 36, '#6c4a34'); for (const y of [66, 95]) F(153, y, 2, 2, '#1c1418'); ell(156, 84, 13, 13, 'rgba(16,4,12,0.5)');                                   // a stopped watch
-      ell(154, 81, 12.6, 12.6, ink); ell(154, 81, 11.8, 11.8, (x, y) => gold[Math.max(0, Math.min(3, Math.floor(2 - (x - 154 + y - 81) / 9)))]); ell(154, 81, 9.4, 9.4, '#5c5850'); ell(154, 81, 8.8, 8.8, '#ece8d8'); F(166, 80, 3, 3, '#a87420');
+      ell(154, 81, 12.6, 12.6, (x, y) => gold[Math.max(0, Math.min(3, Math.floor(2 - (x - 154 + y - 81) / 9)))], ink); ell(154, 81, 9.4, 9.4, '#5c5850'); ell(154, 81, 8.8, 8.8, '#ece8d8'); F(166, 80, 3, 3, '#a87420');
       for (let i = 0; i < 12; i++) F(154 + Math.sin(i * 0.5236) * 7.2 - 0.5, 81 - Math.cos(i * 0.5236) * 7.2 - 0.5, 1, i % 3 ? 1 : 2, '#40404c'); line(153, 81, 149, 78, ink); line(154, 81, 157, 87, ink); line(149, 75, 153, 78, '#ffffff'); line(153, 78, 151, 82, '#a8a498'); line(151, 82, 156, 87, '#a8a498');
     } else {
       wood(0, 115, 28);
       fill(9, 10, 140, 112, (x, y) => x < 139 && y > 12, 'rgba(24,14,20,0.4)');
       const hem = (x, y) => x >= 7 + Math.sin(y * 0.11) * 1.2 && x <= 134 + Math.sin(y * 0.14 + 1) * 1.4 && y >= 7 + Math.sin(x * 0.07) * 1 && y <= 107 + Math.sin(x * 0.09) * 1.3;   // a linen cloth, folded and smoothed out
-      fill(4, 4, 138, 110, hem, (x, y) => { const f = Math.min(Math.abs(x - 49), Math.abs(x - 92), Math.abs(y - 57)); if (!hem(x + 1, y) || !hem(x, y + 1)) return '#8c8a84'; if (!hem(x - 1, y) || !hem(x, y - 1)) return '#ffffff'; if (!hem(x - 3, y) || !hem(x + 3, y) || !hem(x, y - 3) || !hem(x, y + 3)) return (x + y) % 3 ? '#dcd8cc' : '#b8b4a8';
-        return tone(['#b8b4aa', '#ccc8bc', '#dedacf', '#eae7dd'], 0.8 - (f < 1 ? 0.3 : 0) + (f === 1 ? 0.15 : 0) - (x + y) / 900 + Math.sin(x * 0.09 + y * 0.05) * 0.07, x, y, 0.35); });
+      fill(4, 4, 138, 110, hem, (x, y) => { const f = Math.min(Math.abs(x - 49), Math.abs(x - 92), Math.abs(y - 57)); if (!hem(x + 1.5, y) || !hem(x, y + 1.5)) return '#8c8a84'; if (!hem(x - 1.5, y) || !hem(x, y - 1.5)) return '#ffffff'; if (!hem(x - 4.5, y) || !hem(x + 4.5, y) || !hem(x, y - 4.5) || !hem(x, y + 4.5)) return !hem(x - 3, y) || !hem(x + 3, y) || !hem(x, y - 3) || !hem(x, y + 3) || (x + y) % 6 < 3 ? '#dcd8cc' : '#b8b4a8';
+        return tone(['#b8b4aa', '#ccc8bc', '#dedacf', '#eae7dd'], 0.8 - (f < 0.9 ? 0.3 : 0) - (x + y) / 900 + Math.sin(x * 0.09 + y * 0.05) * 0.07, x, y, 0.35); });
       const soak = (x, y, rx, ry, s) => fill(x - rx, y - ry, x + rx, y + ry, (a, b) => { const t = Math.atan2(b - y, a - x), d = Math.hypot((a - x) / rx, (b - y) / ry); return d < 0.78 + Math.sin(t * 3 + s) * 0.1 + Math.sin(t * 7 + s * 2) * 0.07; }, (a, b) => { const d = Math.hypot((a - x) / rx, (b - y) / ry); return d > 0.72 ? '#8a3438' : d < 0.42 + H(a * 3 + b * 17) * 0.12 ? '#7c1820' : '#a04448'; });
       soak(105, 49, 17, 10, 1); soak(74, 101, 12, 4.5, 4); soak(121, 20, 6, 4.5, 2); spray(88, 60, 38, 12, 22, 8);
-      const grip = (x, y, w, h) => { F(x + 2, y + h, w, 2, 'rgba(50,40,50,0.4)'); rr(x, y, w, h, 2, ink); rr(x + 1, y + 1, w - 2, h - 2, 1, (a, b) => tone(KC_WOOD.slice(0, 4), 0.95 - (b - y) / h * 0.8 + Math.sin(a * 0.8) * 0.06, a, b, 0.5)); for (const t of [0.25, 0.75]) { F(x + w * t, y + (h >> 1) - 1, 2, 2, '#d8c088'); F(x + w * t + 1, y + (h >> 1), 1, 1, '#7c6030'); } };
-      const steel = (pts, mid) => { poly(pts.map(([x, y]) => [x + 2, y + 3]), 'rgba(50,40,50,0.4)'); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) poly(pts.map(([x, y]) => [x + dx, y + dy]), '#343a50'); poly(pts, (x, y) => (y >= mid ? (y === mid ? '#6c768c' : (x + y * 2) % 23 < 6 ? '#ffffff' : '#d8dee6') : tone(['#7c869a', '#98a2b4', '#b4bcca'], 0.8 - (mid - y) * 0.07 + Math.sin((x + y) * 0.13) * 0.25, x, y, 0.8))); };
+      const grip = (x, y, w, h) => { F(x + 2, y + h, w, 2, 'rgba(50,40,50,0.4)'); rr(x, y, w, h, 2, (a, b) => tone(KC_WOOD.slice(0, 4), 0.95 - (b - y) / h * 0.8 + Math.sin(a * 0.8) * 0.06, a, b, 0.5), ink); for (const t of [0.25, 0.75]) { F(x + w * t, y + (h >> 1) - 1, 2, 2, '#d8c088'); F(x + w * t + 1, y + (h >> 1), 1, 1, '#7c6030'); } };
+      const steel = (pts, mid) => { mid = Math.ceil(mid * KC_S) / KC_S; poly(pts.map(([x, y]) => [x + 2, y + 3]), 'rgba(50,40,50,0.4)'); for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) poly(pts.map(([x, y]) => [x + dx, y + dy]), '#343a50'); poly(pts, (x, y) => (y >= mid ? (y < mid + 1.4 ? '#6c768c' : (x + y * 2) % 23 < 6 ? '#ffffff' : '#d8dee6') : tone(['#7c869a', '#98a2b4', '#b4bcca'], 0.8 - (mid - y) * 0.07 + Math.sin((x + y) * 0.13) * 0.25, x, y, 0.8))); };
       steel([[46, 14], [112, 14], [122, 16], [112, 21], [98, 23], [46, 23]], 20); F(47, 14, 66, 1, '#f4f8fc'); grip(13, 14, 34, 8);                                 // carving knife
       steel([[42, 30], [84, 30], [96, 31], [88, 35], [70, 37], [46, 37]], 35); F(43, 30, 42, 1, '#f4f8fc'); grip(13, 30, 30, 7);                                     // boning knife
-      steel([[44, 45], [97, 44], [99, 46], [99, 68], [48, 69], [44, 60]], 65); F(45, 45, 52, 1, '#f4f8fc'); ell(92, 50, 2.4, 2.4, '#343a50'); ell(92, 50, 1.5, 1.5, '#a04448'); grip(12, 47, 33, 9);   // cleaver
+      steel([[44, 45], [97, 44], [99, 46], [99, 68], [48, 69], [44, 60]], 65); F(45, 45, 52, 1, '#f4f8fc'); F(90, 49, 3, 3, '#343a50'); grip(12, 47, 33, 9);   // cleaver
       fill(62, 52, 98, 68, (x, y) => y > 62 - (x - 62) * 0.2 + Math.sin(x * 0.6) * 1.6 && y < 69, (x, y) => (H(x * 5.3 + y * 31) > 0.9 ? KC_BLOOD[1] : y < 62 - (x - 62) * 0.2 + Math.sin(x * 0.6) * 1.6 + 2 ? KC_BLOOD[1] : KC_BLOOD[2])); F(76, 63, 8, 1, KC_BLOOD[3]); F(90, 60, 5, 1, KC_BLOOD[3]);
       steel([[60, 78], [70, 77], [79, 79], [73, 82], [60, 82]], 80); F(15, 78, 46, 5, 'rgba(50,40,50,0.3)'); rr(14, 77, 47, 5, 2, '#343a50'); F(15, 78, 45, 2, '#c0c8d4'); F(15, 78, 45, 1, '#f4f8fc'); for (let x = 24; x < 46; x += 2) F(x, 78, 1, 3, '#707a90');   // scalpel
-      for (const [d, a, b] of [[2, 'rgba(50,40,50,0.4)', 0], [0, '#343a50', '#c0c8d4']]) for (const y of [78, 87]) { line(82, y + d, 106, 82 + d, a, 3); line(106, 81 + d, 124, 82 + d, a, 3); if (b) { line(83, y + 1, 106, 83, b); line(106, 82, 123, 83, '#dce2ea'); } }   // tweezers
+      for (const [d, a, b] of [[2, 'rgba(50,40,50,0.4)', 0], [0, '#343a50', '#c0c8d4']]) for (const y of [78, 87]) { line(82, y + d, 106, 82 + d, a, 3); line(106, 81 + d, 124, 82 + d, a, 3); if (b) { line(82, y, 106, 82, b); line(106, 81, 124, 82, '#dce2ea'); } }   // tweezers
       steel([[44, 91], [122, 90], [124, 93], [122, 98], [44, 101]], 98); F(45, 91, 76, 1, '#f4f8fc'); for (let x = 46; x < 122; x += 3) { const y = 101 - (x - 44) * 0.038; F(x, y, 2, 1, '#98a2b4'); F(x, y + 1, 1, 1, '#4a5268'); } grip(12, 91, 33, 10);              // bone saw
       fill(76, 90, 108, 101, (x, y) => y > 95 - Math.sin((x - 76) / 32 * Math.PI) * 4 + Math.sin(x * 0.9), (x, y) => (y < 97 - Math.sin((x - 76) / 32 * Math.PI) * 4 + Math.sin(x * 0.9) || H(x * 5.3 + y * 31) > 0.92 ? KC_BLOOD[1] : KC_BLOOD[2]));
-      const dish = (x, y, r) => { ell(x + 2, y + 4, r, r, 'rgba(24,14,20,0.45)'); ell(x, y, r, r, ink); ell(x, y, r - 0.9, r - 0.9, (a, b) => tone(['#b4bcc4', '#d0d8dc', '#eaf0f0', '#ffffff'], 0.62 - (a - x + b - y) / r * 0.3, a, b, 0.5)); ell(x, y, r * 0.66, r * 0.66, '#a4b0bc'); ell(x + 0.5, y + 0.7, r * 0.63, r * 0.63, '#dce4e6'); fill(x - r, y - r, x + r, y + r, (a, b) => Math.abs(Math.hypot(a - x, b - y) - r * 0.86) < 0.5, '#5878a8'); };
+      const dish = (x, y, r) => { ell(x + 2, y + 4, r, r, 'rgba(24,14,20,0.45)'); ell(x, y, r, r, (a, b) => tone(['#b4bcc4', '#d0d8dc', '#eaf0f0', '#ffffff'], 0.62 - (a - x + b - y) / r * 0.3, a, b, 0.5), ink); ell(x, y, r * 0.66, r * 0.66, '#a4b0bc'); ell(x + 0.5, y + 0.7, r * 0.63, r * 0.63, '#dce4e6'); fill(x - r, y - r, x + r, y + r, (a, b) => Math.abs(Math.hypot(a - x, b - y) - r * 0.86) < 0.7, '#5878a8'); };
       dish(164, 31, 23); pool([[163, 43, 8, 3.6], [168, 40, 5, 4]]);                                                                    // the ear
       form([[160, 25, 7, 163, 34, 5.4], [163, 34, 5.4, 163, 41, 4]], KC_SKIN, { line: '#38202a', shade: [2, 2], tint: (x, y) => (x > 168 && y > 24 ? (by(x, y) > 0.4 ? KC_BLOOD[2] : KC_MEAT[3]) : null) });
       form([[169, 24, 2.4, 167, 17.5, 2.5], [167, 17.5, 2.5, 161, 15.5, 2.7], [161, 15.5, 2.7, 155, 18.5, 2.7], [155, 18.5, 2.7, 152.8, 25, 2.6], [152.8, 25, 2.6, 154.8, 32, 2.5], [154.8, 32, 2.5, 158.4, 38, 2.6], [158.4, 38, 2.6, 162, 42, 3.4]], KC_SKIN, { line: null });
@@ -59019,18 +59027,18 @@ window.RetroSFX = (() => {
       ell(165, 29, 2.8, 4, KC_SKIN[0]); ell(165.4, 29.6, 1.6, 2.6, '#2c141c'); form([[168, 29, 1.6, 168, 32, 1.6]], KC_SKIN, { line: null });
       fill(168, 22, 173, 42, (x, y) => x > 169 + Math.sin(y * 0.8) && x < 171.5 + Math.sin(y * 0.5) * 0.8, (x, y) => (by(x, y) > 0.7 ? '#d8b878' : KC_MEAT[y % 5 === 0 ? 3 : 2]));
       dish(162, 87, 22); form([[174, 84, 2.2, 183, 82, 2.2], [183, 82, 2.2, 184, 90, 2.2], [184, 90, 2.2, 174, 92, 2.2]], ['#8c98a4', '#c4ccd4', '#e8eeee', '#ffffff'], { line: ink, shade: [1, 2] });                 // tea, still hot
-      ell(163, 89, 15, 15, 'rgba(40,50,80,0.35)'); ell(161, 87, 14.6, 14.6, ink); ell(161, 87, 13.8, 13.8, (x, y) => tone(['#b4bcc4', '#e0e6e8', '#ffffff'], 0.6 - (x + y - 248) / 60, x, y, 0.5)); ell(161, 87, 11.6, 11.6, '#6c4420'); ell(161.4, 87.8, 10.8, 10.8, (x, y) => tone(['#7c4818', '#9c6224', '#b87c34'], 0.35 + (x + y - 248) / 40, x, y, 0.7)); F(154, 81, 6, 1, '#e8bc78'); F(153, 82, 3, 2, '#e8bc78'); F(166, 94, 4, 1, '#d09c50');
-      g.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 26; i++) for (const [x, s] of [[157, 0], [165, 2]]) if (by(x + i, i) < 0.85 - i / 34) g.fillRect(Math.round(x + Math.sin(i * 0.32 + s) * 2.4), 84 - i, 2, 1);
+      ell(163, 89, 15, 15, 'rgba(40,50,80,0.35)'); ell(161, 87, 14.6, 14.6, (x, y) => tone(['#b4bcc4', '#e0e6e8', '#ffffff'], 0.6 - (x + y - 248) / 60, x, y, 0.5), ink); ell(161, 87, 11.6, 11.6, '#6c4420'); ell(161.4, 87.8, 10.8, 10.8, (x, y) => tone(['#7c4818', '#9c6224', '#b87c34'], 0.35 + (x + y - 248) / 40, x, y, 0.7)); F(154, 81, 6, 1, '#e8bc78'); F(153, 82, 3, 2, '#e8bc78'); F(166, 94, 4, 1, '#d09c50');
+      for (let i = 0; i < 26; i++) for (const [x, s] of [[157, 0], [165, 2]]) if (by(x + i, i) < 0.85 - i / 34) F(x + Math.sin(i * 0.32 + s) * 2.4, 84 - i, 2, 1, 'rgba(255,255,255,0.35)');
     }
     return (KC.art[id] = c);
   }
   drawTalk = ((f) => function () {
     const t = state.talk;
     if (t && t.kcEv) {
-      const pk = promptK(), im = kcArt(t.kcEv), room = Math.floor((VH - 3) / pk) - 44 - 12, k = Math.max(1, Math.min(2, Math.floor(Math.min((room - 16) / 58, (VW / pk - 12) / 96))));
-      const w = 96 * k, h = 58 * k, x = Math.round((VW / pk - w) / 2), y = Math.max(4, Math.round((room - h) / 2) + 4);
+      const pk = promptK(), im = kcArt(t.kcEv), room = Math.floor((VH - 3) / pk) - 44 - 12, w = im.width / pk, h = im.height / pk;   // its pixels as big as the room's
+      const x = Math.round((VW / pk - w) / 2), y = Math.max(4, Math.round((room - h) / 2) + 4);
       ctx.save(); if (pk !== 1) ctx.scale(pk, pk);
-      try { drawPanel(x - 4, y - 4, w + 8, h + 8); ctx.imageSmoothingEnabled = k === 1; ctx.drawImage(im, x, y, w, h); } finally { ctx.restore(); }
+      try { drawPanel(x - 4, y - 4, w + 8, h + 8); ctx.imageSmoothingEnabled = false; ctx.drawImage(im, x, y, w, h); } finally { ctx.restore(); }
     }
     return f.apply(this, arguments);
   })(drawTalk);
