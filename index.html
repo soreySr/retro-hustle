@@ -41896,6 +41896,9 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.1.2', date: 'DEC 22 2026', items: [
+      '???',
+    ] },
     { v: '3.1.1', date: 'DEC 22 2026', items: [
       '???',
     ] },
@@ -59366,14 +59369,13 @@ window.RetroSFX = (() => {
     return r;
   })(killNamed);
   KARMA.hero = ['good', 15];
-  /** The case is closed: money and good karma, a few seconds later. */
+  /** The case is closed: money and good karma, a few seconds later. No message says so: it's in the next paper (HH-NEWS, 3.1.2, user). */
   function kcClosed(how) {
     if (K.done) return;
     K.done = how; K.doneH = nowH(); kcSave();
     later(how === 'dead' ? 5 : 1.5, () => {
       player.money += KC_REWARD; karma('hero');
       SFX.play('cash'); floatText('+$' + KC_REWARD, player.x - 14, player.y - 16, 'gold');
-      pager('POLICE: THE NIGHT CALLER CASE IS CLOSED. THE TOWN OWES YOU. REWARD: $' + KC_REWARD + '.', 9);
     });
   }
   /** Arrested: 'yield' they waited for the police, 'beat' you knocked them out. Fades to black while they're taken away. */
