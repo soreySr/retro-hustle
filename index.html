@@ -9558,7 +9558,14 @@ window.RetroSFX = (() => {
   // HH-FLATCROSS (2.1.3, user): the helipad marking on the hospital roof (the red cross in its white square, painted into
   // both the ground and the overlay pieces of 7_5) stays flat on the roof in 3D VIEW: its overlay copy is left out of the
   // tops (which stand up at tree height), so only the roof's own copy shows. [x, y, w, h] in world px.
-  const V3D_FLATO = [[4954, 3536, 28, 28]];
+  // HH-FLATTRIM (3.0.2, user): the same for every other roof with paint of its own in the overlay pieces: coloured roof edges
+  // (the theater, the arcade's block and others), stripes, sign circles, rooftop hedges. They floated over the roof at tree
+  // height as a second, shifted outline. Trees, awnings and sunshades stay up. A new roof with paint in an 'o' piece: add its box.
+  const V3D_FLATO = [[4954, 3536, 28, 28],
+    [5074, 684, 25, 19], [1060, 840, 32, 16], [1147, 864, 4, 16], [2632, 1264, 5, 5], [3659, 1680, 131, 20], [3920, 1680, 149, 50], [2231, 1901, 4, 4], [1720, 1922, 105, 63],
+    [3615, 2029, 34, 34], [930, 2299, 100, 36], [3648, 2420, 64, 46], [3648, 2476, 1, 4], [3711, 2476, 1, 4], [3188, 2945, 12, 160], [3200, 2945, 30, 160], [3370, 2945, 42, 160],
+    [4912, 3176, 116, 7], [4912, 3239, 116, 7], [4556, 3916, 248, 158], [3912, 3948, 203, 48], [1870, 4066, 50, 1], [1920, 4066, 2, 1], [920, 4246, 17, 16], [5432, 4428, 82, 6],
+    [3710, 4588, 98, 60], [2999, 5145, 9, 10], [3699, 5151, 9, 10]];
   // HH-TREESHADE (2.5.1, user): the colours the map's painted shadows are drawn in (the ground's own colours, darkened).
   // Found from the map pieces themselves: the colours that, round the trees, lie almost only in the band a tree's painted
   // shadow falls in (down and to the right of it), never on its lit side. A colour 0xRRGGBB.
@@ -21218,7 +21225,89 @@ window.RetroSFX = (() => {
   window.HH_MUG = { MUG, spawn: (gun) => spawnMugger(gun), tick: tickMug, opts: () => state.talk && state.talk.opts };
 
   // ---- conversations
-  const say2 = (t, s) => { t.text = s.toUpperCase(); t.shown = 0; };
+  // ==== HH-PHONETALK (3.0.2, user): on a call, people talk like they're on the phone. A call uses the same conversation
+  // as meeting in person, and some lines only work face to face ("NOW THAT YOU'RE HERE!", "DOOR'S THAT WAY.", "GOOD TO SEE YOU").
+  // PHT_SAY: what an NPC says in person -> what they say on a call (whole line). It also matches at the end
+  //   of a longer line, so a lead-in ("OH! ") or an answer in front stays.
+  // PHT_OPT: your own replies, changed only where they're drawn; the reply itself keeps its in-person label, so
+  //   everything that looks replies up by label works as before.
+  // In-person talk is never touched. A NEW line that needs the two of you in one place gets an entry here. ====
+  const PHT_SAY = {
+    // how's it going?
+    'WONDERFUL, NOW THAT YOU\'RE HERE!': 'WONDERFUL, NOW THAT YOU CALLED!',
+    'BETTER NOW. IT\'S NICE TO SEE A FRIENDLY FACE.': 'BETTER NOW. IT\'S NICE TO HEAR A FRIENDLY VOICE.',
+    'ALL THE BETTER FOR SEEING YOU, DEAR.': 'ALL THE BETTER FOR HEARING YOUR VOICE, DEAR.',
+    'MY KNEE HURTS, THE COFFEE WAS COLD, AND NOW YOU\'RE TALKING TO ME.': 'MY KNEE HURTS, THE COFFEE WAS COLD, AND NOW THE PHONE WON\'T STOP RINGING.',
+    // the day's topics
+    'IT\'S LATE. WHAT ARE YOU DOING OUT AT THIS HOUR?': 'IT\'S LATE. WHAT ARE YOU DOING UP AT THIS HOUR?',
+    'YOU\'VE BEEN LOOKING SHARP LATELY. BUSINESS MUST BE GOOD.': 'I HEAR YOU\'VE BEEN LOOKING SHARP LATELY. BUSINESS MUST BE GOOD.',
+    'YOU LOOK HUNGRY. HAVE YOU EATEN TODAY? BE HONEST.': 'YOU SOUND HUNGRY. HAVE YOU EATEN TODAY? BE HONEST.',
+    'HA! YOUR STOMACH DISAGREES. I CAN HEAR IT.': 'HA! YOUR STOMACH DISAGREES. I CAN HEAR IT OVER THE PHONE.',
+    'FORGOT TO EAT? GO GET SOMETHING RIGHT AFTER THIS.': 'FORGOT TO EAT? GO GET SOMETHING AS SOON AS WE HANG UP.',
+    'NO OFFENCE, BUT YOU LOOK EXHAUSTED. WHEN DID YOU LAST SLEEP?': 'NO OFFENCE, BUT YOU SOUND EXHAUSTED. WHEN DID YOU LAST SLEEP?',
+    'YOUR EYES SAY OTHERWISE.': 'YOUR VOICE SAYS OTHERWISE.',
+    'SOMEONE ON THIS STREET HAS A SECRET ADMIRER. THAT\'S ALL YOU GET.': 'SOMEONE ON MY STREET HAS A SECRET ADMIRER. THAT\'S ALL YOU GET.',
+    // their own interests
+    'IT IS. THAT\'S WHY I\'M HERE.': 'IT IS. THAT\'S WHY PEOPLE CALL ME.',
+    'AND YET HERE I AM.': 'AND YET YOU CALLED A ROCKER.',
+    'LORD HAVE MERCY. COME HERE.': 'LORD HAVE MERCY. COME BY AND I\'LL SHOW YOU ONE.',
+    'WANT ME TO SHOW YOU?': 'SAY THAT AGAIN WHEN I\'VE GOT MY GLOVES ON.',
+    'SIT. I\'LL TEACH YOU.': 'COME FIND ME SOMETIME. I\'LL TEACH YOU.',
+    'TOUCH THIS WIRE THEN.': 'COME BY AND TOUCH A LIVE WIRE THEN.',
+    'YES! GRIP IT LIKE THIS!': 'YES! BUT NOT OVER THE PHONE. BRING A DISC!',
+    'AS YOU SHOULD. BUT LOOK UP.': 'AS YOU SHOULD. BUT NEXT TIME, LOOK UP.',
+    'I\'LL SHOW YOU. GOGGLES FIRST.': 'COME BY AND I\'LL SHOW YOU. GOGGLES FIRST.',
+    'I TESTED EVERY COFFEE MAKER IN HERE. FOR SCIENCE.': 'I TESTED EVERY COFFEE MAKER IN THE SHOP. FOR SCIENCE.',
+    'THEN LET\'S FIND YOU SOMETHING GOOD TO SIT ON.': 'THEN COME BY. WE\'LL FIND YOU SOMETHING GOOD TO SIT ON.',
+    'SOMEONE WITH POTENTIAL. AND A LOOSE BUTTON.': 'SOMEONE WITH POTENTIAL. AND A LOOSE BUTTON, LAST I SAW.',
+    'LOOKING IS HOW IT STARTS. TAKE YOUR TIME.': 'CURIOUS IS HOW IT STARTS. TAKE YOUR TIME.',
+    'AND YOU\'RE STILL STANDING IN MY SHOWROOM.': 'AND YOU\'RE STILL ON THE LINE.',
+    'THEN WHY ARE YOU HERE, KID?': 'THEN WHY ARE YOU CALLING ME, KID?',
+    'THAT EXPLAINS THE SMELL.': 'GLAD THIS IS A PHONE CALL, THEN.',
+    'EVERY ANIMAL HERE NEEDS A HOME. ARE YOU A DOG PERSON OR A CAT PERSON?': 'EVERY ANIMAL AT THE SHOP NEEDS A HOME. ARE YOU A DOG PERSON OR A CAT PERSON?',
+    'GOOD! I HAVE NINE OF THEM GIVING YOU THE EYES RIGHT NOW.': 'GOOD! I HAVE NINE OF THEM WHO\'D LOVE TO MEET YOU.',
+    'EVERY CAR THAT STOPS HERE IS GOING SOMEWHERE. WHERE ARE YOU HEADED?': 'EVERY CAR THAT STOPS AT MY PUMPS IS GOING SOMEWHERE. WHERE ARE YOU HEADED?',
+    // goodbyes: not friends
+    'MOVE ALONG.': 'STOP CALLING.', 'AWAY WITH YOU.': 'KINDLY HANG UP.', 'STAY BACK.': 'I\'M HANGING UP.', 'KEEP IT MOVING.': 'WE\'RE DONE. HANGING UP.',
+    'KEEP MOVING.': 'I\'M HANGING UP NOW.', 'MOVE IT.': 'GET OFF MY LINE.', 'WALK AWAY.': 'HANG UP. NOW.', 'SHOO.': 'HANG UP, PLEASE.',
+    'GO HOME.': 'DON\'T CALL AGAIN.', 'GET OUTTA HERE.': 'LOSE MY NUMBER.', 'SCRAM.': 'LOSE THIS NUMBER.', 'BEAT IT.': 'QUIT CALLING ME.', 'GIT.': 'GET OFF MY PHONE.',
+    'BOUNCE.': 'HANGING UP, HOMES.', 'WE\'RE DONE HERE.': 'THIS CALL IS OVER.', 'DOOR\'S THAT WAY.': 'I\'VE GOT CUSTOMERS. BYE.', 'EXIT, STAGE LEFT.': 'AND... CURTAIN. GOODBYE.',
+    'MIND THE DISPLAYS ON YOUR WAY OUT.': 'I HAVE CUSTOMERS WAITING. GOODBYE.', 'THANK YOU. COME AGAIN.': 'THANK YOU FOR CALLING.', 'DO COME AGAIN.': 'DO CALL AGAIN.',
+    // goodbyes: getting on
+    'TAKE A CARD. CALL ME.': 'YOU HAVE MY NUMBER. USE IT.', 'LOOKING SHARP!': 'THANKS FOR CALLING!', 'WEAR IT WELL.': 'THANK YOU FOR CALLING.', 'ENJOY!': 'THANKS FOR CALLING!',
+    'GET HOME SAFE.': 'CALL ME ANYTIME.', 'MIND HOW YOU GO.': 'THANKS FOR RINGING.', 'WALK GENTLY.': 'SPEAK SOON.', 'SAFE TRAVELS.': 'TALK SOON.', 'DRIVE SAFE!': 'THANKS FOR CALLING!',
+    'DRIVE SAFE.': 'TALK LATER.', 'DRIVE CAREFUL.': 'THANKS FOR THE CALL.', 'DRIVE SAFE OUT THERE!': 'THANKS FOR CALLING!', 'SAFE HIKING.': 'TALK SOON.', 'MIND THE GAP.': 'THANK YOU FOR CALLING.',
+    'COME BACK SOON.': 'CALL AGAIN SOON.', 'TAKE CARE. COME BACK SOON.': 'TAKE CARE. CALL AGAIN SOON.', 'COME BACK SOON, KID.': 'CALL AGAIN SOON, KID.', 'COME BACK SOON, HON.': 'CALL AGAIN SOON, HON.',
+    'WATCH YOUR AIR.': 'TALK SOON.', 'MIND THE COAST ROAD!': 'THANKS FOR CALLING!', 'BE SAFE.': 'BE SAFE. TALK SOON.',
+    // goodbyes: friends
+    'SAFE HOME, PAL.': 'CALL ANYTIME, PAL.', 'BYEEE! COME BACK SOON!': 'BYEEE! CALL ME SOON!', 'COME BACK ANYTIME, PAL.': 'CALL ANYTIME, PAL.',
+    'TAKE CARE, DEAR. COME BACK ANY TIME.': 'TAKE CARE, DEAR. CALL ANY TIME.', 'COME BACK SOON. THE SHOP\'S BRIGHTER WITH YOU IN IT.': 'CALL AGAIN SOON. YOU BRIGHTEN MY DAY.',
+    'COME BACK, I\'LL MAKE YOU AN ESPRESSO.': 'COME BY, I\'LL MAKE YOU AN ESPRESSO.', 'COME BACK HUNGRY!': 'COME BY HUNGRY!', 'GO, GO, BUT COME BACK HUNGRY!': 'GO, GO, BUT COME SEE ME HUNGRY!',
+    'COME BACK FOR THE HARVEST!': 'COME BY FOR THE HARVEST!', 'COME BACK AND SEE THEM!': 'COME BY AND SEE THEM!', 'COME BACK IF IT FIGHTS YOU, FRIEND.': 'CALL ME IF IT FIGHTS YOU, FRIEND.',
+    'WALK SAFELY, FRIEND.': 'CALL ANYTIME, FRIEND.', 'WALK SOFT, FRIEND.': 'TALK SOON, FRIEND.', 'SAFE TRAVELS, MY FRIEND!': 'TALK SOON, MY FRIEND!', 'SAFE JOURNEY, MY FRIEND.': 'UNTIL NEXT CALL, MY FRIEND.',
+    'DRIVE SAFE, FRIEND!': 'TALK SOON, FRIEND!', 'KNOCK THEM DEAD, DARLING.': 'RING ME AGAIN, DARLING.',
+    // a dealer
+    'YOU DIDN\'T SEE ME.': 'THIS CALL NEVER HAPPENED.',
+  };
+  const PHT_OPT = {
+    'GOOD TO SEE YOU, FRIEND.': 'GOOD TO HEAR YOUR VOICE, FRIEND.',
+    'YOU LOOK AMAZING TODAY.': 'I LOVE HEARING YOUR VOICE.', 'I LOVE SPENDING TIME WITH YOU.': 'I LOVE TALKING TO YOU.',
+    'IT\'S GROWING ON ME. ESPECIALLY TONIGHT.': 'IT\'S GROWING ON ME. LIKE YOU ARE.', 'ANYWHERE BUT THIS DATE.': 'ANYWHERE WITHOUT A PHONE.', 'IT\'S OKAY. I\'D RATHER BE RIGHT HERE.': 'IT\'S OKAY. I\'D RATHER BE WITH YOU.',
+    'I WAS HOPING TO SEE YOU.': 'I WAS HOPING WE\'D MEET UP.', 'HOPING TO RUN INTO YOU.': 'WANTED TO HEAR YOUR VOICE.', 'YOU CAN BORROW MINE.': 'I\'LL BRING YOU MINE.', 'WANT MY JACKET?': 'WANT ME TO BRING A JACKET?',
+    'SHOW ME. I NEED TO SEE IT.': 'SEND ME A PICTURE OF IT.', 'GREASE IS A GOOD LOOK ON YOU.': 'I BET GREASE LOOKS GOOD ON YOU.',
+    'SHOW ME A MOVE!': 'TEACH ME A MOVE SOMETIME!', 'SO WHAT DO I LOOK LIKE?': 'SO WHAT DO I USUALLY LOOK LIKE?', 'I CAN SMELL THE GARLIC FROM THE FOUNTAIN.': 'YOU CAN SMELL IT FROM THE FOUNTAIN.', 'I\'M JUST LOOKING.': 'I\'M JUST CURIOUS.',
+  };
+  const PHT_ENDS = Object.keys(PHT_SAY).filter((k) => k.length >= 24);     // long enough to be found behind a lead-in
+  /** What they say, as said on a call. */
+  function phtSay(s) {
+    const own = Object.prototype.hasOwnProperty.call(PHT_SAY, s) ? s : PHT_ENDS.find((k) => s.endsWith(' ' + k));
+    return own ? s.slice(0, s.length - own.length) + PHT_SAY[own] : s.replace('WHEN I\'M NOT HERE', 'WHEN I\'M NOT WORKING');   // (where they hang out)
+  }
+  /** A reply's label as shown: the phone version on a call. */
+  const talkLabel = (t, label) => (t.phone && Object.prototype.hasOwnProperty.call(PHT_OPT, label) ? PHT_OPT[label] : label);
+  window.HH_PHONETALK = { PHT_SAY, PHT_OPT, phtSay, talkLabel };
+  // ==== end HH-PHONETALK ====
+  const say2 = (t, s) => { s = s.toUpperCase(); t.text = t.phone ? phtSay(s) : s; t.shown = 0; };
   function openTalk(n, who) {
     const s = soc(n), t = { n, who, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set() };   // used: options already picked this conversation
     state.talk = t;
@@ -21562,7 +21651,7 @@ window.RetroSFX = (() => {
       const tri = (x, y0, up) => { ctx.fillStyle = '#f8d038'; for (let k = 0; k < 3; k++) ctx.fillRect(x - k, up ? y0 + k : y0 + 2 - k, 1 + k * 2, 1); };
       ctx.save(); ctx.beginPath(); ctx.rect(0, tk, Math.ceil(VW / pk), rows * hk); ctx.clip();
       for (let i = Math.floor(t.scroll / RH); i < Math.min(N, Math.ceil((t.scroll + rows * RH) / RH)); i++) {
-        const label = t.opts[i][0], y = Math.round(top + i * RH - t.scroll);
+        const label = talkLabel(t, t.opts[i][0]), y = Math.round(top + i * RH - t.scroll);
         const wk = textW('pager', label) + 18, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
         const xk = Math.round(x / pk), yk = Math.round(y / pk);
         const vk = Math.min(hk, TALK_BH), vy = yk + Math.round((hk - vk) / 2);   // HH-SNUGROWS (1.8): the box fits the reply, the tap row keeps its height
@@ -41805,6 +41894,10 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.0.2', date: 'DEC 22 2026', items: [
+      'ROOF TRIM NO LONGER FLOATS.',
+      'PHONE CALLS SOUND LIKE PHONE CALLS.',
+    ] },
     { v: '3.0.1', date: 'DEC 22 2026', items: [
       'RANDOM EVENTS HAPPEN EVERY FEW DAYS.',
       'RETURN A DROPPED WALLET, OR KEEP IT.',
