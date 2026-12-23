@@ -7118,7 +7118,7 @@ window.RetroSFX = (() => {
       const lx = dx2 * Math.cos(c.a) + dy2 * Math.sin(c.a), ly = dx2 * hx(c.a) + dy2 * hy(c.a);
       const ox = c.hw + 3 - Math.abs(lx), oy = c.hl + 3 - Math.abs(ly);
       if (ox > 0 && oy > 0) {
-        if (Math.abs(c.speed) > 28) {
+        if (Math.abs(c.speed) > 28 && !(c.driver === 'npc' && fbZone())) {   // passing traffic can't run you over while you face them (HH-FIREBUG)
           hurtPlayer(Math.abs(c.speed) * 0.25, 0.8, true);
           if (player.health > 0 && !(player.downT > 0)) { player.downT = 1.6; player.downA = player.a + rnd(-1, 1) + Math.PI / 2; SFX.play('body_hit', { x: player.x, y: player.y }); }
         }
@@ -7866,6 +7866,7 @@ window.RetroSFX = (() => {
     for (const d of DOORS) {
       const inZone = player.x >= d.x0 && player.x <= d.x1 && player.y >= d.y0 && player.y <= d.y1;
       if (state.justLeft === d) { if (!inZone) state.justLeft = null; continue; }   // no bouncing straight back in
+      if (inZone && fbShutId(d.id)) { if (lockOnce(d)) { state.lockSay = T; say(player, fbDoorSays(d.id), 1.8); SFX.play('deny'); } continue; }   // HH-FIREBUG
       if (inZone && homeDoorLocked(d)) {
         if (lockOnce(d)) { state.lockSay = T; say(player, 'IT\'S LOCKED.', 1.3); SFX.play('deny'); }
         continue;
@@ -8170,7 +8171,7 @@ window.RetroSFX = (() => {
     LOOPS.siren.set(cop ? { gain: 1, x: cop.x, y: cop.y } : { gain: 0 });
     LOOPS.heli.set(heli ? { gain: 1, x: heli.x, y: heli.y } : { gain: 0 });
     const fire = nearest((k) => k.burn > 0);
-    LOOPS.fire.set(fire ? { gain: 1, x: fire.x, y: fire.y } : { gain: 0 });
+    { const F = fbHear(lx, ly); LOOPS.fire.set(F && (!fire || dist(F.x, F.y, lx, ly) < dist(fire.x, fire.y, lx, ly)) ? F : fire ? { gain: 1, x: fire.x, y: fire.y } : { gain: 0 }); }   // (HH-FIREBUG)
     let cf = null, cfd = 1e9;
     for (const p of CAMPFIRES) { const d = dist(p[0], p[1], lx, ly); if (d < cfd) { cfd = d; cf = p; } }
     LOOPS.campfire.set(cf && cfd < 220 ? { gain: 1, x: cf[0], y: cf[1] } : { gain: 0 });
@@ -9253,7 +9254,7 @@ window.RetroSFX = (() => {
     const X0 = Math.round((C.cx + ex * s) * rs) / rs, Y0 = Math.round((C.cy + ey * s) * rs) / rs;
     const X1 = Math.round((C.cx + (ex + F.w) * s) * rs) / rs, Y1 = Math.round((C.cy + (ey + F.h) * s) * rs) / rs;
     if (X1 < 0 || Y1 < 0 || X0 > VW || Y0 > VH) return;
-    ctx.drawImage(F.atlas, 0, r * F.h, F.w, F.h, X0, Y0, X1 - X0, Y1 - Y0);
+    ctx.drawImage(F.fb || F.atlas, 0, r * F.h, F.w, F.h, X0, Y0, X1 - X0, Y1 - Y0);
   }
   /** One map piece's buildings, ready to stand up: { comps: [{ x, y, w, h, low, H, roof, faces }] } (null: its picture isn't here yet). */
   function v3dChunk(i, j) { return v3dRun(v3dChunkJob(i, j)); }
@@ -9466,9 +9467,9 @@ window.RetroSFX = (() => {
         for (const F of c.faces) {                                   // only the walls that face the camera show
           const fx = F.x - CX - C.cx, fy = F.y - CY - C.cy;
           if (F.f === 0 ? fy + F.h <= 0 : F.f === 1 ? fy >= 0 : F.f === 2 ? fx + F.w <= 0 : fx >= 0) continue;
-          for (let k = 0; k < n; k++) { const h = H * k / n; ops.push([h, 0, F, F.atlas, null, v3dRowAt(H * (k + 0.5) / n, H, F.R || V3D_ROWS, k === n - 1)]); }   // HH-3DWALLS(2): the painted row for the middle of that ring
+          for (let k = 0; k < n; k++) { const h = H * k / n; ops.push([h, 0, F, F.fb || F.atlas, null, v3dRowAt(H * (k + 0.5) / n, H, F.R || V3D_ROWS, k === n - 1)]); }   // HH-3DWALLS(2): the painted row for the middle of that ring
         }
-        ops.push([H, 1, c, c.roof]);
+        ops.push([H, 1, c, c.fb || c.roof]);                          // (fb: burnt, HH-FIREBUG)
       }
     }
     for (const fn of V3D.extra) { try { fn(C, ops); } catch (e) { /* that one stays flat */ } }   // HH-3DONLY
@@ -9907,7 +9908,7 @@ window.RetroSFX = (() => {
     }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i + '_' + j, e = V3D.O.get(k);
-      if (e) { e.used = performance.now(); for (const t of e.top) v3dPut(t.cv, t.x, t.y, V3D.HTREE); continue; }
+      if (e) { e.used = performance.now(); for (const t of e.top) v3dPut(t.fb || t.cv, t.x, t.y, V3D.HTREE); continue; }
       const im = chunkImg('o' + k);                                    // HH-3DSMOOTH: not made yet (the frame ran out of time): flat for now
       if (im) v3dPut(im, i * S, j * S, 0);
     }
@@ -17643,6 +17644,7 @@ window.RetroSFX = (() => {
       : { open: q(clamp(s0 - 0.25 + R() * 0.5, 7, 9)), close: q(Math.min(22, Math.max(s1, 17 + R() * 3))) };
   }
   function isOpen(id, h = clock) {
+    if (fbShutId(id)) return false;                              // burnt out (HH-FIREBUG)
     const H = HOURS[id];
     if (!H) return true;
     const t = h < H.open ? h + 24 : h;
@@ -17651,7 +17653,7 @@ window.RetroSFX = (() => {
   const hourText = (h) => { h = ((h % 24) + 24) % 24; const H = Math.floor(h), m = Math.round((h - H) * 60); return ((H + 11) % 12 + 1) + (m ? ':' + String(m).padStart(2, '0') : '') + (H < 12 ? ' AM' : ' PM'); };
   var prShut, prMine;                                           // HH-PROPERTY (var: asked before that block has run): is it for sale, is it yours
   const PR = { open: false };
-  const shopLocked = (d) => (prShut && prShut(d)) || (HOURS[d.id] && !isOpen(d.id) && !brokenDoor.has(d.id) && !(prMine && prMine(d.id)));
+  const shopLocked = (d) => fbShutId(d.id) || (prShut && prShut(d)) || (HOURS[d.id] && !isOpen(d.id) && !brokenDoor.has(d.id) && !(prMine && prMine(d.id)));
   // ---- after hours: inside a closed business the player broke into, the shop menu still opens but BUY is
   // STEAL (stealRow). Each grab may trip the alarm (likelier for pricey things and the bigger the haul); staff
   // still closing up see it at once. Either way the police are called to the door, with more stars for a bigger
@@ -17680,7 +17682,7 @@ window.RetroSFX = (() => {
   function tickHours() {
     for (const id of Object.keys(HOURS)) {
       const o = isOpen(id);
-      if (shopWasOpen[id] !== undefined && shopWasOpen[id] !== o && SC === CITY) {
+      if (shopWasOpen[id] !== undefined && shopWasOpen[id] !== o && SC === CITY && !fbShutId(id)) {
         const d = DOOR_BY[id];
         if (d && dist(d.out[0], d.out[1], player.x, player.y) < 120) {
           SFX.play('unlock', { x: d.out[0], y: d.out[1] });
@@ -20416,7 +20418,7 @@ window.RetroSFX = (() => {
     const out = [];
     for (const id of Object.keys(HOMES)) {
       const d = DOOR_BY[id], h = HOMES[id];
-      if (!LOCKABLE.has(d.interior) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
+      if (fbShutId(id) || !LOCKABLE.has(d.interior) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
       const [x, y] = doorFace(d);                               // HH-DOORREACH
       if (d.interior === 'apts' || d.interior === 'condo') {   // a buzzer panel: one button per flat
         const units = {};
@@ -20431,7 +20433,7 @@ window.RetroSFX = (() => {
     }
     for (const id of Object.keys(HOURS)) {                            // closed businesses can be forced too
       const d = DOOR_BY[id];
-      if (!d || !shopLocked(d) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
+      if (!d || fbShutId(id) || !shopLocked(d) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
       if (!(DR.dyn && DR.dyn.d === d)) out.push(...doorBreakActions(d, ...doorFace(d)));   // HH-DOORS
     }
     return out;
@@ -41896,6 +41898,7 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.1.3', date: 'DEC 22 2026', items: ['???'] },
     { v: '3.1.2', date: 'DEC 22 2026', items: [
       '???',
     ] },
@@ -49695,7 +49698,7 @@ window.RetroSFX = (() => {
   const CUT = { k: 0, hud: 1, on: false, pres: false, intro: null, act: null, pend: false, wantTut: false };
   const CUT_IN = 0.45, CUT_OUT = 0.45, HUD_OUT = 0.15, HUD_IN = 0.3;
   const CUT_LINE = 'Alright, another day. Let\'s hustle.';
-  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc));
+  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb));
   const cutOther = () => !!((typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
   const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || !!CUT.ext || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
@@ -60071,7 +60074,7 @@ window.RetroSFX = (() => {
   })(knockDown);
   harm = taskHook(harm, (p) => ({ dn: p.down || null }), (s, a) => {
     const p = a[0], how = a[2], C = NWX.ctx;
-    if (!s || p.down === s.dn || (p.down !== 'injured' && p.down !== 'dead') || !nwOn() || p.kc) return;
+    if (!s || p.down === s.dn || (p.down !== 'injured' && p.down !== 'dead') || !nwOn() || p.kc || p.fbFoe) return;
     const l = p.down === 'dead' ? 2 : 1, at = { x: p.x, y: p.y };
     if (p.mugger && p.blame) { nwVictim(nwRec('selfdef', 'm' + NW.spree, at), p, l); return; }
     const k = how === 'shot' ? 'shoot' : how === 'melee' ? 'beat' : C && C.car ? 'runover' : 'blastv';
@@ -60092,7 +60095,7 @@ window.RetroSFX = (() => {
     if (!alive || !n.dead) return;
     const at = nwHere(), who = n.ent && Number.isFinite(n.ent.x) && !at.d ? { x: n.ent.x, y: n.ent.y } : at;
     later(0.5, () => {
-      if (soc(n).jail || (typeof K !== 'undefined' && K.done && K.id === n.id)) return;     // that case has its own story
+      if (soc(n).jail || (typeof K !== 'undefined' && K.done && K.id === n.id) || fbTold(n)) return;     // that case has its own story
       const e = NW.q.find((q) => (q.v || []).some((v) => v.i === n.id));
       if (e) { e.v.find((v) => v.i === n.id).l = 2; nwDirty(); return; }
       if (NWX.dead.has(n.id)) return;                               // already in a story that has been printed
@@ -70497,6 +70500,1043 @@ window.RetroSFX = (() => {
   })(dbgRows);
   window.HH_EVENTS = { REV, SHG, KIND: REV_KIND, get S() { return REVS; }, start: revStart, stop: revStop, free: revFree, tick: revTick };
   // ==== end HH-EVENTS ====
+  // ==== HH-FIREBUG (3.1.3, user; SPOILERS): somebody in town sets buildings on fire. Starts three days after the NIGHT CALLER case ends. ====
+  // Never mention it plainly in the guide, the tasks or WHAT'S NEW, and never announce a fire on screen: coming across it is the point.
+  //  - Who: fbAssign picks someone per save (FBS.who); if they die before you ever talked to them about it, the role passes on in silence.
+  //  - Every FB_GAP days about 7 PM a building near you, just out of view, is burning (fbStart). Everything about a fire follows the game clock
+  //    (fbAge, in seconds): FB_T.truck the engine sets off, FB_T.hose at the latest there's water on it, FB_T.dur later it's out.
+  //  - Crew (fbCrew*): p.fbq.role 'crew'. Onlookers: role 'watch', in front of it but never close.
+  //  - Burnt: FBS.burnt holds { id, h }. fbShutId(id) is what doors, opening hours, arrows, OPEN / CLOSED signs and people's plans ask. It reopens after
+  //    FB_SHUT hours, out of your sight. People who live there sleep at the hostel, hotel or B+B meanwhile (homeLoc).
+  //  - From the 4th fire on they stand by and watch (role 'spy') and run when you come near: faster than you, and nothing stops them.
+  //  - After 5 fires they're found BEFORE it burns, with a burning stick (FBS.meet.k 6): walk up from behind, CONFRONT, talk (FB_Q). Two good answers
+  //    and no bad one: they turn themselves in. Otherwise they throw it and get away. Seen too early: the same, and another chance next time.
+  //  - After that talk (FBS.st 7) nobody sees them until the next evening a few days on: a flamethrower (FBS.meet.k 7), the same kind of talk, or a fight
+  //    (fbDuel). Lose, and they're at the same building every evening from 7 PM.
+  //  - During both meetings nobody else is around (fbZone): no one appears near, and anyone walking up turns round (fbTurn).
+  //  - Ends (fbClosed): 'dead', 'jail' (gave up) or 'beat' (knocked out), each with its own headline.
+  // Friends (HH-MPCITY): the host's game runs it; 'fb' messages carry what burns and who holds what. Saved in hh_fb. Debug: window.HH_FIREBUG, FIRE rows.
+  // ===================================================================
+  // ---- the look of it: flames, smoke, sparks, water, burnt walls. One art pixel is one game pixel everywhere.
+  // FBX.p: everything that flies: { k, x, y, h (height over the ground), vx, vy, vh, t, life, r, v }. Placed with v3dAt, like the buildings.
+  const FBX = { p: [], art: {}, scorch: [], jets: [] };
+  const FB_HOT = ['#fffbe0', '#ffec96', '#ffc63e', '#f98a1e', '#dd4c16', '#9c2416', '#54161a'];
+  const fbN = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const fbRGB = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+  const fbCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  /** Smooth noise 0..1 at (x, y); with py it repeats every py cells down. */
+  function fbNoise(x, y, py, s = 0) {
+    const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b);
+    const g = (i, j) => { if (py) j = ((j % py) + py) % py; let q = Math.imul(i + 1000, 374761393) + Math.imul(j + 1000, 668265263) + Math.imul(s + 7, 1274126177); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+    return (g(X, Y) * (1 - u) + g(X + 1, Y) * u) * (1 - v) + (g(X, Y + 1) * (1 - u) + g(X + 1, Y + 1) * u) * v;
+  }
+  const FB_FR = 16, FB_VAR = 3;                                         // frames in a flame's loop, and different flames of each size
+  const FB_SZ = { xl: [38, 50], l: [28, 38], m: [19, 26], s: [11, 16], t: [6, 9] };
+  /** A sheet of flames of one size: FB_FR across, FB_VAR down. A tongue of noise streaming up through a flame's outline. */
+  function fbFlame(z) {
+    if (FBX.art[z]) return FBX.art[z];
+    const [w, h] = FB_SZ[z], cv = fbCv(w * FB_FR, h * FB_VAR), g = cv.getContext('2d'), im = g.createImageData(cv.width, cv.height), D8 = im.data, pal = FB_HOT.map(fbRGB);
+    const c1 = 4.2 / w, c2 = 8.5 / w;
+    for (let q = 0; q < FB_VAR; q++) for (let f = 0; f < FB_FR; f++) {
+      const ph = f / FB_FR;
+      for (let y = 0; y < h; y++) {
+        const v = 1 - (y + 0.5) / h, sway = (Math.sin(TAU * (ph + q * 0.31) - v * 3.4) * 0.2 + Math.sin(TAU * (2 * ph + q * 0.17) - v * 6) * 0.09) * v;
+        const wd = Math.pow(1 - v, 0.62) * (0.74 + 0.26 * Math.min(1, v * 6));
+        for (let x = 0; x < w; x++) {
+          const u = (x + 0.5) / w * 2 - 1 - sway;
+          const n = fbNoise(x * c1 + q * 9, y * c1 * 0.62 + ph * 4, 4, q) * 0.62 + fbNoise(x * c2 + q * 5, y * c2 * 0.6 + ph * 8, 8, q + 9) * 0.38;
+          const I = (1 - Math.abs(u) / Math.max(0.05, wd)) * 1.02 + (n - 0.5) * (1 + v * 1.9) - v * 0.3 - Math.max(0, v - 0.5) * 0.85 - q * 0.05;
+          if (I < 0.1) continue;
+          let c = I > 1.12 ? 0 : I > 0.92 ? 1 : I > 0.7 ? 2 : I > 0.48 ? 3 : I > 0.28 ? 4 : 5;
+          const o = ((q * h + y) * cv.width + f * w + x) * 4; D8[o] = pal[c][0]; D8[o + 1] = pal[c][1]; D8[o + 2] = pal[c][2]; D8[o + 3] = 255;
+        }
+      }
+    }
+    g.putImageData(im, 0, 0);
+    return (FBX.art[z] = { cv, w, h });
+  }
+  /** A ball of burning fuel or gas, r px across the middle; age 0 (white hot) to 5 (going out). */
+  function fbBall(r, age, q) {
+    const key = 'b' + r + '_' + age + '_' + q;
+    if (FBX.art[key]) return FBX.art[key];
+    const s = r * 2 + 3, cv = fbCv(s, s), g = cv.getContext('2d');
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const a = x - r - 1, b = y - r - 1, d = Math.hypot(a, b) / (r + 0.4), n = fbNoise(x * 0.33 + q * 7 + age * 3, y * 0.33 + r, 0, q + 20);
+      const e = 1 - d + (n - 0.5) * 0.75; if (e < 0.08) continue;
+      const c = Math.min(6, Math.max(0, Math.round(age * 0.95 + (1 - e) * 2.6 - 0.9 + (b > 0 ? -0.35 : 0.35))));
+      g.fillStyle = FB_HOT[c]; g.fillRect(x, y, 1, 1);
+    }
+    return (FBX.art[key] = cv);
+  }
+  const FB_SMOKE = { dark: ['#17141a', '#242028', '#332d35', '#453e45'], grey: ['#4a464e', '#5e5960', '#757078', '#8e8990'], steam: ['#a9b1ba', '#c3cad1', '#dbe1e5', '#f2f5f6'], lit: ['#241418', '#43201a', '#6e341c', '#a04e20'] };
+  /** A puff of smoke: a heap of round lumps lit from the top left. */
+  function fbPuff(kind, r, q) {
+    const key = kind + r + '_' + q;
+    if (FBX.art[key]) return FBX.art[key];
+    const s = r * 2 + 4, cv = fbCv(s, s), g = cv.getContext('2d'), P = FB_SMOKE[kind], c0 = r + 2, B = [[0, 0, 0.62]];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + q * 1.3 + fbN(i + q * 9 + r); B.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.3 + fbN(i * 3 + q + r) * 0.18]); }
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const a = (x + 0.5 - c0) / r, b = (y + 0.5 - c0) / r; let z = -1, sh = 0;
+      for (const [bx, by, br] of B) { const e = br * br - (a - bx) ** 2 - (b - by) ** 2; if (e > 0) { const zz = Math.sqrt(e) + br * 0.3; if (zz > z) { z = zz; sh = (-(a - bx) * 0.6 - (b - by) * 0.8) / br; } } }
+      if (z < 0) continue;
+      const t = 1.6 + sh * 1.7 + (KC_BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.9 - (kind === 'lit' ? 2 * sh * 1.7 : 0);   // (over the fire: lit from below)
+      g.fillStyle = P[Math.max(0, Math.min(3, Math.round(t)))]; g.fillRect(x, y, 1, 1);
+    }
+    return (FBX.art[key] = cv);
+  }
+  /** One flame standing on world point (x, y) at height h0, leaning the way tall things lean in the 3D view, its tip always up the screen. */
+  function fbDrawFlame(z, x, y, h0, n) {
+    const A = fbFlame(z), [X, Y] = v3dAt(x, y, h0), m = A.h + 6;
+    if (X < -m || X > VW + m || Y < -m || Y > VH + m) return;
+    const [TX, TY] = v3dAt(x, y, h0 + A.h * 0.8), a = TURN.on ? TURN.a : 0, lx = (TX - X) * Math.cos(a) + (TY - Y) * Math.sin(a);
+    const f = (Math.floor(T * 13 + n * 5.3) % FB_FR + FB_FR) % FB_FR, q = Math.floor(fbN(n * 7.7) * FB_VAR), lean = clamp(lx, -A.h * 0.7, A.h * 0.7);
+    upright(X, Y, () => {
+      const x0 = Math.round(X - A.w / 2), y0 = Math.round(Y - A.h + 2), st = Math.max(1, Math.round(A.h / (Math.abs(lean) + 1)));
+      for (let r = 0; r < A.h; r += st) { const k = Math.min(st, A.h - r); ctx.drawImage(A.cv, f * A.w, q * A.h + r, A.w, k, x0 + Math.round(lean * (1 - (r + k / 2) / A.h)), y0 + r, A.w, k); }
+    });
+  }
+  function fbEmit(k, x, y, h, o) { if (FBX.p.length > 420) FBX.p.splice(0, 20); FBX.p.push(Object.assign({ k, x, y, h, vx: 0, vy: 0, vh: 0, t: 0, life: 1, r: 4, v: (Math.random() * 3) | 0 }, o)); }
+  const FB_WIND = { x: 7, y: -4 };
+  /** Up the screen, in the world as it's turned. */
+  const fbUp = () => (TURN.on ? [Math.sin(TURN.a), -Math.cos(TURN.a)] : [0, -1]);
+  function fbSmokeUp(x, y, h, k, big, up = 0) {
+    fbEmit('smoke', x, y, h, { up, vx: FB_WIND.x + rnd(-4, 4), vy: FB_WIND.y + rnd(-4, 4), vh: rnd(15, 24), life: rnd(3, 4.6), r: (big ? rnd(6, 10) : rnd(3, 5)), s: k });
+  }
+  function fbFlyTick(dt) {
+    for (const p of FBX.p) {
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.h += p.vh * dt;
+      if (p.k === 'spark') { p.vx += rnd(-60, 60) * dt; p.vy += rnd(-60, 60) * dt; p.vh *= 1 - 0.25 * dt; }
+      else if (p.k === 'water') { p.vh -= 90 * dt; if (p.h < 1) p.t = 99; }
+      else if (p.k === 'jet') { const d = 1 - 2.1 * dt; p.vx *= d; p.vy *= d; p.vh += 5 * dt; }
+      if (p.h > 125) p.t = 99;
+    }
+    FBX.p = FBX.p.filter((p) => p.t < p.life);
+    FBX.scorch = FBX.scorch.filter((s) => (s.t += dt) < s.life);
+  }
+  /** Smoke, sparks, water and burning fuel, the lowest first. */
+  function fbDrawFly() {
+    const night = nightLevel(), L = FBX.p.slice().sort((a, b) => (a.k === 'jet' && b.k === 'jet' ? b.t - a.t : a.h - b.h)), px = player ? player.x : 0, py = player ? player.y : 0;
+    for (const p of L) {
+      let [X, Y] = v3dAt(p.x, p.y, Math.min(120, p.h)); const k = p.t / p.life;
+      if (X < -60 || Y < -60 || X > VW + 60 || Y > VH + 60) continue;
+      if (p.k === 'smoke') {                                          // (up: up the screen with the flames' tips, the way they lean)
+        const [ux, uy] = fbUp(); X += ux * p.up * (0.6 + k); Y += uy * p.up * (0.6 + k);
+        const r = clamp(Math.round((p.r + k * p.r * 1.5) / 2) * 2, 2, 28), im = fbPuff(p.s === 'dark' && k < 0.16 ? 'lit' : p.s, r, p.v), clear = SC === CITY ? clamp(dist(X, Y, px - CX, py - CY) / 46, 0.3, 1) : 1;
+        ctx.globalAlpha = (p.s === 'steam' ? 0.5 : 0.72) * Math.min(1, k * 7) * (1 - k * k) * clear * (p.s === 'dark' ? 1 : 1 - night * 0.35);
+        ctx.drawImage(im, Math.round(X - im.width / 2), Math.round(Y - im.height / 2));
+        ctx.globalAlpha = 1;
+      } else if (p.k === 'spark') { ctx.fillStyle = FB_HOT[k < 0.35 ? 1 : k < 0.65 ? 2 : k < 0.85 ? 3 : 4]; ctx.fillRect(Math.round(X), Math.round(Y), 1, p.v ? 1 : 2); }
+      else if (p.k === 'water') { ctx.fillStyle = p.v === 0 ? '#ffffff' : p.v === 1 ? '#cfe6f6' : '#8fbfe4'; const s = p.r > 1 ? 2 : 1; ctx.fillRect(Math.round(X), Math.round(Y), s, s); }
+      else if (p.k === 'jet') { const r = Math.max(1, Math.round(1 + Math.pow(k, 0.7) * p.r)), im = fbBall(r, Math.min(5, Math.floor(k * 6)), p.v); ctx.drawImage(im, Math.round(X - im.width / 2), Math.round(Y - im.height / 2)); }
+    }
+  }
+
+  // ---- burnt: copies of a building's roof and walls as the 3D view holds them, charred inside the rectangle that burned
+  const FB_ASH = ['#0e0b0c', '#1a1514', '#272020', '#362d2b', '#4a403c', '#665c57'].map(fbRGB);
+  const fbFbm = (x, y, s) => fbNoise(x / 13, y / 13, 0, s) * 0.55 + fbNoise(x / 5, y / 5, 0, s + 1) * 0.3 + fbNoise(x / 2, y / 2, 0, s + 2) * 0.15;
+  /** How burnt world pixel (x, y) is, 0 to 1: ragged at the sides of the part that burned. */
+  function fbBurnt(B, x, y) {
+    const e = Math.min(x - B.x0, B.x1 - x, y - B.y0 + 6, B.y1 - y + 6);
+    return clamp((e + (fbFbm(x, y, 40) - 0.45) * 16) / 5, 0, 1);
+  }
+  function fbCharRoof(cv, x0, y0, B) {
+    const w = cv.width, h = cv.height, out = fbCv(w, h), g = out.getContext('2d', CPU2D); g.drawImage(cv, 0, 0);
+    const im = g.getImageData(0, 0, w, h), d = im.data, s = B.seed, along = B.x1 - B.x0 >= B.y1 - B.y0;
+    const hole = (x, y) => fbFbm(x * 0.8 + s, y * 0.8, 60) - (Math.min(x - B.x0, B.x1 - x, y - B.y0, B.y1 - y) < 5 ? 0.3 : 0) > 0.56;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4; if (!d[o + 3]) continue;
+      const wx = x0 + x, wy = y0 + y; if (wx < B.x0 - 2 || wx > B.x1 + 2 || wy < B.y0 - 8 || wy > B.y1 + 8) continue;
+      const k = fbBurnt(B, wx, wy); if (k <= 0) continue;
+      const lum = (d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11) / 255, n = fbFbm(wx + s, wy, 50);
+      let c;
+      if (hole(wx, wy)) {                                            // burnt through: the rafters over the dark
+        const q = along ? wx - B.x0 : wy - B.y0, r = along ? wy - B.y0 : wx - B.x0, m = ((q % 8) + 8) % 8, broke = fbNoise(Math.floor(q / 8) * 3.1, r / 9, 0, 70) > 0.62;
+        if (!hole(wx, wy - 1) || !hole(wx - 1, wy)) c = [84, 72, 66]; else if (!hole(wx, wy - 3)) c = [6, 4, 6];
+        else if (m < 2 && !broke) c = m ? [40, 27, 21] : [66, 46, 35]; else if (((r % 19) + 19) % 19 < 2 && !broke) c = [48, 33, 26]; else c = n > 0.5 ? [20, 15, 16] : [11, 8, 10];
+      } else c = FB_ASH[clamp(Math.floor(lum * 3.4 + (n - 0.42) * 7 + (KC_BAYER[(wy & 3) * 4 + (wx & 3)] / 16 - 0.5) * 0.8), 0, 5)];
+      for (let q = 0; q < 3; q++) d[o + q] = d[o + q] * (1 - k) + c[q] * k;
+    }
+    g.putImageData(im, 0, 0); return out;
+  }
+  /** Wall strip F's picture (a row for each height) with soot running up from every opening. */
+  function fbCharWall(F, B) {
+    const w = F.atlas.width, h = F.atlas.height, out = fbCv(w, h), g = out.getContext('2d', CPU2D); g.drawImage(F.atlas, 0, 0);
+    const im = g.getImageData(0, 0, w, h), d = im.data, R = Math.max(1, Math.round(h / F.h));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4; if (!d[o + 3]) continue;
+      const r = Math.floor(y / F.h), wx = F.x + x, wy = F.y + y % F.h, al = F.f < 2 ? wx : wy; if (wx < B.x0 - 2 || wx > B.x1 + 2 || wy < B.y0 - 8 || wy > B.y1 + 8) continue;
+      const side = F.f < 2 ? clamp((Math.min(wx - B.x0, B.x1 - wx) + (fbNoise(r / 4, 3, 0, 8) - 0.4) * 9) / 4, 0, 1) : 1, up = r / R;
+      const k = side * clamp(0.62 + up * 0.5 + (fbNoise(al / 4, r / 7, 0, B.seed) - 0.5) * 1.1, 0.3, 1);
+      const lum = (d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11) / 255, glass = d[o + 2] > d[o] + 14 && lum > 0.12;
+      const c = glass ? [10, 8, 10] : FB_ASH[clamp(Math.floor(lum * 4.2 + (fbNoise(al / 2, r / 2, 0, 9) - 0.5) * 1.6), 0, 5)], m = glass ? side : k;
+      for (let q = 0; q < 3; q++) d[o + q] = d[o + q] * (1 - m) + c[q] * m;
+    }
+    g.putImageData(im, 0, 0); return out;
+  }
+  /** Gives the 3D pieces on the screen their burnt pictures (and takes them away again): one picture a frame, so nothing stutters. */
+  function fbCharTick(list, all) {
+    const S = CHUNKS.size, m = 60; let n = all ? 1e9 : 2;
+    const hit = (B, x, y, w, h) => x < B.x1 && x + w > B.x0 && y < B.y1 + 8 && y + h > B.y0 - 8;
+    for (let j = Math.floor((CY - m) / S); j <= Math.floor((CY + VH + m) / S); j++) for (let i = Math.floor((CX - m) / S); i <= Math.floor((CX + VW + m) / S); i++) {
+      const e = V3D.B.get(i + '_' + j), o = V3D.O.get(i + '_' + j);
+      if (e) for (const c of e.comps) {
+        const L = list.filter((q) => hit(q.B, c.x, c.y, c.w, c.h)), key = L.map((q) => q.key).join('|');
+        if ((c.fbK || '') !== key) { if (n-- <= 0) return; c.fbK = key; c.fb = null; for (const q of L) c.fb = fbCharRoof(c.fb || c.roof, c.x, c.y, q.B); }
+        for (const F of c.faces) if ((F.fbK || '') !== key) { if (n-- <= 0) return; F.fbK = key; F.fb = null; for (const q of L) F.fb = fbCharWall(F.fb ? Object.assign({}, F, { atlas: F.fb }) : F, q.B); }
+      }
+      if (o) for (const t of o.top) {
+        const L = list.filter((q) => hit(q.B, t.x, t.y, t.cv.width, t.cv.height)), key = L.map((q) => q.key).join('|');
+        if ((t.fbK || '') !== key) { if (n-- <= 0) return; t.fbK = key; t.fb = null; for (const q of L) t.fb = fbCharTop(t.fb || t.cv, t.x, t.y, q.B); }
+      }
+    }
+  }
+  /** Awnings and signs over the front: scorched, and hanging in tatters. */
+  function fbCharTop(cv, x0, y0, B) {
+    const w = cv.width, h = cv.height, out = fbCv(w, h), g = out.getContext('2d', CPU2D); g.drawImage(cv, 0, 0);
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4, wx = x0 + x, wy = y0 + y; if (!d[o + 3] || wx < B.x0 || wx > B.x1 || wy < B.y0 - 8 || wy > B.y1 + 10) continue;
+      if (fbFbm(wx, wy, B.seed + 5) > 0.55) { d[o + 3] = 0; continue; }
+      const lum = (d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11) / 255, c = FB_ASH[clamp(Math.floor(lum * 5 + fbFbm(wx, wy, 80) * 2 - 0.8), 0, 5)];
+      for (let q = 0; q < 3; q++) d[o + q] = c[q];
+    }
+    g.putImageData(im, 0, 0); return out;
+  }
+  /** What still glows on the burning roof: cracks and edges of the holes, three pictures taken in turn. */
+  function fbCoals(S) {
+    const B = S.B, w = B.x1 - B.x0 + 1, h = B.y1 - B.y0 + 1;
+    return S.coals || (S.coals = [0, 1, 2].map((f) => {
+      const cv = fbCv(w, h), g = cv.getContext('2d');
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (S.mask && !S.mask(B.x0 + x, B.y0 + y)) continue;
+        const wx = B.x0 + x, wy = B.y0 + y, n = fbFbm(wx * 0.8 + B.seed, wy * 0.8, 60), e = Math.abs(n - 0.56), q = fbNoise(x / 6 + f * 3, y / 6, 0, 90 + f);
+        if (e > 0.035 + q * 0.05) continue;
+        g.fillStyle = e < 0.012 && q > 0.5 ? FB_HOT[2] : e < 0.03 ? FB_HOT[3] : q > 0.5 ? FB_HOT[4] : FB_HOT[5]; g.fillRect(x, y, 1, 1);
+      }
+      return cv;
+    }));
+  }
+
+  /** The building behind door d: { x0, y0, x1, y1, up (its front faces down the map) } of the part that is its own, or null. */
+  function fbRect(d) {
+    const up = d.out[1] > (d.y0 + d.y1) / 2, cx = Math.round((d.x0 + d.x1) / 2), R = 130; let sy = null;
+    for (let t = 0; t < 16 && sy === null; t++) { const y = Math.round(up ? d.y0 - t : d.y1 + t); if (bldLevel(cx, y) > 0) sy = y; }
+    if (sy === null) return null;
+    const seen = new Set(), q = [[cx, sy]], K = (x, y) => x * 8192 + y; seen.add(K(cx, sy));
+    let x0 = cx, x1 = cx, y0 = sy, y1 = sy;
+    for (let i = 0; i < q.length; i++) {
+      const [x, y] = q[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const X = x + a, Y = y + b, k = K(X, Y); if (Math.abs(X - cx) > R || Math.abs(Y - sy) > R || seen.has(k) || !(bldLevel(X, Y) > 0)) continue; seen.add(k); q.push([X, Y]); }
+    }
+    for (const o of DOORS) {                                          // a row of shops under one roof: halfway to the next door
+      if (o === d || Math.abs((o.y0 + o.y1) / 2 - (d.y0 + d.y1) / 2) > 14) continue; const ox = (o.x0 + o.x1) / 2;
+      if (ox > cx && ox < x1) x1 = Math.round((ox + cx) / 2); else if (ox < cx && ox > x0) x0 = Math.round((ox + cx) / 2) + 1;
+    }
+    return { x0, y0, x1: x1 + 1, y1: y1 + 1, up, cx, front: up ? y1 : y0, seed: Math.abs(hashStr(d.id)) % 997, big: x1 - x0 > 2 * R - 8 || y1 - y0 > 2 * R - 8 };
+  }
+  /** How high the 3D view draws the building there (null: not made yet). */
+  function fbTall(B) {
+    const x = (B.x0 + B.x1) / 2, y = (B.y0 + B.y1) / 2, e = V3D.B.get(Math.floor(x / CHUNKS.size) + '_' + Math.floor(y / CHUNKS.size));
+    if (e) for (const c of e.comps) if (x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h && !c.low) return c.H;
+    return null;
+  }
+  /** Where the flames stand on it: on the roof, and out of the windows on the front and sides. */
+  function fbSpots(S) {
+    const B = S.B, L = []; let n = 0;
+    const on = (x, y) => bldLevel(Math.round(x), Math.round(y)) > 0;
+    for (let y = B.y0 + 7; y < B.y1 - 1; y += 9) for (let x = B.x0 + 7 + (n++ % 2) * 6; x < B.x1 - 4; x += 13) {
+      const X = x + fbN(x * 3 + y) * 8 - 4, Y = y + fbN(x + y * 5) * 6 - 3, e = fbFbm(X * 0.8 + B.seed, Y * 0.8, 60); if (!on(X, Y)) continue;
+      L.push({ x: X, y: Y, roof: 1, w: e + fbN(x * 7 + y * 3) * 0.12, n: L.length + B.seed });
+    }
+    L.sort((a, b) => b.w - a.w); L.forEach((q, i) => { q.o = i / L.length; });   // o: the hottest places burn first and longest
+    const win = [];
+    for (let x = B.x0 + 7; x < B.x1 - 5; x += 12) for (const y of [B.y1 + 0.5, B.y0 - 1.5]) win.push({ x: x + fbN(x) * 3, y });
+    for (let y = B.y0 + 9; y < B.y1 - 5; y += 14) for (const x of [B.x0 - 1.5, B.x1 + 0.5]) if (!on(x < B.cx ? x - 3 : x + 3, y)) win.push({ x, y });
+    win.forEach((q, i) => { q.o = fbN(i * 5 + B.seed); q.n = i * 3 + B.seed; q.lv = fbN(i + 4) > 0.45 ? 1 : 0; });
+    return { roof: L.sort((a, b) => a.y - b.y), win };
+  }
+  /** A building on fire, S.k (0..1) of it still burning. Drawn over the night, so it lights itself. */
+  function fbDrawFire(S) {
+    const B = S.B, H = S.H || (S.H = fbTall(B)) || 16, k = S.k; if (k <= 0) return;
+    if (B.x1 < CX - 90 || B.x0 > CX + VW + 90 || B.y1 < CY - 90 || B.y0 > CY + VH + 90) return;
+    const Q = S.spots || (S.spots = fbSpots(S)), cx = CX + V3D.C.cx, cy = CY + V3D.C.cy;
+    const fl = 0.86 + Math.sin(T * 11 + B.seed) * 0.07 + Math.sin(T * 17.3) * 0.07;
+    if (!S.mask) S.mask = (x, y) => bldLevel(x, y) > 0;
+    ctx.globalAlpha = Math.min(1, k * 1.4) * (0.75 + 0.25 * fl); v3dPut(fbCoals(S)[((T * 5) | 0) % 3], B.x0, B.y0, H); ctx.globalAlpha = 1;
+    // fire in the windows of the walls you can see, lowest first
+    for (const lv of [0, 1]) for (const q of Q.win) {
+      if (q.lv !== lv && q.lv === 0) continue; if (q.o >= k * 0.95 || k < 0.02) continue;
+      if (q.y > B.y1 ? cy < B.y1 : q.y < B.y0 ? cy > B.y0 : q.x < B.x0 ? cx > B.x0 : cx < B.x1) continue;
+      fbDrawFlame(k > 0.45 ? (lv ? 'm' : 's') : 's', q.x, q.y, lv ? H * 0.52 : 3, q.n + lv * 11);
+    }
+    for (const q of Q.roof) {
+      if (q.o >= k || k < 0.02) continue;
+      const v = (1 - q.o / Math.max(0.01, k)) * 0.75 + k * 0.35;
+      fbDrawFlame(v > 0.92 ? 'xl' : v > 0.62 ? 'l' : v > 0.34 ? 'm' : 's', q.x, q.y, H, q.n);
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';            // its light on everything round it
+    const X = (B.x0 + B.x1) / 2 - CX, Y = (B.y0 + B.y1) / 2 - CY, w = (B.x1 - B.x0) / 2, h = (B.y1 - B.y0) / 2, nk = 0.45 + 0.55 * nightLevel();
+    for (const [r, a] of [[78, 0.05], [52, 0.06], [28, 0.07]]) { ctx.fillStyle = 'rgba(255,120,40,' + (a * k * nk * fl).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(X, Y, w + r + fl * 6, h + r + fl * 6, 0, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
+  /** Smoke and sparks off a fire. */
+  function fbFireFx(S, dt) {
+    const B = S.B, H = S.H || 16, k = S.k, f = cam ? [cam.x + VW / 2, cam.y + VH / 2] : [player.x, player.y];
+    if (Math.abs(f[0] - (B.x0 + B.x1) / 2) > 330 || Math.abs(f[1] - (B.y0 + B.y1) / 2) > 280) return;
+    const at = () => [rnd(B.x0 + 6, B.x1 - 6), rnd(B.y0 + 4, B.y1 - 4)];
+    S.smT = (S.smT || 0) - dt; S.spT = (S.spT || 0) - dt;
+    if (S.smT <= 0) { S.smT = k > 0.05 ? 0.09 / (0.45 + k) : 0.5; const [x, y] = at(); fbSmokeUp(x, y, H + (k > 0.1 ? 16 : 2), k > 0.35 ? 'dark' : k > 0.02 ? (Math.random() < 0.5 ? 'steam' : 'grey') : 'grey', k > 0.05, k > 0.05 ? 22 + 14 * k : 4); }
+    if (k > 0.05 && S.spT <= 0) { S.spT = 0.045 / k; const [x, y] = at(); fbEmit('spark', x, y, H + rnd(4, 20), { vx: FB_WIND.x + rnd(-14, 14), vy: FB_WIND.y + rnd(-14, 14), vh: rnd(26, 54), life: rnd(0.9, 2.2) }); }
+  }
+  /** The jet of a flamethrower from (x, y) facing a: burning fuel that swells, drops flames on the ground and ends in black smoke. */
+  function fbJet(o, x, y, a, dt, reach = 1) {
+    o.jT = (o.jT || 0) + dt;
+    while (o.jT > 0.011) {
+      o.jT -= 0.011; const b = a + rnd(-0.085, 0.085), v = rnd(175, 215) * reach;
+      fbEmit('jet', x + hx(a) * rnd(0, 2), y + hy(a) * rnd(0, 2), 7, { vx: hx(b) * v, vy: hy(b) * v, vh: rnd(-2, 3), life: rnd(0.42, 0.62), r: rnd(6, 9) });
+    }
+    if (Math.random() < dt * 9) { const d = rnd(52, 78) * reach, b = a + rnd(-0.12, 0.12); fbSmokeUp(x + hx(b) * d, y + hy(b) * d, 14, 'dark', false); }
+    if (Math.random() < dt * 14) { const d = rnd(26, 74) * reach, b = a + rnd(-0.15, 0.15), X = x + hx(b) * d, Y = y + hy(b) * d; if (FBX.scorch.length < 60 && !cellAt(X, Y)) FBX.scorch.push({ x: X, y: Y, t: 0, life: rnd(7, 11), burn: rnd(1.6, 3.4), n: Math.random() * 99, r: 3 + ((Math.random() * 3) | 0) }); }
+  }
+  /** Scorch marks (on the ground) and the small fires left on them. */
+  function fbDrawScorch() {
+    for (const s of FBX.scorch) {
+      const X = Math.round(s.x - CX), Y = Math.round(s.y - CY); if (X < -9 || Y < -9 || X > VW + 9 || Y > VH + 9) continue;
+      ctx.globalAlpha = 0.55 * Math.min(1, (s.life - s.t) / 3); ctx.fillStyle = '#120d10'; ctx.fillRect(X - s.r, Y - 1, s.r * 2 + 1, 3); ctx.fillRect(X - s.r + 1, Y - 2, s.r * 2 - 1, 5); ctx.globalAlpha = 1;
+    }
+  }
+
+  // ---- what they carry (on their own 18 px frame, turning with them): a burning stick, or the flamethrower: two tanks on the
+  // back, a hose round the right side and the long nozzle in both hands
+  const FB_PIC = {
+    hose: [['.k.', 'kYk', 'kSk', 'kSk', 'kDk', '.D.', '.c.', '.c.', '.c.'], { k: '#181428', Y: '#e8b83c', S: '#c0c8d4', D: '#505868', c: '#c8a050' }],
+    torch: [['.w.', '.W.', '.w.', '.W.', '.w.', '.W.', 'KkK', '.K.'], { w: '#6a4024', W: '#8a5a34', k: '#e0702c', K: '#2a1a18' }],
+    pack: [['.kkkkkkkk.', 'krRrkkrRrk', 'krRrkkrRrk', 'krRrggrRrk', 'kyyykkyyyk', 'krRrggrRrk', 'krRrkkrRrk', 'kdddkkdddk', '.kkkkkkkk.'], { k: '#181428', r: '#b8302c', R: '#ec7058', d: '#74201f', y: '#e8b83c', g: '#8890a0' }],
+    gun: [['.k.', 'kSk', 'kDk', '.S.', '.s.', '.S.', '.s.', 'kSk', 'kDk', 'kSk', 'kdk', 'kDk'], { k: '#181428', S: '#c0c8d4', s: '#8890a0', D: '#505868', d: '#383848' }],
+  };
+  function fbPic(id) {
+    if (FBX.art['pic_' + id]) return FBX.art['pic_' + id];
+    const [rows, pal] = FB_PIC[id], c = fbCv(rows[0].length, rows.length), g = c.getContext('2d');
+    rows.forEach((r, y) => [...r].forEach((q, x) => { if (pal[q]) { g.fillStyle = pal[q]; g.fillRect(x, y, 1, 1); } }));
+    return (FBX.art['pic_' + id] = c);
+  }
+  /** Everything held or worn by p (p.fbGear: 'torch' | 'thrower') as one picture on a 40 px square round them. */
+  function fbGearPic(id) {
+    if (FBX.art['g_' + id]) return FBX.art['g_' + id];
+    const c = fbCv(48, 48), g = c.getContext('2d');
+    if (id === 'torch') g.drawImage(fbFlip(fbPic('torch')), 24, 10);
+    else if (id === 'hose') g.drawImage(fbPic('hose'), 26, 10);
+    else {
+      g.drawImage(fbPic('gun'), 26, 7); g.drawImage(fbPic('pack'), 19, 25);
+      g.fillStyle = '#181428'; for (const [x, y] of [[29, 27], [30, 26], [31, 25], [31, 24], [31, 23], [31, 22], [30, 21], [29, 20], [28, 19]]) g.fillRect(x, y, 2, 1);
+      g.fillStyle = '#5a5468'; for (const [x, y] of [[31, 24], [31, 23], [31, 22], [30, 21], [29, 20]]) g.fillRect(x, y, 1, 1);
+      g.fillStyle = '#3a2a24'; g.fillRect(21, 23, 1, 3); g.fillRect(26, 23, 1, 3);           // the straps
+    }
+    return (FBX.art['g_' + id] = c);
+  }
+  const fbFlip = (im) => { const c = fbCv(im.width, im.height), g = c.getContext('2d'); g.translate(0, im.height); g.scale(1, -1); g.drawImage(im, 0, 0); return c; };
+  const FB_TIP = { torch: [1.5, 14], thrower: [3.5, 18], hose: [3.5, 15] };                 // right of them and ahead of them: the end of the stick, of the nozzle
+  const fbTip = (p, id) => { const [r, f] = FB_TIP[id]; return [p.x + Math.cos(p.a) * r + hx(p.a) * f, p.y + Math.sin(p.a) * r + hy(p.a) * f]; };
+  drawPed = ((f) => function (p) {
+    const G = p && p.fbGear, up = G && p.state !== 'down' && !p.knocked;
+    if (G === 'thrower' && p.state === 'down') { const r = f.apply(this, arguments), a = p.downA + 0.5, im = fbPic('gun'), pk = fbPic('pack'); drawRot(pk, 0, 0, pk.width, pk.height, p.x + hx(a) * 13, p.y + hy(a) * 13, a + 1.2, [1, 1], 16); drawRot(im, 0, 0, im.width, im.height, p.x + Math.cos(a) * 12, p.y + Math.sin(a) * 12, a, [1, 1], 16); return r; }
+    if (!up) return f.apply(this, arguments);
+    if (G === 'torch' || G === 'hose' || (p.state === 'fight' && !(p.punchAnim > 0))) {       // both hands on it: the pose for a drawn gun
+      const L = pedLook(p), mv = p.fbMove, st = (Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames;
+      if (L) drawRot(L.spr, (mv ? POSE.armed_walk0 + st : POSE.aim) * WS, 0, WS, WS, p.x, p.y, p.a, [1, 2], 16);
+    } else f.apply(this, arguments);
+    const im = fbGearPic(G); drawRot(im, 0, 0, im.width, im.height, p.x, p.y, p.a, G === 'thrower' ? [1, 2] : null, 16);
+  })(drawPed);
+  /** The flames on what people carry: drawn over the night with the other fires. */
+  function fbDrawHeld() {
+    for (const p of peds) {
+      if (!p.fbGear || p.fbGear === 'hose' || p.state === 'down' || p.knocked) continue;
+      const [x, y] = fbTip(p, p.fbGear);
+      if (p.fbGear === 'torch') { fbDrawFlame('s', x, y, 6, 3); if (Math.random() < 0.1) fbEmit('spark', x, y, 14, { vx: rnd(-6, 10), vy: rnd(-10, 2), vh: rnd(12, 26), life: rnd(0.4, 1) }); }
+      else if (!(p.fbFire > 0)) { const [X, Y] = v3dAt(x, y, 6); ctx.fillStyle = ((T * 14) | 0) % 2 ? '#7fd0ff' : '#ffc63e'; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); ctx.fillStyle = '#f98a1e'; ctx.fillRect(Math.round(X), Math.round(Y) - 1, 1, 1); }
+    }
+  }
+  /** The light all of it throws at night, put in with the lamps for one frame (see drawNight). */
+  function fbGlows(fires) {
+    const add = (x, y, rx, ry, k) => GLOWS.push({ x, y, rx, ry, c: 'fire', k }), fl = 0.9 + Math.sin(T * 13) * 0.05 + Math.sin(T * 21) * 0.05;
+    for (const S of fires) if (S.k > 0.02) { const B = S.B; for (const r of [84, 66, 50, 36, 22]) add((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, (B.x1 - B.x0) / 2 + r * fl, (B.y1 - B.y0) / 2 + r * 0.92 * fl, 0.34 * S.k); }
+    for (const p of peds) if (p.fbGear && p.state !== 'down' && !p.knocked) { const [x, y] = fbTip(p, p.fbGear); if (p.fbGear === 'torch') { add(x, y, 34 * fl, 31 * fl, 0.45); add(x, y, 18 * fl, 16 * fl, 0.5); } }
+    let n = 0; for (const p of FBX.p) if (p.k === 'jet' && n++ % 9 === 0) add(p.x, p.y, 30, 27, 0.2);
+    n = 0; for (const s of FBX.scorch) if (s.t < s.burn && n++ % 3 === 0) add(s.x, s.y, 20, 18, 0.35);
+  }
+  // ---- the mystery itself
+  const FB_GAP = 3, FB_SHUT = 168, FB_SPY = 4, FB_MEET = 5, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
+  const FB_T = { crowd: 14, truck: 85, hose: 190, dur: 150, pack: 26 };        // seconds on the game clock (a game hour is 60)
+  const FBT = { fires: [], thrower: null }, FBO = new Map();                    // FBO: id -> what's drawn for a building { key, B, k }
+  const FBR = { chk: 0, ent: 0, car: null, men: [], watch: [], who: null, toss: null, end: null, act: null, said: 0, wT: 0, sendT: 0, far: false, cool: 0, awayT: 0, loop: null, told: false, sent: '' };
+  const fbFresh = () => ({ v: 1, who: null, n: 0, due: null, burnt: [], on: null, meet: null, st: 0, last: 0, tries: 0, met: 0, done: null, doneH: 0 });
+  var FBS = fbFresh();
+  try {
+    const s = JSON.parse(localStorage.getItem('hh_fb') || 'null'), num = (v) => (Number.isFinite(v) ? v : null);
+    if (s && typeof s === 'object') {
+      if (NPC_BY[s.who]) FBS.who = s.who;
+      for (const k of ['n', 'st', 'last', 'tries', 'met', 'doneH']) FBS[k] = num(s[k]) || 0;
+      FBS.due = num(s.due); if (['dead', 'jail', 'beat'].includes(s.done)) FBS.done = s.done;
+      if (Array.isArray(s.burnt)) FBS.burnt = s.burnt.filter((q) => q && DOOR_BY[q.id] && num(q.h) !== null).slice(-6);
+      if (s.on && DOOR_BY[s.on.id] && num(s.on.h) !== null) FBS.on = { id: s.on.id, h: s.on.h, hz: num(s.on.hz), slow: !!s.on.slow, n: num(s.on.n) || 1 };
+      if (s.meet && DOOR_BY[s.meet.id] && num(s.meet.h) !== null) FBS.meet = { id: s.meet.id, h: s.meet.h, k: s.meet.k === 7 ? 7 : 6, again: !!s.meet.again };
+    }
+  } catch (e) { FBS = fbFresh(); }
+  const fbSave = () => { if (VISIT) return; try { localStorage.setItem('hh_fb', JSON.stringify(FBS)); } catch (e) { /* private mode */ } };
+  function fbShutId(id) { return !!FBS && FBS.burnt.length > 0 && FBS.burnt.some((q) => q.id === id); }
+  function fbDoorSays(id) { const S = FBO.get(id); return S && S.k > 0.02 ? 'IT\'S ON FIRE! NO WAY IN.' : 'BURNED OUT. NOBODY CAN GO IN.'; }
+  function fbTold(n) { return !!(FBS && FBS.done && FBS.who === n.id); }
+  const fbWho = () => (FBS.who && NPC_BY[FBS.who]) || null;
+  const fbIs = (n) => !!n && !FBS.done && n.id === FBS.who;
+  const fbCan = (n) => !!(n && !n.dead && n.lines && n.home && DOOR_BY[n.home.door] && !isCop(n) && !(n.job && ['fire', 'hospital'].includes(n.job.place)) && !(K && K.id === n.id) && !isPartner(n));
+  function fbAssign() {
+    const w = fbWho(); if (FBS.done || (w && !w.dead)) return;
+    const L = NPCS.filter(fbCan); if (!L.length) return;
+    // someone whose place of work can do without them for a while, when there is one
+    const spare = L.filter((n) => !n.job || n.job.post == null || NPCS.some((m) => m !== n && !m.dead && m.job && m.job.place === n.job.place && m.job.post != null));
+    FBS.who = pick(spare.length ? spare : L).id; fbSave();
+  }
+
+  // ---- which building
+  const FB_NOT = new Set(['fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office']);
+  const FB_BOX = new Map();
+  function fbBox(id) { let B = FB_BOX.get(id); if (!B) { B = fbRect(DOOR_BY[id]); if (B) FB_BOX.set(id, B); } return B || null; }
+  const fbMid = (B) => [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2];
+  const fbHidden = (B, f) => { const m = 26, R = TURN.on ? 175 : 0, w = VW / 2 + m, h = VH / 2 + m; return R ? dist(clamp(f.x, B.x0, B.x1), clamp(f.y, B.y0, B.y1), f.x, f.y) > R : B.x0 > f.x + w || B.x1 < f.x - w || B.y0 > f.y + h || B.y1 < f.y - h; };
+  function fbHere() { if (SC !== CITY && state.inside && state.inside.door) { const o = state.inside.door.out; return { x: o[0], y: o[1], d: state.inside.door.id }; } return { x: player.x, y: player.y, d: null }; }
+  function fbOk(d) {
+    if (!d || !d.out || FB_NOT.has(d.interior) || fbShutId(d.id) || HBUY_OWNED[d.id] || (prMine && prMine(d.id)) || (prShut && prShut(d))) return false;
+    const h = HOMES[d.id]; if (h && (h.residents || []).some((r) => { const n = NPC_BY[r]; return n && (isPartner(n) || (fbIs(n))); })) return false;
+    return !(LOVE.date && LOVE.date.place === d.id);
+  }
+  /** A building near you that you can't see right now: one of the nearest shops, or a house if there's no shop about. */
+  function fbPick(meet) {
+    const f = fbHere(), L = [];
+    for (const d of DOORS) {
+      const q = d.out && dist(d.out[0], d.out[1], f.x, f.y); if (!d.out || q > (meet ? 420 : 520) || d.id === f.d || !fbOk(d)) continue;
+      L.push({ d, q, h: HOMES[d.id] ? 1 : 0 });
+    }
+    L.sort((a, b) => a.h - b.h || a.q - b.q);
+    const out = [];
+    for (const o of L) {
+      if (out.length && (out.length >= 3 || o.h !== out[0].h)) break;
+      const B = fbBox(o.d.id); if (!B || B.big || B.x1 - B.x0 > 210 || B.y1 - B.y0 > 170 || !fbHidden(B, f)) continue;
+      if (meet && !fbStand(o.d.id)) continue;
+      out.push(o);
+    }
+    return out.length ? pick(out).d.id : null;
+  }
+  /** Where they stand in front of it: [x, y, facing the wall]. */
+  function fbStand(id) {
+    const B = fbBox(id), d = DOOR_BY[id]; if (!B) return null;
+    const s = B.up ? 1 : -1, y0 = B.up ? B.y1 : B.y0; let best = null, bd = 1e9;
+    for (let x = B.x0 + 8; x <= B.x1 - 8; x += 5) for (const o of [11, 15, 19]) {
+      const y = y0 + s * o, q = Math.abs(x - B.cx) + o; if (q >= bd || dist(x, y, d.out[0], d.out[1]) < 15 || !canStand(x, y) || !canStand(x, y + s * 14) || WALKNAV.roadAt(x, y)) continue;
+      best = [x, y, B.up ? 0 : Math.PI]; bd = q;
+    }
+    return best;
+  }
+
+  // ---- a fire: how old it is and how much of it is left, from the game clock alone
+  const fbAge = (o) => Math.max(0, (nowH() - o.h) * 60);
+  function fbLeft(o) { const a = fbAge(o), z = o.hz === null ? FB_T.hose : Math.min(o.hz, FB_T.hose); return a < z ? (o.slow ? clamp(0.12 + a / 5, 0, 1) : 1) : clamp(1 - (a - z) / FB_T.dur, 0, 1); }
+  const FB_ORD = ['', 'FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH'];
+  const fbName = (id) => nwDoorName(DOOR_BY[id]) || 'A HOUSE';
+  function fbStart(id, o = {}) {
+    const d = DOOR_BY[id]; if (!d || FBS.on || fbShutId(id)) return false;
+    fbCrewDrop(); FBS.n++; FBS.on = { id, h: nowH(), hz: null, slow: !!o.slow, n: FBS.n };
+    FBS.burnt.push({ id, h: nowH() }); FBS.due = (day + FB_GAP) * 24 + 19 + rnd(-0.2, 0.3); ITIN.clear();
+    for (const p of peds) if (p.who && p.goal && p.goal.loc && p.goal.loc.door === id) p.goal = null;
+    fbSave(); fbList();
+    const n = FBS.n, nm = fbName(id), wh = nwPlace(d.out[0], d.out[1], d).replace(/^AT /, '');
+    revNews({ id: 'fb' + n + '_' + day, d, pri: 78 + Math.min(8, n), x: d.out[0], y: d.out[1],
+      head: n === 1 ? 'FIRE GUTS ' + nm : n === 2 ? 'SECOND FIRE HITS TOWN' : n < 5 ? 'ANOTHER FIRE: ' + nm + ' BURNS' : (FB_ORD[n] || 'YET ANOTHER') + ' FIRE LEAVES TOWN IN FEAR',
+      text: 'A FIRE TORE THROUGH ' + wh + ' IN THE EVENING. FIREFIGHTERS FROM STATION 7 PUT IT OUT WHILE A CROWD WATCHED. NO ONE WAS HURT. ' + (HOMES[id] ? 'THE BUILDING CANNOT BE USED FOR A WEEK. ' : 'IT STAYS CLOSED FOR A WEEK. ')
+        + (n === 1 ? 'THE CAUSE IS NOT KNOWN.' : n === 2 ? 'IT IS THE SECOND FIRE IN DAYS. INVESTIGATORS ARE LOOKING INTO IT.' : 'POLICE NOW BELIEVE SOMEONE IS SETTING THESE FIRES ON PURPOSE. EACH ONE STARTED AROUND SEVEN IN THE EVENING.'),
+      police: n > 2 ? 'NO SUSPECT HAS BEEN NAMED.' : null });
+    return true;
+  }
+  /** What's drawn: the fire that's burning and every building that burned this week, each one's box worked out once you're near. */
+  function fbList() {
+    const f = fbHere(), L = [];
+    for (const q of FBS.burnt) {
+      const d = DOOR_BY[q.id]; if (dist(d.out[0], d.out[1], f.x, f.y) > 1100) continue;
+      let S = FBO.get(q.id); if (!S) { const B = fbBox(q.id); if (!B) continue; S = { key: q.id, B, k: 0 }; FBO.set(q.id, S); }
+      L.push(S);
+    }
+    for (const id of [...FBO.keys()]) if (!fbShutId(id)) FBO.delete(id);
+    FBT.fires = L; fbK();
+  }
+  function fbK() { for (const S of FBT.fires) S.k = FBR.fk && VISIT ? (FBR.fk.id === S.key ? FBR.fk.k : 0) : FBS.on && FBS.on.id === S.key ? fbLeft(FBS.on) : 0; }
+  const fbNow = () => (FBS.on ? FBO.get(FBS.on.id) : FBT.fires.find((S) => S.k > 0.02)) || null;
+  function fbHear(x, y) {
+    let b = null, bd = 420; for (const S of FBT.fires) if (S.k > 0.03) { const [a, c] = fbMid(S.B), d = dist(a, c, x, y); if (d < bd) { bd = d; b = { gain: Math.min(1, 0.3 + S.k), x: a, y: c }; } }
+    return b;
+  }
+
+  // ---- people's plans: nobody goes there, its staff stay home, and those who live there sleep somewhere else
+  const fbBed = (n) => { const d = DOOR_BY[n.home.door], L = ['hostel', 'hotel', 'bnb'].filter((q) => PLACES[q] && !fbShutId(q)); L.sort((a, b) => dist(PLACES[a].spot[0], PLACES[a].spot[1], d.out[0], d.out[1]) - dist(PLACES[b].spot[0], PLACES[b].spot[1], d.out[0], d.out[1])); return L.length ? placeLoc(L[0]) : null; };
+  homeLoc = ((f) => function (n) { if (n && n.home && fbShutId(n.home.door) && !(LOVE.living && isPartner(n))) { const L = fbBed(n); if (L) return L; } return f.apply(this, arguments); })(homeLoc);
+  statusOf = ((f) => function (n, A) {
+    if (n && !n.dead && FBS.st === 7 && fbIs(n)) return { kind: 'gone' };                      // in hiding since you talked
+    const s = f.apply(this, arguments); if (!FBS.burnt.length || !s) return s;
+    const L = s.kind === 'travel' ? s.to : s.loc; if (!L || !L.door || !fbShutId(L.door)) return s;
+    return { kind: 'home', loc: homeLoc(n), via: 'drive' };
+  })(statusOf);
+  npcMayEnter = ((f) => function (d) { return d && fbShutId(d.id) ? false : f.apply(this, arguments); })(npcMayEnter);
+  goInside = ((f) => function (d) { if (d && fbShutId(d.id)) { SFX.play('deny'); return; } return f.apply(this, arguments); })(goInside);
+  steer = ((f) => function (n) { if (n.ent && n.ent.fbq) return; return f.apply(this, arguments); })(steer);
+
+  // ---- the crew: the engine drives up, hoses on it from two sides, and home again
+  const fbFrontY = (B, o) => (B.up ? B.y1 + o : B.y0 - o);
+  function fbPost(S, k) {                                            // where each of them works
+    const B = S.B, P = S.posts || (S.posts = []); if (P[k]) return P[k];
+    const X = B.cx + [-20, 20, 0, -34][k], O = k < 2 ? [32, 27, 38, 22, 44, 50] : [44, 38, 50, 32, 27, 22];
+    for (const road of [false, true]) for (const o of O) for (const u of [0, 8, -8, 16, -16, 26, -26, 38, -38]) { const x = X + u, y = fbFrontY(B, o); if (canStand(x, y) && (road || !WALKNAV.roadAt(x, y)) && !(S.park && dist(x, y, S.park[0], S.park[1]) < 16) && !P.some((q) => q && dist(q[0], q[1], x, y) < 11)) return (P[k] = [x, y]); }
+    return (P[k] = standNear(X, fbFrontY(B, 40), 60));
+  }
+  function fbPark(S) {
+    if (S.park) return S.park;
+    const o = DOOR_BY[S.key].out, C = curbSpot(o[0], o[1]), P = C && curbFree(C[0], C[1], null, C[2]) && curbFootClear(C[0], C[1], C[2]) ? C : nearCurb({ spot: o, park: o }, null) || C;
+    return (S.park = P || null);
+  }
+  function fbSend(S) {
+    const P = fbPark(S); if (!P) return false;
+    const s = randomLanePoint(240, 480, true); if (!s || cars.some((c) => dist(c.x, c.y, s.x, s.y) < 50)) return false;
+    const c = spawnCar('firetruck', s.x, s.y, s.a, 'npc'); c.emsJob = { park: P, fb: S.key }; c.fbCar = true;
+    driveTo(c, { park: P, spot: DOOR_BY[S.key].out }); c.cruise = 60; c.siren = true; c.speed = 30; c.vx = hx(c.a) * 30; c.vy = hy(c.a) * 30;
+    FBR.car = c; return true;
+  }
+  /** Straight to its place: it couldn't get there in time, or you came back out onto the street. */
+  function fbPut(S) {
+    const P = fbPark(S); if (!P) return; let c = FBR.car;
+    if (!c || c.gone || c.dead) { c = spawnCar('firetruck', P[0], P[1], P[2], null); c.fbCar = true; FBR.car = c; }
+    c.x = P[0]; c.y = P[1]; c.a = P[2]; c.emsJob = { park: P, fb: S.key }; fbArrive(c, true);
+  }
+  function fbArrive(c, now) {
+    const P = c.emsJob.park, S = FBO.get(c.emsJob.fb); c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0; c.driver = null; c.route = null; c.dest = null; c.siren = true; c.fbIn = true;
+    if (!S || FBR.men.length) return;
+    const bx = c.x - hx(c.a) * (c.hl + 4), by = c.y - hy(c.a) * (c.hl + 4);
+    for (let k = 0; k < 4; k++) {
+      const q = now ? fbPost(S, k) : standNear(bx + (k % 2 ? 5 : -5), by + (k > 1 ? 5 : 0));
+      const m = { kind: 'firefighter', x: q[0], y: q[1], a: 0, path: [[q[0], q[1]], [q[0] + 1, q[1]]], idx: 0, dir: 1, speed: 34, state: 'idle', timer: 0, step: 0, cop: false, threat: null, ems: { fb: 1 }, fbq: { role: 'crew', k, S } };
+      peds.push(m); FBR.men.push(m);
+    }
+    if (!now) SFX.play('door', { x: c.x, y: c.y });
+  }
+  emsParked = ((f) => function (c) { if (c.emsJob && c.emsJob.fb) { fbArrive(c); return; } return f.apply(this, arguments); })(emsParked);
+  function fbCrewDrop() { for (const m of FBR.men) { m.ems = null; m.fbGear = null; m.fbT = null; m.fbq = null; m.generic = true; if (m.state !== 'down') m.state = 'walk'; } FBR.men = []; const c = FBR.car; if (c && !c.gone && c !== player.car && !c.driver) fbHome(c); FBR.car = null; }
+  function fbHome(c) {
+    c.emsJob = null; c.siren = false; c.fbIn = false; c.fbBack = true; c.patrol = true; clearPose(c);
+    if (PLACES.fire) { driveTo(c, placeLoc('fire')); c.cruise = 46; } else c.driver = 'npc';
+  }
+  function fbCrewTick(S, dt) {
+    const o = FBS.on, a = fbAge(o), c = FBR.car && !FBR.car.gone && !FBR.car.dead && FBR.car !== player.car && cars.includes(FBR.car) ? FBR.car : null;
+    if (FBR.car && !c) { FBR.car = null; if (FBR.men.length) { for (const m of FBR.men) m.fbq.lost = true; } }
+    FBR.men = FBR.men.filter((m) => { if (peds.includes(m) && m.state !== 'down') return true; m.ems = null; m.fbq = null; m.fbGear = null; return false; });
+    const near = dist(...fbMid(S.B), player.x, player.y) < 640, wet = o.hz === null ? FB_T.hose : o.hz, out = a > wet + FB_T.dur;
+    if (!near) return;
+    if (!out && a > FB_T.truck - 40) fbRoad(...fbMid(S.B), 250);      // no pile-up round the engine
+    if (!c && !out && a > FB_T.truck && !FBR.men.length && (FBR.ent -= dt) <= 0) {
+      FBR.ent = 2; if (FBR.fresh || a > wet) { const P = fbPark(S); if (P && (FBR.fresh || !onScreen(P[0], P[1], 30))) fbPut(S); } else fbSend(S);
+    }
+    if (c && !c.fbIn && !c.fbBack) {                                 // on the way, or held up
+      const w = c.fbW || (c.fbW = { x: c.x, y: c.y, t: 0 }); if (dist(c.x, c.y, w.x, w.y) > 12) { w.x = c.x; w.y = c.y; w.t = 0; } else w.t += dt;
+      const P = c.emsJob ? c.emsJob.park : null, D = P ? dist(c.x, c.y, P[0], P[1]) : 1e9;
+      if (P && w.t > 5 && D < 120) { c.emsJob.park = [c.x, c.y, c.a]; fbArrive(c); }
+      else if (P && (w.t > 7 || a > FB_T.truck + 60) && !onScreen(c.x, c.y, 24) && !onScreen(P[0], P[1], 24)) fbPut(S);
+      else if (P && w.t > 9) { clearPose(c); driveTo(c, { park: P, spot: DOOR_BY[S.key].out }); c.cruise = 60; c.ghostT = 2; w.t = 0; }
+    }
+    if (c && c.fbIn && S.park && c.emsJob) { const P = c.emsJob.park; c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0; c.health = Math.max(c.health, c.maxHp * 0.5); }   // it stands where it stands
+    if (c && c.fbIn && !FBR.men.length && a > wet + FB_T.dur + 6) fbHome(c);
+    if (o.hz === null && (a >= FB_T.hose || FBR.men.some((m) => m.fbq.k < 2 && m.fbq.at))) { o.hz = Math.min(a, FB_T.hose); fbSave(); }
+  }
+  /** One of the crew, every frame. */
+  function fbCrewPed(p, dt) {
+    const q = p.fbq, S = q.S, o = FBS.on && FBS.on.id === S.key ? FBS.on : null, c = FBR.car, end = !o || (o.hz !== null && fbAge(o) > o.hz + FB_T.dur + 5 + q.k);
+    p.fbT = null; q.t = (q.t || 0) + dt;
+    if (end) {
+      if (!q.end) { q.end = 1; q.t = 0; p.fbGear = null; }
+      const bx = c ? c.x - hx(c.a) * (c.hl + 4) : p.x, by = c ? c.y - hy(c.a) * (c.hl + 4) : p.y;
+      if ((q.t > 14 ? medicGhost(p, bx, by, dt, 34) : medicTo(p, bx, by, dt, 34)) || dist(p.x, p.y, bx, by) < 9 || !c) {
+        peds = peds.filter((m) => m !== p); FBR.men = FBR.men.filter((m) => m !== p);
+        if (!FBR.men.length && c && !c.fbBack) { SFX.play('door', { x: c.x, y: c.y }); fbHome(c); }
+      }
+      return;
+    }
+    const P = fbPost(S, q.k), B = S.B; if (q.k < 2) p.fbGear = 'hose';
+    if (dist(p.x, p.y, P[0], P[1]) > 5 && !(q.at && dist(p.x, p.y, P[0], P[1]) < 9)) { q.at = false; if ((q.wt = (q.wt || 0) + dt) > 12) medicGhost(p, P[0], P[1], dt, 36); else medicTo(p, P[0], P[1], dt, 40); p.fbMove = true; return; }
+    q.at = true; q.wt = 0; p.fbMove = false; p.state = 'idle';
+    const sw = Math.sin(T * (0.5 + q.k * 0.13) + q.k * 2), tx = clamp((B.x0 + B.x1) / 2 + (q.k ? 1 : -1) * (B.x1 - B.x0) * 0.16 + sw * (B.x1 - B.x0) * 0.26, B.x0 + 4, B.x1 - 4), ty = B.up ? B.y1 - (B.y1 - B.y0) * (0.35 + 0.25 * Math.cos(T * 0.4 + q.k)) : B.y0 + (B.y1 - B.y0) * (0.35 + 0.25 * Math.cos(T * 0.4 + q.k));
+    if (q.k < 2) { p.a = angTo(p.x, p.y, tx, ty); p.fbT = [tx, ty, S.H || 16]; }
+    else { p.a = angTo(p.x, p.y, ...fbMid(B)) + Math.sin(T * 0.6 + q.k) * 0.4; if (q.k === 2 && T - FBR.said > 11 && onScreen(p.x, p.y, -8)) { FBR.said = T; say(p, pick(['KEEP IT ON THE ROOF!', 'EVERYBODY STAY BACK!', 'WATCH THAT WALL!', 'MORE PRESSURE ON TWO!']), 2.2); } }
+  }
+  /** Water from a hose to where it's aimed, and the steam where it lands. Runs for anyone holding one, friends' games too. */
+  function fbSpray(p, dt) {
+    if (!p.fbT || p.state === 'down') return; const [tx, ty, H] = p.fbT, [x, y] = fbTip(p, 'hose');
+    p.fbSp = Math.min(6, (p.fbSp || 0) + dt * 75);
+    while (p.fbSp >= 1) { p.fbSp--; const t = rnd(0.62, 0.72), X = tx + rnd(-5, 5), Y = ty + rnd(-5, 5); fbEmit('water', x, y, 7, { vx: (X - x) / t, vy: (Y - y) / t, vh: (H + 2 - 7 + 45 * t * t) / t, life: t, r: Math.random() < 0.35 ? 2 : 1, v: (Math.random() * 3) | 0 }); }
+    if (Math.random() < dt * 5) fbSmokeUp(tx + rnd(-8, 8), ty + rnd(-6, 6), H + 3, 'steam', false, 3);
+  }
+  /** The hoses on the ground, from the engine to whoever holds them. */
+  function fbDrawHoses() {
+    for (const p of peds) {
+      if (p.fbGear !== 'hose' || p.state === 'down') continue;
+      let c = null, bd = 260; for (const k of cars) if (k.kind === 'firetruck' && !k.gone) { const d = dist(k.x, k.y, p.x, p.y); if (d < bd) { bd = d; c = k; } } if (!c) continue;
+      const s = Math.cos(c.a) * (p.x - c.x) + Math.sin(c.a) * (p.y - c.y) > 0 ? 1 : -1, x0 = c.x + Math.cos(c.a) * (c.hw + 1) * s, y0 = c.y + Math.sin(c.a) * (c.hw + 1) * s, x1 = p.x - hx(p.a) * 2 + Math.cos(p.a) * 3, y1 = p.y - hy(p.a) * 2 + Math.sin(p.a) * 3;
+      const nx = -(y1 - y0), ny = x1 - x0, L = Math.hypot(nx, ny) || 1, w = Math.min(14, L * 0.16), N = Math.ceil(L * 1.2);
+      for (const [o, col] of [[1, '#3a2a1c'], [0, '#c8a050']]) { ctx.fillStyle = col; for (let i = 0; i <= N; i++) { const u = i / N, b = Math.sin(u * TAU) * w * (1 - u * 0.4); ctx.fillRect(Math.round(x0 + (x1 - x0) * u + nx / L * b - CX), Math.round(y0 + (y1 - y0) * u + ny / L * b - CY) + o, 2, 1); } }
+    }
+  }
+
+  knockDown = ((f) => function (p, x, y, how, pw, mine) { if (p && p.fbq && p.fbq.role === 'crew' && !mine) return; return f.apply(this, arguments); })(knockDown);   // traffic goes round them
+
+  // ---- the crowd: whoever is about comes to look, and keeps their distance
+  const FB_LOOK = ['OH MY GOD...', 'IS EVERYONE OUT?', 'I CAN FEEL THE HEAT FROM HERE.', 'SOMEBODY CALL 911!', 'I WAS IN THERE YESTERDAY!', 'LOOK AT THOSE FLAMES!', 'HOW DID THIS START?'];
+  const FB_LOOK2 = ['HERE THEY COME!', 'THEY\'VE GOT IT NOW.', 'LOOK, IT\'S GOING OUT.', 'THANK GOODNESS FOR THE FIRE DEPARTMENT.', 'WHAT A MESS.'];
+  const fbPlain = (p) => !!p && !p.fbq && !p.pup && !p.mp && !p.ems && !p.beach && !p.love && !p.mugger && !p.pan && !p.rev && !p.emsJob && !p.cop && !p.dealer && !p.opGuard && !p.njRival && !p.bb && !p.sr && !p.sit && !p.sayer && p.state === 'walk' && !(p.dizzyT > 0) && !(p.who && loveOwns(p.who)) && !(state.talk && state.talk.who === p) && (p.path || p.who);
+  function fbSpot(S) {
+    const B = S.B, [mx] = fbMid(B);
+    for (let i = 0; i < 40; i++) {
+      const x = mx + rnd(-1, 1) * (36 + (B.x1 - B.x0) / 2), y = fbFrontY(B, rnd(58, 104));
+      if (canStand(x, y) && !WALKNAV.roadAt(x, y) && depthAt(x, y) !== 2 && !insideCar(x, y, 5) && !(S.park && dist(x, y, S.park[0], S.park[1]) < 30) && !FBR.watch.some((p) => p.fbq && dist(p.fbq.x, p.fbq.y, x, y) < 10) && !(S.posts || []).some((q) => q && dist(q[0], q[1], x, y) < 14)) return [x, y];
+    }
+    return null;
+  }
+  function fbFree(p) { if (!p.fbq) return; p.fbq = null; p.fbMove = false; if (p.who) p.goal = null; else if (p.state !== 'down') { p.state = 'walk'; p.timer = 0; if (!p.path || p.path.length < 3) p.path = nearestPedPath(p.x, p.y); resumePath(p); } }
+  function fbWatchTick(S, dt) {
+    const a = fbAge(FBS.on), wet = FBS.on.hz === null ? FB_T.hose : FBS.on.hz, over = a > wet + FB_T.dur, [mx, my] = fbMid(S.B);
+    FBR.watch = FBR.watch.filter((p) => p.fbq && p.fbq.role === 'watch' && peds.includes(p) && p.state !== 'down');
+    if (over) { for (const p of FBR.watch) if ((p.fbq.left -= dt) <= 0) fbFree(p); return; }
+    if (a < FB_T.crowd || a > wet + FB_T.dur - 25 || (FBR.wT -= dt) > 0 || dist(mx, my, player.x, player.y) > 480) return;
+    FBR.wT = rnd(1.6, 3.4); const want = clock < 5 ? 3 : Math.round(4 + 5 * Math.max(0.35, footLevel())); if (FBR.watch.length >= want) return;
+    const Q = fbSpot(S); if (!Q) return;
+    let p = null, bd = 360; for (const q of peds) if (fbPlain(q)) { const d = dist(q.x, q.y, mx, my); if (d < bd) { bd = d; p = q; } }
+    if (!p) { const s = spawnPedNear(false); if (s) { if (s.cop || dist(s.x, s.y, mx, my) > 420) { if (s.cop) return; } else p = s; } }
+    if (!p) return;
+    p.fbq = { role: 'watch', x: Q[0], y: Q[1], S, left: rnd(3, 22), t: 0 }; p.goal = null; if (p.who && p.who.ov) p.who.ov = null; FBR.watch.push(p);
+  }
+  function fbWatchPed(p, dt) {
+    const q = p.fbq; if (state.talk && state.talk.who === p) { p.state = 'idle'; return; }
+    if (dodgeCars(p, dt)) return;
+    if (dist(p.x, p.y, q.x, q.y) > (q.at ? 9 : 3) && q.t < 40) { q.at = false; q.t += dt; p.state = 'walk'; p.a = angTo(p.x, p.y, q.x, q.y); if (seek(p, q.x, q.y, 26, dt)) p.step += 26 * dt; else p.state = 'idle'; return; }
+    q.at = true; p.state = 'idle'; p.timer = 1; p.a = angTo(p.x, p.y, ...fbMid(q.S.B));
+    if (q.S.k > 0.02 && T - FBR.said > 6 && Math.random() < dt * 0.25 && onScreen(p.x, p.y, -10)) { FBR.said = T; say(p, pick(FBR.men.length ? FB_LOOK2.concat(FB_LOOK.slice(0, 3)) : FB_LOOK), 2.4); }
+  }
+
+  // ---- them: watching from the side, running off, waiting with the stick or the flamethrower
+  function fbBody(x, y, a, q) {
+    const n = fbWho(); if (!n || n.dead || loveOwns(n) || inHospital(n)) return null;
+    if (n.ent) { if (n.ent.inside || onScreen(n.ent.x, n.ent.y, 20)) return null; if (n.ent.driver !== undefined) n.ent.gone = 1; else peds = peds.filter((m) => m !== n.ent); n.ent = null; }
+    const p = namedPed(n, x, y, a); p.state = 'idle'; p.fbq = q; p.fbFoe = p.revFoe = p._kmFoe = true; p.called = true; FBR.who = p; return p;
+  }
+  function fbGone(p) { if (!p) return; peds = peds.filter((q) => q !== p); if (p.who && p.who.ent === p) p.who.ent = null; if (FBR.who === p) FBR.who = null; }
+  /** Beside the fire, a little out of the light. */
+  function fbSpySpot(S) {
+    const B = S.B, L = [];
+    for (let i = 0; i < 60; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s < 0 ? B.x0 - rnd(12, 46) : B.x1 + rnd(12, 46), y = fbFrontY(B, rnd(-14, 40)); if (canStand(x, y) && !WALKNAV.roadAt(x, y) && !onScreen(x, y, 14) && WALKNAV.linked(x, y)) L.push([x, y]); }
+    return L.length ? pick(L) : null;
+  }
+  /** Off they go: away from you, quicker than you can follow, till they're out of sight. */
+  function fbRun(p) { p.fbq = { role: 'run', S: p.fbq && p.fbq.S, t: 0, n: 0, lx: p.x, ly: p.y, lt: 0 }; p.fbFire = 0; p.nav = null; p.state = 'flee'; if (p.fbGear === 'torch') p.fbGear = null; }
+  function fbRunAim(p) {
+    let best = null, bs = -1e9; const away = angTo(player.x, player.y, p.x, p.y);
+    for (const P of PED_PATHS) for (let i = 0; i < P.length; i += 2) { const [x, y] = P[i], d = dist(p.x, p.y, x, y); if (d < 150 || d > 420) continue; const s = -Math.abs(angDiff(angTo(p.x, p.y, x, y), away)) * 160 - d * 0.1 + rnd(0, 40) + dist(x, y, player.x, player.y) * 0.3; if (s > bs) { bs = s; best = [x, y]; } }
+    return best || [p.x + hx(away) * 300, p.y + hy(away) * 300];
+  }
+  function fbRunPed(p, dt) {
+    const q = p.fbq, d = dist(p.x, p.y, player.x, player.y), v = player.car ? Math.max(96, Math.abs(player.car.speed) + 18) : d < 60 ? 92 : 80; q.t += dt; q.lt += dt; p.state = 'flee'; p.timer = 9; p.hp = Math.max(p.hp ?? 100, 60);
+    if (!q.aim) q.aim = fbRunAim(p);
+    if (q.lt > 0.5) { if (dist(p.x, p.y, q.lx, q.ly) < v * 0.18) { q.n++; q.aim = fbRunAim(p); p.nav = null; } q.lx = p.x; q.ly = p.y; q.lt = 0; }
+    const x0 = p.x, y0 = p.y;
+    if (q.t > 6 || q.n > 3) medicGhost(p, q.aim[0], q.aim[1], dt, v); else if (!seek(p, q.aim[0], q.aim[1], v, dt)) stepWalker(p, hx(p.a), hy(p.a), v, dt);
+    if (dist(p.x, p.y, q.aim[0], q.aim[1]) < 12) q.aim = null;
+    p.state = 'flee'; p.step += v * dt; if (p.x !== x0 || p.y !== y0) p.a = angTo(x0, y0, p.x, p.y);
+    if ((q.t > 0.8 && !onScreen(p.x, p.y, 12)) || q.t > 20) fbGone(p);
+  }
+  function fbSpyPed(p, dt) {
+    const S = p.fbq.S, d = dist(p.x, p.y, player.x, player.y); p.state = 'idle'; p.a = angTo(p.x, p.y, ...fbMid(S.B));
+    if (d < (player.car ? 100 : 66) && lineOfSight(p.x, p.y, player.x, player.y)) { p.fbq.see = (p.fbq.see || 0) + dt; if (p.fbq.see > 0.25) fbRun(p); return; }
+    if ((S.k < 0.35 || !FBS.on) && !onScreen(p.x, p.y, 14)) fbGone(p); else if (S.k < 0.15) fbRun(p);
+  }
+  /** Before it burns: back to the street, busy with the wall. Looks round now and then. */
+  function fbWaitPed(p, dt) {
+    const q = p.fbq, d = dist(p.x, p.y, player.x, player.y); q.t += dt; p.state = 'idle'; p.fbMove = false;
+    if ((q.look -= dt) <= 0) { q.turn = q.turn ? 0 : (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 1.7); q.look = q.turn ? 1.3 : rnd(4, 7); }
+    p.a += clamp(angDiff(p.a, q.a + (q.turn || Math.sin(T * 0.8) * 0.25)), -5 * dt, 5 * dt);
+    const c = player.car, sees = SC === CITY && state.mode === 'play' && !player.act && d < 84 && Math.abs(angDiff(p.a, angTo(p.x, p.y, player.x, player.y))) < 0.8 && lineOfSight(p.x, p.y, player.x, player.y), hears = c && d < 62 && Math.abs(c.speed) > 12;
+    q.see = sees || hears ? q.see + dt : Math.max(0, q.see - dt); q.by = d < 26 ? (q.by || 0) + dt : 0;
+    if (q.see > 0.4 || q.by > 7) fbSpotted(p, sees ? 0 : 1);
+  }
+  function fbSpotted(p) {
+    if (p.fbq.role !== 'wait') return;
+    if (p.fbq.k === 7) { if (player.car || dist(p.x, p.y, player.x, player.y) > 90) { p.fbq.see = 0; p.fbq.a = angTo(p.x, p.y, player.x, player.y); p.fbq.look = 2; p.fbq.turn = 0; if (dist(p.x, p.y, player.x, player.y) < 90 && !p.fbq.told) { p.fbq.told = 1; say(p, 'GET OUT OF THE CAR.', 2); } return; } fbConfront(p, 'seen'); return; }
+    say(p, pick(['NO. NO, NOT NOW!', 'WHO\'S THERE?!', 'STAY AWAY FROM ME!']), 1.8); fbThrow(p);
+  }
+  /** The stick goes up on the roof, and they're off. */
+  function fbThrow(p) {
+    const id = FBS.meet && FBS.meet.id, B = id && fbBox(id); if (!B) { fbRun(p); return; }
+    const [x, y] = fbTip(p, 'torch'); p.a = B.up ? 0 : Math.PI; p.fbGear = null; p.punchAnim = 0.32; SFX.play('punch', { x: p.x, y: p.y });
+    FBR.toss = { x0: x, y0: y, x1: clamp(p.x, B.x0 + 8, B.x1 - 8), y1: B.up ? B.y1 - 12 : B.y0 + 12, t: 0, id, H: fbTall(B) || 16 }; FBS.meet = null; fbRun(p);
+  }
+  function fbTossTick(dt) {
+    const Q = FBR.toss; if (!Q) return; Q.t += dt;
+    if (Q.t < 0.7) return; FBR.toss = null; for (let i = 0; i < 14; i++) fbEmit('spark', Q.x1, Q.y1, Q.H + 4, { vx: rnd(-30, 30), vy: rnd(-30, 30), vh: rnd(16, 50), life: rnd(0.5, 1.2) });
+    if (!fbStart(Q.id, { slow: true })) fbSave();
+  }
+
+  // ---- nobody else about while the two of you meet
+  function fbZone() { const p = FBR.who; return p && p.fbq && ['wait', 'turn', 'talk', 'duel', 'hold'].includes(p.fbq.role) && peds.includes(p) ? { x: p.x, y: p.y, r: 135 } : null; }
+  const fbShy = (p) => !!p && !p.fbq && !p.pup && !p.mp && !p.ems && !p.beach && !p.love && !(p.cop && state.wanted > 0) && !(p.who && loveOwns(p.who)) && !['down', 'fight', 'gun', 'chase', 'flee'].includes(p.state) && !(state.talk && state.talk.who === p);
+  function fbTurn(p, dt, Z) {                                       // walked too close: round, and back the way they came
+    let A = p.fbAway; const d = dist(p.x, p.y, Z.x, Z.y);
+    if (!A) { let b = null, bs = -1e9; const a = angTo(Z.x, Z.y, p.x, p.y); for (const P of PED_PATHS) for (const [x, y] of P) { const q = dist(x, y, Z.x, Z.y); if (q < Z.r + 34 || q > Z.r + 210) continue; const s = -Math.abs(angDiff(angTo(p.x, p.y, x, y), a)) * 90 - dist(p.x, p.y, x, y); if (s > bs) { bs = s; b = [x, y]; } } const [bx, by] = b || [Z.x + hx(a) * (Z.r + 70), Z.y + hy(a) * (Z.r + 70)]; A = p.fbAway = { x: bx, y: by, t: 0 }; p.nav = null; }
+    A.t += dt;
+    if (d > Z.r + 30 || dist(p.x, p.y, A.x, A.y) < 5) {
+      if (!onScreen(p.x, p.y, 10)) { fbSweep(p); return; }
+      if (dist(p.x, p.y, A.x, A.y) < 5) { p.fbAway = null; return; }
+    }
+    p.state = 'walk'; p.a = angTo(p.x, p.y, A.x, A.y); if (A.t > 9) medicGhost(p, A.x, A.y, dt, 30); else if (seek(p, A.x, A.y, 30, dt)) p.step += 30 * dt;
+  }
+  function fbSweep(p) { peds = peds.filter((q) => q !== p); if (p.who) { if (p.who.ent === p) p.who.ent = null; p.who.ov = null; } }
+  /** Closes the road round (x, y): passing cars that aren't in view yet don't come. */
+  function fbRoad(x, y, r) { for (const c of cars) if (c.driver === 'npc' && c !== player.car && c !== FBR.car && !c.who && !c.owner && !c.dest && !c.siren && !c.fbIn && !c.emsJob && dist(c.x, c.y, x, y) < r && !onScreen(c.x, c.y, 26)) c.gone = 1; }
+  function fbZoneTick(Z) {
+    if (!Z) { if (FBR.zone) { FBR.zone = null; for (const p of peds) p.fbAway = null; } return; }
+    if (!FBR.zone) FBR.zone = new WeakSet();
+    for (const p of peds.slice()) { if (!fbShy(p)) continue; const d = dist(p.x, p.y, Z.x, Z.y); if (d < Z.r + 60 && !onScreen(p.x, p.y, 6)) { fbSweep(p); continue; } FBR.zone.add(p); }
+    fbRoad(Z.x, Z.y, Z.r + 110);                                   // passing traffic too: nobody gets run over mid-talk
+  }
+  updatePed = ((f) => function (p, dt) {
+    if (p.pup) return f.apply(this, arguments);
+    const q = p.fbq;
+    if (q) {
+      if (p.state === 'down' || p.dizzyT > 0) return f.apply(this, arguments);
+      if (q.role === 'watch') { if (['flee', 'fight', 'gun', 'chase'].includes(p.state)) return f.apply(this, arguments); fbWatchPed(p, dt); return; }
+      if (q.role === 'crew') { fbCrewPed(p, dt); return; }
+      if (q.role === 'spy') { fbSpyPed(p, dt); return; }
+      if (q.role === 'run') { fbRunPed(p, dt); return; }
+      if (q.role === 'wait') { fbWaitPed(p, dt); return; }
+      if (q.role === 'duel') { fbDuel(p, dt); return; }
+      p.state = 'idle'; if (q.role !== 'hold') p.a += clamp(angDiff(p.a, angTo(p.x, p.y, player.x, player.y)), -4 * dt, 4 * dt); return;
+    }
+    const Z = FBR.zone && fbZone();
+    if (Z && fbShy(p) && (p.fbAway || dist(p.x, p.y, Z.x, Z.y) < Z.r)) { fbTurn(p, dt, Z); return; }
+    return f.apply(this, arguments);
+  })(updatePed);
+  revFree = ((f) => function () { return fbZone() || FBR.end ? false : f.apply(this, arguments); })(revFree);
+  mugEligible = ((f) => function () { return fbZone() || FBR.end ? false : f.apply(this, arguments); })(mugEligible);
+  panCanStart = ((f) => function () { return fbZone() || FBR.end ? false : f.apply(this, arguments); })(panCanStart);
+  mpHold = ((f) => function (e) { return !!(e && e.fbq) || f.apply(this, arguments); })(mpHold);
+  /** Nothing you do stops them before the last evening: they duck, and run. */
+  harm = ((f) => function (p, dmg, how) {
+    const q = p && p.fbq;
+    if (q && p.fbFoe && q.role !== 'duel') { p.hurtT = T; if (q.role === 'spy') fbRun(p); else if (q.role === 'wait') { if (q.k === 7) fbFight(p); else fbSpotted(p); } if (q.role !== 'wait' || q.k !== 7) return false; }
+    const r = f.apply(this, arguments);
+    if (q && p.fbFoe && q.role === 'duel' && how !== 'punch' && p.down === 'injured') died(p);   // shot or cut down in that fight is dead; fists only knock them out
+    return r;
+  })(harm);
+  punched = ((f) => function (p) { if (p.fbFoe) { if (p.fbq && p.fbq.role === 'duel' && Math.random() < 0.18) { p.fbq.stun = 0.7; p.fbq.ph = 'aim'; p.fbq.t = 0.5; p.fbFire = 0; } return; } return f.apply(this, arguments); })(punched);
+  shotAt = ((f) => function (p) { if (p.fbFoe) return; return f.apply(this, arguments); })(shotAt);
+  floorPed = ((f) => function (p) { const q = p && p.fbq; if (q && p.fbFoe && q.role !== 'duel') { if (q.role === 'spy') fbRun(p); return; } if (q && p.fbFoe) p.fbFire = 0; return f.apply(this, arguments); })(floorPed);
+
+  // ---- the talk
+  addActionSource(() => {
+    const p = FBR.who; if (SC !== CITY || !p || VISIT || !p.fbq || p.fbq.role !== 'wait' || player.car || state.talk || state.wanted > 0) return [];
+    return [{ id: 'fbc', label: 'CONFRONT ' + p.who.name, icon: 'talk', x: p.x, y: p.y, r: 38, pri: 9, mark: 7, run: () => fbConfront(p) }];
+  });
+  gatherActions = ((f) => function () { const L = f.apply(this, arguments), p = FBR.who; return p && p.fbq && L ? L.filter((a) => a.id === 'fbc' || !p.who || a.id !== 'npc' + p.who.id) : L; })(gatherActions);
+  openTalk = ((f) => function (n, who) { if (who && who.fbFoe && who.fbq) { if (who.fbq.role === 'wait') fbConfront(who); return; } return f.apply(this, arguments); })(openTalk);
+  // [your line, what it's worth, their answer]: 1 gets through, 0 doesn't, -2 pushes them away
+  const FB_Q = {
+    6: [[['TALK TO ME. WHY DO YOU DO THIS?', 1, 'BECAUSE FOR TEN MINUTES THE WHOLE STREET STOPS AND LOOKS. NOBODY EVER LOOKS UP IN THIS TOWN.'],
+        ['PUT THE STICK DOWN.', 0, 'YOU SAY IT LIKE IT\'S EASY. IT STOPPED BEING EASY AFTER THE FIRST ONE.'],
+        ['YOU\'RE SICK, YOU KNOW THAT?', -2, 'THERE IT IS. THAT\'S WHAT THEY ALL THINK ALREADY.']],
+      [['NOBODY GOT HURT. YOU MADE SURE OF THAT.', 1, 'I CHECK. EVERY TIME. I KNOCK, I WAIT, I KNOCK AGAIN. HOW DID YOU KNOW THAT?'],
+        ['THE POLICE ARE LOOKING FOR YOU.', 0, 'LET THEM LOOK. THEY\'VE WALKED RIGHT PAST ME FIVE TIMES.'],
+        ['I COULD JUST TAKE THAT STICK FROM YOU.', -2, 'TRY IT. I ONLY HAVE TO LET GO.']],
+      [['STOP WHILE EVERYONE IS STILL ALIVE. COME WITH ME.', 1, ''], ['TURN YOURSELF IN, OR I CALL THE COPS.', 0, ''], ['PAY ME AND I NEVER SAW YOU.', -2, '']]],
+    7: [[['LAST TIME YOU TOLD ME THINGS. I LISTENED.', 1, 'THEN YOU\'RE THE ONLY ONE WHO EVER DID. I THOUGHT ABOUT THAT. ALL WEEK.'],
+        ['WHERE DID YOU GET THAT THING?', 0, 'BUILT IT. YOU\'D BE SURPRISED WHAT THE HARDWARE STORE SELLS.'],
+        ['A BIGGER TOY DOESN\'T SCARE ME.', -2, 'IT ISN\'T A TOY. YOU\'LL SEE.']],
+      [['THE WHOLE TOWN IS LOOKING NOW. DOES IT HELP?', 1, '...NO. THE NEXT MORNING THEY WALK PAST THE ASHES LIKE NOTHING HAPPENED.'],
+        ['THINK OF THE PEOPLE WHO LOST EVERYTHING.', 0, 'I DO. THAT\'S WHY I DON\'T SLEEP.'],
+        ['YOU RAN LAST TIME. YOU\'LL RUN AGAIN.', -2, 'NOT TONIGHT. TONIGHT I BROUGHT SOMETHING.']],
+      [['TAKE IT OFF. WE\'LL WALK TO THE STATION TOGETHER.', 1, ''], ['THE POLICE ARE ON THEIR WAY.', 0, ''], ['THEN LET\'S FINISH THIS.', -2, '']]],
+  };
+  const FB_OPEN = { 6: ['DON\'T COME ANY CLOSER! ONE FLICK OF MY HAND AND THIS PLACE GOES UP.'],
+    good: ['YOU AGAIN. YOU ALMOST HAD ME LAST TIME. ALMOST. THEN I WENT HOME AND BUILT THIS.'], bad: ['YOU AGAIN. YOU SAID SOME UGLY THINGS LAST TIME. I BUILT THIS SO NOBODY COULD SAY THEM AGAIN.'],
+    again: ['STILL WALKING? I THOUGHT I MADE MYSELF CLEAR LAST TIME. WHAT IS IT YOU WANT FROM ME?', 'YOU CAME BACK. AFTER THAT. EITHER YOU\'RE BRAVE OR YOU DON\'T LEARN.'] };
+  const FB_YES = { 6: ['...OKAY. OKAY. HERE, TAKE IT. PUT IT OUT BEFORE I CHANGE MY MIND. I\'LL TELL THEM EVERYTHING.', 'I\'M SO TIRED OF THE SMELL OF SMOKE. CALL THEM. I WON\'T RUN.'],
+    7: ['...IT\'S HEAVY, YOU KNOW. THE TANKS. ALL OF IT. HELP ME GET THEM OFF. THEN CALL THEM.', 'YOU CAME BACK FOR ME. NOBODY DOES THAT. ALRIGHT. IT\'S OVER.'] };
+  const FB_NO = { 6: ['NO. YOU DON\'T GET IT. NOBODY DOES. WATCH!', 'YOU SHOULD HAVE STAYED HOME TONIGHT!'], 7: ['THEN YOU CAN BURN WITH THE REST OF IT!', 'I GAVE YOU A CHANCE TO WALK AWAY!'] };
+  function fbConfront(p, how) {
+    if (state.talk || p.fbq.role !== 'wait' || state.mode !== 'play' || player.car || overlayUp() || state.trans) return;
+    p.fbq = { role: 'turn', k: p.fbq.k, t: 0, a: p.fbq.a }; FBR.act = player.act = { kind: 'cutup', t: 0, cut: true }; player.moving = false; CUT.ext = true;
+    say(p, how === 'seen' ? 'I SAW YOU COMING.' : p.fbq.k === 7 ? '...I KNEW YOU\'D COME.' : 'WHO\'S THERE?!', 1.7); SFX.play('talk', { x: p.x, y: p.y });
+  }
+  function fbCutOff() { CUT.ext = false; if (FBR.act && player.act === FBR.act) player.act = null; FBR.act = null; }
+  function fbTalkTick(dt) {
+    const p = FBR.who, q = p && p.fbq; if (!q || q.role !== 'turn') return;
+    if (state.mode !== 'play' || SC !== CITY) { fbCutOff(); q.role = 'wait'; q.see = 0; q.look = 3; q.t = 0; return; }
+    q.t += dt; player.moving = false; player.a = angTo(player.x, player.y, p.x, p.y);
+    if (q.t < 1.9) return;
+    fbCutOff(); q.role = 'talk'; const k = q.k, t = { n: { id: 'fb', name: p.who.name, pan: true }, who: p, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), fb: { s: 0, bad: 0, k, r: 0, how: null } };
+    t.fbAfter = () => fbAfter(p, t); state.talk = t; FBS.met++; speech = speech.filter((b) => b.who !== p);
+    say2(t, pick(k === 6 ? FB_OPEN[6] : FBS.tries ? FB_OPEN.again : FBS.last < 0 ? FB_OPEN.bad : FB_OPEN.good)); fbRow(t);
+  }
+  function fbRow(t) {
+    const R = FB_Q[t.fb.k][t.fb.r], L = R.map((q) => [q, Math.random()]).sort((a, b) => a[1] - b[1]).map((q) => q[0]); t.sel = 0;
+    t.opts = L.map(([a, s, b]) => [a, () => {
+      t.fb.s += s; if (s < 0) t.fb.bad++; t.fb.r++; t.sel = 0;
+      if (t.fb.r < 3) { say2(t, b); fbRow(t); return false; }
+      const yes = t.fb.s >= 2; t.fb.how = yes ? 'yield' : 'no'; say2(t, pick((yes ? FB_YES : FB_NO)[t.fb.k])); t.opts = []; t.end = 1.8; return false;
+    }]);
+  }
+  /** The talk is over (walking off counts as the wrong answer). */
+  function fbAfter(p, t) {
+    if (FBR.who !== p || !p.fbq || p.fbq.role !== 'talk') return;
+    const k = t.fb.k; FBS.last = t.fb.how === 'yield' ? 1 : t.fb.bad ? -1 : 1;
+    if (t.fb.how === 'yield') { fbFinish(p, 'yield'); return; }
+    if (k === 6) { FBS.st = 7; fbSave(); fbThrow(p); return; }
+    if (state.mode === 'play') fbFight(p); else fbLost(p);
+  }
+  closeTalk = ((f) => function () { const t = state.talk, r = f.apply(this, arguments); if (t && t.fbAfter) { const g = t.fbAfter; t.fbAfter = null; g(); } return r; })(closeTalk);
+  goodbye = ((f) => function (t) { if (t && t.fb) { closeTalk(); return false; } return f.apply(this, arguments); })(goodbye);
+
+  // ---- the last fight: they hold their distance and circle; between bursts they stop, and that's when to close in or shoot
+  const FB_TAUNT = ['STAND STILL!', 'CAN YOU FEEL IT?', 'LOOK HOW BRIGHT IT IS!', 'YOU SHOULD HAVE LET ME BE!', 'EVERYONE\'S GOING TO SEE THIS!'], FB_REACH = 80;
+  function fbFight(p) {
+    if (FBR.end || (p.fbq && p.fbq.role === 'duel')) return; p.fbq = { role: 'duel', k: 7, ph: 'aim', t: 1.2, stun: 0, say: 3, far: 0, rest: 0, side: 1, turn: 2 }; p.hp = FB_HP; p.state = 'fight'; p.nav = null; p.punchAnim = 0; p.dizzyT = 0; p.fbGear = 'thrower'; SFX.play('wanted_up');
+  }
+  /** The next spot to fight from: open ground a flame's length from you with a clear view, never by way of you. */
+  function fbRing(p) {
+    let b = null, bs = 1e9; const now = angTo(player.x, player.y, p.x, p.y);
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * TAU, r = i & 1 ? 74 : 82, x = player.x + hx(a) * r, y = player.y + hy(a) * r;
+      if (!canStand(x, y) || !lineOfSight(x, y, player.x, player.y)) continue;
+      const t = Math.abs(angDiff(now, a)); let s = t * 26 + dist(p.x, p.y, x, y) * 0.4 + rnd(0, 34);
+      if (t < 0.35 && dist(p.x, p.y, x, y) < 12) s += 30;             // not just standing there
+      for (const o of [0.33, 0.66]) if (!canStand(p.x + (x - p.x) * o, p.y + (y - p.y) * o)) s += 40;
+      if (s < bs) { bs = s; b = [x, y]; }
+    }
+    return b;
+  }
+  function fbDuel(p, dt) {
+    const q = p.fbq, d = dist(p.x, p.y, player.x, player.y); p.state = 'fight'; p.fbMove = false; p.timer = 9;
+    if (state.mode !== 'play' || SC !== CITY || state.trans) { p.fbFire = 0; return; }
+    const want = angTo(p.x, p.y, player.x, player.y), los = lineOfSight(p.x, p.y, player.x, player.y);
+    q.far = d > 235 ? q.far + dt : 0; if (q.far > 3) { p.fbFire = 0; if (!onScreen(p.x, p.y, 14)) { fbLost(p); fbGone(p); } return; }
+    if (q.stun > 0) { q.stun -= dt; p.fbFire = 0; return; }
+    p.a += clamp(angDiff(p.a, want), -1, 1) * Math.min(1, dt * (q.ph === 'fire' ? 1.35 : 5)) * (q.ph === 'fire' ? 1 : 1.4);
+    if ((q.say -= dt) <= 0) { q.say = rnd(5, 8); say(p, pick(FB_TAUNT), 1.6); }
+    q.t -= dt;
+    if (q.ph !== 'aim' && d < 60 && stepWalker(p, -hx(want), -hy(want), 18, dt)) { p.step += 18 * dt; p.fbMove = true; }   // gives ground even while burning
+    if (q.ph === 'aim') {                                            // keeps away (3.1.3, user): comes only just into range, backs off, circles
+      p.fbFire = 0;
+      if (q.rest > 0) q.rest -= dt;                                  // right after a burst they stand and catch their breath: your chance
+      else {
+        const G = q.goal, gd = G && dist(G[0], G[1], player.x, player.y);
+        if (!G || (q.turn -= dt) <= 0 || gd < 56 || gd > 98 || dist(p.x, p.y, G[0], G[1]) < 6) { q.goal = fbRing(p); q.turn = rnd(1.6, 2.6); }
+        const v = d < 58 ? 44 : 32;
+        if (q.goal && !(q.t <= 0 && d < 84 && los) && dist(p.x, p.y, q.goal[0], q.goal[1]) > 5) {
+          const a = p.a, ok = seek(p, q.goal[0], q.goal[1], v, dt);
+          p.a = a; if (ok) { p.step += v * dt; p.fbMove = true; }     // always facing you, whichever way they step
+        }
+      }
+      if (q.t <= 0 && !(q.rest > 0) && d < 84 && los && Math.abs(angDiff(p.a, want)) < 0.4) { q.ph = 'wind'; q.t = 0.65; SFX.play('gas_nozzle', { x: p.x, y: p.y }); }
+    } else if (q.ph === 'wind') { p.fbFire = 0; if (Math.random() < dt * 30) { const [x, y] = fbTip(p, 'thrower'); fbEmit('spark', x, y, 8, { vx: rnd(-20, 20), vy: rnd(-20, 20), vh: rnd(5, 25), life: rnd(0.2, 0.5) }); } if (q.t <= 0) { q.ph = 'fire'; q.t = rnd(1.2, 1.7); } }
+    else { p.fbFire = 1; if (q.t <= 0) { q.ph = 'aim'; q.rest = rnd(0.9, 1.3); q.t = q.rest + rnd(0.9, 1.6); p.fbFire = 0; } }
+  }
+  /** Burning fuel off any flamethrower in view, and what it does to you. (Friends' games run this for themselves.) */
+  function fbJets(dt) {
+    let hot = null;
+    for (const p of peds) {
+      if (p.fbGear !== 'thrower' || !(p.fbFire > 0) || p.state === 'down') continue;
+      const [x, y] = fbTip(p, 'thrower'); let R = FB_REACH; for (let r = 8; r < FB_REACH; r += 8) if (cellAt(p.x + hx(p.a) * r, p.y + hy(p.a) * r) === 1 && !canStand(p.x + hx(p.a) * r, p.y + hy(p.a) * r, 1)) { R = r; break; }
+      fbJet(p, x, y, p.a, dt, clamp(R / FB_REACH, 0.35, 1)); hot = p; p.fbHot = Math.min(0.4, (p.fbHot || 0) + dt);
+      if (SC !== CITY || state.mode !== 'play' || state.trans) continue;
+      const d = dist(p.x, p.y, player.x, player.y), off = Math.abs(angDiff(p.a, angTo(p.x, p.y, player.x, player.y))) * d;
+      if (p.fbHot > d / 230 && d < R && off < 5 + d * 0.12 && lineOfSight(p.x, p.y, player.x, player.y) && !(player.hurtT > 0)) { hurtPlayer(player.car ? 3 : 5, 0.32); FBR.burnT = 1.2; }
+    }
+    for (const p of peds) if (p.fbHot && !(p.fbFire > 0)) p.fbHot = 0;
+    const L = FBR.loop || (FBR.loop = { jet: SFX.loop('fire', { offset: 0.4 }), wat: SFX.loop('shower', { offset: 0.3 }) }), w = peds.find((p) => p.fbGear === 'hose' && p.fbT);
+    L.jet.set(hot && SC === CITY ? { gain: 1, rate: 1.7, x: hot.x, y: hot.y } : { gain: 0 }); L.wat.set(w && SC === CITY ? { gain: 0.8, x: w.x, y: w.y } : { gain: 0 });
+    if (SC !== CITY || state.mode !== 'play' || state.trans) return;
+    if (FBR.burnT > 0) { FBR.burnT -= dt; if (Math.random() < dt * 22) fbEmit('spark', player.x + rnd(-4, 4), player.y + rnd(-4, 4), rnd(4, 12), { vx: rnd(-8, 8), vy: rnd(-8, 8), vh: rnd(14, 30), life: rnd(0.3, 0.7) }); }
+    if (!player.car && !(player.hurtT > 0)) {
+      if (FBX.scorch.some((s) => s.t < s.burn && dist(s.x, s.y, player.x, player.y) < 5)) hurtPlayer(3, 0.6);
+      else for (const S of FBT.fires) if (S.k > 0.3 && player.x > S.B.x0 - 7 && player.x < S.B.x1 + 7 && player.y > S.B.y0 - 7 && player.y < S.B.y1 + 7) { hurtPlayer(4, 0.9); break; }   // right up against it
+    }
+  }
+  /** You died, or got away: they'll be at the same building again, any evening from seven. */
+  function fbLost(p) { if (FBS.done) return; FBS.tries++; if (FBS.meet) { FBS.meet.again = true; FBS.meet.k = 7; } p.fbFire = 0; p.fbq = { role: 'off', t: 0 }; FBR.cool = 12; fbSave(); }
+
+  // ---- how it ends
+  function fbClosed(how) {
+    if (FBS.done) return; const n = fbWho(), nm = n ? n.name : 'A LOCAL', first = nm.split(' ')[0];
+    FBS.done = how; FBS.doneH = nowH(); FBS.meet = null; fbSave();
+    later(how === 'dead' ? 5 : 1.5, () => { player.money += FB_REWARD; karma('hero'); SFX.play('cash'); floatText('+$' + FB_REWARD, player.x - 14, player.y - 16, 'gold'); });
+    const c = nwN(FBS.n), at = { x: player.x, y: player.y };
+    if (how === 'dead') revNews(Object.assign({ id: 'fbend', pri: 99, head: 'ARSONIST FOUND DEAD WITH A FLAMETHROWER', text: 'THE FIRES ARE OVER. ' + nm + ' WAS FOUND DEAD WITH A HOMEMADE FLAMETHROWER STILL STRAPPED ON. POLICE SAY THE TANKS MATCH THE FUEL USED IN ALL ' + c + ' FIRES. NEIGHBORS ARE STUNNED. "WE WAVED AT EACH OTHER EVERY MORNING," ONE OF THEM SAID.', police: 'THE CASE IS CLOSED.' }, at));
+    else if (how === 'jail') revNews(Object.assign({ id: 'fbend', pri: 99, head: 'ARSONIST SURRENDERS, CONFESSES TO ' + c + ' FIRES', text: nm + ' CALLED IT QUITS LAST NIGHT AND WENT WITH THE POLICE WITHOUT A FIGHT. ' + first + ' CONFESSED TO ALL ' + c + ' FIRES. "SOMEBODY FINALLY TALKED TO ME," THE STATEMENT READS. NO ONE WAS HURT IN ANY OF THEM.', police: 'THE SUSPECT IS IN CUSTODY.' }, at));
+    else revNews(Object.assign({ id: 'fbend', pri: 99, head: 'ARSONIST CAUGHT WITH A FLAMETHROWER', text: 'POLICE FOUND ' + nm + ' KNOCKED OUT COLD NEXT TO A HOMEMADE FLAMETHROWER. THEY SAY IT ENDS THE ' + c + ' FIRES THAT KEPT THE TOWN AWAKE. WHO STOPPED THE ARSONIST IS NOT KNOWN.', police: 'THE SUSPECT IS IN CUSTODY.' }, at));
+  }
+  killNamed = ((f) => function (n) {
+    const mine = fbIs(n), r = f.apply(this, arguments); if (!mine) return r;
+    if (FBS.st === 7 || (FBR.who && FBR.who.who === n && FBR.who.fbq && FBR.who.fbq.role === 'duel')) fbClosed('dead'); else { FBR.who = null; FBS.who = null; fbAssign(); }
+    return r;
+  })(killNamed);
+  function fbFinish(p, how) {
+    if (FBR.end || !fbIs(p.who)) return; p.fbFire = 0; p.fbq = { role: 'hold', t: 0 }; if (p.state !== 'down') p.state = 'idle';
+    FBR.end = { p, n: p.who, how, t: 0, cut: false }; if (!player.car) FBR.act = player.act = { kind: 'cutup', t: 0, cut: true };
+    player.moving = false; CUT.ext = true; later(1.6, () => SFX.play('dispatch'));
+  }
+  function fbEndTick(dt) {
+    const E = FBR.end; if (!E) return; E.t += dt; if (E.how === 'yield' && E.t > 0.5 && E.p.fbGear === 'torch') { E.p.fbGear = null; const [x, y] = fbTip(E.p, 'torch'); for (let i = 0; i < 5; i++) fbSmokeUp(x, y, 6, 'grey', false); }
+    if (!E.cut && (E.t >= 1.7 || state.mode !== 'play')) { E.cut = true; fbClosed(E.how === 'yield' ? 'jail' : 'beat'); fbGone(E.p); killNamed(E.n); E.n.ent = null; soc(E.n).jail = 1; saveSocial(); if (state.wanted > 0 && state.wanted <= 2) clearPolice(); }
+    if (E.t >= 6 || state.mode !== 'play') { FBR.end = null; fbCutOff(); }
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments), E = FBR.end; if (!E) return r;
+    const k = clamp(Math.min(E.t - 0.4, 6 - E.t), 0, 1), L = E.how === 'yield' ? ['YOU WAITED WITH THEM UNTIL THE POLICE CAME.', E.n.name + ' TOLD THEM EVERYTHING.'] : ['THE POLICE FOUND THEM NEXT TO THE FLAMETHROWER.', E.n.name + ' WAS TAKEN AWAY.'];
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+    try { ctx.fillStyle = 'rgba(0,0,0,' + k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); if (E.t > 1.6 && E.t < 5) { const pk = promptK(); ctx.scale(pk, pk); L.forEach((s, i) => { if (E.t > 1.6 + i * 1.1) drawText('white', s, Math.round((VW / pk - textW('white', s)) / 2), Math.round(VH / pk / 2) - 10 + i * 14); }); } } finally { ctx.restore(); }
+    return r;
+  })(render);
+
+  // ---- when
+  function fbDueTick() {
+    const h = nowH();
+    if (FBS.due === null) { let d = Math.floor((K.doneH || 0) / 24) + FB_GAP; if (h > d * 24 + 21) d = clock > 21 ? day + 1 : day; FBS.due = d * 24 + 19 + rnd(-0.2, 0.3); fbSave(); }
+    if (h < FBS.due || FBS.on || FBS.meet || FBR.toss) return;
+    if (clock < 18.7) { FBS.due = day * 24 + 19 + rnd(-0.2, 0.3); return; }
+    if (clock >= 23) { FBS.due = (day + 1) * 24 + 19 + rnd(-0.2, 0.3); return; }
+    if (state.mode !== 'play' || state.trans) return;
+    const k = FBS.st === 7 ? 7 : FBS.n >= FB_MEET ? 6 : 0;
+    if (k && (SC !== CITY || !revFree())) return;
+    const id = fbPick(!!k); if (!id) return;
+    if (k) { FBS.meet = { id, h, k, again: false }; FBR.awayT = 0; fbSave(); } else fbStart(id);
+  }
+  function fbMeetTick(dt) {
+    const M = FBS.meet; if (!M) return; const p = FBR.who && peds.includes(FBR.who) ? FBR.who : null, night = clock >= 18.7 || clock < 4.5; if (FBR.who && !p) { if (FBR.who.who && FBR.who.who.ent === FBR.who) FBR.who.who.ent = null; FBR.who = null; }
+    const busy = p && p.fbq && ['turn', 'talk', 'duel', 'hold'].includes(p.fbq.role); if (busy || FBR.end) return;
+    const B = fbBox(M.id), f = fbHere(); if (!B) { if (dist(DOOR_BY[M.id].out[0], DOOR_BY[M.id].out[1], f.x, f.y) < 500) FBS.meet = null; return; }
+    const d = dist(...fbMid(B), f.x, f.y);
+    if (M.k === 6 && !M.test && (nowH() - M.h > 4.5 || clock >= 23.6 || clock < 18)) {        // you never came: it burns like the others
+      if (p && onScreen(p.x, p.y, 10)) { if (d < 400) fbThrow(p); return; }
+      fbGone(p); FBS.meet = null; if (d < 520 && fbHidden(B, f)) fbStart(M.id); else { FBS.due = (day + (clock < 18 ? 0 : 1)) * 24 + 19; fbSave(); } return;
+    }
+    if (M.k === 7 && !night && !M.test) { if (p && !onScreen(p.x, p.y, 10)) fbGone(p); if (!M.again) { if (!FBR.who) { FBS.meet = null; FBS.due = day * 24 + 19 + (clock > 18 ? 24 : 0); fbSave(); } } return; }
+    if (!M.again && !M.test && d > 520 && (FBR.awayT += dt) > 15 && !(p && onScreen(p.x, p.y, 20))) { FBR.awayT = 0; const id = SC === CITY && clock > 18.7 && clock < 22.8 ? fbPick(true) : null; if (id) { fbGone(p); M.id = id; fbSave(); } return; }
+    if (d < 520) FBR.awayT = 0;
+    if (p || SC !== CITY || d > 460 || FBR.cool > 0 || state.mode !== 'play' || state.wanted > 0 || state.trans) return;
+    const s = fbStand(M.id); if (!s || onScreen(s[0], s[1], 24)) return;
+    const n = fbBody(s[0], s[1], s[2], { role: 'wait', k: M.k, a: s[2], t: 0, see: 0, look: rnd(3, 6), turn: 0 }); if (n) n.fbGear = M.k === 7 ? 'thrower' : 'torch';
+  }
+  function fbTick(dt) {
+    if (!player || state.mode === 'title') return;
+    if ((FBR.chk -= dt) <= 0) {
+      FBR.chk = 1;
+      if (!VISIT) {
+        if (!FBS.done && K && K.done) { fbAssign(); if (fbWho()) fbDueTick(); }
+        const f = fbHere(), n = FBS.burnt.length;                     // a week on: as good as new, once you're not looking
+        FBS.burnt = FBS.burnt.filter((q) => nowH() - q.h < FB_SHUT || (FBS.on && FBS.on.id === q.id) || (SC === CITY && fbBox(q.id) && !fbHidden(fbBox(q.id), f))); if (FBS.burnt.length !== n) { ITIN.clear(); fbSave(); }
+      }
+      fbList();
+    }
+    fbK();
+    if (VISIT) return;
+    FBR.cool = Math.max(0, FBR.cool - dt); fbTossTick(dt); fbTalkTick(dt); fbEndTick(dt); if (!FBS.done) fbMeetTick(dt);
+    const p = FBR.who, q = p && p.fbq;
+    if (p && !peds.includes(p)) { if (q && q.role === 'talk' && state.talk && state.talk.who === p) state.talk = null; if (q && q.role === 'duel' && !FBS.done && !FBR.end) fbLost(p); if (p.who && p.who.ent === p) p.who.ent = null; FBR.who = null; }
+    else if (q) {
+      if (q.role === 'off') { if (state.mode === 'play' && !onScreen(p.x, p.y, 10)) fbGone(p); else if (state.mode === 'play') fbRun(p); }
+      if (q.role === 'duel') {
+        if (state.mode !== 'play') fbLost(p);
+        else if (p.down === 'dead') { q.role = 'over'; if (p.who && p.who.dead === false) killNamed(p.who); }
+        else if (p.state === 'down' && !q.out && (p.down === 'injured' || (p.hp ?? 1) <= 0)) { q.out = 1; p.timer = Infinity; later(1.4, () => { if (state.mode === 'play' && !FBS.done && FBR.who === p) fbFinish(p, 'beat'); }); }
+      }
+    }
+    fbZoneTick(SC === CITY ? fbZone() : null);
+    const o = FBS.on, S = o && FBO.get(o.id), came = SC === CITY && FBR.sc !== SC && FBR.sc !== undefined; FBR.sc = SC;
+    if (o && SC === CITY) {
+      if (S) {
+        FBR.fresh = came; fbCrewTick(S, dt); FBR.fresh = false; fbWatchTick(S, dt);
+        if (o.n >= FB_SPY && !FBS.done && FBS.st !== 7 && !FBR.who && !FBR.spied && S.k > 0.6 && !o.slow) { const w = fbSpySpot(S); if (w && dist(...fbMid(S.B), player.x, player.y) < 420) { if (fbBody(w[0], w[1], 0, { role: 'spy', S })) FBR.spied = o.h; } }
+      }
+    } else if (SC !== CITY && (FBR.men.length || FBR.watch.length)) { for (const m of FBR.men.concat(FBR.watch)) peds = peds.filter((r) => r !== m); FBR.men = []; FBR.watch = []; }
+    if (o && FBR.spied && FBR.spied !== o.h) FBR.spied = null;
+    if (o && fbAge(o) > (o.hz === null ? FB_T.hose : o.hz) + FB_T.dur + FB_T.pack + 14) { for (const w of FBR.watch) fbFree(w); FBR.watch = []; fbCrewDrop(); FBS.on = null; FBR.spied = null; fbSave(); }
+    for (const c of cars) if (c.fbBack && !onScreen(c.x, c.y, 30) && c !== player.car) c.gone = 1;
+  }
+
+  // ---- drawing and time
+  drawNight = ((f) => function () {
+    const n0 = GLOWS.length; if (SC === CITY) fbGlows(FBT.fires);
+    try { f.apply(this, arguments); } finally { GLOWS.length = n0; }
+    if (SC !== CITY) return;
+    v3dCam(); fbCharTick(FBT.fires); for (const S of FBT.fires) fbDrawFire(S);
+    for (const s of FBX.scorch) if (s.t < s.burn) fbDrawFlame(s.burn - s.t > 0.8 ? 's' : 't', s.x, s.y + 2, 0, s.n);
+    const Q = FBR.toss; if (Q) { const u = clamp(Q.t / 0.7, 0, 1), h = 8 + (Q.H - 4) * u + Math.sin(u * Math.PI) * 26, x = Q.x0 + (Q.x1 - Q.x0) * u, y = Q.y0 + (Q.y1 - Q.y0) * u, [X, Y] = v3dAt(x, y, h), im = fbPic('torch'); ctx.save(); ctx.translate(Math.round(X), Math.round(Y)); ctx.rotate(Math.round(u * 14) * TAU / 8); ctx.drawImage(im, -1, -4); ctx.restore(); fbDrawFlame('s', x, y, h, 5); }
+    fbDrawHeld(); fbDrawFly();
+  })(drawNight);
+  drawSmash = ((f) => function (w) { const r = f.apply(this, arguments); if (w === 'ground' && SC === CITY) { fbDrawScorch(); fbDrawHoses(); } return r; })(drawSmash);
+  update = ((f) => function (dt) {
+    const t0 = T, r = f.apply(this, arguments);
+    if (T !== t0 && !state.paused) try { fbTick(dt); if (SC === CITY) { for (const S of FBT.fires) fbFireFx(S, dt); for (const p of peds) if (p.fbT) fbSpray(p, dt); fbFlyTick(dt); } else if (FBX.p.length) FBX.p.length = 0; fbJets(dt); fbNet(dt); } catch (e) { if (!FBR.told) { FBR.told = true; console.error('fb', e); } }
+    return r;
+  })(update);
+
+  // ---- what people say
+  const FB_TALK = [['DID YOU HEAR ABOUT THE FIRE AT {place}? YOU COULD SMELL IT ALL OVER TOWN.', 'I STILL SMELL SMOKE IN MY CLOTHES FROM THE FIRE AT {place}.', 'THE FIRE DEPARTMENT WAS OUT AT {place}. THEY SAY NOBODY GOT HURT, THANK GOODNESS.'],
+    ['TWO FIRES IN A WEEK? THAT\'S NOT BAD LUCK. THAT\'S SOMEBODY.', 'THEY STILL DON\'T KNOW WHAT STARTED THE FIRE AT {place}. MAKES YOU THINK.', 'I BOUGHT A SMOKE ALARM. TWO, ACTUALLY.'],
+    ['IT\'S ALWAYS AROUND SEVEN. HAVE YOU NOTICED? THE FIRES. ALWAYS AROUND SEVEN.', 'SOMEBODY SAYS THEY SAW A PERSON STANDING BY {place}, JUST WATCHING IT BURN. THEN THEY RAN.', 'THERE\'S A FIREBUG IN THIS TOWN. AND IT\'S ONE OF US.', 'I HEARD THE COPS FOUND A BURNT STICK BEHIND {place}.'],
+    ['WHOEVER SETS THE FIRES STANDS THERE FIRST. JUST STANDS THERE, FACING THE WALL. MY COUSIN SAW IT.', 'SOMEONE SMELLED GASOLINE AROUND {area}. I DON\'T EVEN WANT TO THINK ABOUT IT.', 'THEY SAY THE FIREBUG ISN\'T DANGEROUS, JUST LONELY. I SAY LOCK YOUR DOORS.']];
+  const FB_SLY = ['THE FIRES? TERRIBLE. DID YOU SEE HOW HIGH IT WENT, THOUGH?', 'PEOPLE STAND CLOSER TOGETHER WHEN SOMETHING BURNS. EVER NOTICE THAT?', 'I DON\'T SLEEP MUCH. I LIKE TO WALK IN THE EVENING. AROUND SEVEN.'];
+  function fbRumor(n) {
+    if (FBS.done) { const w = fbWho(); return w && n !== w && nowH() - FBS.doneH < 120 && Math.random() < 0.5 ? pick(['IT WAS {n}. THE FIRES. {n}! I STILL CAN\'T BELIEVE IT.', 'NO MORE FIRES. I NEVER WOULD HAVE GUESSED {n}.']).split('{n}').join(w.name) : null; }
+    if (!FBS.n || !FBS.burnt.length) return null; if (fbIs(n)) return Math.random() < 0.4 ? pick(FB_SLY) : null;
+    if (Math.random() > 0.35 || !daily(n, 'fbr')) return null;
+    const top = Math.min(FB_TALK.length - 1, FBS.n < 2 ? 0 : FBS.n < 3 ? 1 : FBS.n < 5 ? 2 : 3), q = FBS.burnt[FBS.burnt.length - 1], w = fbWho();
+    return pick(FB_TALK[Math.max(0, top - (Math.random() < 0.25 ? 1 : 0))]).replace('{place}', nwDoorName(DOOR_BY[q.id]) || 'THAT HOUSE').replace('{area}', w ? kcArea(w) : 'TOWN');
+  }
+  gossip = ((f) => function (n) { const s = fbRumor(n); return s || f.apply(this, arguments); })(gossip);
+  dtStart = ((f) => function (t, kind) {
+    const n = t && t.n, s = kind === 'w' && n && !t.phone && !FBS.done && Math.random() < 0.4 ? fbRumor(n) : null; if (!s) return f.apply(this, arguments);
+    say2(t, s); t.sel = 0; if (fbIs(n)) { t.opts = rootOpts(t); return false; }
+    t.opts = [['WHO WOULD DO THAT?', 'SOMEBODY WHO WANTS TO BE NOTICED, IF YOU ASK ME.'], ['STAY SAFE, OKAY?', 'YOU TOO. KEEP A BUCKET BY THE DOOR.'], ['PROBABLY JUST BAD WIRING.', 'I HOPE YOU\'RE RIGHT.']].map(([a, b]) => [a, () => { unuse(t, a); say2(t, b); t.opts = rootOpts(t); return false; }]); return false;
+  })(dtStart);
+
+  // ---- with friends: what burns, how much of it, and who holds what
+  function fbNet(dt) {
+    if (!MP.role || MP.st !== 'on' || VISIT || (FBR.sendT -= dt) > 0) return; FBR.sendT = 0.25;
+    const S = fbNow(), g = peds.filter((p) => p.gid && !p.pup && (p.fbGear || p.fbHad)).slice(0, 8).map((p) => { p.fbHad = !!p.fbGear; return [p.gid, p.fbGear || '', p.fbFire > 0 ? 1 : 0, p.fbMove ? 1 : 0, p.fbT ? p.fbT.map((v) => Math.round(v)) : 0]; });
+    const m = { t: 'fb', f: S && S.k > 0 ? [S.key, mpR2(S.k)] : 0, b: FBS.burnt.map((q) => q.id), g }, s = JSON.stringify(m); if (s === FBR.sent && FBR.sendN++ < 12) return; FBR.sent = s; FBR.sendN = 0; mpAll(m);
+  }
+  MPX_ON.fb = (m, fr) => {
+    if (!VISIT || fr !== 0) return;
+    const ok = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(DOOR_BY, id), L = (Array.isArray(m.b) ? m.b : []).filter(ok).slice(0, 6), had = FBS.burnt.map((q) => q.id).join(); if (had !== L.join()) { FBS.burnt = L.map((id) => ({ id, h: nowH() })); ITIN.clear(); FBR.chk = 0; }
+    FBR.fk = Array.isArray(m.f) && ok(m.f[0]) ? { id: m.f[0], k: mpNum(m.f[1], 0, 1, 0) } : { id: null, k: 0 };
+    for (const q of (Array.isArray(m.g) ? m.g : []).slice(0, 8)) { const p = Array.isArray(q) && mpG(q[0]) && MPX.ents.get(q[0]); if (!p || !p.pup || mpIsCar(p)) continue; p.fbGear = ['torch', 'thrower', 'hose'].includes(q[1]) ? q[1] : null; p.fbFire = q[2] ? 1 : 0; p.fbMove = !!q[3]; p.fbT = Array.isArray(q[4]) && q[4].length === 3 ? [mpNum(q[4][0], -4e4, 4e4), mpNum(q[4][1], -4e4, 4e4), mpNum(q[4][2], 0, 200)] : null; }
+  };
+
+  // ---- the debug menu
+  function fbReset() { if (FBR.who) fbGone(FBR.who); for (const w of FBR.watch) fbFree(w); FBR.watch = []; fbCrewDrop(); const w = FBS.who; FBS = fbFresh(); FBS.who = w; FBR.toss = null; FBR.spied = null; FBR.cool = 0; ITIN.clear(); fbAssign(); }
+  function fbTest(k) {
+    fbAssign(); if (FBR.who) fbGone(FBR.who); if (FBS.on) { FBS.on = null; for (const w of FBR.watch) fbFree(w); FBR.watch = []; fbCrewDrop(); } if (FBS.done) fbReset(); FBS.meet = null; FBR.toss = null; FBR.cool = 0;
+    const w = fbWho(); if (!w || w.dead) { FBS.who = null; fbAssign(); }
+    if (k) { FBS.st = k === 7 ? 7 : 0; FBS.n = Math.max(FBS.n, k - 1); } const id = fbPick(!!k); if (!id) return null;
+    if (k) FBS.meet = { id, h: nowH(), k, again: false, test: true }; else fbStart(id);
+    fbSave(); return id;
+  }
+  dbgRows = ((f) => function () {
+    const L = f.apply(this, arguments), go = (k) => () => { svResume(); if (!fbTest(k)) revSay('NO BUILDING FITS HERE. TRY MAIN STREET.'); };
+    L.splice(L.length - 1, 0, ['FIRE: START ONE NEARBY', go(0)], ['FIRE: MEETING, STICK', go(6)], ['FIRE: MEETING, FLAMETHROWER', go(7)], ['FIRE: RESET', () => { svResume(); fbReset(); fbSave(); }]); return L;
+  })(dbgRows);
+  window.HH_FIREBUG = { canStand, FBT, FBX, FBR, FBO, FB_T, FB_Q, get S() { return FBS; }, set S(v) { FBS = v; }, test: fbTest, start: fbStart, pick: fbPick, box: fbBox, stand: fbStand, reset: fbReset, assign: fbAssign, who: fbWho, can: () => NPCS.filter(fbCan).map((n) => n.id), confront: fbConfront, zone: fbZone, shut: fbShutId, rumor: fbRumor, statusOf, homeLoc, harm: (p, d, h) => harm(p, d, h, player.x, player.y, true), NPC_BY, peds: () => peds, cars: () => cars, K: () => K, list: fbList, isOpen, shopLocked, rows: () => gatherActions(),
+    texts: () => [...FB_TALK.flat(), ...FB_SLY, ...FB_LOOK, ...FB_LOOK2, ...FB_TAUNT, ...Object.values(FB_OPEN).flat(), ...Object.values(FB_YES).flat(), ...Object.values(FB_NO).flat(), ...Object.values(FB_Q).flat(2).map((q) => q[2])], labels: () => Object.values(FB_Q).flat(2).map((q) => q[0]) };
+  // ==== end HH-FIREBUG ====
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
