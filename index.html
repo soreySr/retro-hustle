@@ -917,6 +917,9 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   box(488, 270, 20, 112, '#3c3440', '#605868'); solid(488, 270, 20, 112);
   [[274, 34], [312, 28], [344, 20]].forEach(([y, h], i) => { F(491, y, 7, h, K); F(492, y + 1, 4, h - 2, ['#3888d8', '#e8803a', '#48985c'][i]); F(492, y + 2, 1, h - 8, '#e8f8ff'); F(499, y + (h >> 1) - 3, 4, 6, '#201c28'); });
   box(492, 368, 11, 10, '#22242e', '#686478'); F(494, 371, 3, 2, '#48a8ff'); F(499, 372, 2, 2, '#f04878');
+  // cameras: a glass shelf along the front wall, right of the way in (HH-CAMERA)
+  piece(440, 263, 44, 15, '#e8ecf4', '#ffffff', '#a0a8b8'); F(442, 266, 40, 9, '#c4d4e4'); F(442, 266, 40, 1, '#f4fcff');
+  [['#d8483c', '#f08070'], ['#7c8498', '#b0b8c8'], ['#34343e', '#5c5c6c']].forEach(([c, hi], i) => { const x = 444 + i * 13; F(x + 3, 266, 4, 2, K); F(x, 267, 10, 7, K); F(x + 1, 268, 8, 5, c); F(x + 1, 268, 8, 1, hi); F(x + 3, 269, 4, 4, '#c8ccd8'); F(x + 4, 270, 2, 2, '#283048'); });
   // the counter, bottom left, meeting the wall; new boxes stacked by it
   piece(316, 364, 54, 13, '#2c5ca8', '#58a0e8', '#1c3c70'); box(322, 366, 11, 9, '#3a3a48', '#5a5a68'); F(324, 368, 7, 2, '#58e088'); F(340, 367, 5, 7, K); F(341, 368, 3, 5, '#58b0d8'); F(350, 367, 12, 6, '#f8f8f0'); F(351, 369, 8, 1, '#888c9c');
   piece(402, 374, 30, 18, '#c8a070', '#e8c898', '#8a6840'); F(416, 375, 2, 16, '#e8dcc0'); F(405, 378, 8, 6, '#2c5ca8'); F(421, 378, 8, 6, '#e04890');
@@ -945,7 +948,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
       [334, 50, 54, 13, 'ORDER FOOD', 'mall_pretzels'], [391, 50, 54, 13, 'ORDER FOOD', 'mall_noodles'], [448, 50, 46, 13, 'ORDER FOOD', 'mall_smoothies'],
       [12, 272, 68, 42, 'BROWSE SOFAS + TABLES', 'mall_home'], [12, 322, 26, 14, 'BROWSE SOFAS + TABLES', 'mall_home'], [86, 298, 36, 24, 'BROWSE SOFAS + TABLES', 'mall_home'], [132, 270, 60, 36, 'BROWSE BEDS', 'mall_home'],
       [88, 340, 24, 12, 'BROWSE TV STANDS', 'mall_home'], [138, 322, 24, 24, 'BROWSE RUGS', 'mall_home'], [180, 340, 12, 44, 'BROWSE PLANTS', 'mall_home'], [74, 376, 60, 16, 'BROWSE DECOR', 'mall_home']],
-    phone_shop: { x: 373, y: 315, phones: [350, 288, 46, 54], pcs: [424, 296, 20, 58], tvs: [488, 270, 20, 112] },
+    phone_shop: { x: 373, y: 315, phones: [350, 288, 46, 54], pcs: [424, 296, 20, 58], tvs: [488, 270, 20, 112], cams: [440, 263, 44, 15] },
     chairs, tables, img: 'int_mall', mask: rle(M), surf: rle(S), nestShow: nest,
     shops: { style: [4, 20, 160, 128], shoes: [164, 20, 328, 128], food: [332, 20, 508, 142], nest: [4, 262, 196, 396], byte: [316, 262, 508, 396] } };
 
@@ -4816,7 +4819,7 @@ window.RetroSFX = (() => {
     }
     const trig = (i) => (b[i] ? (typeof b[i].value === 'number' ? b[i].value : b[i].pressed ? 1 : 0) : 0);
     GP.rt = !over && (player.car || ktDriving() || gonDriving() || pbPlaying()) ? trig(7) : 0; GP.lt = !over && (cgp || player.car || ktDriving() || gonDriving()) ? trig(6) : 0;   // HH-PADMAP: the car's gas and brake
-    if (!over && !cgp && trig(6) > 0.4 && blockOk()) want.add('block');   // HH-FISTS
+    if (!over && !cgp && trig(6) > 0.4 && (blockOk() || camOk())) want.add('block');   // HH-FISTS
     let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     if (Math.hypot(ax, ay) < 0.22) ax = ay = 0;
     if (joy.src !== 'touch') {
@@ -13240,6 +13243,7 @@ window.RetroSFX = (() => {
     { id: 'top', name: 'AURA X PRO', price: 1500, speed: 3, slots: 15, load: 0.25, body: [86, 156], screen: [82, 152], top: 2, body1: '#18181e', body2: '#0c0c10', ui: 'top', blurb: 'EDGE TO EDGE DISPLAY. INSTANT.' },
   ];
   const APPS = {
+    photos: { name: 'PHOTOS', col: '#e85c8c', builtin: true },         // HH-CAMERA: first everywhere, in no app slot
     contacts: { name: 'CONTACTS', col: '#3c86e8', builtin: true },
     store: { name: 'APP STORE', col: '#28b4e8', builtin: true },
     droprun: { name: 'DROPRUN', col: '#f08428', desc: 'DELIVER PACKAGES FOR CASH.' },
@@ -13248,7 +13252,7 @@ window.RetroSFX = (() => {
     maps: { name: 'MAPS', col: '#e04848', desc: 'THE TOWN MAP.' },
     stocks: { name: 'STOCKS', col: '#1fb85a', desc: 'BUY AND SELL SHARES.' },
     tunes: { name: 'TUNES', col: '#a05cd8', desc: 'MUSIC. COMING SOON.', soon: true },
-    chirp: { name: 'CHIRP', col: '#40a8f0', desc: 'SOCIAL. COMING SOON.', soon: true },
+    chirp: { name: 'CHIRP', col: '#40a8f0', desc: 'SEE WHAT YOUR FRIENDS ARE UP TO.' },
     rides: { name: 'RIDES', col: '#303038', desc: 'RIDESHARE. COMING SOON.', soon: true },
     weather: { name: 'WEATHER', col: '#f0b830', desc: 'FORECASTS. COMING SOON.', soon: true },
   };
@@ -13260,12 +13264,12 @@ window.RetroSFX = (() => {
   if (!Array.isArray(PH.apps)) PH.apps = [];
   if (!PH.droprun || typeof PH.droprun !== 'object') PH.droprun = { signed: false, earned: 0, runs: 0 };
   if (!PHONES[PH.tier]) { PH.tier = 0; for (const id of ['store', 'contacts']) if (!PH.apps.includes(id)) PH.apps.unshift(id); PH.apps = [...new Set(PH.apps)]; while (PH.apps.length > PHONES[0].slots) PH.apps.pop(); savePhone(); }
-  const phone = () => (PHONE.open && PHONE.pc && pcSpec()) || PHONES[PH.tier] || null;   // HH-PC: the home computer, while it's up
+  const phone = () => (PHONE.open && PHONE.cam && camSpec(PHONE.cam)) || (PHONE.open && PHONE.pc && pcSpec()) || PHONES[PH.tier] || null;   // HH-PC: the home computer, while it's up
   const PHONE = { open: false, app: null, sel: 0, scroll: 0, drag: null, loadT: 0, view: null, call: null, msg: null, msgT: 0, rects: [], sub: null };
 
   /** Bars of signal (0-4): full in town, fading out into the country; none down the mine. */
   function signalBars() {
-    if (PHONE.open && PHONE.pc) return 4;                                // HH-PC: home internet
+    if (PHONE.open && (PHONE.pc || PHONE.cam)) return 4;                                // HH-PC: home internet
     let x = player.x, y = player.y;
     if (SC !== CITY && state.inside) { if (state.inside.door.id === 'mine') return 0; x = state.inside.door.out[0]; y = state.inside.door.out[1]; }
     const R = META.cityRect, dx = Math.max(R[0] - x, 0, x - R[2]), dy = Math.max(R[1] - y, 0, y - R[3]);
@@ -13276,10 +13280,10 @@ window.RetroSFX = (() => {
     if (!phone()) { say(player, "I DON'T HAVE A PHONE.", 1.6); SFX.play('deny'); return; }
     if (DV.on) { say(player, 'NO PHONE UNDER WATER.', 1.6); SFX.play('deny'); return; }   // (2.8.3, user) HH-SCUBA
     if (state.mode !== 'play' || state.talk || state.trans || state.map || state.profile || INV.open || ATM.open || SHOP.open || STORE.open) return;
-    Object.assign(PHONE, { open: true, pc: false, app: null, sel: 0, scroll: 0, drag: null, loadT: 0, view: null, call: null, msg: null, sub: null });
+    Object.assign(PHONE, { open: true, pc: false, cam: null, app: null, sel: 0, scroll: 0, drag: null, loadT: 0, view: null, call: null, msg: null, sub: null });
     SFX.play('phone_open');
   }
-  function closePhone() { PHONE.open = false; PHONE.pc = false; PHONE.call = null; SFX.play('phone_close'); }
+  function closePhone() { PHONE.open = false; PHONE.pc = false; PHONE.cam = null; PHONE.call = null; SFX.play('phone_close'); }
   function phoneMsg(s) { PHONE.msg = s; PHONE.msgT = 2.2; }
   const phoneRect = () => { const P = phone(); return [Math.round((VW - P.body[0]) / 2), Math.round((VH - P.body[1]) / 2), P.body[0], P.body[1]]; };
   const screenRect = () => { const P = phone(), b = phoneRect(); return [b[0] + Math.round((P.body[0] - P.screen[0]) / 2), b[1] + P.top, P.screen[0], P.screen[1]]; };
@@ -13287,7 +13291,9 @@ window.RetroSFX = (() => {
   function phoneRows() {
     const A = PHONE.app;
     if (!A && phone().pc) return pcRows();                               // HH-PC: the home page lists websites
-    if (!A) return PH.apps.map((id) => [APPS[id].name, null, () => openApp(id), id]);
+    if (A === 'photos') return phoLines();                                // HH-CAMERA
+    if (A === 'chirp') return chLines();                                  // HH-CHIRP
+    if (!A) return ['photos', ...PH.apps].map((id) => [APPS[id].name, id === 'chirp' ? chBadge() : null, () => openApp(id), id]);
     if (A === 'contacts') {
       if (PHONE.view) return [['CALL', null, () => startCall(PHONE.view)], ['BACK', null, () => { PHONE.view = null; }]];
       return NPCS.filter((n) => soc(n).phone).sort((a, b) => a.name < b.name ? -1 : 1).map((n) => [n.name, phoneNo(n), () => { PHONE.view = n; PHONE.sel = 0; PHONE.scroll = 0; }]);
@@ -13307,6 +13313,8 @@ window.RetroSFX = (() => {
     if (id === 'maps') { devMap(); return; }
     PHONE.app = id; PHONE.sel = 0; PHONE.scroll = 0; PHONE.view = null; PHONE.sub = null;
     if (id === 'stocks') stkReset();
+    if (id === 'photos') phoReset();
+    if (id === 'chirp') chReset();
     PHONE.loadT = phone().load;                                         // slower phones take a moment to open apps
     SFX.play('phone_tap');
   }
@@ -13322,6 +13330,8 @@ window.RetroSFX = (() => {
     if (PHONE.view) { PHONE.view = null; PHONE.sel = 0; PHONE.scroll = 0; return; }
     if (PHONE.sub) { PHONE.sub = null; PHONE.sel = 0; PHONE.scroll = 0; SFX.play('phone_tap'); return; }   // BANK: history -> the account
     if (PHONE.app === 'stocks' && stkBack()) return;
+    if (PHONE.app === 'photos' && phoBack()) return;
+    if (PHONE.app === 'chirp' && chBack()) return;
     if (PHONE.app) { PHONE.app = null; PHONE.sel = 0; PHONE.scroll = 0; PHONE.loadT = 0; SFX.play('phone_tap'); return; }
     closePhone();
   }
@@ -13781,6 +13791,8 @@ window.RetroSFX = (() => {
   // ---- input + update (the world is paused while the phone is up)
   function phoneLayout() {
     if (PHONE.app === 'stocks' && !PHONE.view && !PHONE.call) return stkLayout();                                               // list rows on the screen
+    if (PHONE.app === 'photos') return phoGeo();                          // HH-CAMERA
+    if (PHONE.app === 'chirp') return chGeo();                            // HH-CHIRP
     const S = screenRect(), P = phone(), top = S[1] + (P.ui === 'lcd' ? 16 : 22), rh = P.ui === 'lcd' ? 8 : 13;
     const lh = P.ui === 'lcd' ? 7 : 9, foot = PHONE.view ? 0 : PHONE.app === 'store' ? lh * 2 + 2 : PHONE.app === 'droprun' || PHONE.app === 'jobs' || PHONE.app === 'bank' ? lh * 2 : !PHONE.app ? (P.pc ? lh * 2 + 2 : lh) : 0;
     return { S, top, rh, vis: Math.max(1, Math.floor((S[1] + S[3] - 6 - (P.ui === 'top' ? 6 : 0) - foot - top) / rh)) };
@@ -13792,6 +13804,8 @@ window.RetroSFX = (() => {
     if (PHONE.call) { tickCall(dt); return; }
     if (PHONE.loadT > 0) { PHONE.loadT -= dt; return; }
     if (PHONE.app === 'stocks') stkKeys();
+    if (PHONE.app === 'photos') { phoKeys(); return; }
+    if (PHONE.app === 'chirp') { chKeys(); return; }
     const rows = phoneRows(), L = phoneLayout();
     if (!rows.length) return;
     const was = PHONE.sel;
@@ -13835,6 +13849,8 @@ window.RetroSFX = (() => {
     PHONE.drag = null;
     if (D.moved || PHONE.loadT > 0) return;
     if (PHONE.app === 'stocks' && stkTap(gx, gy)) return;
+    if (PHONE.app === 'photos') { phoTap(gx, gy); return; }
+    if (PHONE.app === 'chirp') { chTap(gx, gy); return; }
     if (PHONE.view) {
       const [by, rh] = contactBtns(), k = clamp(Math.floor((gy - by) / rh), 0, rows.length - 1);
       if (gy >= by - 4 && gy < by + rows.length * rh + 4) { PHONE.sel = k; rows[k][2](); }
@@ -13857,6 +13873,7 @@ window.RetroSFX = (() => {
     ctx.fillStyle = P.ui === 'lcd' ? '#b8e0a0' : '#ffffff';
     const c = x + (s >> 1), m = y + (s >> 1), f = (dx, dy, w, h) => ctx.fillRect(c + dx, m + dy, w, h);
     if (id === 'contacts') { f(-1, -3, 3, 3); f(-3, 1, 7, 2); }
+    else if (id === 'photos') { f(-3, -2, 7, 5); f(-1, -3, 3, 1); ctx.fillStyle = col; f(-1, -1, 3, 3); }
     else if (id === 'store') { f(-3, -2, 7, 1); f(-3, -2, 1, 5); f(3, -2, 1, 5); f(-3, 2, 7, 1); f(-1, -4, 3, 1); }
     else if (id === 'droprun') { f(-3, -2, 7, 5); ctx.fillStyle = col; f(-3, 0, 7, 1); f(0, -2, 1, 5); }
     else if (id === 'jobs') { f(-3, -1, 7, 4); f(-1, -3, 3, 1); f(-1, -2, 1, 1); f(1, -2, 1, 1); }
@@ -13873,6 +13890,7 @@ window.RetroSFX = (() => {
   }
   function drawPhoneBody(P) {
     if (P.pc) { drawPcBody(P); return; }                                // HH-PC: a monitor on a stand
+    if (P.cam) { drawCamBody(P); return; }                              // HH-CAMERA: a camera's back
     const b = phoneRect(), S = screenRect(), r = P.ui === 'lcd' ? 7 : P.ui === 'mid' ? 8 : 10;
     rrect(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, r + 1, '#08080c');               // outline
     rrect(b[0], b[1], b[2], b[3], r, P.body1);
@@ -13906,11 +13924,11 @@ window.RetroSFX = (() => {
     // status bar: signal, clock, battery
     const sb = signalBars(), y0 = S[1] + (top ? 3 : 1);
     if (!lcd) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(S[0], S[1], S[2], top ? 10 : 9); }
-    if (!P.pc) drawSignal(S[0] + 3, y0 + 1, sb, lcd ? '#1e3418' : '#ffffff', lcd ? '#7a9a68' : 'rgba(255,255,255,0.25)');
+    if (!P.pc && !P.cam) drawSignal(S[0] + 3, y0 + 1, sb, lcd ? '#1e3418' : '#ffffff', lcd ? '#7a9a68' : 'rgba(255,255,255,0.25)');
     const ck = clockText().replace(' AM', '').replace(' PM', '');
     drawText('white', ck, S[0] + Math.round((S[2] - textW('white', ck)) / 2), y0);
     if (P.pc) pcWifi(S, y0); else { ctx.fillStyle = ink; ctx.fillRect(S[0] + S[2] - 11, y0 + 1, 7, 4); ctx.fillRect(S[0] + S[2] - 4, y0 + 2, 1, 2); }
-    if (top && !P.pc) { ctx.fillStyle = '#000'; rrect(S[0] + S[2] / 2 - 2, S[1] + 2, 4, 4, 2, '#000'); }       // punch-hole camera
+    if (top && !P.pc && !P.cam) { ctx.fillStyle = '#000'; rrect(S[0] + S[2] / 2 - 2, S[1] + 2, 4, 4, 2, '#000'); }       // punch-hole camera
     if (sb === 0) drawText('red', 'NO SIGNAL', S[0] + 13, y0 + (lcd ? 14 : 8));
     // title bar
     const title = PHONE.call ? 'CALL' : PHONE.view ? 'CONTACT' : PHONE.sub === 'hist' ? 'HISTORY' : PHONE.app ? (P.pc ? pcSite(PHONE.app) : APPS[PHONE.app].name) : P.pc ? 'HARBORNET HOME' : P.name;
@@ -13925,6 +13943,8 @@ window.RetroSFX = (() => {
     else if (PHONE.loadT > 0) drawLoading(S, P);
     else if (PHONE.view) drawContact(S, P, PHONE.view);
     else if (PHONE.app === 'stocks') drawStocks(S, P);
+    else if (PHONE.app === 'photos') drawPhotos();                       // HH-CAMERA
+    else if (PHONE.app === 'chirp') drawChirp();                         // HH-CHIRP
     else drawRows(S, P);
     if (PHONE.msg) {
       const mf = lcd ? 'lcdi' : 'pager', ls = lcd ? wrap(PHONE.msg, S[2] - 8).slice(0, 2) : [PHONE.msg], mh = lcd ? ls.length * 7 + 3 : 11;
@@ -13934,7 +13954,7 @@ window.RetroSFX = (() => {
     }
     FONT_LOCK = null;
     ctx.restore();
-    if (top && !P.pc) rrect(S[0] + S[2] / 2 - 12, S[1] + S[3] - 4, 24, 2, 1, 'rgba(255,255,255,0.7)');   // the home bar
+    if (top && !P.pc && !P.cam) rrect(S[0] + S[2] / 2 - 12, S[1] + S[3] - 4, 24, 2, 1, 'rgba(255,255,255,0.7)');   // the home bar
   }
   /** HH-DEVBACK: BACK beside the phone, under the X, with its key under it. */
   function drawPhoneBack() {
@@ -14089,7 +14109,7 @@ window.RetroSFX = (() => {
 
   // ---- BYTEZONE: the phone counter in the mall's tech shop
   const SHOP = { open: false, sel: 0, msg: null, msgT: 0, rects: [] };
-  function openShop() { Object.assign(SHOP, { open: true, bk: false, pc: false, sel: Math.min(2, PH.tier + 1), msg: null }); SFX.play('map_open'); }
+  function openShop() { Object.assign(SHOP, { open: true, bk: false, pc: false, cam: false, sel: Math.min(2, PH.tier + 1), msg: null }); SFX.play('map_open'); }
   function closeShop() { SHOP.open = false; SFX.play('map_close'); }
   /** Paying for things: a shop counter takes the cash in your pocket (`pay(n)`); anything bought through a phone
    *  app comes out of your bank account (`pay(n, 'bank')`). Shop screens show only CASH, never the bank. */
@@ -14100,6 +14120,7 @@ window.RetroSFX = (() => {
     return true;
   }
   function buyPhone(i) {
+    if (SHOP.cam) { buyCam(i); return; }                                // HH-CAMERA: the camera shelf
     if (SHOP.pc) { buyPc(i); return; }                                  // HH-PC: the computer counter
     const P = PHONES[i];
     if (PH.tier === i) { SHOP.msg = 'YOU ALREADY OWN THIS ONE.'; SHOP.msgT = 2; SFX.play('deny'); return; }
@@ -14129,6 +14150,7 @@ window.RetroSFX = (() => {
     if (SHOP.sel !== r.i) { SHOP.sel = r.i; SFX.play('menu_move'); }
   }
   function drawShop() {
+    if (SHOP.cam) { drawCamShop(); return; }
     if (SHOP.pc) { drawPcShop(); return; }
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);                                   // nearly full width so the names and blurbs fit
@@ -15385,8 +15407,8 @@ window.RetroSFX = (() => {
     { id: 'pc2', pc: true, name: 'VERTEX 22', inch: 22, price: 1200, speed: 2, load: 0.5, slots: 99, body: [206, 150], screen: [194, 124], top: 5, stand: 10, body1: '#38404e', body2: '#20262e', ui: 'mid', blurb: 'A BIGGER SCREEN AND QUICK PAGES.' },
     { id: 'pc3', pc: true, name: 'QUANTA 27', inch: 27, price: 3000, speed: 3, load: 0.1, slots: 99, body: [236, 158], screen: [228, 144], top: 3, stand: 6, body1: '#18181e', body2: '#0c0c10', ui: 'top', blurb: 'EDGE TO EDGE. PAGES OPEN AT ONCE.' },
   ];
-  const PC_SITES = { contacts: 'CONTACTS.HH', droprun: 'DROPRUN.COM', jobs: 'HHJOBS.COM', bank: 'HARBORBANK.COM', maps: 'HHMAPS.COM', stocks: 'HHEXCHANGE.COM', tunes: 'TUNEWAVE.NET', chirp: 'CHIRP.NET', rides: 'HHRIDES.COM', weather: 'HHWEATHER.COM' };
-  const PC_DESC = { contacts: 'CALL ANYONE WHOSE NUMBER YOU HAVE.' };
+  const PC_SITES = { photos: 'MYPHOTOS.COM', contacts: 'CONTACTS.HH', droprun: 'DROPRUN.COM', jobs: 'HHJOBS.COM', bank: 'HARBORBANK.COM', maps: 'HHMAPS.COM', stocks: 'HHEXCHANGE.COM', tunes: 'TUNEWAVE.NET', chirp: 'CHIRP.NET', rides: 'HHRIDES.COM', weather: 'HHWEATHER.COM' };
+  const PC_DESC = { photos: 'EVERY PHOTO YOU TOOK WITH YOUR CAMERA.', contacts: 'CALL ANYONE WHOSE NUMBER YOU HAVE.' };
   /** An app's website name; an app added later gets NAME.COM. */
   const pcSite = (id) => PC_SITES[id] || (APPS[id] ? APPS[id].name.replace(/[^A-Z0-9]/g, '') + '.COM' : String(id).toUpperCase());
   const pcSiteIds = () => Object.keys(APPS).filter((id) => id !== 'store').sort((a, b) => (APPS[a].soon ? 1 : 0) - (APPS[b].soon ? 1 : 0));
@@ -15409,12 +15431,12 @@ window.RetroSFX = (() => {
     if (!myPc()) { say(player, "I DON'T HAVE A COMPUTER.", 1.6); SFX.play('deny'); return false; }
     if (!ownedHere()) { say(player, 'MY COMPUTER IS AT HOME.', 1.6); SFX.play('deny'); return false; }
     if (state.mode !== 'play' || state.talk || state.trans || state.map || state.profile || INV.open || ATM.open || SHOP.open || STORE.open || PHONE.open) return false;
-    Object.assign(PHONE, { open: true, pc: true, app: null, sel: 0, scroll: 0, drag: null, loadT: myPc().load, view: null, call: null, msg: null, sub: null });
+    Object.assign(PHONE, { open: true, pc: true, cam: null, app: null, sel: 0, scroll: 0, drag: null, loadT: myPc().load, view: null, call: null, msg: null, sub: null });
     SFX.play('phone_open');
     return true;
   }
   /** The home page: every app as a website. */
-  function pcRows() { return pcSiteIds().map((id) => [pcSite(id), APPS[id].soon ? 'SOON' : null, () => openApp(id), id]); }
+  function pcRows() { return pcSiteIds().map((id) => [pcSite(id), APPS[id].soon ? 'SOON' : id === 'chirp' ? chBadge() : null, () => openApp(id), id]); }
   function pcSoon(id) {                                                  // a coming-soon site can't open yet
     if (!(PHONE.pc && APPS[id] && APPS[id].soon)) return false;
     phoneMsg('COMING SOON'); SFX.play('deny'); return true;
@@ -15459,7 +15481,7 @@ window.RetroSFX = (() => {
     wrap(d, S[2] - 8).slice(0, 2).forEach((ln, i) => drawText('pager', ln, S[0] + 4, y + i * lh));
   }
   // ---- BYTEZONE: the computer counter (the phone counter's screen with SHOP.pc set)
-  function openPcShop() { Object.assign(SHOP, { open: true, bk: false, pc: true, sel: Math.min(2, HPC.tier + 1), msg: null }); SFX.play('map_open'); }
+  function openPcShop() { Object.assign(SHOP, { open: true, bk: false, pc: true, cam: false, sel: Math.min(2, HPC.tier + 1), msg: null }); SFX.play('map_open'); }
   function buyPc(i) {
     const P = PCS[i];
     if (HPC.tier === i) { SHOP.msg = 'YOU ALREADY OWN THIS ONE.'; SHOP.msgT = 2; SFX.play('deny'); return; }
@@ -21353,6 +21375,7 @@ window.RetroSFX = (() => {
       const roof = roofActive() && !gun && !meleeOf() && fireLabel() === 'Punch';
       if (fsHeld() && fsReady()) hintFish(add); else if (!roof) add('X', 'SPACE', fireLabel().toUpperCase(), 0);
     }
+    if (camOk()) { if (!city) add('X', 'SPACE', 'SNAP', 0); add('LT', 'G', 'VIEW PHOTOS', 0); }   // HH-CAMERA
     if (blockOk()) add('LT', 'G', 'BLOCK', fistRival(90) ? 0 : 2);   // HH-FISTS
     if (hintGuns()) add('Y', 'Q', 'WEAPON', 1);
     if (jumpCan()) add('RT', 'J', 'JUMP', 1);
@@ -23906,8 +23929,9 @@ window.RetroSFX = (() => {
       drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, 16);
     } else {
       const gun = GUNS[player.weapon], held = ITEMS[inv().equip], ic = gun ? IMG['icon_' + player.weapon] : held ? IMG[held.icon] : IMG.icon_fist;
-      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
+      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held && held.cam ? Math.max(4, 17 - ic.height) : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
       if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, 17); }
+      else if (held && held.cam && !INV.open) { const s = String(Math.max(0, CAMS[held.cam].cap - PHOTOS.L.length)); drawText('white', s, 19 - textW('white', s) / 2, 18); }   // HH-CAMERA: photos left
     }
     drawFuelGauge();
     // HH-HUDSIZE (1.9.2, user): the stats row (left) and the money / stars / clock block (right) are drawn smaller, each
@@ -28296,12 +28320,12 @@ window.RetroSFX = (() => {
     ['gdnwin', 'WIN THE GARDEN CONTEST', 'EVERY SATURDAY AT NOON. ENTER YOUR BEST CROP FROM THE GARDEN MENU.'],
     ['gdnsprink', 'SET UP A SPRINKLER', 'SPROUT + SPADE SELLS FOUR SIZES. EACH WATERS THE TILES AROUND IT AT 6 AM EVERY DAY.'],
     // HH-WILD: the wild animals
-    ['wildphoto', 'PHOTOGRAPH A WILD ANIMAL', 'GET CLOSE WITHOUT SCARING IT. STAND STILL AND SHY ONES COME NEARER. THE HERALD PAYS FOR NEW ONES.'],
+    ['wildphoto', 'PHOTOGRAPH A WILD ANIMAL', 'TAKE ITS PICTURE WITH A CAMERA. STAND STILL AND SHY ONES COME NEARER. THE HERALD PAYS FOR NEW ONES.'],
     ['wildfeed', 'FEED A WILD ANIMAL', 'CARRY FOOD IT LIKES, OR WILDLIFE FEED FROM THE FEED STORE OR THE PET SHOP.'],
     ['wildpet', 'PET A WILD ANIMAL', 'FEED A FRIENDLY ONE FIRST. ONCE IT TRUSTS YOU IT FOLLOWS YOU FOR A WHILE.'],
     ['wildscare', 'SCARE OFF A HOSTILE ANIMAL', 'WHEN ONE WARNS YOU, BACK AWAY OR SHOUT AT IT. COYOTES SCARE MORE EASILY THAN BEARS.'],
     ['wildturtle', 'HELP A SEA TURTLE', 'SOMETIMES ONE IS STUCK ON ITS BACK ON A QUIET BEACH. FLIP IT OVER.'],
-    ['wildall', 'COMPLETE THE WILDLIFE GUIDE', 'PHOTOGRAPH EVERY ANIMAL ON THE ISLAND. SEE STATUS, WILDLIFE.'],
+    ['wildall', 'COMPLETE THE WILDLIFE GUIDE', 'PHOTOGRAPH EVERY LAND ANIMAL. SEE STATUS, WILDLIFE.'],
     // HH-PETS: Paws + Claws and the pets
     ['adopt', 'ADOPT A PET', 'PAWS + CLAWS HAS DOGS AND CATS OF ALL KINDS. OPEN 8 AM TO 8 PM. LEAVE ROOM IN YOUR BAG FOR THE LEASH OR KENNEL.'],
     ['petbowl', 'FILL A FOOD BOWL AT HOME', 'BUY A BOWL AND A BAG OF PET FOOD AT PAWS + CLAWS, PUT THE BOWL DOWN IN DECOR MODE, THEN WALK UP TO IT.'],
@@ -28314,7 +28338,7 @@ window.RetroSFX = (() => {
     ['scubashop', 'VISIT DEEP BLUE SCUBA', 'THE DIVE SHOP ON THE BEACH ROAD, ACROSS FROM THE EAST END OF THE BOARDWALK. OPEN 7 AM TO 8 PM.'],
     ['scubadive', 'GO SCUBA DIVING', 'WEAR A DIVE MASK, AN AIR TANK AND A WETSUIT, SWIM WELL OUT FROM THE BEACH AND DIVE.'],
     ['scubafind', 'FIND SOMETHING ON THE SEA FLOOR', 'SWIM DOWN TO ANYTHING THAT SPARKLES. LUCKY PAWN BUYS TREASURE.'],
-    ['scubaspot', 'SPOT 5 KINDS OF SEA LIFE', 'SEA FISH, TURTLES, SHARKS AND MORE. GET CLOSE TO ADD THEM TO YOUR DIVE LOG.'],
+    ['scubaspot', 'SPOT 5 KINDS OF SEA LIFE', 'SEA FISH, TURTLES, SHARKS AND MORE. GET CLOSE TO ADD THEM TO YOUR DIVE LOG. SEE STATUS, WILDLIFE.'],
     ['scubadeep', 'DIVE TO -200', 'THE SEA GETS DEEPER FARTHER OUT. A WRECK DIVER SUIT CAN GO THIS DEEP.'],
     // HH-HOOPS: pickup basketball
     ['hoopsplay', 'PLAY A PICKUP BASKETBALL GAME', 'RUNS AT QUARRY COURTS AND THE REC CENTER COURTS. WALK UP AND SAY I GOT NEXT.'],
@@ -28386,6 +28410,11 @@ window.RetroSFX = (() => {
     ['number', 'GET A PHONE NUMBER', 'BE FRIENDLY WITH SOMEONE, THEN ASK: CAN I GET YOUR NUMBER?', false, () => anySoc((s) => s.phone)],
     ['call', 'CALL SOMEONE', 'OPEN CONTACTS ON YOUR PHONE AND CALL SOMEONE WHOSE NUMBER YOU HAVE.'],
     ['phoneup', 'UPGRADE YOUR PHONE', 'BYTEZONE IN UPTOWN MALL SELLS FASTER PHONES WITH ROOM FOR MORE APPS.', false, () => PH.tier >= 1],
+    ['cambuy', 'BUY A CAMERA', 'BYTEZONE IN UPTOWN MALL HAS A SHELF OF THEM. BETTER ONES HOLD MORE PHOTOS.', false, () => CAM_IDS.some((id) => hasItem(id))],
+    ['camshot', 'TAKE A PHOTO', 'EQUIP YOUR CAMERA FROM YOUR BAG, FACE SOMETHING NICE AND SNAP. IT SHOWS UP IN THE PHOTOS APP.', false, () => PHOTOS.L.length > 0],
+    ['chirpget', 'JOIN CHIRP', 'GET CHIRP IN THE APP STORE ON YOUR PHONE, OR GO TO CHIRP.NET ON A COMPUTER.', false, () => PH.apps.includes('chirp') || Object.keys(CH.fr).length > 0],
+    ['chirppost', 'POST ON CHIRP', 'PICK A LINE UNDER POST IN CHIRP, OR POST A PHOTO FROM THE PHOTOS APP.', false, () => CH.posts.some((q) => q.w === 'me')],
+    ['chirpfriend', 'MAKE A FRIEND ON CHIRP', 'SEND A REQUEST TO SOMEBODY YOU MET. IT CAN TAKE A DAY, AND IT HELPS IF THEY LIKE YOU.', false, () => Object.keys(CH.fr).length > 0],
     ['pcbuy', 'BUY A COMPUTER', 'BYTEZONE IN UPTOWN MALL SELLS HOME COMPUTERS. SET YOURS UP ON A TABLE AT HOME.', false, () => HPC.tier >= 0],
     ['pcdesk', 'SET UP YOUR COMPUTER', 'IN DECOR MODE, PICK A TABLE TOP, THEN YOUR COMPUTER IN THE DECOR TAB.', false, () => !!(window.HH_DECO && HH_DECO.ownsPlaced('computer'))],
     ['pcweb', 'BROWSE THE WEB AT HOME', 'USE COMPUTER AT THE TABLE IT SITS ON, THEN OPEN A WEBSITE FROM ITS HOME PAGE.'],
@@ -28865,8 +28894,8 @@ window.RetroSFX = (() => {
     let off = over ? clamp(STATUS.tabOff || 0, 0, maxOff) : 0;
     const vxs = (o) => [o > 0 ? L0x + AW : L0x, o < maxOff ? R0x - AW : R0x];
     let [vx0, vx1] = vxs(off), vw = vx1 - vx0;
-    if (over && STATUS.tabSeen !== STATUS.tab) {
-      let s0 = 0;
+    if (over && STATUS.tabSeen !== STATUS.tab) for (let r = 0; r < 2; r++) {   // (twice: the arrows the first pass brings in take room too)
+      let s0 = 0; [vx0, vx1] = vxs(off = clamp(off, 0, maxOff)); vw = vx1 - vx0;
       for (let i = 0; i < STATUS_TABS.length; i++) {
         if (STATUS_TABS[i] === STATUS.tab) { if (s0 < off) off = s0; if (s0 + ws[i] > off + vw) off = s0 + ws[i] - vw; break; }
         s0 += ws[i] + tabGap;
@@ -42415,6 +42444,22 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.3', date: 'DEC 23 2026', items: [
+      'OCEAN ANIMALS IN THE WILDLIFE GUIDE.',
+      'WILDLIFE GUIDE SHOWS WHAT YOU\'VE PHOTOGRAPHED.',
+      'BYTEZONE NOW SELLS CAMERAS.',
+      'THREE KINDS: 10, 20 OR 30 PHOTOS.',
+      'HOLD YOUR CAMERA TO TAKE PHOTOS.',
+      'NEW PHOTOS APP ON EVERY PHONE.',
+      'IT\'S ON YOUR COMPUTER TOO.',
+      'CAMERAS WORK UNDER WATER TOO.',
+      'CHIRP IS HERE: SOCIAL MEDIA!',
+      'GET IT IN THE APP STORE.',
+      'ADD PEOPLE YOU MET AS FRIENDS.',
+      'FRIENDS POST WORDS AND PHOTOS.',
+      'POST YOUR OWN PHOTOS TOO.',
+      'FRIENDS CAN LIKE YOUR POSTS.',
+    ] },
     { v: '3.2.1', date: 'DEC 23 2026', items: [
       'LONG ACTION LISTS NOW SCROLL.',
       'GROW A GARDEN BEHIND YOUR HOUSE.',
@@ -59109,7 +59154,7 @@ window.RetroSFX = (() => {
       } else if (e[1] === 5) { const p = dvScr(q.x, q.y, z), r = (q.r + q.t * 6) * p[2]; g.globalAlpha = 0.5 * (1 - q.t / 1.4); g.fillStyle = q.red ? '#c02030' : DV.bp > 200 ? '#8a8c90' : '#d8c898'; g.fillRect(p[0] - r, p[1] - r * 0.7, r * 2, r * 1.4); g.fillRect(p[0] - r * 0.7, p[1] - r, r * 1.4, r * 2); }
       else if (e[1] === 6) { dvPut(DV_BUB[clamp(Math.round(q.r) - 1, 0, 3)], q.x + Math.sin(q.t * 5 + q.ph) * 1.6, q.y + Math.cos(q.t * 4 + q.ph) * 0.8, z, va, 0.75); }
       else if (e[1] === 7) { const p = dvScr(q.x, q.y, 0); g.globalAlpha = 0.34 * clamp(1 - dep / 120, 0, 1); g.fillStyle = '#04182a'; g.beginPath(); g.ellipse(p[0], p[1], q.hw * p[2], q.hl * p[2], q.a - va, 0, TAU); g.fill(); }
-      else {
+      else if (!PCAM.on) {                                           // (HH-CAMERA: you're not in your own photo)
         if (thick > 0.05 && DV.z - zb < 70) { const p = dvScr(player.x, player.y, zb); g.globalAlpha = 0.22 * (1 - (DV.z - zb) / 70); g.fillStyle = '#04101c'; g.beginPath(); g.ellipse(p[0] + 3, p[1] + 4, 5 * p[2] + 1, 13 * p[2] + 1, player.a - va, 0, TAU); g.fill(); g.globalAlpha = 1; }
         const dead = state.mode === 'dead', pose = dead ? 0 : DV.pitch > 0.45 ? 1 : DV.pitch < -0.45 ? -1 : 0, blink = player.hurtT > 0 && !dead && ((T * 16) | 0) % 2;
         if (dvKit() && !blink) { const im = dvDiver(K, pose, dead ? 0 : dvFrame(DV.swim), DV.reach > 0 ? 'reach' : player.moving && !dead ? 'side' : 'out', false); dvPut(im, player.x, player.y + Math.sin(T * 1.5) * 0.6, DV.z, player.a + (dead ? Math.sin(T) * 0.3 : 0)); }
@@ -60197,6 +60242,7 @@ window.RetroSFX = (() => {
 
   // ---- quiet days: small true things about the town. Each gets R (a random function, the same all day).
   const NEWS_DESK = [
+    (R) => (R() < 0.05 ? { h: 'EVERYBODY IS ON CHIRP', b: 'THE CHIRP APP HAS THE WHOLE TOWN POSTING LUNCH AND SUNSETS. ONE READER ASKS: DID ANYONE CALL THEIR MOTHER TODAY?', p: 12 } : null),   // HH-CHIRP
     (R) => (HTV.console && R() < 0.05 ? { h: 'CONSOLE STORES ADD THREE GAMES', b: 'NEON RALLY, SKY RAIDERS AND BLOCK PARTY ARE OUT NOW ON BLIP BOX AND ORBIT ONE. BYTEZONE SAYS PARENTS ASK FOR THE PUZZLE ONE AND KEEP IT.', p: 12 } : null),   // HH-CONGAMES
     (R) => (R() < 0.12 ? [{ h: 'BEARS SEEN IN PINEWOOD', b: 'RANGERS SAY: IF A BEAR STANDS AND GROWLS, BACK AWAY SLOWLY. MAKE NOISE, OR THROW IT SOME FOOD AND LEAVE. DO NOT RUN UP TO IT.', p: 12 }, { h: 'COYOTES OUT AFTER DARK', b: 'FARMERS HEAR THEM MOST NIGHTS. A LOUD SHOUT USUALLY SENDS THEM RUNNING.', p: 12 }, { h: 'WANTED: ANIMAL PICTURES', b: 'THE HERALD PAYS FOR THE FIRST PHOTO YOU TAKE OF EACH OF THE ISLAND\'S ANIMALS. STAND STILL AND LET THEM COME TO YOU.', p: 12 }][(R() * 3) | 0] : null),   // HH-WILD
     (R) => (R() < 0.05 ? { h: 'PAINT FLIES AT SPLAT CITY', b: 'THE PAINTBALL ARENA ON THE BEACH ROAD HAS FOUR FIELDS, A LADDER AND FOUR CUPS. OPEN 10 AM TO 11 PM. OWNER TANK WILKES SAYS WEAR SOMETHING OLD.', p: 12 } : null),   // HH-SPLAT
@@ -69503,7 +69549,7 @@ window.RetroSFX = (() => {
     m: 'jerky hot_dog burger wings sandwich cheese tuna_bites cat_treats jerky_strips dog_treats sushi_salmon sushi_tuna fish_bluegill fish_perch fish_crappie fish_carp fish_catfish fish_trout fish_bass fish_pike fish_mackerel fish_flounder fish_seabass fish_cod fish_snapper fish_striper fish_tuna' };
   for (const k of Object.keys(WFOOD)) WFOOD[k] = new Set(WFOOD[k].split(' '));
   const WILD = { list: [], food: [], id: 1, spawnT: 0, hostT: 25, peace: 0, scareT: 0, flash: 0, venom: 0, venomT: 0, stealT: 20, sendT: 0, top: 0, vis: 1, rh: 19, sight: new Map(), at: -1e9, on: true, area: null };
-  let WILDS = { ph: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };
+  let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };   // (ph / sea = the day each land / ocean kind was photographed)
   const wHas = (k, id) => id === 'wildfeed' || (WK[k].eat === '*' ? !!(ITEMS[id] && ((ITEMS[id].food && !ITEMS[id].drink && id !== 'gift_basket') || WFOOD.m.has(id))) : WFOOD[WK[k].eat].has(id));
   /** The food in your bag this kind would eat: WILDLIFE FEED first, then the least filling. */
   function wildFood(k) {
@@ -69736,6 +69782,7 @@ window.RetroSFX = (() => {
     if (state.mode !== 'play') { if (state.mode === 'dead') WILD.peace = 40; if (state.mode === 'title' && WILD.list.length) { WILD.list = []; WILD.food = []; } }
     if (WILD.venom > 0 && state.mode === 'play' && (WILD.venomT -= dt) <= 0) { WILD.venomT = 1; WILD.venom--; if (player.health > 15) { player.health--; } if (!WILD.venom) say(player, 'THE DIZZINESS IS GONE.', 1.8); }
     if (!WILD.on || state.mode === 'title') return;
+    if ((WILD.lookT = (WILD.lookT || 0) - dt) <= 0) { WILD.lookT = 0.5; wildLook(); }
     for (const q of WILD.food) q.t += dt;
     WILD.food = WILD.food.filter((q) => q.t < 25);
     if (wMir()) { if (mpNow() - WILD.at < 1500) { for (const a of WILD.list) { const d = mpEase(a, dt) || 0; a.step += d; if (a.st === 'dead' && !a.dT) a.dT = T; } } else if (WILD.list.length && mpNow() - WILD.at > 4000) WILD.list = []; return; }
@@ -69812,12 +69859,37 @@ window.RetroSFX = (() => {
     if (a.wild) wDo(a, 'pet'); else { a.heart = T; a.wait = 3; a.moving = false; a.tx = a.x; a.ty = a.y; }
     a.heart = T; a.petAt = T;
   }
-  function wildPhoto(a, k) {
+  /** (3.3, user) First photos: L = land kinds, S = ocean kinds. One notice for the lot; the Herald pays for each. */
+  function wildMark(L, S) {
+    L = L.filter((k) => WK[k] && !WILDS.ph[k]); S = S.filter((k) => DV_LOG.includes(k) && !WILDS.sea[k]); if (!L.length && !S.length) return [];
+    let pay_ = 0; const nm = [];
+    for (const k of L) { WILDS.ph[k] = day + 1; wSee(k); pay_ += WK[k].pay; nm.push(WK[k].n); }
+    for (const k of S) { WILDS.sea[k] = day + 1; dvSpot(k, wildSeaName(k)); pay_ += DV_BIG[k] ? DV_BIG[k][6] : 10; nm.push(wildSeaName(k)); }
+    player.money += pay_; WILDS.paid += pay_; xpReward(5 * nm.length); taskDone('wildphoto');
+    const n = WGO.filter((q) => WILDS.ph[q]).length, m = DV_LOG.filter((q) => WILDS.sea[q]).length;
+    wNote('gold', nm.length > 2 ? nm.length + ' NEW ANIMALS PHOTOGRAPHED' : nm.join(' AND ') + ' PHOTOGRAPHED', 'THE HARBOR HERALD PAID $' + pay_ + '. ' + (L.length ? n + ' OF ' + WGO.length + ' LAND' : '') + (L.length && S.length ? ' AND ' : '') + (S.length ? m + ' OF ' + DV_LOG.length + ' OCEAN' : '') + ' ANIMALS PHOTOGRAPHED.', 5);
+    if (L.length && n === WGO.length) { player.money += 1000; taskDone('wildall'); later(3, () => { wNote('green', 'WILDLIFE GUIDE COMPLETE', 'YOU PHOTOGRAPHED EVERY LAND ANIMAL. THE HERALD PAID A $1000 BONUS.', 7); SFX.play('cash'); }); newsAdd({ head: 'EVERY ANIMAL ON THE ISLAND', text: 'ONE LOCAL PHOTOGRAPHER HAS NOW CAUGHT ALL ' + WGO.length + ' OF THE ISLAND\'S ANIMALS ON FILM. SEE THE PICTURES INSIDE.', pri: 40, id: 'wildall' }); }
+    return nm;
+  }
+  const wildSeaName = (k) => (DV_BIG[k] ? DV_BIG[k][0] : FS_FISH[k][0]);
+  const wildInView = (a) => a.st !== 'dead' && onScreen(a.x, a.y, -4) && lineOfSight(player.x, player.y, a.x, a.y);
+  /** The camera calls this for each picture: inShot(x, y) says if a world point is in it. Marks the animals in the guide.
+   *  Gives { all, fresh }: the names of the kinds in the picture, and of those photographed for the first time. */
+  function wildSnap(inShot) {
+    const L = new Set(), S = new Set();
+    if (DV.on) { for (const q of [...DV.big, ...DV.fish]) if (!q.wild && !q.gone && Math.abs(q.z - DV.z) < 60 && inShot(q.x, q.y)) S.add(q.id); }
+    else if (SC === CITY) { for (const a of WILD.list) if (inShot(a.x, a.y - (a.z || 0)) && wildInView(a)) L.add(a.k); for (const a of animals) if (WK[a.kind] && inShot(a.x, a.y) && wildInView(a)) L.add(a.kind); }
+    return { all: [...[...L].map((k) => WK[k].n), ...[...S].map(wildSeaName)], fresh: wildMark([...L], [...S]) };
+  }
+  function wildPhoto(a, k) {                                       // (the old free photo: gone once the camera block sets WILD.cam)
     if (WILDS.ph[k]) return;
-    WILDS.ph[k] = day + 1; WILD.flash = 0.22; SFX.play('w_shutter'); player.a = angTo(player.x, player.y, a.x, a.y); wSee(k);
-    const n = WGO.filter((q) => WILDS.ph[q]).length, pay_ = WK[k].pay; player.money += pay_; WILDS.paid += pay_; xpReward(5); taskDone('wildphoto');
-    wNote('gold', WK[k].n + ' PHOTOGRAPHED', 'THE HARBOR HERALD PAID $' + pay_ + '. ' + n + ' OF ' + WGO.length + ' IN YOUR WILDLIFE GUIDE (STATUS).', 5);
-    if (n === WGO.length) { player.money += 1000; taskDone('wildall'); later(3, () => { wNote('green', 'WILDLIFE GUIDE COMPLETE', 'YOU PHOTOGRAPHED EVERY ANIMAL. THE HERALD PAID A $1000 BONUS.', 7); SFX.play('cash'); }); newsAdd({ head: 'EVERY ANIMAL ON THE ISLAND', text: 'ONE LOCAL PHOTOGRAPHER HAS NOW CAUGHT ALL ' + WGO.length + ' OF THE ISLAND\'S ANIMALS ON FILM. SEE THE PICTURES INSIDE.', pri: 40, id: 'wildall' }); }
+    WILD.flash = 0.22; SFX.play('w_shutter'); player.a = angTo(player.x, player.y, a.x, a.y); wildMark([k], []);
+  }
+  /** An animal is found (named in the guide) once you've had it in sight nearby. */
+  function wildLook() {
+    if (state.mode !== 'play' || SC !== CITY || DV.on) return;
+    for (const a of WILD.list) if (!WILDS.seen[a.k] && dist(a.x, a.y, player.x, player.y) < 80 && wildInView(a)) wSee(a.k);
+    for (const a of animals) if (WK[a.kind] && !WILDS.seen[a.kind] && Math.abs(a.x - player.x) < 80 && Math.abs(a.y - player.y) < 80 && wildInView(a)) wSee(a.kind);
   }
   function wildScare(a) {
     if (WILD.scareT > 0) return; WILD.scareT = 2.6;
@@ -69834,7 +69906,7 @@ window.RetroSFX = (() => {
     const add = (id, label, q, r, pri, run) => { const t = q[1]; o.push({ id: 'wild' + id, label, x: t.x, y: t.y, r, pri, mark: 8, run: () => run(t, q[2]) }); }, seen = (q) => onScreen(q[1].x, q[1].y, -4) && lineOfSight(px, py, q[1].x, q[1].y);
     const ang = L.find((q) => q[1].wild && WK[q[2]].host && WK[q[2]].host.scare && ['warn', 'hunt', 'bite', 'rest'].includes(q[1].st));
     if (ang && WILD.scareT <= 0) add('scare', 'SCARE OFF ' + WK[ang[2]].n, ang, 85, 7, wildScare);
-    const ph = L.find((q) => !WILDS.ph[q[2]] && q[1].st !== 'dead' && seen(q)); if (ph) add(ang ? 'hphoto' : 'photo', 'PHOTOGRAPH ' + WK[ph[2]].n, ph, 85, ph[0] < 30 ? 1.2 : 0.2, wildPhoto);
+    const ph = !WILD.cam && L.find((q) => !WILDS.ph[q[2]] && q[1].st !== 'dead' && seen(q)); if (ph) add(ang ? 'hphoto' : 'photo', 'PHOTOGRAPH ' + WK[ph[2]].n, ph, 85, ph[0] < 30 ? 1.2 : 0.2, wildPhoto);
     const fd = (ang && wildFood(ang[2]) ? ang : null) || L.find((q) => q[0] < 62 && !(q[1].z > 0) && !['dead', 'flip', 'eat', 'flee'].includes(q[1].st) && !(q[1].full > T) && !(q[1].pal > T && !q[1].wild) && !WILD.food.some((w) => w.by === q[1].id && q[1].wild) && wildFood(q[2]) && seen(q));
     if (fd) add(ang ? 'hfeed' : 'feed', 'FEED ' + WK[fd[2]].n, fd, 85, ang ? 6 : fd[0] < 30 ? 1.5 : 0.3, wildFeed);
     const pt = L.find((q) => q[0] < 22 && T - (q[1].petAt || -9) > 3 && (q[1].wild ? q[1].pal === (MP.role ? MP.me : -1) : q[2] !== 'duck')); if (pt) add('pet', 'PET ' + WK[pt[2]].n, pt, 24, 2, wildPet);
@@ -69856,38 +69928,62 @@ window.RetroSFX = (() => {
 
   // ---- STATUS > WILDLIFE: every kind, in silhouette until you've seen it, a tick once it's photographed
   STATUS_TAB_NAME.wildlife = 'WILDLIFE'; STATUS_TABS.push('wildlife');
-  const wildScroll = (d) => { const t = clamp(WILD.top + d, 0, Math.max(0, WGO.length - WILD.vis)); if (t !== WILD.top) { WILD.top = t; SFX.play('menu_move'); } };
+  // (3.3, user: the sea life you've found is in it too.) Two pages: LAND (WGO, found when seen up close) and OCEAN (DV_LOG, the dive
+  // log in DV.seen, found when you've swum near one). The camera at the end of a line is crossed out until you have a photo. E, A or a tap on the page's name changes page; it opens on OCEAN while diving.
+  const WPG = { sea: false, other: 0, art: {} };
+  const wildRows = () => (WPG.sea ? DV_LOG : WGO), wildSea = (k) => DV.seen.includes(k);
+  function wildPage(sea) { if (WPG.sea === sea) return; WPG.sea = sea; [WILD.top, WPG.other] = [WPG.other, WILD.top]; SFX.play('menu_move'); }
+  openStatus = ((f) => function () { if (DV.on !== WPG.sea) { WPG.sea = DV.on; [WILD.top, WPG.other] = [WPG.other, WILD.top]; } return f.apply(this, arguments); })(openStatus);
+  function wildSeaArt(k) {                                         // the diving picture, nose to the right, made small enough for a row
+    if (WPG.art[k]) return WPG.art[k];
+    const im = (DV_BIG[k] ? dvBigArt(k) : dvFishArt(k))[0], s = Math.min(1, 30 / im.height, 16 / im.width), c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = Math.max(1, Math.round(im.height * s)); c.height = Math.max(1, Math.round(im.width * s)); g.imageSmoothingEnabled = s < 1; g.imageSmoothingQuality = 'high';
+    g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0, c.height, c.width);
+    return (WPG.art[k] = [c, silhouette(c)]);
+  }
+  const WCAM = suIcon(13, 10, (F) => { F(4, 0, '#c8d0dc', 5, 2); F(0, 2, '#e8ecf4', 13, 8); F(0, 8, '#a0a8b8', 13, 2); F(4, 3, '#3a4258', 5, 5); F(5, 4, '#78b8e8', 3, 3); F(5, 4, '#e8f8ff', 1, 1); F(10, 3, '#f8d038', 2, 1); });
+  function wildCam(x, y, on) { ctx.drawImage(WCAM, x, y); if (!on) for (let i = -1; i < 12; i++) { ctx.fillStyle = '#5a0c14'; ctx.fillRect(x + 12 - i, y + i - 1, 3, 1); ctx.fillStyle = '#f03838'; ctx.fillRect(x + 12 - i, y + i - 1, 2, 1); } }   // (3.3, user: a red slash = no photo yet)
+  const wildSeaWhere = (k) => { const B = DV_BIG[k]; return B ? (B[8] ? 'SEA FLOOR, ' + B[2] + ' OR DEEPER' : 'WATER ' + B[2] + ' DEEP OR MORE') : k === 'fish_flounder' ? 'THE SEA FLOOR' : k === 'fish_tuna' ? 'WATER 60 DEEP OR MORE' : 'ANYWHERE IN THE SEA'; };
+  const wildSeaKind = (k) => (k === 'white' ? ['red', 'HOSTILE'] : k === 'jelly' || k === 'stingray' ? ['orange', 'STINGS'] : k === 'dolphin' || k === 'reefshark' ? ['green', 'CURIOUS'] : !DV_BIG[k] || k === 'turtle' || k === 'octopus' ? ['aqua', 'SHY'] : ['white', 'CALM']);
+  const wildScroll = (d) => { const t = clamp(WILD.top + d, 0, Math.max(0, wildRows().length - WILD.vis)); if (t !== WILD.top) { WILD.top = t; SFX.play('menu_move'); } };
   const wildKind = (k) => (WK[k].host ? ['red', 'HOSTILE'] : WK[k].farm ? ['green', 'TAME'] : k === 'skunk' ? ['orange', 'SPRAYS'] : WK[k].bold >= 0.5 ? ['green', 'CURIOUS'] : ['aqua', 'SHY']);
   function drawWildTab(X, Y, W, H) {
-    const rh = WILD.rh, x0 = X + 6, xr = X + W - 11, n = WGO.length, L0 = Y + 30, done = WGO.filter((k) => WILDS.ph[k]).length;
+    const rh = WILD.rh, x0 = X + 6, xr = X + W - 11, R = wildRows(), n = R.length, sea = WPG.sea, tx = sea ? 38 : 26, L0 = Y + 30;
     WILD.vis = Math.max(1, Math.floor((H - 36) / rh)); WILD.top = clamp(WILD.top, 0, Math.max(0, n - WILD.vis));
-    drawText('gold', done + ' OF ' + n + ' PHOTOGRAPHED', x0 + 1, Y + 19);
+    let hx_ = x0;
+    for (const [q, name, got, all] of [[false, 'LAND', WGO.filter((k) => WILDS.seen[k] || WILDS.ph[k]).length, WGO.length], [true, 'OCEAN', DV_LOG.filter(wildSea).length, DV_LOG.length]]) {   // the two pages
+      const on = q === sea, l = (on ? '' : ctl('E ', '', 'A ')) + name + ' ' + got + '/' + all, w = textW(on ? 'gold' : 'white', l) + 8;
+      ctx.fillStyle = on ? '#f8d038' : '#7884b0'; ctx.fillRect(hx_, Y + 17, w, 12); ctx.fillStyle = on ? '#3a3418' : '#24203e'; ctx.fillRect(hx_ + 1, Y + 18, w - 2, 10);
+      drawText(on ? 'gold' : 'white', l, hx_ + 4, Y + 19); STATUS.rects.push({ kind: 'wildpage', sea: q, r: [hx_ - 1, Y + 15, w + 3, 15] }); hx_ += w + 4;
+    }
+    { const l = R.filter((k) => (sea ? WILDS.sea : WILDS.ph)[k]).length + '/' + n, w = textW('white', l); wildCam(xr - w - 17, Y + 18, true); drawText('white', l, xr - w, Y + 19); }
     for (let i = 0; i < Math.min(WILD.vis, n); i++) {
-      const k = WGO[WILD.top + i], y = L0 + i * rh, seen = WILDS.seen[k] || WILDS.ph[k], src = WK[k].farm ? IMG['anim_' + k] : wildImg(k, 0, k === 'deer'), w = WK[k].farm ? src.width / 2 : src.width, s = Math.min(1, 17 / src.height), im = seen ? src : silhouette(src);
+      const k = R[WILD.top + i], y = L0 + i * rh, got = (sea ? WILDS.sea : WILDS.ph)[k], seen = got || (sea ? wildSea(k) : WILDS.seen[k]);
+      const src = sea ? wildSeaArt(k)[0] : WK[k].farm ? IMG['anim_' + k] : wildImg(k, 0, k === 'deer'), w = !sea && WK[k].farm ? src.width / 2 : src.width, s = Math.min(1, 17 / src.height), im = seen ? src : sea ? wildSeaArt(k)[1] : silhouette(src);
       ctx.fillStyle = i % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x0, y, xr - x0, rh - 1);
-      ctx.fillStyle = seen ? '#4a7c44' : '#4a4678'; ctx.fillRect(x0 + 2, y + 1, 20, rh - 3);
-      ctx.drawImage(im, 0, 0, w, src.height, Math.round(x0 + 12 - w * s / 2), Math.round(y + 9 - src.height * s / 2), Math.round(w * s), Math.round(src.height * s));
-      drawText(seen ? 'white' : 'pager', seen ? WK[k].n : '?????', x0 + 26, y + 2);
-      const [f, l] = wildKind(k); if (seen) drawText(f, l, xr - 4 - textW(f, l) - 11, y + 2);
-      let wh = WK[k].where; const ww = xr - x0 - 44; while (textW('pager', wh) > ww && wh.includes(' ')) wh = wh.slice(0, wh.lastIndexOf(' ')); drawText('pager', wh, x0 + 26, y + 11);
-      ctx.fillStyle = '#7884b0'; ctx.fillRect(xr - 11, y + 5, 8, 8); ctx.fillStyle = '#14122a'; ctx.fillRect(xr - 10, y + 6, 6, 6);
-      if (WILDS.ph[k]) { ctx.fillStyle = '#58d858'; for (const [a, b] of [[-9, 9], [-8, 10], [-7, 9], [-6, 8], [-5, 7]]) ctx.fillRect(xr + a, y + b - 1, 1, 2); }
+      ctx.fillStyle = seen ? sea ? '#2c6c98' : '#4a7c44' : '#4a4678'; ctx.fillRect(x0 + 2, y + 1, tx - 6, rh - 3);
+      ctx.drawImage(im, 0, 0, w, src.height, Math.round(x0 + tx / 2 - 1 - w * s / 2), Math.round(y + 9 - src.height * s / 2), Math.round(w * s), Math.round(src.height * s));
+      drawText(seen ? 'white' : 'pager', seen ? sea ? DV_BIG[k] ? DV_BIG[k][0] : FS_FISH[k][0] : WK[k].n : '?????', x0 + tx, y + (seen ? 2 : 6));   // (3.3, user: where it lives stays hidden until you've found it)
+      const [f, l] = sea ? wildSeaKind(k) : wildKind(k); if (seen) drawText(f, l, xr - 20 - textW(f, l), y + 2);
+      let wh = sea ? wildSeaWhere(k) : WK[k].where; const ww = xr - x0 - tx - 22; while (textW('pager', wh) > ww && wh.includes(' ')) wh = wh.slice(0, wh.lastIndexOf(' ')); if (seen) drawText('pager', wh, x0 + tx, y + 11);
+      wildCam(xr - 16, y + 4, !!got);
     }
     if (n > WILD.vis) { const th = WILD.vis * rh, bh = Math.max(6, Math.round(th * WILD.vis / n)), by = L0 + Math.round((th - bh) * WILD.top / (n - WILD.vis)); ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh); }
   }
-  updateStatus = ((f) => function () { if (STATUS.open && STATUS.tab === 'wildlife' && !STATUS.msg) { if (pressed.has('up')) wildScroll(-1); if (pressed.has('down')) wildScroll(1); } return f.apply(this, arguments); })(updateStatus);
+  updateStatus = ((f) => function () { if (STATUS.open && STATUS.tab === 'wildlife' && !STATUS.msg) { if (pressed.has('act')) { wildPage(!WPG.sea); return; } if (pressed.has('up')) wildScroll(-1); if (pressed.has('down')) wildScroll(1); } return f.apply(this, arguments); })(updateStatus);
+  tapStatus = ((f) => function (gx, gy) { const q = STATUS.tab === 'wildlife' && !STATUS.msg && STATUS.rects.find((o) => o.kind === 'wildpage' && inRect(o.r, gx, gy)); if (q) { wildPage(q.sea); return; } return f.apply(this, arguments); })(tapStatus);
   statusScroll = ((f) => function (d) { if (STATUS.tab === 'wildlife') { wildScroll(d); return; } return f.apply(this, arguments); })(statusScroll);
   statusDrag = ((f) => function (D, gy) { if (STATUS.tab === 'wildlife') { if (D.wtop === undefined) D.wtop = WILD.top; WILD.top = D.wtop; wildScroll(Math.round((D.y - gy) / WILD.rh)); return; } return f.apply(this, arguments); })(statusDrag);
 
   saveAdd('wild', {
-    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, fed: WILDS.fed, seen: WILDS.seen, tip: WILDS.tip, paid: WILDS.paid, day: WILDS.day })),
+    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, sea: WILDS.sea, fed: WILDS.fed, seen: WILDS.seen, tip: WILDS.tip, paid: WILDS.paid, day: WILDS.day })),
     load: (o) => {
-      const N = { ph: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };
-      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of [...WGO, 'thief']) if (o.tip && o.tip[k]) N.tip[k] = 1; N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
+      const N = { ph: {}, sea: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };
+      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of DV_LOG) { const v = o.sea && +o.sea[k]; if (v > 0 && Number.isFinite(v)) N.sea[k] = Math.floor(v); } for (const k of [...WGO, 'thief']) if (o.tip && o.tip[k]) N.tip[k] = 1; N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
       WILDS = N;
     },
   });
-  window.HH_WILD = { WK, WILD, WILDS: () => WILDS, add: (k, x, y) => wildAdd(k, x ?? player.x + 40, y ?? player.y), area: wildArea, img: wildImg, tick: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) wildUpdate(dt); }, clear: () => { WILD.list = []; WILD.food = []; } };
+  window.HH_WILD = { WK, WILD, snap: wildSnap, WILDS: () => WILDS, add: (k, x, y) => wildAdd(k, x ?? player.x + 40, y ?? player.y), area: wildArea, img: wildImg, tick: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) wildUpdate(dt); }, clear: () => { WILD.list = []; WILD.food = []; } };
   // ==== end HH-WILD ====
   // ==== HH-RACING (2.9, user): the street racing club, THE REDLINERS.
   //  - THE MEET: Tuesday, Friday and Saturday, 9 PM to 3 AM, in the overgrown lot off the north east corner of town. Six
@@ -71105,7 +71201,7 @@ window.RetroSFX = (() => {
   //  4. GIVING: walk up to a friend. The other one has to take it, or it comes back to you.
   //  5. With friends in the world the city doesn't stop for menus (mpKeepGoing). ====
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
-    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans'];
+    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
   const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel'];
   const MPV_EXT = ['ailment', 'wild', 'karts', 'splat', 'racing', 'craps'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
@@ -74381,6 +74477,879 @@ if (GDN.page) gdnDrawPage();
   window.HH_HOTEL = { HT, HTL, stay: htStay, book: htBook, open: htlOpen, go: htGo, nights: htNights };
   // ==== end HH-HOTEL ====
 
+  // ==== HH-CAMERA (3.3, user): cameras from BYTEZONE and the PHOTOS app ====
+  //  - Three cameras (CAMS, items cam1 to cam3) on the shelf in BYTEZONE (meta.phone_shop.cams, the SHOP screen with SHOP.cam). Each holds so
+  //    many photos (cap): 10, 20 or 30.
+  //  - Put one in your hand (EQUIP): FIRE takes a photo of what is ahead of you (the corner marks in front of you show what will be in it),
+  //    BLOCK (G / LT / the touch button) shows your photos on the camera itself. Under water TAKE PHOTO is an action (E).
+  //  - The photo (camShoot): the world is drawn once more, turned so that you look up the picture, without you, the HUD, arrows or names
+  //    (PCAM.on; anything new drawn over the world that isn't part of it should check that too), and PC_W x PC_H game pixels of it are kept.
+  //  - There is one album, on the camera, the phones and the computer alike. The camera in your hand sets how many it takes: at its number
+  //    it is full until you delete some. Saved as hh_photos (small PNGs, some 10 KB each; yours, so it's in MPV_MINE).
+  //  - PHOTOS is an app of its own kind (like STOCKS): first on every phone and on the computer, takes no app slot, can't be removed. The camera's own
+  //    screen is the same app with PHONE.cam set (camSpec). phoStyle: how well a screen shows a photo: green dots on the FLIPTONE, few colours
+  //    on a middling screen, everything on a good one.
+  //  - Wild animals in the picture: HH_WILD.snap (HH-WILD). Tests: window.HH_CAMERA.
+  const CAMS = {
+    cam1: { n: 'POCKET 10', cap: 10, price: 120, pawn: 45, body: '#d8483c', hi: '#f08070', lo: '#98281e', ui: 'mid', load: 0.5, blurb: 'SMALL AND SIMPLE. HOLDS 10 PHOTOS.' },
+    cam2: { n: 'FOCUS 20', cap: 20, price: 350, pawn: 130, body: '#7c8498', hi: '#b0b8c8', lo: '#50586c', ui: 'mid', load: 0.25, blurb: 'A SHARPER SCREEN. HOLDS 20 PHOTOS.' },
+    cam3: { n: 'LUMEN 30', cap: 30, price: 900, pawn: 340, body: '#34343e', hi: '#5c5c6c', lo: '#1c1c24', ui: 'top', load: 0.1, blurb: 'WHAT THE PROS USE. HOLDS 30 PHOTOS.' },
+  };
+  const CAM_IDS = Object.keys(CAMS), PC_W = 96, PC_H = 72, PC_FROM = 6;
+  for (const [id, C] of Object.entries(CAMS)) {
+    IMG['it_' + id] = IMG['icon_' + id] = id === 'cam1' ? suIcon(14, 9, (F) => { F(9, 0, C.lo, 3, 1); F(0, 1, C.body, 14, 8); F(0, 1, C.hi, 14, 1); F(0, 8, C.lo, 14, 1); F(1, 3, '#f8f0c8', 3, 2); F(6, 2, '#c8ccd8', 6, 6); F(7, 3, '#283048', 4, 4); F(8, 4, '#58b0d8', 1, 1); })
+      : id === 'cam2' ? suIcon(15, 11, (F) => { F(4, 0, C.lo, 6, 2); F(5, 0, '#f8f0c8', 4, 1); F(0, 2, C.body, 15, 9); F(0, 2, C.hi, 15, 1); F(0, 6, '#34343e', 15, 3); F(0, 10, C.lo, 15, 1); F(4, 3, '#c8ccd8', 7, 7); F(5, 4, '#202838', 5, 5); F(6, 5, '#58b0d8', 2, 2); F(12, 3, '#f04848', 2, 1); })
+      : suIcon(16, 13, (F) => { F(5, 0, C.body, 6, 3); F(5, 0, C.hi, 6, 1); F(1, 1, '#c8a040', 3, 2); F(12, 1, C.hi, 3, 2); F(0, 3, C.body, 16, 10); F(0, 3, C.hi, 16, 1); F(0, 12, C.lo, 16, 1); F(0, 5, C.lo, 3, 7); F(4, 3, '#686c7c', 9, 9); F(5, 4, '#14181f', 7, 7); F(6, 5, '#3860a8', 5, 5); F(7, 6, '#a0d8f8', 2, 2); F(13, 5, '#f04848', 2, 1); });
+    ITEMS[id] = { name: C.n, icon: 'it_' + id, stack: 1, cam: id, pawn: C.pawn, about: 'HOLDS ' + C.cap + ' PHOTOS' };
+  }
+  const PCAM = { on: false, by: false, a: 0, z: 1, want: null, cd: 0, fl: -9, hint: false };
+  const camHeld = () => (player && player.inv && CAMS[player.inv.equip] ? player.inv.equip : null);
+  /** Could you use the camera in your hand right now? (Under water: camDive.) */
+  function camOk() {
+    return !!camHeld() && !!state && state.mode === 'play' && !player.car && !player.act && !(player.downT > 0) && !state.fill && !(SC === CITY && player.water === 2) && !state.talk && !state.trans && !DV.on
+      && !gonDriving() && !ktDriving() && !pbPlaying() && !bwActive() && !JAIL.on && !cgLive() && !(typeof zgActive === 'function' && zgActive()) && !(BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice)) && !flyUp() && !mpRiding() && !cutBusy();
+  }
+  const camDive = () => !!camHeld() && DV.on && state.mode === 'play' && !(player.downT > 0) && !state.trans;
+
+  // ---- the album
+  const PHOTOS = { L: [], n: 0 };                                   // oldest first: { u: the PNG (base64), d: day, c: clock, w: where, k: the animals in it, im, cv }
+  try {
+    const s = JSON.parse(localStorage.getItem('hh_photos') || 'null');
+    if (s && Array.isArray(s.L)) PHOTOS.L = s.L.filter((q) => Array.isArray(q) && typeof q[0] === 'string' && /^[A-Za-z0-9+/=]+$/.test(q[0])).slice(-30).map((q) => ({ u: q[0], d: +q[1] || 0, c: +q[2] || 0, w: String(q[3] || '').slice(0, 40), k: Array.isArray(q[4]) ? q[4].slice(0, 6).map((s) => String(s).slice(0, 24)) : null }));
+  } catch (e) { /* no photos */ }
+  function phoSave() {
+    try { localStorage.setItem('hh_photos', JSON.stringify({ v: 1, L: PHOTOS.L.map((q) => [q.u, q.d, Math.round(q.c * 100) / 100, q.w].concat(q.k ? [q.k] : [])) })); return true; } catch (e) { return !SV.ok; }   // (a private window saves nothing at all: keep it for now)
+  }
+  function phoImg(q) { if (!q.im) { q.im = new Image(); q.im.src = 'data:image/png;base64,' + q.u; q.cv = {}; } return q.im.complete && q.im.naturalWidth ? q.im : null; }
+  const phoTime = (c) => { const m = Math.floor(c * 60) % 1440, h = (m / 60) | 0; return ((h + 11) % 12 + 1) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+
+  // ---- taking one
+  function camSnap() {
+    const id = camHeld(); if (!id || PCAM.want || PCAM.cd > 0) return false;
+    if (PHOTOS.L.length >= CAMS[id].cap) {
+      PCAM.cd = 0.6; SFX.play('deny');
+      pqPush({ key: 'camfull', text: 'THIS CAMERA IS FULL (' + PHOTOS.L.length + ' OF ' + CAMS[id].cap + '). DELETE A PHOTO FIRST' + (id === 'cam3' ? '.' : ', OR BUY A BIGGER CAMERA.'), len: 4.5 });
+      return false;
+    }
+    PCAM.want = { a: player.a }; PCAM.cd = 0.55; return true;
+  }
+  /** Draw the world as the camera sees it (draw: the whole render chain) and keep the picture. */
+  function camShoot(draw, by) {                                     // by (HH-CHIRP): { x, y, a } of somebody else taking one; gives the picture back, you are in it
+    const W = by || PCAM.want, O = by || player, k = [cam.x, cam.y, CAMV.a, CAMV.z, shake, BWCAM.z, CX, CY, camFX, camFY], dive = DV.on ? [DV.px, DV.py] : null; PCAM.want = null;
+    let c = null;
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+    PCAM.on = true; PCAM.by = !!by; PCAM.a = W.a; PCAM.cv = null; shake = 0; CAMV.a = W.a; CAMV.z = 1; BWCAM.z = 1;
+    try {
+      PCAM.z = DV.on ? 1 : viewZ();
+      const m = (PC_FROM + PC_H / 2) * PCAM.z; cam.x = O.x + hx(W.a) * m - VW / 2; cam.y = O.y + hy(W.a) * m - VH / 2;
+      draw(); c = PCAM.cv;
+    } catch (e) { console.error('camera', e); } finally {
+      if (TURN.on) turnEnd();
+      PCAM.on = PCAM.by = false; PCAM.cv = null; [cam.x, cam.y, CAMV.a, CAMV.z, shake, BWCAM.z, CX, CY, camFX, camFY] = k; if (dive) [DV.px, DV.py] = dive;
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    if (by) return c;
+    if (c) camKeep(c, W.a);
+  }
+  /** The part of the canvas that is the photo, at one pixel per game pixel (halved step by step, so a turned view comes out smooth). */
+  function camGrab() {
+    const x = DV.on ? DV.px : VW / 2, y = DV.on ? DV.py - PC_FROM - PC_H / 2 : VH / 2;
+    let s = canvas, sx = Math.round((x - PC_W / 2) * RS), sy = Math.round((y - PC_H / 2) * RS), w = PC_W * RS, h = PC_H * RS;
+    for (;;) {
+      const nw = Math.max(PC_W, w >> 1), nh = Math.max(PC_H, h >> 1), c = document.createElement('canvas'), g = c.getContext('2d', CPU2D); c.width = nw; c.height = nh;
+      g.fillStyle = '#0c0a18'; g.fillRect(0, 0, nw, nh); g.imageSmoothingEnabled = w > nw; g.drawImage(s, sx, sy, w, h, 0, 0, nw, nh);
+      if (nw === PC_W) return c;
+      s = c; sx = sy = 0; w = nw; h = nh;
+    }
+  }
+  /** Is the world point (x, y) in the photo taken facing a? */
+  function camSees(a, x, y) {
+    const k = PCAM.z, dx = (x - player.x) / k, dy = (y - player.y) / k, f = dx * hx(a) + dy * hy(a), s = dx * Math.cos(a) + dy * Math.sin(a);
+    return f >= PC_FROM && f <= PC_FROM + PC_H && Math.abs(s) <= PC_W / 2;
+  }
+  function camKeep(c, a) {
+    let u = ''; try { u = c.toDataURL('image/png').split(',')[1] || ''; } catch (e) { return; }
+    if (!u) return;
+    const w = DV.on ? 'UNDER THE SEA' : SC === CITY ? districtAt(player.x, player.y) || 'OUT OF TOWN' : (SC.name || (state.inside && state.inside.it && state.inside.it.name) || '');
+    const q = { u, d: day, c: clock, w: String(w).toUpperCase().slice(0, 40) }; PHOTOS.L.push(q); phoImg(q);
+    if (!phoSave()) { PHOTOS.L.pop(); phoSave(); SFX.play('deny'); pqPush({ key: 'camfull', text: 'NO ROOM ON THIS DEVICE FOR ANOTHER PHOTO.', len: 4 }); return; }
+    PCAM.fl = T; SFX.play('w_shutter'); taskDone('camshot');
+    const face = player.a;                                          // (the guide may turn you to the animal)
+    try { if (window.HH_WILD && HH_WILD.snap) { const r = HH_WILD.snap((x, y) => camSees(a, x, y)); if (r && Array.isArray(r.all) && r.all.length) { q.k = r.all.slice(0, 6).map(String); phoSave(); } } } catch (e) { console.error('camera, animals', e); }
+    player.a = face;
+  }
+  render = ((f) => function () { if (PCAM.want) { if ((camOk() || camDive()) && !overlayUp()) camShoot(() => f.call(this)); else PCAM.want = null; } return f.apply(this, arguments); })(render);
+  // while a photo is drawn: rooms turn too, and only the world itself is in it
+  viewA = ((f) => function () { return PCAM.on ? PCAM.a : f.apply(this, arguments); })(viewA);
+  camPx = ((f) => function () { if (PCAM.on && TURN.on) return; return f.apply(this, arguments); })(camPx);
+  renderInterior = ((f) => function () { if (PCAM.on) { camPx(); turnBegin(); } return f.apply(this, arguments); })(renderInterior);
+  drawDoorArrows = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawDoorArrows);
+  drawFloatText = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawFloatText);
+  drawLockOn = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawLockOn);
+  drawLockHud = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawLockHud);
+  drawTransition = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawTransition);
+  drawSuspect = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawSuspect);
+  drawParkSpots = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(drawParkSpots);
+  drawWornPack = ((f) => function () { if (!PCAM.on || PCAM.by) return f.apply(this, arguments); })(drawWornPack);
+  drawLoveHands = ((f) => function () { if (!PCAM.on || PCAM.by) return f.apply(this, arguments); })(drawLoveHands);
+  roofShadow = ((f) => function () { if (!PCAM.on) return f.apply(this, arguments); })(roofShadow);
+  missionTarget = ((f) => function () { return PCAM.on ? null : f.apply(this, arguments); })(missionTarget);
+  markTarget = ((f) => function () { return PCAM.on ? null : f.apply(this, arguments); })(markTarget);
+  drawHUD = ((f) => function () {
+    if (PCAM.on) { if (TURN.on) turnEnd(); PCAM.cv = camGrab(); return; }
+    try { if ((camOk() || camDive()) && !overlayUp()) camMarks(); } catch (e) { /* no marks this frame */ }
+    const r = f.apply(this, arguments), k = (T - PCAM.fl) / 0.24;
+    if (k >= 0 && k < 1) { ctx.fillStyle = 'rgba(255,255,255,' + ((1 - k) * 0.9).toFixed(2) + ')'; ctx.fillRect(0, 0, VW, VH); }
+    return r;
+  })(drawHUD);
+  /** The four corners of what the photo will show, on the ground ahead of you. */
+  function camMarks() {
+    const z = DV.on || SC !== CITY ? 1 : viewZ(), w = PC_W / 2, y1 = -PC_FROM, y0 = y1 - PC_H, full = PHOTOS.L.length >= CAMS[camHeld()].cap;
+    ctx.save(); ctx.translate(player.x - CX, player.y - CY); ctx.rotate(player.a - (TURN.on ? 0 : DV.on ? viewA() : 0)); ctx.scale(z, z);
+    const cr = (o, c) => { ctx.fillStyle = c; for (const [x, y, sx, sy] of [[-w, y0, 1, 1], [w, y0, -1, 1], [-w, y1, 1, -1], [w, y1, -1, -1]]) { ctx.fillRect(sx > 0 ? x + o : x - 8 + o, sy > 0 ? y + o : y - 1 + o, 8, 1); ctx.fillRect(sx > 0 ? x + o : x - 1 + o, sy > 0 ? y + o : y - 8 + o, 1, 8); } };
+    cr(1, 'rgba(16,14,32,0.45)'); cr(0, full ? 'rgba(248,96,80,0.85)' : 'rgba(255,255,255,0.8)');
+    ctx.restore();
+  }
+  // ---- the camera in your hands (and in a friend's)
+  const CAM_SPR = {};
+  function camHand(id, x, y, a) {
+    let c = CAM_SPR[id];
+    if (!c) { const C = CAMS[id]; c = CAM_SPR[id] = document.createElement('canvas'); c.width = 9; c.height = 7; const g = c.getContext('2d'), F = (X, Y, k, w, h) => { g.fillStyle = k; g.fillRect(X, Y, w, h); }; F(0, 2, '#181428', 9, 5); F(2, 0, '#181428', 5, 3); F(1, 3, C.body, 7, 3); F(1, 5, C.lo, 7, 1); F(3, 1, '#c8ccd8', 3, 2); F(4, 1, '#58b0d8', 1, 1); }
+    drawRot(c, 0, 0, 9, 7, x + hx(a) * 7, y + hy(a) * 7, a, null, 16);
+  }
+  drawPlayer = ((f) => function () {
+    if (PCAM.on && !PCAM.by) return;
+    const r = f.apply(this, arguments), id = camHeld();
+    if (id && state.mode === 'play' && !player.act && !(player.downT > 0) && !(SC === CITY && player.water === 2) && !DV.on && !(player.hurtT > 0 && ((T * 16) | 0) % 2) && !(GON.drv && state.inside)) camHand(id, player.x, player.y, player.a);
+    return r;
+  })(drawPlayer);
+  mpMe = ((f) => function () { const s = f.apply(this, arguments), id = camHeld(); if (id && !s.c && !s.d && !player.act && s.w !== 2) s.cm = CAM_IDS.indexOf(id) + 1; return s; })(mpMe);
+  mpState = ((f) => function (s) { const o = f.apply(this, arguments); if (o) o.cm = mpNum(s.cm, 0, CAM_IDS.length, 0) | 0; return o; })(mpState);
+  mpDraw = ((f) => function (p) { const r = f.apply(this, arguments); if (p.cur && p.cur.cm && !p.cur.d) camHand(CAM_IDS[p.cur.cm - 1], p.x, p.y, p.a); return r; })(mpDraw);
+
+  // ---- the buttons
+  update = ((f) => function (dt) {
+    if (PCAM.cd > 0) PCAM.cd -= dt;
+    if (camHeld() && !overlayUp() && camOk()) {
+      if (!PCAM.hint) { PCAM.hint = true; try { HH_PROMPT('CAMERA OUT. ' + ctl('PRESS SPACE', 'TAP SNAP', 'PRESS X') + ' TO TAKE A PHOTO, ' + ctl('G', 'PHOTOS', 'LT') + ' TO SEE THEM.', 5); } catch (e) { /* no prompt */ } }
+      if (pressed.has('block')) { pressed.delete('block'); keys.delete('block'); camView(); }
+      else if (pressed.has('fire') && talkLock <= 0) { pressed.delete('fire'); keys.delete('fire'); camSnap(); }
+    }
+    return f.apply(this, arguments);
+  })(update);
+  // under water the dive shows its own rows only (dvRows), so the camera's two go in after them
+  gatherActions = ((f) => function () {
+    const L = f.apply(this, arguments), px = player.x, py = player.y;
+    if (L && camDive() && !state.map && !state.paused && !state.talk && !state.profile) L.push({ id: 'camsnap', label: 'TAKE PHOTO', x: px, y: py, r: 14, d: 0, pri: -2, mark: 6, run: camSnap }, { id: 'camview', label: 'VIEW PHOTOS', x: px, y: py, r: 14, d: 0, pri: -3, mark: 6, run: () => camView() });
+    return L;
+  })(gatherActions);
+  fireLabel = ((f) => function () { return camHeld() && camOk() ? 'Snap' : f.apply(this, arguments); })(fireLabel);
+  itemOptions = ((f) => function (s, id) {
+    const out = f.apply(this, arguments);
+    if (!CAMS[id]) return out;
+    out.unshift({ label: 'VIEW PHOTOS', run: () => { closeInventory(); camView(id); } });
+    if (s.kind !== 'equip') out.unshift({ label: 'EQUIP', run: () => equipFrom(s) });
+    return out;
+  })(itemOptions);
+
+  // ---- BYTEZONE's camera shelf (the phone counter's screen with SHOP.cam set)
+  function openCamShop() { const own = CAM_IDS.map((id) => hasItem(id)); Object.assign(SHOP, { open: true, bk: false, pc: false, cam: true, sel: Math.min(2, own.lastIndexOf(true) + 1), msg: null }); SFX.play('map_open'); }
+  function buyCam(i) {
+    const id = CAM_IDS[i], C = CAMS[id], no = (s) => { SHOP.msg = s; SHOP.msgT = 2.2; SFX.play('deny'); };
+    if (!C) return;
+    if (hasItem(id)) { no('YOU ALREADY OWN THIS ONE.'); return; }
+    if (!canAdd(id)) { no('YOUR BAG IS FULL.'); return; }
+    if (!pay(C.price)) { no('NOT ENOUGH CASH. THE ATM IS BY THE BANK.'); return; }
+    addItem(id); taskDone('cambuy');
+    SHOP.msg = C.n + ' IS YOURS! EQUIP IT FROM YOUR BAG.'; SHOP.msgT = 3; SFX.play('atm_count');
+  }
+  function drawCamShop() {
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', 'BYTEZONE CAMERAS', TITLE_X(), 9);
+    SHOP.rects = [{ r: drawBackBtn(BACK_RX(), 6, SHOP.bk), kind: 'close' }];
+    const cw = 76;
+    CAM_IDS.forEach((id, i) => {
+      const C = CAMS[id], x = 4 + i * (cw + 2), y = 22, sel = i === SHOP.sel && !SHOP.bk, im = IMG['it_' + id], k = 3, own = hasItem(id);
+      ctx.fillStyle = sel ? 'rgba(248,208,56,0.15)' : 'rgba(0,0,0,0.2)'; ctx.fillRect(x, y, cw, 104);
+      if (sel) { ctx.strokeStyle = '#f8d038'; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, 103); }
+      ctx.drawImage(im, x + Math.round((cw - im.width * k) / 2), y + 8 + Math.round((45 - im.height * k) / 2), im.width * k, im.height * k);
+      let ty = y + 66;
+      const cl = (s, f = 'pager') => { drawText(f, s, x + Math.round((cw - textW(f, s)) / 2), ty); ty += 10; };
+      cl(C.n, 'gold'); cl(C.cap + ' PHOTOS'); cl(own ? 'OWNED' : '$' + C.price, own ? 'green' : 'white');
+      SHOP.rects.push({ r: [x, y, cw, 104], kind: 'buy', i });
+    });
+    const msg = SHOP.msg || CAMS[CAM_IDS[SHOP.sel]].blurb, mf = SHOP.msg ? 'gold' : 'pager';
+    fitWrap(mf, msg, VW - 12).slice(0, 2).forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), 129 + k * 8));
+    drawText('green', 'CASH $' + player.money, 8, 146);
+    SHOP.rects.push({ r: drawActBtn(VW - 8, 142, ctl('E BUY', 'BUY', 'A BUY')), kind: 'do' });
+  }
+  addActionSource((px, py) => {
+    if (SC === CITY || !SC.phone_shop || !SC.phone_shop.cams || player.car) return [];
+    const q = mallNear(SC.phone_shop, 'cams', px, py);
+    return [{ id: 'camshop', label: 'BROWSE CAMERAS', x: q.x, y: q.y, r: 14, pri: 5, mark: 7, run: openCamShop }];
+  });
+
+  // ---- the camera's own screen: the PHOTOS app on a camera's back
+  function camSpec(id) {
+    const C = CAMS[id] || CAMS.cam1;
+    return C.spec || (C.spec = { id, cam: true, name: C.n, speed: 3, slots: 0, load: C.load, body: [172, 126], screen: [128, 104], top: 11, body1: C.body, body2: C.lo, ui: C.ui, blurb: '' });
+  }
+  function camView(id) {
+    id = id || camHeld(); if (!id || state.mode !== 'play' || state.trans || overlayUp()) return;
+    Object.assign(PHONE, { open: true, pc: false, cam: id, app: 'photos', sel: 0, scroll: 0, drag: null, loadT: CAMS[id].load, view: null, call: null, msg: null, sub: null }); phoReset();
+    SFX.play('phone_open');
+  }
+  function drawCamBody(P) {
+    const b = phoneRect(), S = screenRect(), C = CAMS[P.id];
+    ctx.fillStyle = '#08080c'; ctx.fillRect(b[0] + 58, b[1] - 9, 56, 10); ctx.fillStyle = C.body; ctx.fillRect(b[0] + 59, b[1] - 8, 54, 10);   // the viewfinder hump
+    ctx.fillStyle = '#08080c'; ctx.fillRect(b[0] + 72, b[1] - 5, 28, 6);
+    rrect(b[0] + 14, b[1] - 5, 22, 7, 2, '#08080c'); rrect(b[0] + 15, b[1] - 4, 20, 6, 2, '#c8ccd8');                                                 // the shutter button
+    rrect(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, 7, '#08080c'); rrect(b[0], b[1], b[2], b[3], 6, C.body); rrect(b[0] + 2, b[1] + 2, b[2] - 4, b[3] - 3, 5, C.lo);
+    ctx.fillStyle = C.hi; ctx.fillRect(b[0] + 6, b[1], b[2] - 12, 1);
+    const bx = S[0] + S[2] + 11;                                                                                                                   // the dial and two buttons beside the screen
+    rrect(bx - 7, S[1] + 22, 14, 14, 7, '#08080c'); rrect(bx - 6, S[1] + 23, 12, 12, 6, '#4a4a56'); rrect(bx - 3, S[1] + 26, 6, 6, 3, '#24242c');
+    rrect(bx - 5, S[1] + 48, 10, 5, 2, '#4a4a56'); rrect(bx - 5, S[1] + 58, 10, 5, 2, '#4a4a56');
+    ctx.fillStyle = '#48e070'; ctx.fillRect(bx - 1, S[1] + 8, 2, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 9; k++) ctx.fillRect(b[0] + 6, S[1] + 14 + k * 8, 11, 2);                                 // the grip
+    ctx.fillStyle = '#08080c'; ctx.fillRect(S[0] - 1, S[1] - 1, S[2] + 2, S[3] + 2);
+  }
+
+  // ---- the PHOTOS app
+  const PHO = { at: -1, ask: 0, hits: [], b: 0 };                         // at: the photo that is open (0: the newest), -1: the album; ask: 0 no, 1 DELETE? on NO, 2 on YES, 3 and 4 the same for POST? (HH-CHIRP); b: the button picked, 0 DELETE, 1 POST
+  function phoReset() { PHO.at = -1; PHO.ask = 0; PHO.hits = []; PHO.b = 0; }
+  const phoAt = (i) => PHOTOS.L[PHOTOS.L.length - 1 - i];
+  const phoStyle = (P) => (P.ui === 'lcd' ? 'lcd' : P.ui === 'top' || P.id === 'pc2' || P.id === 'cam2' ? 'full' : 'mid');
+  function phoGeo() {
+    const S = screenRect(), P = phone(), lcd = P.ui === 'lcd', top = S[1] + (lcd ? 16 : 22), end = S[1] + S[3] - (P.ui === 'top' && !P.pc && !P.cam ? 7 : 2), foot = lcd ? 7 : 10, n = lcd ? 2 : P.pc ? Math.round(S[2] / 32) : P.cam ? 5 : 3;
+    const cw = Math.floor((S[2] - 5 - (n - 1) * 2) / n), ch = Math.round(cw * 0.75);
+    return { S, P, lcd, top, end, foot, n, cw, ch, rh: ch + 2, vis: Math.max(1, Math.floor((end - foot - top) / (ch + 2))) };
+  }
+  const phoLines = () => (PHO.at >= 0 ? [] : Array.from({ length: Math.ceil(PHOTOS.L.length / phoGeo().n) }, () => ['', null, () => {}]));
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  /** Photo q, w x h, as this kind of screen shows it. null while it loads. */
+  function phoPic(q, w, h, st) {
+    const im = phoImg(q); if (!im) return null;
+    if (st === 'full') return im;
+    const key = st + w; if (q.cv[key]) return q.cv[key];
+    const c = document.createElement('canvas'), g = c.getContext('2d', CPU2D); c.width = w; c.height = h; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+    const id = g.getImageData(0, 0, w, h), d = id.data, G = [[30, 52, 24], [72, 100, 60], [114, 144, 98], [156, 188, 132]];
+    let lo = 255, hi = 0; const lum = (i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    if (st === 'lcd') { const V = []; for (let i = 0; i < d.length; i += 4) V.push(lum(i)); V.sort((a, b) => a - b); lo = V[(V.length * 0.03) | 0]; hi = Math.max(lo + 40, V[(V.length * 0.97) | 0]); }   // (so a dark photo still reads)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const t = (BAY[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      if (st === 'lcd') { const v = G[clamp(Math.floor((lum(i) - lo) / (hi - lo) * 3 + t), 0, 3)]; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; }
+      else for (let k = 0; k < 3; k++) d[i + k] = clamp(Math.floor(d[i + k] / 255 * 7 + 0.25 + t * 0.5), 0, 7) * 255 / 7;
+    }
+    g.putImageData(id, 0, 0); return (q.cv[key] = c);
+  }
+  function phoDraw(q, x, y, w, h, st) {
+    const c = phoPic(q, w, h, st);
+    if (c) ctx.drawImage(c, x, y, w, h); else { ctx.fillStyle = st === 'lcd' ? '#7a9a68' : '#0c1020'; ctx.fillRect(x, y, w, h); }
+  }
+  function drawPhotos() {
+    const G = phoGeo(), { S, P, lcd } = G, st = phoStyle(P), ink = lcd ? '#1e3418' : '#ffffff', mid = (s, y, f = 'pager') => drawText(f, s, S[0] + Math.round((S[2] - textW(f, s)) / 2), y), N = PHOTOS.L.length;
+    PHO.hits = [];
+    if (!N) { phoReset(); const own = CAM_IDS.some((id) => hasItem(id)); (lcd ? (own ? ['NO PHOTOS.'] : ['NO PHOTOS.', '', 'BYTEZONE', 'SELLS', 'CAMERAS.']) : own ? ['NO PHOTOS YET.', 'TAKE ONE WITH', 'YOUR CAMERA.'] : ['NO PHOTOS YET.', 'BYTEZONE SELLS', 'CAMERAS.']).forEach((s, i) => { if (s) mid(s, G.top + 6 + i * (lcd ? 7 : 10)); }); return; }
+    if (PHO.at < 0) {
+      PHONE.sel = clamp(PHONE.sel, 0, N - 1);
+      ctx.save(); ctx.beginPath(); ctx.rect(S[0], G.top - 1, S[2], G.vis * G.rh + 1); ctx.clip();
+      for (let i = 0; i < N; i++) {
+        const x = S[0] + 2 + (i % G.n) * (G.cw + 2), y = G.top + Math.floor(i / G.n) * G.rh - Math.round(PHONE.scroll);
+        if (y < G.top - G.rh || y > G.top + G.vis * G.rh) continue;
+        if (i === PHONE.sel) { ctx.fillStyle = lcd ? '#1e3418' : '#f8d038'; ctx.fillRect(x - 1, y - 1, G.cw + 2, G.ch + 2); }
+        phoDraw(phoAt(i), x, y, G.cw, G.ch, st);
+        PHO.hits.push([[x, Math.max(y, G.top), G.cw + 2, G.rh], () => { PHONE.sel = i; phoOpen(i); }]);
+      }
+      ctx.restore();
+      const L = Math.ceil(N / G.n) * G.rh, v = G.vis * G.rh;
+      if (L > v) { const h = Math.max(6, Math.round(v * v / L)); ctx.fillStyle = lcd ? '#1e3418' : 'rgba(255,255,255,0.7)'; ctx.fillRect(S[0] + S[2] - 2, G.top + Math.round((v - h) * PHONE.scroll / (L - v)), 1, h); }
+      if (!PHONE.msg) mid(P.cam ? N + ' OF ' + CAMS[P.id].cap : N + (N === 1 ? ' PHOTO' : ' PHOTOS'), G.end - G.foot + 1);
+      return;
+    }
+    PHO.at = Math.min(PHO.at, N - 1);
+    // one photo: the picture, when and where, then < DELETE >
+    const q = phoAt(PHO.at), bh = lcd ? 9 : 12, by = G.end - bh, lh = lcd ? 7 : 9, side = P.pc && S[2] > 190, room = by - G.top - 2, wide = P.pc || P.cam;
+    const h = Math.round(Math.min((S[2] - 2) * 0.75, room - (wide ? (side ? 0 : lh) : lh * 2), PC_H * 1.5)), w = Math.round(h * 4 / 3), px = S[0] + (side ? 3 : (S[2] - w) >> 1), py = G.top;
+    ctx.fillStyle = lcd ? '#1e3418' : '#08080c'; ctx.fillRect(px - 1, py - 1, w + 2, h + 2); phoDraw(q, px, py, w, h, st);
+    const when = 'DAY ' + (q.d + 1) + (lcd ? '' : ' ' + phoTime(q.c)), cut = (s, m) => { while (s.length > 3 && textW('pager', s) > m) s = s.slice(0, -1); return s; }, fits = (m, ...L) => cut(L.find((s) => textW('pager', s) <= m) || L[L.length - 1], m), what = q.k ? q.k.join(', ') : q.w;
+    if (side) { const x = px + w + 5, m = S[0] + S[2] - x - 3; [(PHO.at + 1) + ' OF ' + N, 'DAY ' + (q.d + 1), phoTime(q.c), ...fitWrap('pager', q.w, m).slice(0, 3), ...(q.k ? fitWrap('pager', q.k.join(', '), m).slice(0, 4) : [])].forEach((s, i) => drawText(i ? 'pager' : 'gold', cut(s, m), x, py + 2 + i * 10)); }
+    else if (wide) mid(fits(S[2] - 6, when + '  ' + what, 'DAY ' + (q.d + 1) + '  ' + what, what), py + h + 2);
+    else { mid(lcd ? fits(S[2] - 4, when + ' ' + (PHO.at + 1) + '/' + N, when) : fits(S[2] - 4, when, 'DAY ' + (q.d + 1)), py + h + 3); if (room - h > lh * 2) mid(cut(q.w, S[2] - 4), py + h + 3 + lh); if (room - h > lh * 3 + 2) mid((PHO.at + 1) + ' OF ' + N, py + h + 3 + lh * 2); if (q.k && room - h > lh * 5) fitWrap('pager', q.k.join(', '), S[2] - 6).slice(0, 2).forEach((s, i) => mid(cut(s, S[2] - 4), py + h + 5 + lh * (3 + i))); }
+    const btn = (x, bw, s, on, col, run) => {
+      if (lcd) { ctx.fillStyle = '#1e3418'; ctx.fillRect(x, by, bw, bh); if (!on) { ctx.fillStyle = '#9cbc84'; ctx.fillRect(x + 1, by + 1, bw - 2, bh - 2); } } else { if (on) rrect(x - 1, by - 1, bw + 2, bh + 2, 3, '#f8d038'); rrect(x, by, bw, bh, 2, col); }
+      if (s === '<' || s === '>') { ctx.save(); ctx.translate(x + (bw >> 1), by + (bh >> 1)); if (s === '>') ctx.scale(-1, 1); devArrow(-2, 0, lcd && on ? '#9cbc84' : ink); ctx.restore(); }
+      else { const f = lcd && on ? 'lcdi' : lcd ? 'pager' : 'white'; drawText(f, s, x + Math.round((bw - textW(f, s)) / 2), by + 2); }
+      PHO.hits.push([[x - 1, by - 2, bw + 2, bh + 4], run]);
+    };
+    const aw = lcd ? 9 : 14, x0 = S[0] + 2, W = S[2] - 4;
+    if (PHO.ask) {
+      const hw = (W - 2) >> 1, pq = PHO.ask > 2, t = pq ? 'POST THIS ON CHIRP?' : 'DELETE THIS PHOTO?', L = lcd ? [pq ? 'POST IT?' : 'DELETE IT?'] : textW('pager', t) + 8 < S[2] ? [t] : pq ? ['POST THIS', 'ON CHIRP?'] : ['DELETE', 'THIS PHOTO?'], bw = Math.max(...L.map((s) => textW('pager', s))) + 8, th = L.length * lh + 5, ty = py + ((h - th) >> 1);
+      ctx.fillStyle = lcd ? '#9cbc84' : 'rgba(12,10,28,0.88)'; ctx.fillRect(S[0] + ((S[2] - bw) >> 1), ty, bw, th); L.forEach((s, i) => mid(s, ty + 3 + i * lh));
+      btn(x0, hw, 'NO', PHO.ask === 1 || PHO.ask === 3, '#3a3e52', () => { PHO.ask = 0; SFX.play('phone_tap'); }); btn(x0 + hw + 2, W - hw - 2, 'YES', PHO.ask === 2 || PHO.ask === 4, pq ? '#2a7ad0' : '#b83838', pq ? phoPost : phoDelete); return;
+    }
+    const del = () => { PHO.ask = 1; SFX.play('phone_tap'); };
+    if (P.cam) { btn(x0, aw, '<', false, '#3a3e52', () => phoFlip(-1)); btn(x0 + aw + 2, W - 2 * aw - 4, 'DELETE', true, '#b83838', del); btn(x0 + W - aw, aw, '>', false, '#3a3e52', () => phoFlip(1)); return; }
+    // HH-CHIRP: POST beside DELETE on the phones and the computer. A narrow screen has no room for the arrows in the same row: they go at the photo's sides.
+    const done = chPosted(q), arr = P.pc ? aw + 2 : 0, bw = W - arr * 2, pw = lcd ? 25 : P.pc ? Math.round(bw * 0.45) : Math.min(textW('white', 'POST') + 6, bw >> 1);
+    btn(x0 + arr, pw, done && P.pc ? 'POSTED' : 'POST', PHO.b === 1, done ? '#3a3e52' : '#2a7ad0', phoAskPost); btn(x0 + arr + pw + 2, bw - pw - 2, 'DELETE', !PHO.b, '#b83838', del);
+    if (P.pc) { btn(x0, aw, '<', false, '#3a3e52', () => phoFlip(-1)); btn(x0 + W - aw, aw, '>', false, '#3a3e52', () => phoFlip(1)); }
+    else if (N > 1) for (const [x, d] of [[S[0] + 1, -1], [S[0] + S[2] - 8, 1]]) {
+      const y = py + (h >> 1) - 6; ctx.fillStyle = lcd ? '#9cbc84' : 'rgba(12,10,28,0.6)'; ctx.fillRect(x, y, 7, 13); ctx.save(); ctx.translate(x + 3, y + 6); if (d > 0) ctx.scale(-1, 1); devArrow(-2, 0, ink); ctx.restore();
+      PHO.hits.push([[d < 0 ? S[0] : S[0] + S[2] - 18, py, 18, h], () => phoFlip(d)]);
+    }
+  }
+  function phoOpen(i) { PHO.at = i; PHO.ask = 0; SFX.play('phone_tap'); }
+  function phoFlip(d) { const N = PHOTOS.L.length; if (N < 2) return; PHO.at = (PHO.at + d + N) % N; SFX.play('menu_move'); }
+  function phoAskPost() { const q = phoAt(PHO.at); PHO.b = 1; if (q && chPosted(q)) { phoneMsg('ALREADY POSTED'); SFX.play('deny'); return; } PHO.ask = 3; SFX.play('phone_tap'); }
+  function phoPost() { PHO.ask = 0; chPostPhoto(phoAt(PHO.at)); }
+  function phoDelete() {
+    const q = phoAt(PHO.at); if (!q) return;
+    PHOTOS.L.splice(PHOTOS.L.indexOf(q), 1); phoSave(); PHO.ask = 0; phoneMsg('PHOTO DELETED'); SFX.play('phone_tap');
+    if (!PHOTOS.L.length) PHO.at = -1; else PHO.at = Math.min(PHO.at, PHOTOS.L.length - 1);
+    phoShow();
+  }
+  /** Keeps the picked photo in view in the album. */
+  function phoShow() {
+    const G = phoGeo(), r = Math.floor(PHONE.sel / G.n), L = Math.ceil(PHOTOS.L.length / G.n);
+    if (r * G.rh < PHONE.scroll) PHONE.scroll = r * G.rh;
+    if ((r + 1) * G.rh > PHONE.scroll + G.vis * G.rh) PHONE.scroll = (r + 1 - G.vis) * G.rh;
+    PHONE.scroll = clamp(PHONE.scroll, 0, Math.max(0, (L - G.vis) * G.rh));
+  }
+  function phoKeys() {
+    const N = PHOTOS.L.length, go = pressed.has('act') || pressed.has('fire'), x = (pressed.has('right') ? 1 : 0) - (pressed.has('left') ? 1 : 0), y = (pressed.has('down') ? 1 : 0) - (pressed.has('up') ? 1 : 0);
+    if (!N) return;
+    if (PHO.at < 0) {
+      const d = x + y * phoGeo().n + (pressed.has('next') ? 1 : 0);
+      if (d) { const s = clamp(PHONE.sel + d, 0, N - 1); if (s !== PHONE.sel) { PHONE.sel = s; SFX.play('menu_move'); } phoShow(); }
+      if (go) phoOpen(PHONE.sel);
+    } else if (PHO.ask) { if (x || y) { PHO.ask = PHO.ask > 2 ? 7 - PHO.ask : 3 - PHO.ask; SFX.play('menu_move'); } if (go) { if (PHO.ask === 2) phoDelete(); else if (PHO.ask === 4) phoPost(); else { PHO.ask = 0; SFX.play('phone_tap'); } } }
+    else if (y && !PHONE.cam) { PHO.b = 1 - PHO.b; SFX.play('menu_move'); }                 // HH-CHIRP: up and down pick POST or DELETE, left and right the photo
+    else if (x || y) phoFlip(x || y);
+    else if (go && PHO.b && !PHONE.cam) phoAskPost();
+    else if (go) { PHO.ask = 1; SFX.play('phone_tap'); }
+  }
+  function phoTap(gx, gy) { const h = PHO.hits.find((q) => inRect(q[0], gx, gy)); if (h) h[1](); }
+  /** BACK inside the app: true when it was used up here. */
+  function phoBack() {
+    if (PHO.ask) { PHO.ask = 0; SFX.play('phone_tap'); return true; }
+    if (PHO.at >= 0) { PHONE.sel = PHO.at; PHO.at = -1; phoShow(); SFX.play('phone_tap'); return true; }
+    if (PHONE.cam) { closePhone(); return true; }
+    return false;
+  }
+  try { if (window.HH_WILD && HH_WILD.WILD) HH_WILD.WILD.cam = true; } catch (e) { /* no guide */ }   // animals are photographed with a camera now
+  window.HH_CAMERA = { CAMS, PCAM, PHOTOS, PHO, PHONE, held: camHeld, ok: camOk, dive: camDive, snap: camSnap, view: camView, shop: openCamShop, sees: camSees, save: phoSave, geo: phoGeo, pic: phoPic };
+  // ==== end HH-CAMERA ====
+
+  // ==== HH-CHIRP (3.3, user): CHIRP, the social media app (App Store on the phones, CHIRP.NET on the computer) ====
+  //  - Four screens (CHU.v): ALERTS, POST, FEED, FRIENDS, off the app's menu. Everything on a screen is a list of items (chBuild): { h, draw, run }.
+  //  - Friends: people you've met (soc(n).met) are suggested. A request (CH.req) is answered within 24 hours: yes or no by the relationship AT THAT
+  //    MOMENT (chOdds). Yes: an alert. No: nothing is shown; it just stays SENT for CH_WAIT hours, then can be sent again.
+  //  - Friends post every half day to day and a half (CH.nx): what they love (CH_LOVE), their job, a place, the weather, and what really happened in
+  //    town (CH.ev, collected from the news desk by chWatch, and the fires). ADDING POSTS for a new feature: news it adds with newsAdd is picked up
+  //    by itself (once the paper is out, so nobody knows it early); a kind of its own goes in CH_NEWS; something YOU did goes in CH_DID (a task id).
+  //  - Their photos are taken with HH-CAMERA (camShoot with `by`: the view from where they stand, without them in it):
+  //      chSee: a friend walking near you sees something worth it (CH_SUBJ), stops, turns to it and takes it;
+  //      chAway: a friend somewhere else in town takes the place they're at, once that part of the map has loaded.
+  //  - A post keeps its own copy of the picture (hh_chirpix), so deleting the photo from the album doesn't touch the post.
+  //  - Your posts: friends like them over the next CH_WEEK hours (drawn when you post: q.l = [who, when]).
+  //  - Times are hours played with the app's own counter (CH.h), as the calendar of a friend's world differs from yours.
+  //  - On a visit (VISIT) you can read, like and post; requests, photos and new friends wait until you're home (relationships stay home too).
+  //  - Nothing here may name the ARSONIST or the NIGHT CALLER before the paper does. Saved in hh_chirp, hh_chirpix. Tests: window.HH_CHIRP.
+  // ===================================================================
+  const chRnd = (a, b) => a + Math.random() * (b - a);
+  const CH_WAIT = 72, CH_WEEK = 168, CH_MAX = 60, CH_PIX = { me: 20, them: 14 };
+  const chFresh = () => ({ v: 1, h: 0, n: 1, fr: {}, req: {}, men: {}, posts: [], al: [], sa: 0, sf: 0, nx: {}, px: {}, ev: [], sk: [], did: {}, used: {}, ut: [] });
+  let CH = chFresh();
+  const CHU = { v: 'menu', who: null, sel: 0, it: [], total: 0, key: '', hits: [], rev: 0 };
+  const CHR = { last: null, tick: 0, seeT: 0, evT: 0, dirty: false, saveT: 0, snap: null, shot: null, jobs: [], job: null, call: {}, homes: null };
+  try {
+    const s = JSON.parse(localStorage.getItem('hh_chirp') || 'null'), px = JSON.parse(localStorage.getItem('hh_chirpix') || '{}') || {};
+    if (s && s.v === 1) {
+      for (const [k, v] of Object.entries(chFresh())) if (s[k] !== undefined && s[k] !== null && typeof s[k] === typeof v && Array.isArray(s[k]) === Array.isArray(v)) CH[k] = s[k];
+      CH.posts = CH.posts.filter((q) => q && (q.w === 'me' || NPC_BY[q.w]) && typeof q.t === 'string');
+      for (const q of CH.posts) { const u = px[q.i]; q.u = typeof u === 'string' && /^[A-Za-z0-9+/=]+$/.test(u) ? u : null; if (!Array.isArray(q.l)) q.l = []; }
+      for (const id of Object.keys(CH.fr)) if (!NPC_BY[id]) delete CH.fr[id];
+      for (const id of Object.keys(CH.req)) if (!NPC_BY[id] || !CH.req[id]) delete CH.req[id];
+    }
+  } catch (e) { CH = chFresh(); }
+  function chSave(pix) {
+    CHR.dirty = false; CHR.saveT = 0;
+    for (let k = 0; k < 40; k++) {
+      try {
+        if (pix) { const px = {}; for (const q of CH.posts) if (q.u) px[q.i] = q.u; localStorage.setItem('hh_chirpix', JSON.stringify(px)); }
+        localStorage.setItem('hh_chirp', JSON.stringify(Object.assign({}, CH, { posts: CH.posts.map((q) => ({ i: q.i, w: q.w, h: q.h, t: q.t, l: q.l, b: q.b, me: q.me, la: q.la })) }))); return;
+      } catch (e) {                                                   // the device is full: the oldest picture post goes
+        const i = pix ? CH.posts.findIndex((q) => q.u && q.w !== 'me') : -1, j = i >= 0 ? i : pix ? CH.posts.findIndex((q) => q.u) : -1; if (j < 0) return; CH.posts.splice(j, 1); CHU.rev++;
+      }
+    }
+  }
+  const chDirty = () => { CHR.dirty = true; CHU.rev++; };
+  const chFriends = () => Object.keys(CH.fr).filter((id) => NPC_BY[id]).map((id) => NPC_BY[id]).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const chOdds = (n) => { const r = soc(n).rel; return n.dead || hurtFresh(n) || r < 35 ? 0 : clamp((r - 30) / 45, 0.1, 1); };
+  const chNewAl = () => CH.al.filter((a) => a.h > CH.sa).length, chNewFeed = () => CH.posts.filter((q) => q.w !== 'me' && q.h > CH.sf).length;
+  const chBadge = () => { const n = chNewAl() + chNewFeed(); return n ? (n > 9 ? '9+' : String(n)) : null; };
+  const chLikes = (q) => (q.w === 'me' ? q.l.filter((l) => l[1] <= CH.h).length : Math.floor((q.b || 0) * (1 - Math.exp(-Math.max(0, CH.h - q.h) / 14))) + (q.me ? 1 : 0));
+  const chOnline = () => { if (signalBars() > 0) return true; phoneMsg('NO SIGNAL'); SFX.play('deny'); return false; };
+
+  // ---- posts
+  function chPost(o) {
+    const q = { i: CH.n++, w: o.w, h: o.h === undefined ? CH.h : o.h, t: chAn(o.t.toUpperCase()), u: o.u || null, l: [], b: 0, me: 0, la: 0 };
+    if (o.w === 'me') {
+      for (const n of chFriends()) {                                  // who will like it, and when: sooner rather than later, all within a week
+        const r = soc(n).rel, p = VISIT ? 0.5 : r < 35 ? 0 : clamp((r - 25) / 70, 0.15, 0.95) * (o.u ? 1 : 0.85);
+        if (!n.dead && Math.random() < p) q.l.push([n.id, Math.round((q.h + 0.3 + Math.pow(Math.random(), 2.2) * (CH_WEEK - 1)) * 100) / 100]);
+      }
+      q.l.sort((a, b) => a[1] - b[1]);
+    } else { q.b = Math.round((4 + Math.random() * 26) * (o.u ? 1.5 : 1)); CH.ut.push(q.t); if (CH.ut.length > 60) CH.ut.shift(); }
+    CH.posts.push(q); CH.posts.sort((a, b) => a.h - b.h || a.i - b.i);
+    for (const [mine, cap] of [[true, CH_PIX.me], [false, CH_PIX.them]]) for (let L; (L = CH.posts.filter((p) => p.u && (p.w === 'me') === mine)).length > cap;) CH.posts.splice(CH.posts.indexOf(L[0]), 1);
+    while (CH.posts.length > CH_MAX) CH.posts.splice(Math.max(0, CH.posts.findIndex((p) => p.w !== 'me')), 1);
+    CHU.rev++; chSave(!!q.u);
+    return q;
+  }
+  function chAlert(o) { CH.al.push(Object.assign({ h: CH.h }, o)); while (CH.al.length > 30) CH.al.shift(); chDirty(); }
+
+  // ---- what they write. {i} their interest, {p} a place, {a} a part of town, {j} their job
+  const CH_LOVE = {
+    'BARBECUE': 'LOW AND SLOW. THE SMOKER HAS BEEN GOING SINCE SUNRISE.', 'GARDENING': 'DIRT UNDER MY NAILS AND NOT ONE REGRET.', 'CLASSIC CARS': 'THEY DON\'T BUILD ENGINES LIKE THEY USED TO. LISTENED TO ONE PURR ALL MORNING.',
+    'ASTRONOMY': 'SATURN IS OUT TONIGHT. LOOK UP, PEOPLE.', 'FISHING': 'THE BIG ONE GOT AWAY. IT ALWAYS DOES.', 'KNITTING': 'FINISHED ANOTHER SCARF. WHO WANTS ONE?', 'ARCADE GAMES': 'BEAT MY HIGH SCORE. NOBODY SAW IT. IT STILL COUNTS.',
+    'BAKING': 'FRESH BATCH JUST CAME OUT. THE WHOLE STREET SMELLS LIKE CINNAMON.', 'SURFING': 'GLASSY WAVES THIS MORNING. PERFECT, MAN.', 'SALSA DANCING': 'MY FEET HURT AND I\'D DO IT ALL AGAIN TONIGHT.', 'SKATEBOARDING': 'LANDED IT ON TRY FORTY. MY KNEES SAY HI.',
+    'TRAINS': 'THE 9:15 WAS ON TIME. FINALLY.', 'COURT CASES': 'READ THE WHOLE RULING OVER BREAKFAST. RIVETING.', 'GUITAR': 'WROTE A NEW RIFF. CAN\'T STOP PLAYING IT. SORRY, NEIGHBORS.', 'COMICS': 'NEW ISSUE DAY! NO SPOILERS, PLEASE.',
+    'OLD MOVIES': 'BLACK AND WHITE, A BLANKET AND A CUP OF TEA. HEAVEN.', 'WOODWORKING': 'MEASURED TWICE, CUT ONCE. STILL WRONG.', 'BIRDWATCHING': 'SAW A HERON AT DAWN. STOOD STILL FOR AN HOUR. WORTH IT.', 'PAINTING': 'MORE BLUE. IT ALWAYS NEEDS MORE BLUE.',
+    'MUSHROOM FORAGING': 'FOUND CHANTERELLES. NO, I WON\'T SAY WHERE.', 'SURVIVAL GEAR': 'IF YOUR KNIFE IS DULL, SO IS YOUR PLAN.', 'TRACTORS': 'SHE STARTED ON THE FIRST TRY TODAY. GOOD OLD GIRL.', 'APPLE PIE': 'THE SECRET IS COLD BUTTER. THERE, I SAID IT.',
+    'FINE TEA': 'WATER JUST OFF THE BOIL, FOUR MINUTES. NOT THREE. FOUR.', 'TRAVEL STORIES': 'REMIND ME TO TELL YOU ABOUT THE GOAT AND THE FERRY.', 'VOLLEYBALL': 'NEED ONE MORE FOR BEACH VOLLEYBALL. WHO\'S IN?', 'OPERA': 'SANG IN THE SHOWER. THE NEIGHBORS CLAPPED.',
+    'CHESS': 'MATE IN FOUR. HE NEVER SAW IT.', 'BOXING': 'HANDS UP. CHIN DOWN. EVERY DAY.', 'SKETCHING': 'FILLED A WHOLE SKETCHBOOK THIS WEEK. MOSTLY PIGEONS.', 'SNEAKERS': 'NEW PAIR DAY. DO NOT STEP ON THEM.', 'POETRY': 'WROTE FOUR LINES ABOUT RAIN. KEPT ONE.',
+    'DOMINOES': 'DOUBLE SIX! STILL GOT IT.', 'RUNNING': 'FIVE MILES BEFORE BREAKFAST. NOW FOR BREAKFAST.', 'CROSSWORDS': 'SEVEN LETTERS, \'STUBBORN\'. MY FAMILY SAYS IT\'S MY NAME.', 'ART AUCTIONS': 'OUTBID AT THE LAST SECOND. I WILL REMEMBER THAT FACE.',
+    'MARATHONS': 'TRAINING STARTS AT 5 AM. NO EXCUSES.', 'DONUTS': 'JELLY FILLED OR NOTHING. FIGHT ME.', 'TRUE CRIME': 'THREE EPISODES IN AND I KNOW WHO DID IT.', 'GOSPEL CHOIR': 'CHOIR PRACTICE TONIGHT. THE ROOF MAY LIFT.', 'HOCKEY': 'THAT WAS A PENALTY AND EVERYBODY KNOWS IT.',
+    'CLASSIC SOUL': 'PUT A RECORD ON. TURN THE LIGHTS LOW. YOU\'RE WELCOME.', 'BIRDS OF PREY': 'A RED TAIL HAWK CIRCLED THE STATION TODAY. MAGNIFICENT.', 'MODEL TRAINS': 'THE LITTLE STATION HAS LIGHTS NOW. TINY ONES.', 'BEER BREWING': 'BATCH TWELVE. BATCH ELEVEN IS STILL ON THE CEILING.',
+    'DANCEHALL': 'TURN IT UP. NO, MORE.', 'FANTASY FOOTBALL': 'BENCHED MY BEST PLAYER AGAIN. OF COURSE I DID.', 'BONSAI': 'ONE BRANCH TRIMMED. THAT WAS TODAY\'S WORK.', 'CHILI COOK-OFFS': 'NEW RECIPE. KEEP WATER NEARBY.', 'ROCK CLIMBING': 'NEW ROUTE, NO FALLS. MY ARMS ARE NOODLES.',
+    'CHESS IN THE PARK': 'LOST TO A NINE YEAR OLD AT THE PLAZA. PROUD OF HER.', 'CRICKET': 'A PROPER COVER DRIVE IS A THING OF BEAUTY.', 'LONGBOARDING': 'COAST ROAD, SUNRISE, NO CARS. BLISS.', 'VICTORIAN CLOCKS': 'ALL NINE CLOCKS STRUCK AT ONCE. PERFECTION.',
+    'GOLF': 'BIRDIE ON THE SEVENTH. DON\'T ASK ABOUT THE EIGHTH.', 'OLD BAR STORIES': 'EVERY STOOL IN THIS TOWN HAS A STORY. SOME HAVE TWO.', 'CLASSIC HAIRSTYLES': 'THE POMPADOUR IS BACK. IT NEVER LEFT MY CHAIR.', 'COMMUNITY GARDENS': 'BEANS ARE UP! COME PULL A WEED WITH US.',
+    'APPLE VARIETIES': 'TASTED SIX KINDS TODAY. THE UGLY ONE WON.', 'PAPERWORK': 'THREE COPIES. SIGNED. STAMPED. A GOOD DAY.', 'FINE DINING': 'THE SAUCE ALONE WAS WORTH THE TAXI.', 'GOSSIP': 'I HEARD SOMETHING TODAY AND I AM NOT TELLING. OKAY, ASK ME.',
+    'CRYPTIC CROSSWORDS': 'FOURTEEN ACROSS TOOK ME TWO DAYS. TWO.', 'VINTAGE PUMPS': 'FOUND A 1938 PUMP HEAD. MY SHED IS FULL. DON\'T CARE.', 'ANCIENT POTTERY': 'TWO THOUSAND YEARS OLD, AND SOMEONE\'S THUMBPRINT IS STILL IN IT.', 'SUCCULENTS': 'NEW LEAF ON MY OLDEST PLANT. I MAY HAVE CRIED.',
+    'OFFICE PLANTS': 'GERALD THE FERN GOT A NEW POT.', 'HAGGLING': 'TALKED HIM DOWN FROM FORTY TO TWELVE. ART.', 'HERBAL REMEDIES': 'GINGER, HONEY, LEMON. YOU\'RE WELCOME.', 'STAMP COLLECTING': 'A MISPRINT! UPSIDE DOWN! BEST DAY OF THE YEAR.', 'ELECTRONICS': 'TOOK IT APART. PUT IT BACK TOGETHER. TWO SCREWS LEFT.',
+    'WOLVES': 'HEARD THE PACK OUT IN PINEWOOD LAST NIGHT. KEEP YOUR DISTANCE.', 'HORSES': 'SHE LET ME BRUSH HER MANE TODAY. THAT\'S ALL.', 'PERFECT LAWNS': 'IF YOU WALK ON THE GRASS, WALK SOFTLY.', 'QUILTING': 'LAST SQUARE IS SEWN. ONLY TOOK ALL WINTER.',
+    'STAGE LIGHTING': 'ONE AMBER LIGHT AND THE WHOLE ROOM TURNS INTO A MEMORY.', 'TIMETABLES': 'EVERY BUS ON TIME TODAY. EVERY. BUS.', 'ARM WRESTLING': 'STILL UNDEFEATED. COME AND TRY.', 'WELDING ART': 'TURNED SCRAP INTO A HERON. SPARKS EVERYWHERE.',
+    'CELEBRITY SIGHTINGS': 'I CAN\'T SAY WHO I SAW. BUT WOW.', 'BOARD GAMES': 'GAME NIGHT! LAST TIME NOBODY SPOKE FOR A WEEK.', 'SNEAKY DEALS': 'DID SOMEBODY A FAVOR TODAY. NOW THEY OWE ME ONE.', 'LOWRIDERS': 'THREE WHEELS IN THE AIR. TOUCHED THE SKY.', 'COOKING': 'MADE TOO MUCH AGAIN. BRING A BOWL.',
+    'PUNK ROCK': 'THREE CHORDS. NO APOLOGIES.', 'OLD MAPS': 'THIS OLD MAP SHOWS A ROAD THAT ISN\'T THERE ANYMORE.', 'DOGS': 'PET ELEVEN DOGS TODAY. NEW RECORD.', 'SANDCASTLES': 'IT HAD FOUR TOWERS. THE TIDE HAD OTHER PLANS.', 'ULTIMATE FRISBEE': 'FULL LAYOUT CATCH! GRASS IN MY TEETH!',
+    'SUNSETS': 'TONIGHT\'S SKY WAS SHOWING OFF.', 'TANNING': 'SPF, SHADES, SILENCE.', 'OPEN WATER SWIMMING': 'SWAM PAST THE BUOYS. COLD. PERFECT.', 'FEEDING DUCKS': 'THE LITTLE BROWN ONE KNOWS ME NOW.', 'LAWN BOWLS': 'IT TOUCHED THE JACK. HAROLD WINS.', 'MALL WALKING': 'FOUR LAPS OF THE MALL AND A PRETZEL.',
+    'ROBOTICS': 'IT WALKED THREE STEPS! THEN IT WALKED INTO A WALL.', 'FASHION SKETCHING': 'DREW A COAT SO GOOD I\'M COLD WITHOUT IT.', 'SOUVENIRS': 'BOUGHT MY NINTH SNOW GLOBE. IT\'S A SYSTEM.', 'POSTCARDS': 'SENT TWELVE POSTCARDS. ONE WAS TO MYSELF.', 'CITY TRIVIA': 'DID YOU KNOW THE CLOCK IN TOWN USED TO RUN BACKWARDS?',
+    'GOSPEL MUSIC': 'SANG THE WHOLE ROUTE. THE PASSENGERS JOINED IN.', 'COUNTRY RADIO': 'WINDOWS DOWN, SAD SONG ON. GOOD DAY.', 'COFFEE': 'CUP NUMBER FOUR. I CAN SEE SOUNDS.', 'INTERIOR DESIGN': 'MOVED THE COUCH TWO INCHES. EVERYTHING IS DIFFERENT NOW.', 'TRAIL RUNNING': 'MUD UP TO MY KNEES. BEST RUN ALL MONTH.',
+    'FRESH FISH': 'THE MARKET AT DAWN. THAT\'S WHERE GOOD SUSHI STARTS.', 'SAILING': 'FAIR WIND, FULL SAIL. SEE YOU MONDAY.', 'BOWLING': 'A TURKEY! THREE STRIKES IN A ROW, FOLKS!', 'REAL ESTATE': 'LOCATION, LOCATION, AND A GOOD ROOF.', 'FLOWERS': 'THE PEONIES OPENED. I CLOSED EARLY TO LOOK AT THEM.', 'TRAVEL': 'PACKED A BAG. DON\'T KNOW WHERE YET.',
+    'JAZZ': 'MIDNIGHT, A TRUMPET AND NOWHERE TO BE.', 'SCUBA DIVING': 'TURTLE AT FORTY FEET. WE NODDED.', 'PAINTBALL': 'STILL WASHING PAINT OUT OF MY EARS.', 'RACING': 'BRAKE LATE. SMILE LATER.',
+  };
+  const CH_VOICE = {
+    sunny: ['HAPPY {d}, EVERYBODY!', 'SMILE AT A STRANGER TODAY. I DARE YOU!', 'GOOD FRIENDS, GOOD FOOD, GOOD DAY.'], grumpy: ['WHY IS EVERYTHING SO LOUD.', '{d}. AGAIN.', 'WHOEVER PARKED ACROSS TWO SPACES: I SAW YOU.'], shy: ['UM. HI.', 'I SAID GOOD MORNING TO SOMEONE TODAY. IT WENT OKAY.', 'QUIET DAY. THE GOOD KIND.'],
+    smooth: ['LOOK SHARP. SOMEBODY\'S ALWAYS WATCHING.', 'GOOD COMPANY, BETTER SHOES.', '{d} LOOKS GOOD ON ME.'], nerdy: ['FUN FACT: OCTOPUSES HAVE THREE HEARTS.', 'I HAVE MADE A CHART ABOUT MY SNACKS.', 'STATISTICALLY, {d} IS THE BEST DAY.'], tough: ['GET UP. SHOW UP. {d}.', 'LOOK OUT FOR EACH OTHER.', 'NO DAYS OFF.'],
+    gentle: ['BE KIND TODAY. IT COSTS NOTHING.', 'CALL SOMEONE YOU MISS.', 'A SLOW CUP OF TEA AND THE WINDOW OPEN.'], wild: ['WHO\'S AWAKE? LET\'S GO!', 'I DID SOMETHING DUMB AND IT WAS GREAT!', '{d}! WHAT ARE WE DOING?!'], proper: ['ONE MUST KEEP UP STANDARDS, EVEN ON {d}.', 'A HANDWRITTEN NOTE IS NEVER OUT OF STYLE.', 'PLEASE HOLD THE DOOR FOR THE PERSON BEHIND YOU.'],
+    dreamy: ['DID ANYONE ELSE SEE THOSE CLOUDS, MAN?', 'TIME IS LIKE A SLOW RIVER.', '{d} FEELS PURPLE.'],
+  };
+  const CH_JOB = ['LONG SHIFT AT {p} TODAY. FEET UP NOW.', 'BUSY DAY AT {p}. COME SAY HI.', 'PROUD TO BE A {j}. MOST DAYS.', 'IF YOU NEED ME, I\'M AT {p}.', 'THE THINGS YOU SEE AS A {j}...', 'DAY OFF SOON. {p} CAN MANAGE WITHOUT ME.'];
+  const CH_OUT = ['HEADED TO {p} LATER. ANYONE AROUND?', '{p} IS UNDERRATED. THERE, I SAID IT.', 'SPENT THE WHOLE AFTERNOON AT {p}.', 'IS {p} BUSY TODAY? ASKING FOR ME.'];
+  const CH_LIKE = ['ALL I CAN THINK ABOUT TODAY: {i}.', 'ANYBODY ELSE IN TOWN INTO {i}?', 'A DAY WITH SOME {i} IS A GOOD DAY.'];
+  const CH_RAIN = ['RAIN AGAIN. WHERE DID I LEAVE MY UMBRELLA?', 'LISTENING TO THE RAIN ON THE ROOF.', 'WET SOCKS. WORST FEELING IN THE WORLD.'];
+  const CH_WARD = ['STUCK IN A HOSPITAL BED. SEND SNACKS.', 'THE NURSES ARE LOVELY. THE JELLO IS NOT.'];
+  const CH_FIRE = [['DID YOU SEE THE FIRE AT {p}? I COULD SMELL IT FROM HOME.', 'SO GLAD NOBODY WAS HURT AT {p}.', 'THANK YOU, STATION 7. THOSE FLAMES AT {p} WERE HUGE.'],
+    ['ANOTHER FIRE? {p} THIS TIME. WHAT IS GOING ON?', 'TWO FIRES IN A WEEK. I BOUGHT A SMOKE ALARM.', 'CHECK YOUR WIRING, FOLKS. FIRST THE LAST ONE, NOW {p}.'],
+    ['{p} BURNED. THAT IS NOT BAD LUCK ANYMORE.', 'WHO IS DOING THIS TO OUR TOWN?', 'LOCK UP TONIGHT AND KEEP A BUCKET BY THE DOOR.', 'ANYBODY SEE ANYTHING NEAR {p}? TELL THE POLICE.']];
+  // what a kind of story on the news desk (NEWS_KIND) makes people write
+  const CH_NEWS = {
+    shoot: ['STAY AWAY FROM {a}. SOMEBODY WAS SHOOTING.', 'SHOTS IN {a}. I HOPE EVERYONE IS OKAY.'], shots: ['WAS THAT GUNFIRE IN {a} OR A TRUCK?', 'DID ANYONE ELSE HEAR THAT BANG IN {a}?'], runover: ['SLOW DOWN, PEOPLE! SOMEBODY GOT HIT IN {a}.', 'HIT AND RUN IN {a}. WHO DOES THAT?'],
+    blastv: ['SOMETHING BLEW UP IN {a}. MY WINDOWS SHOOK.'], bomb: ['WHAT WAS THAT BOOM IN {a}?!', 'AN EXPLOSION. IN {a}. I NEED TO SIT DOWN.'], crash: ['BAD CRASH IN {a}. DRIVE SAFE OUT THERE.'], carfire: ['THERE\'S A CAR ON FIRE IN {a}!', 'CAR WENT UP IN FLAMES IN {a}. WILD.'],
+    vault: ['SOMEBODY ROBBED THE BANK VAULT. THE VAULT!', 'MY SAVINGS ARE IN THAT BANK. DEEP BREATHS.'], holdup: ['ARMED HOLDUP IN {a}. SCARY STUFF.', 'BE NICE TO THE STAFF IN {a} TODAY. THEY HAD A ROUGH ONE.'], chase: ['SIRENS ALL OVER {a}. ANYONE KNOW WHAT HAPPENED?', 'THE COPS CHASED SOMEBODY RIGHT THROUGH {a}.'],
+    arrest: ['SAW AN ARREST IN {a}. DON\'T DO CRIME, KIDS.'], cop: ['SOMEBODY WENT AFTER THE POLICE IN {a}. THIS TOWN...'], den: ['BIG TROUBLE IN {a}. STAY INSIDE.'], breakin: ['BREAK-IN OVER IN {a}. LOCK YOUR DOORS!'], burglary: ['A SHOP IN {a} GOT CLEANED OUT OVERNIGHT.'],
+    theft: ['ANOTHER CAR STOLEN IN {a}. LOCK UP!', 'IF YOUR CAR WAS IN {a}, GO CHECK ON IT.'], assault: ['PUNCHES THROWN IN {a}. GROW UP.'], robbed: ['STICK TO BUSY STREETS AT NIGHT. SOMEONE GOT ROBBED IN {a}.'], died: ['HUG YOUR PEOPLE TODAY. WE LOST ONE OF OURS.'],
+    note: ['PAPER SAYS: {h}. WELL, WELL.', 'DID YOU READ THIS? {h}.', '{h}. NEVER A DULL DAY HERE.'],
+  };
+  const CH_LOUD = new Set(['shoot', 'shots', 'blastv', 'bomb', 'crash', 'carfire', 'chase', 'arrest', 'cop', 'died', 'robbed']);   // the rest only once somebody has called it in
+  const CH_PLACE = ['GREETINGS FROM {p}.', 'GUESS WHERE I AM. OKAY, IT\'S {p}.', 'MY VIEW RIGHT NOW: {p}.', 'STOPPED BY {p}. HAD TO TAKE A PICTURE.', '{p} LOOKING GOOD TODAY.'];
+  const CH_STREET = ['MY STREET. I LIKE IT HERE.', 'THE VIEW FROM MY FRONT DOOR.', 'HOME SWEET HOME.'], CH_BURNT = ['THIS IS WHAT\'S LEFT OF {p}. SO SAD.', 'WALKED PAST {p}. ALL BLACK.', 'POOR {p}. LOOK AT IT.'];
+  const chArea = (x, y) => districtAt(x, y) || 'THE EDGE OF TOWN';
+  const chJob = (n) => n.job.title;
+  /** Small words: AN apple, ON a street but IN a part of town. */
+  const chAn = (s) => { s = s.replace(/\bA (?=[AEIO])/g, 'AN '); for (const d of META.districts || []) if (/(STREET|LANE|ROAD|AVENUE|DRIVE|ROW|BOULEVARD)$/.test(d.name)) s = s.split(' IN ' + d.name).join(' ON ' + d.name); return s; };
+  /** One of L they (and the others) haven't used lately, filled in; null if they all were. */
+  function chPick(n, L, v) {
+    const f = L.map((s) => chAn(s.replace('{i}', n ? n.interest : '').replace('{j}', n && n.job ? chJob(n) : '').replace('{p}', (v && v.p) || '').replace('{a}', (v && v.a) || '').replace('{h}', (v && v.h) || '').replace('{d}', gameDate().dowName))).filter((s) => !CH.ut.includes(s));
+    return f.length ? pick(f) : null;
+  }
+  const chFireAt = (q) => (q && DOOR_BY[q.id] && nwDoorName(DOOR_BY[q.id])) || 'THAT EMPTY BUILDING';
+  /** What n writes about now: [weight, maker] rows, drawn until one has something new to say. */
+  function chWrite(n, plain) {
+    const L = [[3, () => chPick(n, CH_LOVE[n.interest] ? [CH_LOVE[n.interest]] : CH_LIKE) || chPick(n, CH_LIKE)], [1.4, () => chPick(n, CH_VOICE[n.personality] || CH_VOICE.sunny)]];
+    if (!VISIT && inHospital(n)) return chPick(n, CH_WARD) || CH_WARD[0];
+    if (n.job && PLACES[n.job.place]) L.push([1.3, () => chPick(n, CH_JOB, { p: PLACES[n.job.place].name })]);
+    const pl = n.places.filter((p) => PLACES[p] && !(PLACES[p].door && fbShutId(PLACES[p].door))); if (pl.length) L.push([1.2, () => chPick(n, CH_OUT, { p: PLACES[pick(pl)].name })]);
+    if (!plain && !VISIT) {
+      if (wxRain() > 0.1) L.push([1.5, () => chPick(n, CH_RAIN)]);
+      const b = FBS.burnt[FBS.burnt.length - 1]; if (b && !FBS.done && nowH() - b.h < 60 && nowH() - b.h > 0.5 && !(CH.used['f' + n.id] === b.id)) L.push([5, () => { CH.used['f' + n.id] = b.id; return chPick(n, CH_FIRE[Math.min(2, FBS.n - 1)] || CH_FIRE[0], { p: chFireAt(b) }); }]);
+      const E = CH.ev.filter((e) => CH.h >= e.at && CH.h - e.at < 60 && !e.by.includes(n.id)); if (E.length) L.push([4, () => { const e = pick(E); e.by.push(n.id); return chPick(n, CH_NEWS[e.k] || CH_NEWS.note, e); }]);
+    }
+    for (let k = 0; k < 12 && L.length; k++) {
+      let r = Math.random() * L.reduce((s, q) => s + q[0], 0), i = 0; while (i < L.length - 1 && (r -= L[i][0]) > 0) i++;
+      const s = L[i][1](); if (s) return s; L.splice(i, 1);
+    }
+    return pick(CH_LIKE).replace('{i}', n.interest);
+  }
+  /** What happened in town: records on the news desk, copied over once. A finished story (note) waits for the morning's paper. */
+  function chWatch() {
+    for (const e of NW.q) {
+      const key = e.k + e.id; if (!CH_NEWS[e.k] || CH.sk.includes(key)) continue;
+      if (e.k !== 'note' && !CH_LOUD.has(e.k) && e.by === 'p' && !(e.st > 0)) continue;
+      CH.sk.push(key); if (CH.sk.length > 90) CH.sk.shift();
+      if (/^(fb|nightcaller)/.test(String(e.key))) continue;           // (the fires have their own lines, and the killer's name is the paper's to tell)
+      CH.ev.push({ k: e.k, a: chArea(e.x, e.y), h: e.k === 'note' ? e.head : '', at: CH.h + (e.k === 'note' ? ((30 - clock) % 24) + 1 : 0.5), by: [], id: key }); if (CH.ev.length > 14) CH.ev.shift(); chDirty();
+    }
+  }
+
+  // ---- what YOU can post: things you did (a task id from taskDone, each time it's called, or one of the chDid calls below)
+  const CH_DID = {
+    bowlstrike: 'STRIKE! ALL TEN PINS. DID ANYBODY SEE THAT?', bowl150: 'OVER 150 AT HARBOR LANES!', bowlgame: 'BOWLED A FULL GAME TODAY. MY ARM KNOWS IT.', kartrace: 'RACED KARTS AT APEX. STILL SHAKING.', kartwin: 'FIRST PLACE AT APEX KARTING!', kartcup: 'I WON A KART CUP!',
+    pbmatch: 'PAINTBALL AT SPLAT CITY. SO MUCH PAINT.', pbwin: 'WE WON AT SPLAT CITY! WHAT A TEAM!', pbcup: 'PAINTBALL CUP CHAMPIONS!', fishcatch: 'CAUGHT A FISH TODAY. IT WAS THIS BIG.', boatbuy: 'I BOUGHT A BOAT!', boatsea: 'OUT AT SEA. NOTHING BUT BLUE.', sushibuy: 'SUSHI AT NAMI. SO GOOD.',
+    hotelstay: 'LIVING IT UP AT THE GRAND HOTEL.', gdnplant: 'PLANTED SOMETHING. GROW, LITTLE ONE.', gdnpick: 'PICKED IT FROM MY OWN GARDEN!', gdnwin: 'MY CROP WON THE GARDEN CONTEST!', gdnstock: 'MY CROP STAND IS OPEN. COME BUY SOME VEGETABLES!', wildpet: 'I PET A WILD ANIMAL. IT WAS SOFT.', wildfeed: 'MADE A FURRY FRIEND WITH SOME SNACKS.',
+    wildscare: 'SOMETHING BIG GROWLED AT ME. I GROWLED BACK.', wildturtle: 'HELPED A SEA TURTLE BACK ON ITS FEET.', adopt: 'MEET THE NEWEST MEMBER OF MY FAMILY!', dogwalk: 'BEST PART OF THE DAY: WALKING THE DOG.', petdog: 'PET A DOG TODAY. TEN OUT OF TEN.', scubadive: 'WENT SCUBA DIVING. IT\'S ANOTHER WORLD.', scubafind: 'FOUND TREASURE ON THE SEA FLOOR!',
+    scubadeep: 'DOVE DEEPER THAN EVER TODAY.', storm: 'WHAT A STORM! IS EVERYONE OKAY?', pcbuy: 'GOT A NEW COMPUTER!', cambuy: 'GOT A NEW CAMERA. SAY CHEESE!', buybouquet: 'BOUGHT FLOWERS TODAY. JUST BECAUSE.', paper: 'READING THE HARBOR HERALD WITH MY COFFEE.', racewin: 'BEST DRIVE OF MY LIFE LAST NIGHT.', home: 'I BOUGHT A HOUSE! PARTY AT MY PLACE!', phone: 'POSTING FROM MY NEW PHONE!',
+    wildphoto: 'GOT A WILD ANIMAL ON CAMERA!', chirpfriend: 'HELLO, CHIRP! NICE TO SEE FRIENDLY FACES HERE.',
+  };
+  const chDid = (k) => { if (!CH_DID[k]) return; const was = CHR.call[k]; CHR.call[k] = CH.h; if (was !== undefined && CH.h - was < 1) return; CH.did[k] = Math.round(CH.h * 10) / 10; delete CH.used['m' + k]; CHR.dirty = true; };
+  taskDone = ((f) => function (id) { try { chDid(id); } catch (e) { /* the task still counts */ } return f.apply(this, arguments); })(taskDone);
+  const CH_SAY = ['HELLO, {t}!', 'GOOD MORNING, {t}!', 'ANYONE WANT TO HANG OUT?', 'WHAT\'S EVERYONE UP TO TODAY?', 'BEST TOWN IN THE WORLD.', 'I COULD EAT A WHOLE PIZZA RIGHT NOW.', 'FEELING GREAT TODAY!', 'NEED A NAP.', 'THANKS FOR BEING GOOD FRIENDS.', 'SONG STUCK IN MY HEAD ALL DAY.', 'HAPPY {d}!', 'NEW DAY, NEW HUSTLE.', 'WHO KNOWS A GOOD PLACE TO EAT?', 'COFFEE FIRST. THEN EVERYTHING ELSE.'];
+  /** The phrases on the POST screen: what happened to you, then the town, then where you are, then anything. */
+  function chIdeas() {
+    const out = [], add = (k, t) => { const u = CH.used['m' + k]; if (t && !(u !== undefined && CH.h - u < CH_WAIT) && !out.some((q) => q.t === t)) out.push({ k, t }); };
+    for (const [k, h] of Object.entries(CH.did).sort((a, b) => b[1] - a[1])) if (CH_DID[k] && CH.h - h < CH_WAIT) add(k, CH_DID[k]);
+    out.length = Math.min(out.length, 4);
+    if (!VISIT) { const b = FBS.burnt[FBS.burnt.length - 1]; if (b && !FBS.done && nowH() - b.h < CH_WAIT) add('f' + b.id, 'DID YOU HEAR ABOUT THE FIRE AT ' + chFireAt(b) + '?'); }
+    for (const e of CH.ev.slice(-3).reverse()) if (CH.h >= e.at && CH.h - e.at < CH_WAIT) add(e.id, chAn((CH_NEWS[e.k] || CH_NEWS.note)[0].replace('{a}', e.a).replace('{h}', e.h)));
+    if (out.length > 6) out.length = 6;
+    if (wxRain() > 0.1) add('rain', 'IT\'S POURING. STAY DRY, EVERYBODY.');
+    const at = hereNow(); if (at && at.id && PLACES[at.id]) add('at' + at.id, 'AT ' + at.name + ' RIGHT NOW. COME FIND ME!');
+    const R = seeded(Math.floor(CH.h / 6) * 31 + 7), L = CH_SAY.map((s, i) => [R(), i, s]).sort((a, b) => a[0] - b[0]);
+    for (const [, i, s] of L) { if (out.length >= 9) break; if ((i === 1 && (clock < 5 || clock > 11)) || (i === 8 && !Object.keys(CH.fr).length)) continue; add('s' + i, s.replace('{t}', 'HARBOR HEIGHTS').replace('{d}', gameDate().dowName)); }
+    return out;
+  }
+  const chPosted = (q) => CH.posts.some((p) => p.w === 'me' && p.u === q.u);
+  /** The PHOTOS app's POST button: the post gets its own copy of the picture. */
+  function chPostPhoto(q) {
+    if (!q || !chOnline()) return false;
+    if (chPosted(q)) { phoneMsg('ALREADY POSTED'); SFX.play('deny'); return false; }
+    const w = q.w && !/^(OUT OF TOWN)?$/.test(q.w) ? q.w : 'THE ISLAND', L = q.k && q.k.length ? ['LOOK WHAT I SAW: ' + q.k.join(', ') + '!', 'WILDLIFE SPOTTED: ' + q.k.join(', ') + '.'] : ['A LITTLE PIECE OF ' + w + '.', 'TOOK THIS IN ' + w + '.', 'PICTURE OF THE DAY: ' + w + '.'];
+    chPost({ w: 'me', u: q.u, t: pick(L) }); phoneMsg('POSTED!'); SFX.play('phone_install'); taskDone('chirppost'); return true;
+  }
+
+  // ---- friends
+  function chAsk(n) {
+    if (!chOnline() || n.id in CH.fr || CH.req[n.id] || VISIT) return;
+    CH.req[n.id] = { h: CH.h, at: CH.h + 0.5 + Math.pow(Math.random(), 1.2) * 23.4, d: 0 }; chDirty(); chSave(); phoneMsg('REQUEST SENT'); SFX.play('phone_install');
+  }
+  function chAccept(n) {
+    delete CH.req[n.id]; CH.fr[n.id] = Math.round(CH.h * 100) / 100; CH.men[n.id] = 2; chAlert({ k: 'ok', w: n.id });
+    chPost({ w: n.id, h: CH.h - chRnd(3, 20), t: chWrite(n, true) }); CH.nx[n.id] = chAwake(CH.h + chRnd(0.7, 7)); taskDone('chirpfriend'); chSave();
+  }
+  /** Hour h of the app, moved on to when people are up. */
+  function chAwake(h) { const c = (((clock + h - CH.h) % 24) + 24) % 24; return c < 7.5 ? h + 7.5 - c + chRnd(0, 3) : c > 23 ? h + 31.5 - c + chRnd(0, 3) : h; }
+  const CH_KNOWS = {
+    sunny: 'I ADDED YOU BACK ON CHIRP! NOW I GET TO SEE WHAT YOU\'RE UP TO!', grumpy: 'FINE, I ACCEPTED YOU ON THAT CHIRP THING. DON\'T MAKE ME REGRET IT.', shy: 'UM... THANKS FOR ADDING ME ON CHIRP. THAT WAS NICE.', smooth: 'SAW YOUR REQUEST ON CHIRP. ACCEPTED, OBVIOUSLY.', nerdy: 'WE ARE NOW CONNECTED ON CHIRP. MY NETWORK GREW BY ONE.',
+    tough: 'YOU\'RE ON MY CHIRP NOW. I DON\'T ADD JUST ANYBODY.', gentle: 'I FOUND YOUR REQUEST ON CHIRP, DEAR. OF COURSE I SAID YES.', wild: 'WE\'RE CHIRP FRIENDS NOW! I\'M GONNA LIKE EVERYTHING!', proper: 'I HAVE ACCEPTED YOUR REQUEST ON CHIRP. DO POST TASTEFULLY.', dreamy: 'WE\'RE LINKED ON CHIRP NOW, MAN. LIKE TWO LITTLE BIRDS.',
+  };
+  /** Do they bring it up this time? Two chances, a bit under even each, so some never do. */
+  function chKnows(n) {
+    if (!n || VISIT || !(CH.men[n.id] > 0)) return null;
+    CH.men[n.id]--; const yes = Math.random() < 0.42; if (yes || !CH.men[n.id]) delete CH.men[n.id]; CHR.dirty = true;
+    return yes ? CH_KNOWS[n.personality] || CH_KNOWS.sunny : null;
+  }
+  const chChatty = (t, n) => !!(t && t.n === n && NPC_BY[n.id] === n && !t.busy && !t.end && !t.fb && !t.dl && !t.mug && Array.isArray(t.opts) && t.opts.length > 3 && soc(n).rel >= 40);
+  openTalk = ((f) => function (n) { const r = f.apply(this, arguments), t = state.talk; try { if (chChatty(t, n)) { const s = chKnows(n); if (s) say2(t, s); } } catch (e) { /* never break a conversation */ } return r; })(openTalk);
+  pickUp = ((f) => function (n, hi) { const r = f.apply(this, arguments), t = state.talk; try { if (chChatty(t, n)) { const s = chKnows(n); if (s) say2(t, hi + ' ' + s); } } catch (e) { /* never break a call */ } return r; })(pickUp);
+
+  // ---- their photos
+  const CH_SNAP = 0.95, CH_REST = 9;                                   // seconds from raising the phone to the click; hours between two photos by the same friend
+  /** Things worth a picture near (x, y): { k, x, y, w (how likely, each look), t: captions }. */
+  function chSubjects(p) {
+    const L = [], ar = chArea(p.x, p.y), hr = clock;
+    for (const S of FBT.fires) if (S.B) L.push({ k: 'fire', x: clamp(p.x, S.B.x0, S.B.x1), y: clamp(p.y, S.B.y0, S.B.y1), far: 16, w: S.k > 0.05 ? 0.9 : 0.25, t: (S.k > 0.05 ? ['OH NO. {p} IS ON FIRE!', 'I CAN FEEL THE HEAT FROM HERE. {p} IS BURNING!', 'FIRE AT {p}! STAY BACK, EVERYBODY!'] : CH_BURNT).map((s) => s.replace('{p}', chFireAt({ id: S.key }))) });
+    for (const c of cars) if (!c.gone && (c.burn > 0 || (c.dead && T - c.boomT < 40))) L.push({ k: 'wreck', x: c.x, y: c.y, w: 0.6, t: ['THAT CAR IS TOAST. ' + ar + '.', 'WHAT HAPPENED HERE?!'] });
+    for (const a of WILD.list) if (!(a.z > 2) && WK[a.k]) L.push({ k: 'wild', x: a.x, y: a.y, w: 0.3, t: [chAn('A ' + WK[a.k].n + ' IN ' + ar + '!'), chAn('LOOK AT THIS! A ' + WK[a.k].n + '!'), 'NATURE IS AMAZING.'] });
+    if (state.wanted > 0) for (const q of [...cars.filter((c) => c.siren && !c.gone), ...peds.filter((q) => q.cop && q.state === 'chase')].slice(0, 4)) L.push({ k: 'cops', x: q.x, y: q.y, w: 0.35, t: ['COPS ALL OVER ' + ar + ' RIGHT NOW.', 'SOMEBODY IS IN BIG TROUBLE.'] });
+    if (!(state.wanted > 0) && state.mode === 'play' && player.health > 0) L.push({ k: 'you', x: player.x, y: player.y, w: 0.03, t: player.car ? ['CHECK OUT THIS RIDE IN ' + ar + '.', 'A FRIEND OF MINE, ARRIVING IN STYLE.'] : ['LOOK WHO I RAN INTO IN ' + ar + '.', 'SMALL TOWN. SAW A FRIEND IN ' + ar + '.'] });
+    if (hr > 18.5 && hr < 20.5) L.push({ k: 'dusk', x: p.x + hx(p.a) * 40, y: p.y + hy(p.a) * 40, w: 0.02, t: ['GOLDEN HOUR IN ' + ar + '.', 'EVENING LIGHT IN ' + ar + '.'] });
+    if (wxRain() > 0.3) L.push({ k: 'rain', x: p.x + hx(p.a) * 40, y: p.y + hy(p.a) * 40, w: 0.02, t: ['PUDDLE SEASON IN ' + ar + '.'] });
+    return L;
+  }
+  const chClear = (x, y, s) => { const d = dist(x, y, s.x, s.y) - (s.far || 6); for (let k = 8; k < d; k += 4) { const t = k / dist(x, y, s.x, s.y); if (blocked(x + (s.x - x) * t, y + (s.y - y) * t)) return false; } return true; };
+  const chCanShoot = () => SC === CITY && state.mode === 'play' && !state.trans && !flyUp() && !roofOn() && !DV.on && !VISIT && !PCAM.want && !cutBusy();
+  const chFree = (p) => p && !p.pup && !p.beach && !p.love && !p.mug && !p.cf && !p.sit && !p.fbT && !p.srGo && !p.dealFollow && !(p.hurtT > 0) && (p.state === 'walk' || p.state === 'idle') && !(state.talk && state.talk.who === p) && !(p.fbq && p.fbq.role !== 'watch');
+  function chSee() {
+    if (CHR.snap || CHR.shot || !chCanShoot()) return;
+    for (const id of Object.keys(CH.fr)) {
+      const n = NPC_BY[id], p = n && !n.dead && n.ent; if (!p || p.inside || p.driver !== undefined || !peds.includes(p) || !chFree(p) || CH.h < (CH.px[id] || 0)) continue;
+      for (const s of chSubjects(p)) {
+        const d = dist(p.x, p.y, s.x, s.y); if (d < 14 || d > PC_FROM + PC_H - 8 || Math.random() > s.w || !chClear(p.x, p.y, s)) continue;
+        const a = angTo(p.x, p.y, s.x, s.y); CHR.snap = { n, p, a, t: 0, s, fl: -9, own: !!p.fbq }; return;
+      }
+    }
+  }
+  function chSnapTick(dt) {
+    const S = CHR.snap; if (!S) return; const p = S.p;
+    if (!peds.includes(p) || (S.own ? p.state === 'down' || p.state === 'flee' : !['walk', 'idle'].includes(p.state)) || (state.talk && state.talk.who === p) || !chCanShoot()) { CHR.snap = null; return; }
+    S.t += dt; if (!S.own) { p.state = 'idle'; p.timer = 0.4; } p.a = S.a;
+    if (S.s.k === 'you' && !S.done) S.a = angTo(p.x, p.y, player.x, player.y);
+    if (S.t >= CH_SNAP && !S.done) {
+      if (!chReady(p.x + hx(S.a) * 42, p.y + hy(S.a) * 42)) { if (S.t > 4) CHR.snap = null; return; }
+      S.done = true; S.t = CH_SNAP; S.fl = T; if (dist(p.x, p.y, player.x, player.y) < 90) SFX.play('w_shutter', { x: p.x, y: p.y });
+      CH.px[S.n.id] = CH.h + CH_REST;
+      CHR.shot = { x: p.x, y: p.y, a: S.a, p, got: (u) => { chPost({ w: S.n.id, u, t: chPick(S.n, S.s.t) || S.s.t[0] }); CH.nx[S.n.id] = Math.max(CH.nx[S.n.id] || 0, chAwake(CH.h + chRnd(6, 20))); } };
+    }
+    if (S.t > CH_SNAP + 0.6) CHR.snap = null;
+  }
+  /** The map round (x, y) has loaded and its buildings are ready to stand up. */
+  function chReady(x, y, warm) {
+    const S = CHUNKS.size, m = 70; let ok = true, v = true;
+    for (let j = Math.floor((y - m) / S); j <= Math.floor((y + m) / S); j++) for (let i = Math.floor((x - m) / S); i <= Math.floor((x + m) / S); i++) {
+      const k = i + '_' + j; for (const q of 'gwbo') if (D.assets[q + k] && !chunkImg(q + k)) ok = false;
+      if (V3D.on && ((D.assets['g' + k] && !V3D.B.has(k)) || (D.assets['o' + k] && !V3D.O.has(k)))) v = false;
+    }
+    if (ok && !v && warm) { const c = [CX, CY]; CX = Math.round(x - VW / 2); CY = Math.round(y - VH / 2); try { v3dWarm(); } finally { [CX, CY] = c; } }
+    return warm ? (ok ? (v ? 2 : 1) : 0) : ok;
+  }
+  /** A friend who isn't near you takes the place they're at: where they stand, and which way they look. */
+  function chAwayJob(n) {
+    const st = statusOf(n), L = st && st.loc; if (!L || !L.spot || st.patient || (st.kind !== 'at' && st.kind !== 'home')) return null;
+    const d = L.door && DOOR_BY[L.door], home = st.kind === 'home'; let x, y, a, t;
+    if (d && home) { x = d.out[0]; y = d.out[1]; a = d.out[2]; t = CH_STREET; }
+    else if (d) { x = d.out[0] + hx(d.out[2]) * 46; y = d.out[1] + hy(d.out[2]) * 46; a = d.out[2] + Math.PI; t = fbShutId(d.id) ? CH_BURNT : CH_PLACE; }
+    else { a = Math.floor(Math.random() * 8) * Math.PI / 4; x = L.spot[0] - hx(a) * 42; y = L.spot[1] - hy(a) * 42; t = CH_PLACE; }
+    if (dist(x, y, player.x, player.y) < 260) return null;               // (that close they'd be here themselves)
+    const who = home ? [] : NPCS.filter((q) => q !== n && !q.dead && !q.ent).filter((q) => { const s = statusOf(q); return s.kind === 'at' && s.loc === L && !s.patient; }).slice(0, 2), ex = [];
+    for (const q of who) for (let k = 0; k < 8; k++) { const f = chRnd(18, 48), s = chRnd(-34, 34), X = x + hx(a) * f + Math.cos(a) * s, Y = y + hy(a) * f + Math.sin(a) * s; if (!canStand(X, Y) || ex.some((e) => dist(e.x, e.y, X, Y) < 14)) continue; ex.push({ kind: 'named', who: q, look: npcLook(q), x: X, y: Y, a: chRnd(0, TAU), state: 'idle', timer: 1, step: 0, path: [[X, Y]], idx: 0 }); break; }
+    return { n, x, y, a, ex, t: 0, h: CH.h, cap: chPick(n, t, { p: L.name }) || t[0].replace('{p}', L.name) };
+  }
+  function chAway(dt) {
+    const J = CHR.job || (CHR.job = CHR.jobs.shift() || null); if (!J) return;
+    const drop = () => { CHR.job = null; if (!J.n.dead) chPost({ w: J.n.id, t: chWrite(J.n) }); };
+    if (CH.h - J.h > 4) { drop(); return; }
+    if (!chCanShoot() || CHR.shot || CHR.snap) return;                   // (you're indoors or busy: it waits, and turns into words after a while)
+    J.t += dt; const r = chReady(J.x + hx(J.a) * 42, J.y + hy(J.a) * 42, true);
+    if (J.t > 25 && !r) { drop(); return; }
+    if (J.t < 1.2 || (r < 2 && !(r === 1 && J.t > 9))) return;
+    CHR.job = null; CHR.shot = { x: J.x, y: J.y, a: J.a, ex: J.ex, got: (u) => { CH.px[J.n.id] = CH.h + CH_REST; chPost({ w: J.n.id, u, t: J.cap }); } };
+  }
+  // the picture itself: just before a frame is drawn, one more is drawn from where they stand (camShoot, HH-CAMERA)
+  render = ((f) => function () {
+    const Q = CHR.shot;
+    if (Q) {
+      CHR.shot = null;
+      if (chCanShoot()) {
+        const was = peds; peds = Q.p ? peds.filter((p) => p !== Q.p) : peds.concat(Q.ex || []);
+        let c = null; try { c = camShoot(() => f.call(this), { x: Q.x, y: Q.y, a: Q.a }); } finally { peds = was; }
+        try { const u = c && c.toDataURL('image/png').split(',')[1]; if (u) Q.got(u); } catch (e) { console.warn('chirp photo', e); }
+      }
+    }
+    return f.apply(this, arguments);
+  })(render);
+  const CH_HAND = (() => { const c = document.createElement('canvas'); c.width = 5; c.height = 5; const g = c.getContext('2d'); g.fillStyle = '#181428'; g.fillRect(0, 1, 5, 4); g.fillStyle = '#40a8f0'; g.fillRect(1, 2, 3, 2); g.fillStyle = '#f8f0c8'; g.fillRect(2, 1, 1, 1); return c; })();
+  drawPed = ((f) => function (p) {
+    const r = f.apply(this, arguments), S = CHR.snap;
+    if (S && S.p === p && !PCAM.on) {
+      drawRot(CH_HAND, 0, 0, 5, 5, p.x + hx(p.a) * 6, p.y + hy(p.a) * 6, p.a, null, 16);
+      const k = (T - S.fl) / 0.18; if (k >= 0 && k < 1) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - k).toFixed(2) + ')'; const X = Math.round(p.x + hx(p.a) * 9 - CX), Y = Math.round(p.y + hy(p.a) * 9 - CY); ctx.fillRect(X - 3, Y - 1, 7, 3); ctx.fillRect(X - 1, Y - 3, 3, 7); }
+    }
+    return r;
+  })(drawPed);
+
+  // ---- the clock of it all
+  function chTick(dt) {
+    const h = nowH(); if (CHR.last !== null) { const d = h - CHR.last; if (d > 0 && d <= 240) CH.h += d; } CHR.last = h;
+    chSnapTick(dt); chAway(dt);
+    if ((CHR.seeT -= dt) <= 0) { CHR.seeT = 1.2; chSee(); }
+    if (CHR.dirty && (CHR.saveT += dt) > 3) chSave();
+    if ((CHR.tick -= dt) > 0) return; CHR.tick = 0.5;
+    if (Math.floor(CH.h * 2) !== CHR.half) { CHR.half = Math.floor(CH.h * 2); CHR.dirty = true; }
+    if ((CHR.evT -= 0.5) <= 0) {
+      CHR.evT = 3; if (!VISIT) chWatch();
+      const H = [ownedHomes().length, PH.tier]; if (CHR.homes && !VISIT) { if (H[0] > CHR.homes[0]) chDid('home'); if (H[1] > CHR.homes[1]) chDid('phone'); } CHR.homes = H;
+      for (const [k, t] of Object.entries(CH.did)) if (CH.h - t > CH_WAIT) delete CH.did[k];
+      for (const [k, t] of Object.entries(CH.used)) if (typeof t === 'number' && CH.h - t > CH_WAIT * 2) delete CH.used[k];
+    }
+    for (const q of CH.posts) if (q.w === 'me' && q.l.length) {           // likes that came in
+      const c = chLikes(q); if (c > (q.la || 0)) { q.la = c; const a = CH.al.find((e) => e.k === 'like' && e.p === q.i); if (a) { a.h = CH.h; a.n = c; CH.al.push(...CH.al.splice(CH.al.indexOf(a), 1)); chDirty(); } else chAlert({ k: 'like', p: q.i, n: c }); }
+    }
+    if (VISIT) return;
+    for (const [id, r] of Object.entries(CH.req)) {
+      const n = NPC_BY[id];
+      if (!r.d && CH.h >= r.at) { if (Math.random() < chOdds(n)) chAccept(n); else { r.d = 1; CHR.dirty = true; } }
+      else if (r.d && CH.h - r.h > CH_WAIT) { delete CH.req[id]; chDirty(); }
+    }
+    for (const id of Object.keys(CH.fr)) {
+      const n = NPC_BY[id]; if (n.dead) continue; if (CH.nx[id] === undefined) CH.nx[id] = chAwake(CH.h + chRnd(1, 20));
+      if (CH.h < CH.nx[id]) continue;
+      const late = CH.h - CH.nx[id], at = Math.min(CH.h, CH.nx[id]); CH.nx[id] = chAwake(CH.h + chRnd(11, 34));
+      const J = late < 3 && !n.ent && CHR.jobs.length < 2 && CH.h >= (CH.px[id] || 0) && Math.random() < 0.45 ? chAwayJob(n) : null;
+      if (J) CHR.jobs.push(J); else chPost({ w: id, h: at, t: chWrite(n) });
+    }
+  }
+  update = ((f) => function (dt) { const t0 = T, r = f.apply(this, arguments); if (T !== t0 && state.mode !== 'title' && !state.paused) try { chTick(Math.min(0.2, dt)); } catch (e) { console.warn('chirp', e); } return r; })(update);
+
+  // ---- the app's screens
+  function chReset() { Object.assign(CHU, { v: 'menu', who: null, sel: 0, it: [], total: 0, key: '', hits: [], was: null }); }
+  function chGo(v, who, top) {
+    if (v === 'alerts') CHU.fresh = CH.sa; if (v === 'feed' && !who) { CHU.freshF = CH.sf; }
+    CHU.was = who ? { sel: CHU.sel, scroll: PHONE.scroll } : null;
+    CHU.v = v; CHU.who = who || null; CHU.sel = top || 0; PHONE.scroll = 0; CHU.key = ''; CHU.hits = []; CHU.see = !!top; CHU.rev++; SFX.play('phone_tap');
+    if (v === 'alerts') { CH.sa = CH.h; chDirty(); } if (v === 'feed' && !who) { CH.sf = CH.h; chDirty(); }
+  }
+  /** BACK inside the app: true when it was used up here. */
+  function chBack() {
+    if (CHU.v === 'menu') return false;
+    if (CHU.who) { const w = CHU.was; chGo('friends'); if (w) { CHU.sel = w.sel; PHONE.scroll = w.scroll; } return true; }
+    const i = ['alerts', 'post', 'feed', 'friends'].indexOf(CHU.v); chGo('menu'); CHU.sel = Math.max(0, i); return true;
+  }
+  function chGeo() { const S = screenRect(), P = phone(), lcd = P.ui === 'lcd', top = S[1] + (lcd ? 16 : 22), end = S[1] + S[3] - (P.ui === 'top' && !P.pc ? 7 : 2); return { S, P, lcd, top, end, rh: 1, vis: end - top }; }
+  const chLines = () => ({ length: CHU.total });
+  const chAgo = (h) => { const d = Math.max(0, CH.h - h); return d < 1 ? 'NOW' : d < 24 ? Math.floor(d) + 'H AGO' : Math.floor(d / 24) + (d < 48 ? ' DAY AGO' : ' DAYS AGO'); };
+  const CH_AVA = new Map();
+  /** Somebody's face: their everyday sprite, facing you. Green on the FLIPTONE. */
+  function chAva(id, x, y, lcd) {
+    let spr = null; if (id === 'me') { playerSprites(); spr = PLAYER_SPR; } else { const L = npcLook(NPC_BY[id]); spr = L && L.spr; }
+    if (!lcd) rrect(x, y, 18, 18, 3, id === 'me' ? '#3a5a34' : '#2c4468');
+    if (!spr) return; let sx = POSE.idle * WS;
+    if (lcd) {
+      let c = CH_AVA.get(id); if (!c || c.of !== spr) {
+        const cv = document.createElement('canvas'), g = cv.getContext('2d', CPU2D); cv.width = cv.height = WS; g.drawImage(spr, sx, 0, WS, WS, 0, 0, WS, WS);
+        const im = g.getImageData(0, 0, WS, WS), d = im.data, G = [[30, 52, 24], [72, 100, 60], [114, 144, 98], [184, 224, 160]];
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { const q = G[clamp(Math.floor((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 58), 0, 3)]; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; } else d[i + 3] = 0;
+        g.putImageData(im, 0, 0); c = { of: spr, cv }; CH_AVA.set(id, c);
+      }
+      spr = c.cv; sx = 0;
+    }
+    ctx.save(); ctx.translate(x + 9, y + 9); ctx.rotate(Math.PI); ctx.drawImage(spr, sx, 0, WS, WS, -WS / 2, -WS / 2, WS, WS); ctx.restore();
+  }
+  const CH_ICON = {
+    alerts: ['...#...', '..###..', '.#####.', '.#####.', '#######', '...#...'], post: ['.....##', '....###', '...###.', '..###..', '.###...', '.#.....'], feed: ['#######', '.......', '#####..', '.......', '#######', '.......'], friends: ['.##..#.', '.##.###', '.##..#.', '....###', '####.##', '####.##'],
+    heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+  };
+  function chIcon(k, x, y, col) { ctx.fillStyle = col; CH_ICON[k].forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') ctx.fillRect(x + i, y + j, 1, 1); }); }
+  function chPill(x, y, w, h, s, on, col, lcd, run) {
+    if (lcd) { ctx.fillStyle = '#1e3418'; ctx.fillRect(x, y, w, h); if (!on) { ctx.fillStyle = '#9cbc84'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2); } } else { if (on) rrect(x - 1, y - 1, w + 2, h + 2, 3, '#f8d038'); rrect(x, y, w, h, 2, col); }
+    const f = lcd ? (on ? 'lcdi' : 'pager') : stkFont('#ffffff'); drawText(f, s, x + Math.round((w - textW(f, s)) / 2), y + Math.round((h - 5) / 2) + (lcd ? 0 : 0));
+    if (run) CHU.hits.push([[x - 2, y - 2, w + 4, h + 4], run]);
+  }
+  /** The items of the open screen, laid out for this device: { h, draw(x, y, w, on), run }. No run: only there to be read. */
+  function chBuild(G) {
+    const { S, P, lcd } = G, W = S[2] - 6, small = !P.pc, col = (c) => (lcd ? 'pager' : small ? stkFont(c) : 'pager'), ink = col('#e8ecf4'), dim = lcd ? 'pager' : stkFont('#8fa4c8'), hot = lcd ? 'pager' : stkFont('#f8d048'), lh = lcd || small ? 7 : 9, big = lcd ? 'pager' : 'pager', out = [];
+    const cut = (f, s, m) => { while (s.length > 2 && textW(f, s) > m) s = s.slice(0, -1).trimEnd(); return s; }, sepr = (x, y) => { ctx.fillStyle = lcd ? '#7a9a68' : '#26344e'; ctx.fillRect(x, y, W, 1); };
+    const text = (s, f = ink) => { const L = fitWrap(f, s, W - 6); return { h: L.length * lh + 6, draw: (x, y) => L.forEach((l, i) => drawText(f, l, x + Math.round((W - textW(f, l)) / 2), y + 4 + i * lh)) }; };
+    const box = (x, y, w, h, on) => { if (!on) return; if (lcd) { ctx.fillStyle = '#1e3418'; ctx.fillRect(x - 2, y, w + 4, 1); ctx.fillRect(x - 2, y + h - 1, w + 4, 1); ctx.fillRect(x - 2, y, 1, h); ctx.fillRect(x + w + 1, y, 1, h); } else rrect(x - 2, y, w + 4, h, 2, '#24395c'); };
+    if (CHU.v === 'menu') {
+      const H = Math.min(lcd ? 14 : 26, Math.floor((G.vis - 2) / 4)), B = { alerts: chNewAl(), feed: chNewFeed() };
+      for (const [v, s, c] of [['alerts', 'ALERTS', '#e85c5c'], ['post', 'POST', '#4cb050'], ['feed', 'FEED', '#40a8f0'], ['friends', 'FRIENDS', '#a05cd8']]) out.push({ h: H, run: () => chGo(v), draw: (x, y, w, on) => {
+        const m = y + (H >> 1), f = lcd && on ? 'lcdi' : 'pager', n = B[v];
+        if (lcd) { if (on) { ctx.fillStyle = '#1e3418'; ctx.fillRect(x - 2, y, w + 4, H - 1); } chIcon(v, x + 1, m - 4, on ? '#b8e0a0' : '#1e3418'); } else { rrect(x - 1, y + 1, w + 2, H - 3, 3, on ? '#2c4a88' : '#1b2942'); rrect(x + 2, m - 7, 13, 12, 3, c); chIcon(v, x + 5, m - 4, '#ffffff'); }
+        drawText(f, s, x + (lcd ? 11 : 20), m - (lcd ? 3 : 4)); if (n) { const t = n > 9 ? '9+' : String(n), tw = textW(f, t); if (!lcd) rrect(x + w - tw - 9, m - 6, tw + 7, 11, 3, '#e03838'); drawText(f, t, x + w - tw - 6, m - (lcd ? 3 : 4)); }
+      } });
+      return out;
+    }
+    if (CHU.v === 'alerts') {
+      if (!CH.al.length) return [text('NO ALERTS YET.')];
+      const go = (who, a, p) => { if (who) chGo('feed', a.w); else if (p) chGo('feed', null, CH.posts.slice().reverse().indexOf(p)); };
+      for (const a of CH.al.slice().reverse()) {
+        const n = NPC_BY[a.w], p = a.k === 'like' && CH.posts.find((q) => q.i === a.p), who = a.k === 'ok' && n ? n.name : null;
+        const s = who ? who + ' ACCEPTED YOUR FRIEND REQUEST.' : a.k === 'like' ? a.n + (a.n === 1 ? ' FRIEND LIKES' : ' FRIENDS LIKE') + ' YOUR ' + (p && p.u ? 'PHOTO.' : 'POST.') : ''; if (!s) continue;
+        const nw = a.h > (CHU.fresh || 0);
+        if (lcd) {                                                      // a narrow screen: who and when beside the face, the words under it
+          const L = fitWrap(ink, who ? 'ACCEPTED YOUR FRIEND REQUEST.' : s, W - 2), h = 22 + L.length * lh + 2;
+          out.push({ h: h + 1, run: () => go(who, a, p), draw: (x, y, w, on) => { box(x, y, w, h, on); if (who) chAva(a.w, x, y + 2, true); else chIcon('heart', x + 6, y + 8, '#1e3418'); drawText(ink, cut(ink, who ? introName(n) : 'LIKES', W - 21), x + 21, y + 4); drawText(ink, chAgo(a.h), x + 21, y + 11); L.forEach((l, i) => drawText(ink, l, x + 1, y + 21 + i * lh)); } });
+          continue;
+        }
+        const L = fitWrap(ink, s, W - 22), h = Math.max(22, L.length * lh + lh + 5);
+        out.push({ h: h + 1, run: () => go(who, a, p), draw: (x, y, w, on) => {
+          box(x, y, w, h, on); if (who) chAva(a.w, x, y + 2, lcd); else { rrect(x, y + 2, 18, 18, 3, '#582840'); chIcon('heart', x + 6, y + 9, '#ff6080'); }
+          L.forEach((l, i) => drawText(ink, l, x + 21, y + 3 + i * lh)); drawText(nw ? hot : dim, nw ? 'NEW' : chAgo(a.h), x + 21, y + 3 + L.length * lh); sepr(x, y + h);
+        } });
+      }
+      return out;
+    }
+    if (CHU.v === 'post') {
+      out.push(text('WHAT\'S NEW WITH YOU?', dim));
+      for (const q of chIdeas()) { const L = fitWrap(ink, q.t, W - 6), h = L.length * lh + 6; out.push({ h: h + 2, run: () => { if (!chOnline()) return; CH.used['m' + q.k] = CH.h; chPost({ w: 'me', t: q.t }); taskDone('chirppost'); chGo('feed'); phoneMsg('POSTED'); SFX.play('phone_install'); }, draw: (x, y, w, on) => {
+        if (lcd) box(x, y, w, h, on); else rrect(x - 1, y, w + 2, h, 3, on ? '#2c4a88' : '#1b2942'); L.forEach((l, i) => drawText(ink, l, x + 3, y + 3 + i * lh)); } }); }
+      return out;
+    }
+    if (CHU.v === 'friends') {
+      const F = chFriends(), head = (s) => ({ h: lh + 5, draw: (x, y, w) => { if (lcd) { ctx.fillStyle = '#7a9a68'; ctx.fillRect(x - 3, y, w + 6, lh + 1); } drawText(hot, s, x, y + (lcd ? 1 : 3)); } });
+      const row = (n, btn, bc, run) => {
+        if (lcd) {                                                      // first name beside the face, a long last name or the button under it
+          const nm = n.name.split(' '), a = nm.slice(0, -1).join(' '), b = nm[nm.length - 1], side = textW(ink, b) <= W - 21, L = fitWrap(ink, a, W - 21).slice(0, 2), h = 21 + (side ? 0 : lh) + (btn ? 11 : 0);
+          return { h: h + 1, run, draw: (x, y, w, on) => { box(x, y, w, h, on && !(btn && run)); chAva(n.id, x, y + 1, true); L.forEach((l, i) => drawText(ink, l, x + 21, y + 4 + i * lh)); drawText(ink, b, side ? x + 21 : x + 1, side ? y + 4 + L.length * lh : y + 20); if (btn) chPill(x, y + h - 11, W, 9, btn, on && !!run, bc, true, run); sepr(x, y + h); } };
+        }
+        const nm = P.pc ? [n.name] : fitWrap(ink, n.name, W - 22), two = nm.slice(0, 2), bw = btn ? textW(lcd ? 'pager' : stkFont('#ffffff'), btn) + 8 : 0, inl = P.pc, h = inl ? 22 : Math.max(22, two.length * lh + (btn ? 12 : 0) + 4); return { h: h + 1, run, draw: (x, y, w, on) => {
+        box(x, y, w, h, on && !(btn && run)); chAva(n.id, x, y + 2, lcd); two.forEach((l, i) => drawText(ink, l, x + 21, y + (inl || (!btn && two.length < 2) ? 8 : 3) + i * lh));
+        if (btn) chPill(inl ? x + w - bw : x + 21, inl ? y + 6 : y + 3 + two.length * lh, bw, lcd ? 9 : 10, btn, on && !!run, bc, lcd, run); sepr(x, y + h); } }; };
+      out.push(head('FRIENDS ' + F.length)); if (!F.length) out.push(text('NOBODY YET.')); for (const n of F) out.push(row(n, null, null, () => chGo('feed', n.id)));
+      out.push(head('SUGGESTED'));
+      const L = VISIT ? [] : NPCS.filter((n) => soc(n).met && !n.dead && !(n.id in CH.fr)).sort((a, b) => (a.name < b.name ? -1 : 1));
+      if (!L.length) out.push(text(VISIT ? 'BACK WHEN YOU\'RE HOME.' : 'MEET MORE PEOPLE IN TOWN.')); for (const n of L) out.push(CH.req[n.id] ? row(n, 'SENT', '#4a5268', null) : row(n, 'ADD FRIEND', '#2a7ad0', () => chAsk(n)));
+      return out;
+    }
+    // the feed (CHU.who: one friend's posts), newest first
+    const F = CH.posts.filter((q) => !CHU.who || q.w === CHU.who).slice().reverse();
+    if (!F.length) return [text(Object.keys(CH.fr).length || CHU.who ? 'NO POSTS YET.' : 'NO POSTS YET. ADD SOME FRIENDS FIRST.')];
+    for (const q of F) {
+      const mine = q.w === 'me', n = NPC_BY[q.w], side = P.pc && q.u, iw = side ? (S[2] > 180 ? 96 : 72) : Math.min(W, 96), ih = Math.round(iw * 0.75), tw = side ? W - iw - 6 : W - 2, nm = mine ? 'YOU' : P.pc && !side ? n.name : introName(n), L = fitWrap(ink, q.t, tw);
+      const bh = lcd ? 9 : 11, th = 22 + L.length * lh + 3, h = side ? Math.max(th + bh + 4, ih + 6) : th + (q.u ? ih + 3 : 0) + bh + 4, like = () => { if (mine) return; if (!q.me && !chOnline()) return; q.me = q.me ? 0 : 1; chDirty(); SFX.play(q.me ? 'phone_install' : 'phone_tap'); };
+      out.push({ h: h + 3, run: like, draw: (x, y, w, on) => {
+        box(x, y, w, h, on); chAva(q.w, x, y + 2, lcd); drawText(big, cut(big, nm, tw - 21), x + 21, y + 3); drawText(dim, cut(dim, chAgo(q.h), tw - 20), x + 21, y + (lcd ? 11 : 13)); L.forEach((l, i) => drawText(ink, l, x + 1, y + 22 + i * lh));
+        if (q.u) { const ix = side ? x + w - iw : x + ((w - iw) >> 1), iy = side ? y + 3 : y + th; ctx.fillStyle = lcd ? '#1e3418' : '#08080c'; ctx.fillRect(ix - (side ? 1 : 0), iy - 1, iw + (side ? 2 : 0), ih + 2); phoDraw(q.im ? q : (q.cv = q.cv || {}, q), ix, iy, iw, ih, phoStyle(P)); }
+        const by = side ? y + h - bh - 2 : y + h - bh - 2, c = String(chLikes(q)), bw = 21; if (lcd) { ctx.fillStyle = '#1e3418'; ctx.fillRect(x, by, bw - 4, bh); if (!(on && !mine)) { ctx.fillStyle = '#9cbc84'; ctx.fillRect(x + 1, by + 1, bw - 6, bh - 2); } chIcon('heart', x + 6, by + 2, on && !mine ? '#b8e0a0' : '#1e3418'); if (q.me) { ctx.fillStyle = on ? '#b8e0a0' : '#1e3418'; ctx.fillRect(x + 6, by + 7, 5, 1); } }
+        else { if (on && !mine) rrect(x - 1, by - 1, bw + 2, bh + 2, 3, '#f8d038'); rrect(x, by, bw, bh, 2, mine ? '#26344e' : q.me ? '#b02850' : '#3a4a68'); chIcon('heart', x + 8, by + 3, q.me || mine ? '#ff90a8' : '#c8d4e8'); }
+        if (!mine) CHU.hits.push([[x - 2, by - 3, bw + 6, bh + 6], like]);
+        drawText(big, c, x + bw + (lcd ? 0 : 4), by + (lcd ? 2 : 2)); const word = c === '1' ? 'LIKE' : 'LIKES'; if (bw + textW(big, c) + textW(dim, word) + 10 < tw) drawText(dim, word, x + bw + textW(big, c) + (lcd ? 4 : 8), by + (lcd ? 2 : 3)); sepr(x, y + h + 1);
+      } });
+    }
+    return out;
+  }
+  function drawChirp() {
+    const G = chGeo(), { S, lcd, P } = G, key = [CHU.v, CHU.who, P.id, CHU.rev, CHU.v === 'post' ? Math.floor(CH.h) : ''].join('|');
+    if (key !== CHU.key) { CHU.key = key; CHU.it = chBuild(G); CHU.total = CHU.it.reduce((s, q) => s + q.h, 0) + 2; if (!(CHU.it[CHU.sel] && CHU.it[CHU.sel].run)) chMove(0); if (CHU.see) { CHU.see = false; chShow(true); } }
+    const max = Math.max(0, CHU.total - G.vis); PHONE.scroll = clamp(PHONE.scroll, 0, max); CHU.hits = [];
+    if (!lcd) { ctx.fillStyle = '#121c30'; ctx.fillRect(S[0], G.top - 2, S[2], S[1] + S[3] - G.top + 2); }
+    ctx.save(); ctx.beginPath(); ctx.rect(S[0], G.top - 1, S[2], G.vis + 1); ctx.clip();
+    let y = G.top - Math.round(PHONE.scroll);
+    CHU.it.forEach((q, i) => {
+      if (y + q.h > G.top && y < G.end) { q.draw(S[0] + 3, y, S[2] - 6, i === CHU.sel && !!q.run && INPUT !== 'touch' || (i === CHU.sel && CHU.v === 'menu')); if (q.run) CHU.hits.push([[S[0], y, S[2], q.h], CHU.v === 'feed' ? () => { CHU.sel = i; } : q.run, i]); }
+      y += q.h;
+    });
+    ctx.restore();
+    if (max > 0) { const h = Math.max(6, Math.round(G.vis * G.vis / CHU.total)); ctx.fillStyle = lcd ? '#1e3418' : 'rgba(255,255,255,0.6)'; ctx.fillRect(S[0] + S[2] - 1, G.top + Math.round((G.vis - h) * PHONE.scroll / max), 1, h); }
+  }
+  const chY = (i) => CHU.it.slice(0, i).reduce((s, q) => s + q.h, 0);
+  /** Keeps the picked item in view; one taller than the screen shows its top. */
+  function chShow(top) {
+    const G = chGeo(), q = CHU.it[CHU.sel]; if (!q) return; const y = chY(CHU.sel), first = CHU.it.findIndex((e) => e.run) === CHU.sel;
+    if (first) PHONE.scroll = 0; else if (y < PHONE.scroll || q.h > G.vis || top) PHONE.scroll = y; else if (y + q.h > PHONE.scroll + G.vis) PHONE.scroll = y + q.h - G.vis;
+    PHONE.scroll = clamp(PHONE.scroll, 0, Math.max(0, CHU.total - G.vis));
+  }
+  /** To the next item you can pick, d down (1) or up (-1); 0: the nearest one from here. */
+  function chMove(d) {
+    const N = CHU.it.length; let i = clamp(CHU.sel, 0, Math.max(0, N - 1)); if (d) i += d;
+    while (i >= 0 && i < N && !CHU.it[i].run) i += d || 1; if (i >= N && !d) { i = N - 1; while (i >= 0 && !CHU.it[i].run) i--; }
+    if (i < 0 || i >= N) return false; CHU.sel = i; return true;
+  }
+  function chKeys() {
+    const d = (pressed.has('down') || pressed.has('next') ? 1 : 0) - (pressed.has('up') ? 1 : 0), G = chGeo(), q = CHU.it[CHU.sel], max = Math.max(0, CHU.total - G.vis);
+    if (d) {
+      const y = q ? chY(CHU.sel) : 0, off = d > 0 ? y + (q ? q.h : 0) > PHONE.scroll + G.vis + 1 : y < PHONE.scroll - 1;
+      if (q && q.run && off) { PHONE.scroll = clamp(PHONE.scroll + d * Math.round(G.vis * 0.6), 0, max); SFX.play('menu_move'); }   // the rest of a long post first
+      else if (chMove(d)) { chShow(); if (d < 0 && CHU.it[CHU.sel].h > G.vis) PHONE.scroll = clamp(chY(CHU.sel) + CHU.it[CHU.sel].h - G.vis, 0, max); SFX.play('menu_move'); }
+      else if (PHONE.scroll !== (d > 0 ? max : 0)) { PHONE.scroll = clamp(PHONE.scroll + d * 24, 0, max); SFX.play('menu_move'); }
+    }
+    if ((pressed.has('act') || pressed.has('fire')) && q && q.run) q.run();
+  }
+  function chTap(gx, gy) { const G = chGeo(); if (gy < G.top - 1 || gy > G.end + 1) return; const h = CHU.hits.find((q) => inRect(q[0], gx, gy)); if (h) { if (h[2] !== undefined) CHU.sel = h[2]; h[1](); } }
+  window.HH_CHIRP = { get CH() { return CH; }, set CH(v) { CH = v; CHU.rev++; }, CHU, CHR, CH_LOVE, CH_DID, CH_NEWS, CH_KNOWS, fresh: chFresh, post: chPost, ask: chAsk, accept: chAccept, ideas: chIdeas, write: chWrite, watch: chWatch, tick: chTick, away: chAwayJob, see: chSee, subjects: chSubjects, odds: chOdds, likes: chLikes, save: chSave, go: chGo, ready: chReady };
+  // ==== end HH-CHIRP ====
+
   // HH-PADALL (3.0, user): the controller is read once a frame, before any part of update(). It used to be read in the middle,
   // so everything that looks at `pressed` ahead of that (bowling's X, for one) heard the keyboard but never the controller.
   // The shared world running on behind a menu (MPX.bg) doesn't read it: the controller belongs to the menu.
@@ -76347,7 +77316,7 @@ if (GDN.page) gdnDrawPage();
   /** Could you block right now (hands free, on your feet)? */
   function blockOk() {
     return !!player && !!state && state.mode === 'play' && !player.car && !player.act && !(player.downT > 0) && !state.fill && player.weapon === 'fist' && !(SC === CITY && player.water === 2)
-      && !state.talk && !state.trans && !fsHeld() && !DV.on && !gonDriving() && !ktDriving() && !pbPlaying() && !bwActive() && !JAIL.on && !cgLive() && !(typeof zgActive === 'function' && zgActive()) && !(BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice)) && !roofActive() && !flyUp() && !mpRiding();
+      && !state.talk && !state.trans && !fsHeld() && !camHeld() && !DV.on && !gonDriving() && !ktDriving() && !pbPlaying() && !bwActive() && !JAIL.on && !cgLive() && !(typeof zgActive === 'function' && zgActive()) && !(BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice)) && !roofActive() && !flyUp() && !mpRiding();
   }
   function blockTick() {
     const want = keys.has('block') && blockOk() && !overlayUp() && !(player.punchT > 0.1);
@@ -76474,7 +77443,7 @@ if (GDN.page) gdnDrawPage();
   let blockBtn = false;
   syncPadVis = ((f) => function () {
     const r = f.apply(this, arguments); let on = false;
-    try { on = blockOk() && !overlayUp(); } catch (e) { /* hidden */ }
+    try { on = (blockOk() || camOk()) && !overlayUp(); const l = camHeld() ? 'Photos' : 'Block', b = document.getElementById('btn-block'); if (b && b.textContent !== l) { b.textContent = l; b.setAttribute('aria-label', camHeld() ? 'Photos: look at your photos' : 'Block: hold to stop punches'); } } catch (e) { /* hidden */ }
     if (on !== blockBtn) { blockBtn = on; document.body.classList.toggle('canblock', on); if (!on) { keys.delete('block'); } }
     return r;
   })(syncPadVis);
