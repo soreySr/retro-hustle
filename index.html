@@ -2361,6 +2361,31 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   D.assets.mm_fclub = c.toDataURL('image/png');
 })();
 </script>
+<script>/* HH-REDGANG data (3.4.3, user; SPOILERS): the hideout, a warehouse inside one of the empty buildings. The room (440 x 344, picture int_redhide
+   painted by the game code, rgPaint). It has no door on the map until a gang member talks: the HH-REDGANG block in the game code picks the building.
+   D.interiors.redhide.rg holds the plan. Added to GAME_DATA. */
+(function () {
+  const D = window.GAME_DATA;
+  if (!D || !D.interiors || D.interiors.redhide) return;
+  const W = 440, H = 344, M = new Uint8Array(W * H).fill(2), SF = new Uint8Array(W * H).fill(1);
+  const box = (x0, y0, x1, y1, v) => { for (let y = y0; y < y1; y++) M.fill(v, y * W + x0, y * W + x1); };
+  const dot = (cx, cy, r) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r) M[(cy + y) * W + cx + x] = 2; };
+  // front: the three who meet you, back: the two who wait their turn, boss: where the leader comes from (the office door), out: the way out
+  const rg = { W, H, front: [[194, 238], [220, 230], [246, 238]], back: [[150, 170], [292, 176]], boss: [220, 20], out: [220, H - 8],
+    crates: [[14, 14, 34, 30], [50, 14, 28, 26], [14, 46, 28, 28], [120, 14, 30, 26], [288, 14, 30, 26], [390, 14, 36, 34], [360, 14, 28, 24], [398, 50, 28, 28], [14, 286, 32, 28], [48, 292, 26, 22], [14, 256, 26, 26], [386, 286, 40, 28], [398, 254, 28, 28]],
+    drums: [[92, 24], [104, 34], [92, 40], [342, 26], [374, 304], [84, 306]], posts: [[110, 110], [330, 110], [110, 224], [330, 224]],
+    van: [30, 106, 34, 70], table: [360, 140, 52, 24], sofa: [396, 176, 16, 48], shelf: [160, 13, 34, 12] };
+  box(8, 8, W - 8, H - 6, 0); box(211, 0, 229, 9, 2); box(213, H - 8, 227, H, 0);
+  for (const [x, y, w, h] of [...rg.crates, rg.van, rg.table, rg.sofa, rg.shelf]) box(x, y, x + w, y + h, 2);
+  for (const [x, y] of rg.drums) dot(x, y, 7); for (const [x, y] of rg.posts) dot(x, y, 5);
+  const rle = (m) => { const o = []; for (let i = 0; i < m.length;) { const v = m[i]; let j = i; while (j < m.length && m[j] === v) j++; let L = j - i; o.push(String.fromCharCode(v)); do { const c = L & 127; L >>= 7; o.push(String.fromCharCode(L ? c | 128 : c)); } while (L); i = j; } return btoa(o.join('')); };
+  D.interiors.redhide = { id: 'redhide', name: 'RED GANG HIDEOUT', w: W, h: H, rg, npcs: [], locked: [], dark: [], ambience: 'store', exit: { x0: 212, y0: H - 7, x1: 228, y1: H }, spawn: [220, H - 24, 0],
+    tables: [], img: 'int_redhide', mask: rle(M), surf: rle(SF) };
+  const c = document.createElement('canvas'); c.width = 7; c.height = 7; const q = c.getContext('2d'), P = (x, y, w, h, col) => { q.fillStyle = col; q.fillRect(x, y, w, h); };
+  P(0, 0, 7, 7, '#181428'); P(1, 1, 5, 2, '#d83038'); P(1, 3, 5, 1, '#e8b48c'); P(2, 3, 1, 1, '#181428'); P(4, 3, 1, 1, '#181428'); P(1, 4, 5, 2, '#a01c28'); P(1, 1, 5, 1, '#f06058');   // a face behind a red bandana
+  D.assets.mm_redhide = c.toDataURL('image/png');
+})();
+</script>
 <script>/* HH-CARDS data (3.3.1, user): the trading card shop WYRM + WAND, in the old door-less brick building on the west side of downtown
    (1718-1805 x 1667-1728, map piece g2_2; its doorway is cut from CITY.mask by the HH-CARDS line at the HH-BOXING ones). The room (336 x 184,
    picture int_cards painted by the game code, wyPaint): FELIX WARDLOW behind the counter, four tables where the regulars (WY_OPP, in the game
@@ -2391,7 +2416,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     P.places.cards = { name: 'WYRM + WAND', door: 'cards', interior: 'cards', spot: [1762, 1738] };
     P.npcs.push({ job: { place: 'cards', title: 'CARD SHOP OWNER', start: 10, end: 22, post: 0 }, beach: null, id: 'felix', name: 'FELIX WARDLOW',
       gender: 'M', heritage: 'BRITISH', age: 44, look: { skin: 'light', hair: 'short_brown', top: 'long_blue', bottom: 'slacks', shoes: 'dress' },
-      personality: 'friendly', interest: 'CARD GAMES', places: ['cards', 'diner', 'library'], home: { door: 'condo', unit: 'UNIT 12C' },
+      personality: 'nerdy', interest: 'CARD GAMES', places: ['cards', 'diner', 'library'], home: { door: 'condo', unit: 'UNIT 12C' },
       car: { body: 'compact', rgb: [92, 56, 152], desc: 'SMALL PURPLE COMPACT' }, inv: ['CARD SLEEVES', 'LUCKY DIE'], out: 9, back: 23,
       lines: { greet: { lo: 'PLEASE DON\'T BEND ANYTHING.', mid: 'WELCOME TO WYRM + WAND. PACKS ARE ON THE WALL.', hi: 'MY FAVORITE PLAYER! SIT DOWN, SIT DOWN.' },
         bye: { lo: 'MIND THE STEP.', mid: 'MAY YOUR NEXT PACK BE A GOOD ONE.', hi: 'COME BACK SOON. MARLOW IS GETTING SMUG.' },
@@ -6340,7 +6365,12 @@ window.RetroSFX = (() => {
   }
   function pager(msg, hold = 7) { state.pager = msg.toUpperCase(); state.pagerT = hold; state.pagerShown = 0; SFX.play('pager'); }
   function banner(name, dur = 3, sub = null, subFont = 'green') { state.banner = { name, sub, subFont }; state.bannerT = dur; }
-  function floatText(s, x, y, font = 'green') { texts.push({ s, x, y, t: 0, font }); }
+  function floatText(s, x, y, font = 'green') {
+    const w = textW(font, s) / 2, near = texts.filter((q) => Math.abs(q.x + textW(q.font, q.s) / 2 - x - w) < w + textW(q.font, q.s) / 2 && Math.abs(q.y - y) < 45);
+    const Y = Math.max(26, y - CY), free = (u) => !near.some((q) => Math.abs(q.y - (q.up || 0) - y + u) < 9);
+    const up = [0, 9, -9, 18, -18, 27, -27, 36, -36].find((u) => (!u || (Y - u > 34 && Y - u < 104)) && free(u)) || 0;   // (3.4.3, user: several at once stack instead of covering each other, clear of the HUD and the conversation)
+    texts.push({ s, x, y, t: 0, font, up });
+  }
   function explosion(x, y) {
     fx.push({ x, y, t: 0 });
     for (let i = 0; i < 18; i++) {
@@ -9110,7 +9140,7 @@ window.RetroSFX = (() => {
   }
   function drawFloatText(t) {
     const L = floatLines(t.font, t.s), n = L.length, lh = D.fonts[FONT_LOCK && t.font !== 'lcdi' ? FONT_LOCK : t.font].h + 1;
-    const y0 = clamp(t.y - CY, 26 + (n - 1) * lh, VH - 12) - (n - 1) * lh;
+    const y0 = clamp(t.y - CY, 26 + (n - 1) * lh, VH - 12) - (t.up || 0) - (n - 1) * lh;
     const bw = Math.max(...L.map((ln) => textW(t.font, ln))), cx = clamp(t.x - CX - bw / 2, 3, VW - bw - 3) + bw / 2;   // the block keeps on screen, each line centered in it
     L.forEach((ln, i) => drawText(t.font, ln, Math.round(cx - textW(t.font, ln) / 2), y0 + i * lh));
   }
@@ -9123,6 +9153,18 @@ window.RetroSFX = (() => {
       ctx.drawImage(img, g[0], 0, g[1], f.h, px - 1, Math.round(y) - 1, g[1], f.h);
       px += g[2];
     }
+  }
+  /** HH-TEXTFIT (3.4.3, user): text that has to stay inside maxW. Too long, it's drawn smaller, in whole canvas pixels so it
+   *  stays sharp (3/4 or 1/2 at PIXEL SCALE 4X), and only what still doesn't fit is cut. al: 0 left, 0.5 centered, 1 right; km: no bigger than this. */
+  const fitStep = (k) => Math.min(1, Math.max(1, Math.round(RS * k)) / RS);
+  function drawTextFit(font, s, x, y, maxW, al = 0, km = 1) {
+    s = String(s); const w = textW(font, s); let k = fitStep(km);
+    if (w * k > maxW && RS > 1) { let c = Math.max(Math.ceil(RS / 2), Math.round(k * RS) - 1); while (c > Math.ceil(RS / 2) && w * c / RS > maxW) c--; k = c / RS; }
+    while (s.length > 1 && textW(font, s) * k > maxW) s = s.slice(0, -1);
+    const X = Math.round(x + (maxW - textW(font, s) * k) * al);
+    if (k === 1) { drawText(font, s, X, y); return; }
+    const h = D.fonts[FONT_LOCK && font !== 'lcdi' ? FONT_LOCK : font].h - 2;
+    ctx.save(); ctx.translate(X, Math.round(y) + Math.round(h * (1 - k) / 2)); ctx.scale(k, k); drawText(font, s, 0, 0); ctx.restore();
   }
   function drawPanel(x, y, w, h) {
     ctx.fillStyle = 'rgba(20,22,44,0.72)'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
@@ -10121,18 +10163,18 @@ window.RetroSFX = (() => {
         if (V3D_ONEFLOOR[kd]) { FL.gL = Object.assign({}, FL, { wp: 'punch', sp: 0 }); FL.wp = 'none'; }
         cd.push({ f: up ? 1 : 0, line, u0, u1: u0 + dw, k: dk, kind: kd, L: FL });
       }
-      const fcd = cd.find((q) => q.kind === 'fclub'), own = fcd ? cd.filter((q) => q !== fcd) : cd;   // HH-FCLUB: just a steel door in an empty building
+      const hid = (q) => q.kind === 'fclub' || q.kind === 'redhide', own = cd.filter((q) => !hid(q));   // HH-FCLUB, HH-REDGANG: just a steel door in an empty building
       let kind = own.length ? V3D_KIND[own[0].kind] : null;
       if (!kind) {                                                    // no door: like the nearest door's building
         const mx = ox + x0 + w / 2, my = oy + y0 + h / 2;
         let bd = 260 * 260;
-        for (const d of DOORS) { const dd = (d.x0 - mx) ** 2 + (d.y0 - my) ** 2; if (dd < bd && d.id !== 'fclub') { bd = dd; kind = V3D_KIND[V3D_ALIAS[d.interior] || d.interior] || 'town'; } }
+        for (const d of DOORS) { const dd = (d.x0 - mx) ** 2 + (d.y0 - my) ** 2; if (dd < bd && d.id !== 'fclub' && d.id !== 'redhide') { bd = dd; kind = V3D_KIND[V3D_ALIAS[d.interior] || d.interior] || 'town'; } }
         kind = kind || 'town';
         if ((kind === 'town' || kind === 'home') && B.w * B.h > 15000) kind = 'big';
       }
       let side = v3dSideLook(kind, v3dHash(B.a, 11), base);
       if ((low || B.w * B.h < 1200) && !own.length) side.wp = 'none';     // (HH-3DWALLS2: a shed has no windows)
-      if (fcd) fcd.L = Object.assign({}, side, { t: v3dRGB('#2a2a34'), b: v3dRGB('#2a2a34') });
+      for (const q of cd) if (hid(q)) q.L = Object.assign({}, side, { t: v3dRGB('#2a2a34'), b: v3dRGB('#2a2a34') });
       if (own.length) {                                               // HH-3DWALLS2: its sides and back are built like its front
         const F0 = cd[0].L, wp = F0.rb ? 'house' : F0.wp === 'none' ? 'none' : ['punch', 'pair', 'tall', 'arch', 'port', 'ribbon'].includes(F0.wp) ? F0.wp : side.wp;
         side = Object.assign({}, side, { m: F0.m, w: F0.w, t: F0.t, gl: F0.gl, sh: F0.sh, rb: F0.rb, wp: F0.gL ? 'none' : wp, sp: wp === F0.wp ? F0.sp : 0, gL: F0.gL });
@@ -14383,7 +14425,7 @@ window.RetroSFX = (() => {
     if (P.pc) pcAddress(S, ty, P);
     if (PHONE.app || PHONE.view) { if (!P.pc) devArrow(S[0] + 3, ty + (lcd ? 2 : 4), ink); }   // HH-DEVBACK
     if (P.pc) { const a = pcBar(S); drawText('gold', title, a[0] + Math.round((a[1] - textW('gold', title)) / 2), ty); }
-    else drawText(lcd ? 'pager' : 'gold', title, Math.max(S[0] + (PHONE.app || PHONE.view ? 10 : 0), S[0] + Math.round((S[2] - textW('gold', title)) / 2)), ty);
+    else { const tf = lcd ? 'pager' : 'gold', tx = Math.max(S[0] + (PHONE.app || PHONE.view ? 10 : 0), S[0] + Math.round((S[2] - textW(tf, title)) / 2)); drawTextFit(tf, title, tx, ty, S[0] + S[2] - 1 - tx); }
     if (PHONE.call) drawCall(S, P);
     else if (PHONE.loadT > 0) drawLoading(S, P);
     else if (PHONE.view) drawContact(S, P, PHONE.view);
@@ -14392,10 +14434,10 @@ window.RetroSFX = (() => {
     else if (PHONE.app === 'chirp') drawChirp();                         // HH-CHIRP
     else drawRows(S, P);
     if (PHONE.msg) {
-      const mf = lcd ? 'lcdi' : 'pager', ls = lcd ? wrap(PHONE.msg, S[2] - 8).slice(0, 2) : [PHONE.msg], mh = lcd ? ls.length * 7 + 3 : 11;
+      const mf = lcd ? 'lcdi' : 'pager', mr = lcd ? 7 : 9, ls = wrap(PHONE.msg, S[2] - (lcd ? 8 : 12)), mh = ls.length * mr + (lcd ? 3 : 2);
       const w = Math.min(S[2] - 4, Math.max(...ls.map((l) => textW(mf, l))) + 6), x = S[0] + Math.round((S[2] - w) / 2), y = S[1] + S[3] - 5 - mh;
-      rrect(x, y, w, mh, 2, lcd ? '#1e3418' : 'rgba(0,0,0,0.8)');
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, mh); ctx.clip(); ls.forEach((l, i) => drawText(mf, l, x + 3, y + 2 + i * 7)); ctx.restore();
+      rrect(x, y, w, mh, 2, lcd ? '#1e3418' : '#0c0c14');
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, mh); ctx.clip(); ls.forEach((l, i) => drawTextFit(mf, l, x + 3, y + 2 + i * mr, w - 5)); ctx.restore();
     }
     FONT_LOCK = null;
     ctx.restore();
@@ -14425,10 +14467,11 @@ window.RetroSFX = (() => {
     const rows = phoneRows(), L = phoneLayout(), lcd = P.ui === 'lcd';
     if (!rows.length) {
       const msg = PHONE.app === 'contacts' ? ['NO CONTACTS YET.', 'ASK PEOPLE FOR', 'THEIR NUMBER.'] : PHONE.app === 'bank' ? ['NO ACTIVITY', 'YET.'] : ['NOTHING HERE.'];
-      msg.forEach((m, i) => drawText('pager', m, S[0] + Math.round((S[2] - textW('pager', m)) / 2), L.top + 6 + i * (lcd ? 7 : 9)));
+      msg.forEach((m, i) => drawTextFit('pager', m, S[0] + 2, L.top + 6 + i * (lcd ? 7 : 9), S[2] - 4, 0.5, msg.some((q) => textW('pager', q) > S[2] - 4) ? 0.75 : 1));
       return;
     }
     ctx.save(); ctx.beginPath(); ctx.rect(S[0], L.top - 1, S[2], L.vis * L.rh + 2); ctx.clip();
+    const lk = rows.some((q) => textW('pager', q[0]) > S[2] - 4 - (q[3] && APPS[q[3]] ? (lcd ? 8 : 14) : 0) - (q[1] && !(PHONE.app === 'contacts' && !P.pc) ? textW('pager', q[1]) + 6 : 3)) ? 0.75 : 1;   // one long name: the whole list a size smaller, not just that row
     rows.forEach(([label, sub, , id], i) => {
       const y = L.top + i * L.rh - Math.round(PHONE.scroll);
       if (y < L.top - L.rh || y > L.top + L.vis * L.rh) return;
@@ -14438,9 +14481,10 @@ window.RetroSFX = (() => {
       let x = S[0] + 4;
       if (id && APPS[id]) { appIcon(id, x, y + 1, lcd ? 6 : 11, P); x += lcd ? 8 : 14; }
       const f = lcd && sel ? 'lcdi' : 'pager', gh = lcd ? 5 : 8;
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, S[0] + S[2] - x - (sub ? textW(f, sub) + 6 : 2), L.rh); ctx.clip();
-      drawText(f, label, x, y + Math.round((L.rh - gh) / 2));
-      ctx.restore();
+      if (PHONE.app === 'contacts' && !P.pc) sub = null;                // (3.4.3, user: the name gets the row; the number is on their page)
+      const rw = S[0] + S[2] - x - (sub ? textW(f, sub) + 6 : 3); let lab = label;
+      if (PHONE.app === 'contacts' && textW(f, lab) * lk > rw) lab = lab.replace(/ (\S)\S*$/, ' $1.');   // ANTOINE M.
+      drawTextFit(f, lab, x, y + Math.round((L.rh - gh) / 2), rw, 0, lk);
       if (sub) {
         const sw = textW(f, sub), sx = S[0] + S[2] - 3 - sw, sy = y + Math.round((L.rh - gh) / 2);
         const pill = { GET: '#2a9a4a', ON: '#2a9a4a', DEL: '#b83838', OFF: '#b83838', SOON: '#c07820' }[sub];
@@ -14456,13 +14500,17 @@ window.RetroSFX = (() => {
       ctx.fillStyle = lcd ? '#1e3418' : 'rgba(255,255,255,0.6)'; ctx.fillRect(S[0] + S[2] - 2, y, 1, h);
     }
     if (!PHONE.app && P.pc) drawPcFoot(S, P, rows);                        // HH-PC: what the selected site does
-    else if (!PHONE.app) {                                                 // home screen footer: how full the phone is
+    else if (!PHONE.app && !PHONE.msg) {                                   // home screen footer: how full the phone is
       const f = PH.apps.length + '/' + P.slots + ' APPS';
       drawText('pager', f, S[0] + Math.round((S[2] - textW('pager', f)) / 2), S[1] + S[3] - (P.ui === 'top' ? 15 : lcd ? 7 : 10));
     }
     if (PHONE.app === 'store') {
       const r = rows[PHONE.sel], a = APPS[r[3]];
-      if (a && a.desc && !PHONE.msg) { const lh = lcd ? 7 : 9, ls = wrap(a.desc, S[2] - 6); ls.slice(0, 2).forEach((ln, i) => drawText('pager', ln, S[0] + 3, S[1] + S[3] - 4 - lh * 2 + i * lh)); }
+      if (a && a.desc && !PHONE.msg) {
+        const lh = lcd ? 7 : 9, y0 = S[1] + S[3] - 4 - lh * 2, ls = wrap(a.desc, S[2] - 6);
+        if (ls.length < 3 || RS === 1) ls.slice(0, 2).forEach((ln, i) => drawText('pager', ln, S[0] + 3, y0 + i * lh));
+        else { const k = RS === 4 ? 0.75 : RS === 3 ? 2 / 3 : 0.5; ctx.save(); ctx.translate(S[0] + 3, y0 - 1); ctx.scale(k, k); wrap(a.desc, (S[2] - 5) / k).forEach((ln, i) => drawText('pager', ln, 0, i * lh)); ctx.restore(); }   // (three smaller lines)
+      }
     }
     if (PHONE.app === 'droprun') drawJobInfo(S, P, L, rows.length);
     if (PHONE.app === 'bank') drawBankInfo(S, P, L, rows.length);
@@ -14472,7 +14520,7 @@ window.RetroSFX = (() => {
     let y = S[1] + (P.ui === 'top' ? 24 : P.ui === 'lcd' ? 16 : 22);
     if (L && P.ui !== 'lcd') { ctx.save(); ctx.translate(S[0] + S[2] - 14, y + 9); ctx.rotate(Math.PI); ctx.drawImage(L.spr, POSE.idle * WS, 0, WS, WS, -WS / 2, -WS / 2, WS, WS); ctx.restore(); }
     const lh = P.ui === 'lcd' ? 7 : 9;
-    const line = (txt, f = 'pager') => { wrap(txt, S[2] - (P.ui === 'lcd' ? 8 : 26)).slice(0, 2).forEach((ln) => { drawText(f, ln, x, y); y += lh; }); };
+    const line = (txt, f = 'pager') => { wrap(txt, S[2] - (P.ui === 'lcd' ? 8 : 26)).slice(0, 2).forEach((ln) => { drawTextFit(f, ln, x, y, S[2] - (P.ui === 'lcd' ? 5 : 24)); y += lh; }); };
     line(n.name, P.ui === 'lcd' ? 'pager' : 'gold');
     line(phoneNo(n));
     line(tierName(s.rel) + ' ' + s.rel);
@@ -15195,7 +15243,7 @@ window.RetroSFX = (() => {
   function drawStore() {
     ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
     drawPanel(2, 4, VW - 4, VH - 8);
-    drawText('aqua', STORE.title, TITLE_X(), 9);
+    drawTextFit('aqua', STORE.title, TITLE_X(), 9, VW - 8 - TITLE_X() - (STORE.steal ? 38 : 0));
     if (STORE.steal) { const tag = STORE.holdup ? 'HOLDUP' : 'CLOSED'; drawText('red', tag, VW - 8 - textW('red', tag), 9); }
     STORE.rects = [{ r: drawBackBtn(BACK_RX(), 6, STORE.bk), kind: 'close' }];   // HH-BACK
     const LX = 6, LY = 22, LW = 150;
@@ -15212,9 +15260,7 @@ window.RetroSFX = (() => {
       } else {
         const tag = r.kind === 'nohat' ? '' : wearing(r) ? (STORE.tix ? 'WORN' : 'WEARING') : ownsRow(r) ? 'OWNED' : STORE.tix ? r.price + ' TIX' : '$' + r.price;
         const tf = wearing(r) ? 'aqua' : ownsRow(r) ? 'green' : 'white';
-        let name = r.name;
-        while (name.length > 3 && textW('pager', name) > LW - 10 - textW(tf, tag)) name = name.slice(0, -1);
-        drawText(sel ? 'gold' : 'pager', name, LX + 3, y + 2);
+        drawTextFit(sel ? 'gold' : 'pager', r.name, LX + 3, y + 2, LW - 10 - textW(tf, tag));
         if (tag) drawText(tf, tag, LX + LW - 3 - textW(tf, tag), y + 2);
       }
       STORE.rects.push({ r: [LX, y, LW, h], i });
@@ -15850,7 +15896,7 @@ window.RetroSFX = (() => {
     driver: 'RIDESHAREDRIVER.COM', courier: 'FOODCOURIER.COM', dogwalk: 'DOGWALKER.COM', clerk: 'STORECLERK.COM' };
   const PC_DESC = { photos: 'EVERY PHOTO YOU TOOK WITH YOUR CAMERA.', contacts: 'CALL ANYONE WHOSE NUMBER YOU HAVE.' };
   /** An app's website name; an app added later gets NAME.COM. */
-  const pcSite = (id) => PC_SITES[id] || (APPS[id] ? APPS[id].name.replace(/[^A-Z0-9]/g, '') + '.COM' : String(id).toUpperCase());
+  let pcSite = (id) => PC_SITES[id] || (APPS[id] ? APPS[id].name.replace(/[^A-Z0-9]/g, '') + '.COM' : String(id).toUpperCase());
   const pcSiteIds = () => Object.keys(APPS).filter((id) => id !== 'store').sort((a, b) => (APPS[a].soon ? 1 : 0) - (APPS[b].soon ? 1 : 0));
   let HPC = { tier: -1 };
   try { const s = JSON.parse(localStorage.getItem('hh_pc') || '{}'); if (s && typeof s === 'object') HPC = Object.assign(HPC, s); } catch (e) { /* private mode */ }
@@ -17312,7 +17358,7 @@ window.RetroSFX = (() => {
     if (CAS.rules && G.drawRules) G.drawRules(CAS.st, ax, ay, aw, ah);
     else if (CAS.rules) {
       let y = ay + 2;
-      for (const ln of G.rules) for (const w of wrap(ln, aw - 6)) { drawText('pager', w, ax + 3, y); y += 9; }
+      const L = G.rules.flatMap((ln) => wrap(ln, aw - 6)), st = Math.min(9, Math.floor((ah - 4) / L.length)); for (const w of L) { drawText('pager', w, ax + 3, y); y += st; }   // (3.4.3, user: a long page sits closer, clear of BACK)
     } else G.draw(CAS.st, ax, ay, aw, ah);
     // the message line and the buttons
     if (CAS.msg && !CAS.rules) {                                          // the result covers the game's hint line
@@ -18544,11 +18590,12 @@ window.RetroSFX = (() => {
   // ===================================================================
   const PEOPLE = D.people || { npcs: [], places: {}, homes: {}, react: {}, carRects: {} };
   const NPCS = PEOPLE.npcs, PLACES = PEOPLE.places, HOMES = PEOPLE.homes, REACT = PEOPLE.react;
+  for (const n of NPCS) if (!REACT[n.personality]) n.personality = 'sunny';   // (3.4.3, user: an unknown one stopped the game when they answered)
   const NPC_BY = Object.fromEntries(NPCS.map((n) => [n.id, n]));
   const DOOR_BY = Object.fromEntries(DOORS.map((d) => [d.id, d]));
   loadMark();                                                      // the place marked on the map last time (needs DOOR_BY)
   const LOCKABLE = new Set(['house', 'cottage', 'cabin', 'farmhouse', 'apts', 'condo']);      // private homes (B+B, hostel, hotel have lobbies)
-  const homeDoorLocked = (d) => HOMES[d.id] && LOCKABLE.has(d.interior) && !openDoors.has(d.id) && !brokenDoor.has(d.id);
+  let homeDoorLocked = (d) => HOMES[d.id] && LOCKABLE.has(d.interior) && !openDoors.has(d.id) && !brokenDoor.has(d.id);
   const openDoors = new Map();                 // door id -> resident ids who invited you in (locks again once none is home)
   const brokenDoor = new Set();                // forced open: one entry
 
@@ -22512,7 +22559,7 @@ window.RetroSFX = (() => {
       return;
     }
     if (t.phone) { t.who.x = player.x; t.who.y = player.y - 10; }    // a call: their voice follows you
-    else if (t.who.state === 'down' || (t.who.inside === undefined && SC !== CITY) || (dist(player.x, player.y, t.who.x, t.who.y) > 48 && !((t.kc || t.xcp) && t.who.inside))) { closeTalk(); return; }
+    else if (t.who.state === 'down' || (t.who.inside === undefined && SC !== CITY) || (dist(player.x, player.y, t.who.x, t.who.y) > 48 && !((t.kc || t.xcp || t.rg) && t.who.inside))) { closeTalk(); return; }
     if (pressed.has('pause') && !t.date) { if (t.mug) closeTalk(); else goodbye(t); return; }      // (a date: finish the conversation)
     if ((pressed.has('act') || pressed.has('fire')) && t.shown < t.text.length) { t.shown = 999; return; }
     if (pressed.has('up')) { t.sel = (t.sel + t.opts.length - 1) % t.opts.length; SFX.play('menu_move'); }
@@ -22921,12 +22968,13 @@ window.RetroSFX = (() => {
       ['HOME', q(s.home, homeLoc(n).name)],
       ['DRIVES', q(s.car, n.car.desc)],
     ];
-    let y = 58;
+    const rl = rows.map((q) => Math.max(1, Math.min(2, wrap(q[1], VW - 34 - 80).length))).reduce((a, b) => a + b, 0), rg = clamp(Math.floor((72 - rl * 9) / 5), 0, 3);   // (3.4.3, user: long rows sit closer, so CARRYING stays above the hint)
+    let y = rg > 2 ? 58 : 56;
     for (const [k, v] of rows) {
       drawText('pager', k, 12, y);
       const ls = wrap(v, VW - 34 - 80);
       ls.slice(0, 2).forEach((ln, i) => drawText('pager', ln, 92, y + i * 9));
-      y += 9 * Math.max(1, Math.min(2, ls.length)) + 3;
+      y += 9 * Math.max(1, Math.min(2, ls.length)) + rg;
     }
     // two inventory slots: what they carry (they show you once you're friends)
     drawText('pager', 'CARRYING', 12, y + 3);
@@ -22934,7 +22982,7 @@ window.RetroSFX = (() => {
       const x = 92 + i * 68, txt = s.rel >= 60 ? it : '???';
       ctx.fillStyle = '#181428'; ctx.fillRect(x, y, 64, 14);
       ctx.fillStyle = '#383c60'; ctx.fillRect(x + 1, y + 1, 62, 12);
-      drawText('pager', txt, x + Math.round((64 - textW('pager', txt)) / 2), y + 2);
+      drawTextFit('pager', txt, x + 2, y + 2, 60, 0.5);
     });
     const hint = ctl('E / ESC TO CLOSE', 'TAP TO CLOSE', 'A / B TO CLOSE');
     drawText('pager', hint, VW - 12 - textW('pager', hint), VH - 18);
@@ -38098,6 +38146,7 @@ window.RetroSFX = (() => {
     if (svPad()) dbgMove();                            // HH-DEBUGMENU
     else if (pressed.has('up')) { SV.sel = (SV.sel + rows.length - 1) % rows.length; SFX.play('menu_move'); }
     else if (pressed.has('down')) { SV.sel = (SV.sel + 1) % rows.length; SFX.play('menu_move'); }
+    if (SV.menu === 'debug' && (pressed.has('left') || pressed.has('right'))) { const n = svMenuBox().n; if (n) { SV.sel = (SV.sel + (pressed.has('left') ? -n : n) + n * 3) % (n * 3); if (SV.sel >= rows.length) SV.sel = rows.length - 1; SFX.play('menu_move'); return; } }
     if (SV.help) {                                                // HH-SCALEHELP: the hint closes on any key first
       if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
       return;
@@ -38125,6 +38174,10 @@ window.RetroSFX = (() => {
     if (svPad()) {                                      // HH-DEBUGMENU: a keypad, 3 across and 4 down
       const kt = 36, kh = 19, kw = (W - 24) / 3, H = kt + 4 * kh + 17, Y = Math.max(2, Math.round((VH - H) / 2));
       return { X, Y, W, H, rows, top: kt, rh: kh, gh: 4 * kh, rect: (i) => [Math.round(X + 12 + i % 3 * kw), Y + kt + ((i / 3) | 0) * kh, Math.floor(kw) - 2, kh - 3] };
+    }
+    if (SV.menu === 'debug' && rows.length > 7) {        // (3.4.3, user: three columns, or the last rows ran off the screen)
+      const n = Math.ceil(rows.length / 3), h = Math.min(15, Math.floor((VH - 4 - top - 35) / n)), w = 234, x = Math.round((VW - w) / 2), H = top + n * h + 35, Y = Math.max(2, Math.round((VH - H) / 2)), cw = (w - 12) / 3;
+      return { X: x, Y, W: w, H, rows, top, rh: h, gh: n * h, n, rect: (i) => [x + 5 + ((i / n) | 0) * (cw + 1), Y + top + i % n * h, cw - 1, h - 2] };
     }
     const H = Math.min(top + rows.length * rh + 3 + (SV.menu === 'main' ? 10 : 0) + 32, VH - 4);   // (HH-DEBUGMENU: 7 rows with SAVE AND RESTART still fit)
     const Y = Math.max(2, Math.round((VH - H) / 2) - 4);
@@ -38167,7 +38220,7 @@ window.RetroSFX = (() => {
         ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
         drawText('gold', '?', rx + 5, ry + 3);
         drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + 3);
-      } else drawText(f, label, rx + (rw - textW(f, label)) / 2, ry + ((rh - 7) >> 1));
+      } else drawTextFit(f, label, rx + 2, ry + ((rh - 7) >> 1), rw - 4, 0.5, SV.menu === 'debug' ? 0.5 : 1);
     });
     if (SV.menu === 'settings' && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
       const hr = SV_HELP[SV.hrow || 0] ? SV.hrow || 0 : 0, lines = svWrapText(SV_HELP[hr], W - 30, 'pager', 4);   // HH-CAMFOLLOW: that row's help
@@ -39822,14 +39875,27 @@ window.RetroSFX = (() => {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     BGW.used = 0; BGW.n++; cvDrain();                             // HH-SMOOTH
-    fitCheck();                                                   // HH-FITBOOT
-    update(dt);
-    ctx.setTransform(RS, 0, 0, RS, 0, 0);                         // HH-HIRES: draw in game pixels
-    render();
-    if (state.map) drawMap();
-    if (state.profile) narrow(drawProfile, 'rgba(12,10,28,0.55)');
-    syncPadVis();
+    // HH-SAFEFRAME (3.4.3, user): an error in one frame used to stop the game for good. Now that frame is dropped, the error
+    // goes to the console, and if it keeps coming back whatever menu or conversation is open closes.
+    let ok = true;
+    try { fitCheck(); update(dt); } catch (e) { ok = false; frameErr('update', e); }   // HH-FITBOOT
+    try {
+      ctx.setTransform(RS, 0, 0, RS, 0, 0);                       // HH-HIRES: draw in game pixels
+      // the full map covers the whole picture, so the city under it is only drawn now and then (it also lays out the HUD)
+      if (!state.map || (FERR.map = (FERR.map + 1) % 8) === 0) render();
+      if (state.map) { ctx.setTransform(RS, 0, 0, RS, 0, 0); drawMap(); }
+      if (state.profile) narrow(drawProfile, 'rgba(12,10,28,0.55)');
+      syncPadVis();
+    } catch (e) { ok = false; frameErr('render', e); for (let i = 0; i < 40; i++) ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (ok) FERR.run = 0;
     requestAnimationFrame(frame);
+  }
+  const FERR = { n: 0, run: 0, map: 0, last: null };
+  function frameErr(where, e) {
+    FERR.n++; FERR.run++; FERR.last = e; pressed.clear();
+    if (FERR.n <= 30) console.error('frame (' + where + ')', e);
+    if (FERR.run !== 40) return;
+    try { for (const m of MP_MENUS()) m.open = false; state.talk = state.profile = state.map = null; } catch (e2) { /* the next frame tries again */ }
   }
   function start(saved) {
     loadAll().then(() => {
@@ -43328,6 +43394,14 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.4.3', date: 'DEC 25 2026', items: [
+      'FIXED A FREEZE IN ONE CONVERSATION.',
+      'LONG NAMES NOW FIT THEIR MENUS.',
+      'PROMPTS NO LONGER COVER SHOP MENUS.',
+      'THE MAP RUNS SMOOTHER.',
+      'MUSIC REMOVED FROM HOME.',
+      '???',
+    ] },
     { v: '3.4.2', date: 'DEC 24 2026', items: [
       'DIRT BIKE RACING CLUB OPENS.',
     ] },
@@ -44377,12 +44451,14 @@ window.RetroSFX = (() => {
   // the text stays as sharp as before. At 1X there are no spare pixels, so they keep their old size.
   const HALFUI = { size: 0.5 };
   function promptK() { const c = Math.max(1, Math.round(RS * HALFUI.size)); return Math.min(1, c / RS); }
+  /** (3.4.3, user) A shop menu that fills the screen: prompts would cover its prices and buttons, so they wait. (Not on a visit: a friend may be asking.) */
+  function pqCovered() { return !MP.role && [STORE, SHOP, TVSHOP, CARBUY, HBUY, BODY, PETUI, HTL, DL].concat(state.profile ? [{ open: true }] : []).some((m) => m && m.open); }
   /** Draw the prompts section from `bottom` up; returns the new top. Called from drawHUD. */
   function pqDraw(bottom) {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (PQS.last || now)) / 1000));
     PQS.last = now;
     try { pqCollect(); } catch (e) { /* never break the HUD */ }
-    if (talkqHold()) { PQS.talk = true; return bottom; }               // HH-TALKQ: in a conversation they wait (clocks stopped)
+    if (talkqHold() || pqCovered()) { PQS.talk = true; return bottom; }               // HH-TALKQ: in a conversation they wait (clocks stopped)
     if (PQS.talk) { PQS.talk = false; for (const p of PQ) if (p.t > 0 && p.t < p.len) p.t = 0; }   // it ended: they slide in again, full time
     const run = state.mode === 'play' && !TUT.open;
     const hb0 = typeof DECO !== 'undefined' && DECO && DECO.btn && !DECO.open ? DECO.btn : null;   // the house button sits at the right edge too:
@@ -44444,6 +44520,7 @@ window.RetroSFX = (() => {
     return r;
   })(tickTimers);
   window.HH_TALKQ = { TALKQ, hold: talkqHold };
+  window.HH_FERR = FERR;                                          // (for tests)
   window.HH_MENUS = { openStore, openTvShop, openAtm, openShop, openInventory, openStatus, openPhone, openCasino, openMap, dlOpenBuy, DEALERS };   // HH-CLOSEL (tests)
   // ===================================================================
   // ---- HH-BGPAUSE: the game is put in the background or loses focus (home swipe, app switch, another window):
@@ -45595,7 +45672,6 @@ window.RetroSFX = (() => {
     if (CARBUY.open) { try { carbuyDraw(); } catch (e) { CARBUY.open = false; } }
     return r;
   })(render);
-  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return CARBUY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
   // ---- taps: the menu takes them (and the rest of that tap) while it's up
   /** The tap is on the game picture (the canvas, something holding it, or a layer as big as it), not a pad button. */
   function carbuyOverGame(t, cv) {
@@ -45874,7 +45950,6 @@ window.RetroSFX = (() => {
     if (HBUY.open) { try { hbuyDraw(); } catch (e) { HBUY.open = false; } }
     return r;
   })(render);
-  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return HBUY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
   /** Taps on the menu (and the rest of that tap) go to it while it's up, like the car menu. */
   function hbuyPointer(e) {
     if (!HBUY.open && !HBUY.hold) return;
@@ -46473,7 +46548,6 @@ window.RetroSFX = (() => {
     if (BODY.open) { try { bodyDraw(); } catch (e) { BODY.open = false; } }
     return r;
   })(render);
-  try { if (typeof overlayUp === 'function') overlayUp = ((f) => function () { return BODY.open || f.apply(this, arguments); })(overlayUp); } catch (e) { /* touch pad keeps its old rule */ }
   function bodyPointer(e) {
     if (!BODY.open && !BODY.hold) return;
     const cv = ctx.canvas, t = e.target;
@@ -51243,7 +51317,7 @@ window.RetroSFX = (() => {
   const CUT = { k: 0, hud: 1, on: false, pres: false, intro: null, act: null, pend: false, wantTut: false };
   const CUT_IN = 0.45, CUT_OUT = 0.45, HUD_OUT = 0.15, HUD_IN = 0.3;
   const CUT_LINE = 'Alright, another day. Let\'s hustle.';
-  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb || t.gs || t.xcp || t.sqt));
+  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb || t.gs || t.xcp || t.sqt || t.rg));
   const cutOther = () => !!((typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
   const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || !!CUT.ext || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
@@ -61028,7 +61102,7 @@ window.RetroSFX = (() => {
 
   // ---- where and when
   const nwArea = (x, y) => districtAt(x, y) || 'THE EDGE OF TOWN';
-  const nwDoorName = (d) => (HOMES[d.id] || d.id === 'fclub' || d.interior === 'myhome' ? null : (PLACES[d.id] && PLACES[d.id].name) || d.name || null);
+  const nwDoorName = (d) => (HOMES[d.id] || d.id === 'fclub' || d.id === 'redhide' || d.interior === 'myhome' ? null : (PLACES[d.id] && PLACES[d.id].name) || d.name || null);
   /** 'AT HARBOR LANES IN DOWNTOWN', 'NEAR ...', 'AT A HOME IN ...' or 'IN ...'. */
   function nwPlace(x, y, d) {
     const area = nwArea(x, y);
@@ -66162,7 +66236,7 @@ window.RetroSFX = (() => {
     lay() {
       const p = PR.p, t = PRT[PR.type], [x, y, w, h] = prFrame(t.n, 'lay'), lw = Math.max(92, Math.round(w * 0.36)), rh = 22;
       if (/^lay\d/.test(PR.cur || '')) PR.lay = +PR.cur.slice(3);
-      t.lays.forEach((q, i) => { const on = prBtn('lay' + i, [x, y + 1 + i * rh, lw, rh - 1], () => { if (PR.lay === i && INPUT !== 'touch') prShowScr('con', { con: 0 }); PR.lay = i; SFX.play('menu_move'); }), sel = PR.lay === i; prCard(x, y + 1 + i * rh, lw, rh - 3, on || sel, sel ? '#2c2a50' : 0); drawText(sel ? 'gold' : 'white', prFitT('white', q[0], lw - 8), x + 4, y + 7 + i * rh); });
+      t.lays.forEach((q, i) => { const on = prBtn('lay' + i, [x, y + 1 + i * rh, lw, rh - 1], () => { if (PR.lay === i && INPUT !== 'touch') prShowScr('con', { con: 0 }); PR.lay = i; SFX.play('menu_move'); }), sel = PR.lay === i; prCard(x, y + 1 + i * rh, lw, rh - 3, on || sel, sel ? '#2c2a50' : 0); drawTextFit(sel ? 'gold' : 'white', q[0], x + 4, y + 7 + i * rh, lw - 8); });
       const cv = prPreview(PR.type, PR.lay, p), aw = w - lw - 5, ah = h - 2, k = Math.min(aw / cv.width, ah / cv.height), W = Math.round(cv.width * k), H = Math.round(cv.height * k), X = x + lw + 5 + ((aw - W) >> 1), Y = y + 1;
       prFill('#7884b0', X - 1, Y - 1, W + 2, H + 2); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cv, X, Y, W, H); ctx.imageSmoothingEnabled = false;
       prAct('ok', 'CHOOSE THIS', x + lw, y + h - 15, () => prShowScr('con', { con: 0 }));
@@ -70894,7 +70968,7 @@ window.RetroSFX = (() => {
     const cw = [VW - 88, VW - 58, VW - 26]; ['WON', 'LOST', 'KO'].forEach((s, i) => drawText('pager', s, cw[i], 39));
     for (let k = 0; k < vis && C.top + k < n; k++) {
       const id = O[k ? C.top + k : 0], me = id === 'me', y = 49 + k * 10, f = me ? 'gold' : 'white', r = bxRec(id), i = bxRank(id); if (me) { ctx.fillStyle = '#34305c'; ctx.fillRect(6, y - 1, VW - 12, 10); }
-      if (i === 0) bxBelt(9, y); else drawText(f, i < 0 ? '-' : String(i), 12, y); drawText(f, ktFit(f, bxName(id) + (i === 0 ? '  CHAMPION' : id === BXS.ch && bxChamp() ? '  CHALLENGER' : ''), cw[0] - 34), 29, y); r.forEach((v, j) => drawText(f, String(v), cw[j] + 2, y));
+      if (i === 0) bxBelt(9, y); else drawText(f, i < 0 ? '-' : String(i), 12, y); drawTextFit(f, bxName(id) + (i === 0 ? '  CHAMPION' : id === BXS.ch && bxChamp() ? '  CHALLENGER' : ''), 29, y, cw[0] - 34); r.forEach((v, j) => drawText(f, String(v), cw[j] + 2, y));
     }
     const up = C.top > 0, dn = C.top + vis < n; if (up || dn) bxArrows(VW - 9, 40, VH - 26, up ? () => { C.top = Math.max(0, C.top - 3); SFX.play('menu_move'); } : null, dn ? () => { C.top += 3; SFX.play('menu_move'); } : null);
     ctx.fillStyle = '#24203c'; ctx.fillRect(6, VH - 23, VW - 12, 13); const s = 'YOU: ' + BXS.w + ' WON, ' + BXS.l + ' LOST', q = bxChamp() ? 'CHAMPION' : bxShot() ? 'TITLE CONTENDER' : bxRankS('me'); drawText('gold', s, 10, VH - 20); drawText('aqua', q, VW - 12 - textW('aqua', q), VH - 20);
@@ -72407,7 +72481,7 @@ window.RetroSFX = (() => {
     for (let k = 0; k < 6; k++) {
       const an = rnd(0, TAU), d = rnd(135, fast ? 300 : 235), x = f.x + Math.cos(an) * d, y = f.y + Math.sin(an) * d, area = !onScreen(x, y, 20) && wildArea(x, y), A = area && WLIV[area];
       if (!A || n >= A.cap || !canStand(x, y, 5) || (MP.role && [...MP.pals.values()].some((p) => { const q = mpPt(p); return q && dist(q.x, q.y, x, y) < 150; }))) continue;
-      const nt = wNight(), rain = typeof RAIN !== 'undefined' && RAIN && RAIN.on, W = A.w.map((q) => { const K = WK[q[0]]; if (full(K)) return 0; const same = WILD.list.filter((a) => a.k === q[0]).length;
+      const nt = wNight(), rain = wxRain() > 0.15, W = A.w.map((q) => { const K = WK[q[0]]; if (full(K)) return 0; const same = WILD.list.filter((a) => a.k === q[0]).length;
         if (K.host && (WILD.hostT > 0 || fast || WILD.list.some((a) => WK[a.k].host) || wDoorNear(x, y, 120))) return 0;
         return (nt ? q[2] : q[1]) / (1 + same * 1.2) * (K.fly && rain ? 0.4 : 1); });
       let r = Math.random() * W.reduce((a, b) => a + b, 0), i = W.findIndex((w) => w > 0 && (r -= w) <= 0); if (i < 0) continue;
@@ -73478,7 +73552,7 @@ window.RetroSFX = (() => {
       drawText(on ? 'gold' : 'white', ktFit('white', d.name, W - 10), 10, y + 4);
     });
     const d = SR_RACES[C.race], P = srPath(d), cx = px + pw / 2; ctx.fillStyle = '#08080c'; ctx.fillRect(px + 1, 23, 94, 74); ctx.drawImage(srMini(d), px + 2, 24);
-    mid('gold', '1ST PLACE ' + srPrize(d.prize), 101, cx); mid('white', P.W.length + ' WAYPOINTS', 111, cx); mid('pager', SRS.best[d.id] ? 'BEST ' + ktTime(SRS.best[d.id]) : 'NOT RACED YET', 121, cx);
+    mid('gold', '1ST ' + srPrize(d.prize), 101, cx); mid('white', P.W.length + ' WAYPOINTS', 111, cx); mid('pager', SRS.best[d.id] ? 'BEST ' + ktTime(SRS.best[d.id]) : 'NOT RACED YET', 121, cx);
     btn('RACE', px, VH - 23, pw, () => srGo(SR_RACES[C.race]), true);
   }
 
@@ -78210,7 +78284,7 @@ if (GDN.page) gdnDrawPage();
     if (c) ctx.drawImage(c, x, y, w, h); else { ctx.fillStyle = st === 'lcd' ? '#7a9a68' : '#0c1020'; ctx.fillRect(x, y, w, h); }
   }
   function drawPhotos() {
-    const G = phoGeo(), { S, P, lcd } = G, st = phoStyle(P), ink = lcd ? '#1e3418' : '#ffffff', mid = (s, y, f = 'pager') => drawText(f, s, S[0] + Math.round((S[2] - textW(f, s)) / 2), y), N = PHOTOS.L.length;
+    const G = phoGeo(), { S, P, lcd } = G, st = phoStyle(P), ink = lcd ? '#1e3418' : '#ffffff', mid = (s, y, f = 'pager') => drawTextFit(f, s, S[0] + 2, y, S[2] - 4, 0.5, !PHOTOS.L.length && textW('pager', 'BYTEZONE SELLS') > S[2] - 4 ? 0.75 : 1), N = PHOTOS.L.length;
     PHO.hits = [];
     if (!N) { phoReset(); const own = CAM_IDS.some((id) => hasItem(id)); (lcd ? (own ? ['NO PHOTOS.'] : ['NO PHOTOS.', '', 'BYTEZONE', 'SELLS', 'CAMERAS.']) : own ? ['NO PHOTOS YET.', 'TAKE ONE WITH', 'YOUR CAMERA.'] : ['NO PHOTOS YET.', 'BYTEZONE SELLS', 'CAMERAS.']).forEach((s, i) => { if (s) mid(s, G.top + 6 + i * (lcd ? 7 : 10)); }); return; }
     if (PHO.at < 0) {
@@ -79931,8 +80005,8 @@ if (GDN.page) gdnDrawPage();
   panCanStart = ((f) => function () { return FC.man ? false : f.apply(this, arguments); })(panCanStart);
   /** You know where it is now. */
   function fcGive() {
-    if (FC.inv) return; const far = FC_SPOTS.map((s, i) => i).filter((i) => dist(FC_SPOTS[i][0], FC_SPOTS[i][1], player.x, player.y) > 700);   // (not one you're looking at)
-    FC.spot = FCW.i = pick(far.length ? far : FC_SPOTS.map((s, i) => i)); FC.inv = true; fcSync(); as2Want('fclub'); if (MP.st === 'on' && MP.role === 'host') mpAll({ t: 'fcp', i: FC.spot });
+    if (FC.inv) return; const all = FC_SPOTS.map((s, i) => i).filter((i) => i !== RGR.at), far = all.filter((i) => dist(FC_SPOTS[i][0], FC_SPOTS[i][1], player.x, player.y) > 700);   // (not one you're looking at)
+    FC.spot = FCW.i = pick(far.length ? far : all); FC.inv = true; fcSync(); as2Want('fclub'); if (MP.st === 'on' && MP.role === 'host') mpAll({ t: 'fcp', i: FC.spot });
     pqPush({ key: 'fc:map', text: 'THE FIGHT CLUB IN ' + fcArea() + ' IS NOW ON YOUR MAP.', len: 7 }); SFX.play('pickup_item');
   }
   function fcInvite(p) {
@@ -81433,7 +81507,7 @@ if (GDN.page) gdnDrawPage();
     });
     const d = DT_RACES[C.race], P = dtPath(d), cx = px + pw / 2; ctx.fillStyle = '#08080c'; ctx.fillRect(px + 1, 23, 94, 74); ctx.drawImage(dtMini(d), px + 2, 24);
     [['gold', '1ST '], ['white', '2ND '], ['pager', '3RD ']].forEach(([f, t], i) => mid(f, t + srPrize(d.prize[i]), 101 + i * 10, cx));
-    const nj = P.jumps.length; drawText('white', d.laps + ' LAPS, ' + nj + (nj > 1 ? ' DOUBLES' : ' DOUBLE'), 10, 119); drawText(dtLocked(d) ? 'red' : 'pager', dtLocked(d) ? 'NEEDS RANK 4 OR BETTER' : DTS.best[d.id] ? 'BEST ' + ktTime(DTS.best[d.id]) : 'NOT RACED YET', 10, 129);
+    const nj = P.jumps.length; drawText('white', d.laps + ' LAPS, ' + nj + (nj > 1 ? ' DOUBLES' : ' DOUBLE'), 10, 119); drawText(dtLocked(d) ? 'red' : 'pager', dtLocked(d) ? 'NEEDS RANK 4' : DTS.best[d.id] ? 'BEST ' + ktTime(DTS.best[d.id]) : 'NOT RACED YET', 10, 129);
     drawText('pager', dtBike() ? 'YOUR OWN BIKE' : 'ON A CLUB BIKE', 10, VH - 20); btn('RACE', px, VH - 23, pw, () => dtGo(DT_RACES[C.race]), true);
   }
 
@@ -82196,7 +82270,7 @@ if (GDN.page) gdnDrawPage();
   }
 
   // ---- which building
-  const FB_NOT = new Set(['fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office',
+  const FB_NOT = new Set(['fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'splat', 'boxing', 'fclub', 'redhide', 'cards', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office',
     'library', 'post', 'cityhall', 'court', 'church', 'science', 'warehouse', 'mill', 'museum', 'uni', 'rec', 'ranger', 'camp', 'barn', 'stables', 'farmhouse', 'house', 'cottage', 'cabin', 'hostel', 'hotel', 'bnb']);   // only shops, businesses and empty buildings burn (3.2, user)
   const FB_BOX = new Map();
   function fbBox(id) { let B = FB_BOX.get(id); if (!B) { B = fbRect(DOOR_BY[id]); if (B) FB_BOX.set(id, B); } return B || null; }
@@ -84189,6 +84263,570 @@ if (GDN.page) gdnDrawPage();
   window.HH_SASQ = { get S() { return SQTS; }, R: SQTR, SITES: SQT_SITES, test: sqtTest, reset: sqtReset, rumor: sqtRumor, spots: sqtSpots, examine: sqtExamine, daily: sqtDaily, route: (id) => sqtRoute(SQT_SITES[id][0], SQT_SITES[id][1]), meet: sqtMeet, look: sqtLook,
     texts: () => [...SQT_TALK, ...SQT_CLUE, ...SQT_HOT, ...SQT_REPLY.flat(), ...SQT_SHY, ...SQT_AFTER, ...SQT_SELF, ...SQT_WHY, ...SQT_NO, ...Object.values(SQT_YES), ...SQT_OLD, ...SQT_COLD, ...Object.values(SQT_SITES).map((q) => q[2])] };
   // ==== end HH-SASQ ====
+  // ==== HH-REDGANG (3.4.3, user; SPOILERS): THE RED GANG. Starts two days after the SASQUATCH SIGHTING is solved. ====
+  // Never mention it in the guide, the tasks or WHAT'S NEW.
+  //  1. RGS.due (48 hours after): the gang is in town (rgArrive) and the next morning's paper leads with it.
+  //  2. RG_N members, dressed in red from head to toe, are always somewhere in town (RGR.m, the roster). Far from you a member is only a point on a
+  //     footpath; near you it's a person ('redgang', or 'redbat' with a baseball bat: p.rg). At least RG_NEAR of them are kept in your part of town.
+  //     They pick on people (rgMess): threats, shoves, punches; those people run or get knocked over, but nobody is badly hurt.
+  //  3. INTERROGATE (rgAsk): what they say goes by how many you've beaten (rgStage). They hardly ever talk before RG_TALK are beaten; after that
+  //     the chance grows with each one (rgOdds). Mostly it ends with them attacking you, with fists (HH-FISTS) or the bat (rgBat).
+  //  4. Beaten (any way at all), they get up, run off and vanish; another takes the free place elsewhere. Hitting them is no crime.
+  //  5. When one talks: a random empty building (FC_SPOTS, never the fight club's) gets a door and a mark on the map: the hideout (redhide).
+  //  6. Inside (RGR.hq, by ph): three of them talk to you, then fight, two more join in; then the leader comes out, talks, and fights with a bat;
+  //     beaten, they give up and leave town. Lose or walk out and you can try again; the crew stays beaten (RGS.crew).
+  //  7. The end (RGS.done): the reward, the story in the paper, no more red on the streets.
+  // Friends: it's the host's story. Visitors see the gang on the street and can hit them ('rgh'). Saved in hh_rg. Debug: window.HH_REDGANG, RED GANG rows.
+  // ===================================================================
+  const RG_WAIT = 48, RG_N = 14, RG_NEAR = 3, RG_TALK = 5, RG_REWARD = 2000, RG_BOSS = 'BIG RED';
+  // due: when they come; on: when they came; beat: how many you've beaten; told: you know where the leader is; spot: which building; crew: the ones
+  // in the hideout are beaten; lost: times you didn't finish it; seen: you've noticed them; done, doneH: solved
+  const rgFresh = () => ({ v: 1, due: null, on: null, beat: 0, told: 0, spot: null, crew: 0, lost: 0, seen: 0, half: 0, done: 0, doneH: 0 });
+  var RGS = rgFresh();
+  const RGR = { m: [], chk: 0, near: 0, hq: null, act: null, told: false, looks: [], lookT: 0, at: null, old: null, paths: null, boss: null };
+  try {
+    const s = JSON.parse(localStorage.getItem('hh_rg') || 'null');
+    if (s && typeof s === 'object') {
+      for (const k of ['due', 'on']) RGS[k] = Number.isFinite(s[k]) ? s[k] : null;
+      for (const k of ['beat', 'told', 'crew', 'lost', 'seen', 'half', 'done', 'doneH']) RGS[k] = Number.isFinite(s[k]) ? Math.max(0, s[k]) : 0;
+      RGS.spot = Number.isInteger(s.spot) && FC_SPOTS[s.spot] ? s.spot : null; if (RGS.spot === null) RGS.told = 0;
+    }
+  } catch (e) { RGS = rgFresh(); }
+  const rgSave = () => { if (VISIT) return; try { localStorage.setItem('hh_rg', JSON.stringify(RGS)); } catch (e) { /* private mode */ } };
+  const rgErr = (e) => { if (!RGR.told) { RGR.told = true; console.error('HH-REDGANG', e); } };
+  /** They're in town. */
+  const rgOn = () => !VISIT && RGS.on !== null && !RGS.done;
+  const rgStage = () => (RGS.beat < 1 ? 0 : RGS.beat < 3 ? 1 : RGS.beat < RG_TALK ? 2 : RGS.beat < 9 ? 3 : 4);
+  /** The chance that one of them says where the leader is. */
+  const rgOdds = () => (RGS.beat < RG_TALK ? 0.02 : Math.min(1, 0.3 + 0.12 * (RGS.beat - RG_TALK)));
+  const rgKind = (p) => p.kind === 'redgang' || p.kind === 'redbat';
+
+  // ---- how they look: anything they wear comes out in red
+  const RG_WEAR = [['bandana', 'tank_red', 'cargo', 'boots'], ['beanie', 'hoodie_black', 'sweats', 'hightops'], ['cap_back', 'tee_red', 'jeans', 'sneakers_white'], ['mohawk_g', 'leather', 'jeans_black', 'boots'],
+    ['bald', 'puffer', 'trackpants', 'sneakers_white'], ['bandana', 'track', 'trackpants', 'hightops'], ['cap_red', 'jersey', 'jeans', 'sneakers_white'], ['beanie', 'leather', 'cargo', 'boots'], ['buzz', 'hoodie_grey', 'sweats', 'sneakers_white'], ['blue_crop', 'tank_red', 'jeans_black', 'boots']];
+  const RG_DYE = new Set(['bandana', 'beanie', 'cap_back', 'cap_red', 'mohawk_g', 'blue_crop', 'cowboy']);   // hats and dyed hair: red as well
+  const RG_REDS = { top: ['#7c1420', '#a81c28', '#cc2a32', '#e84c48'], bottom: ['#5c1018', '#84161f', '#a4202a', '#bc3036'], shoes: ['#440c14', '#6c121a', '#941c24', '#c03038'], hair: ['#8c1420', '#b82028', '#dc3438', '#f46458'] };
+  function rgDress(o) {
+    const src = composeOutfit(o), W = src.width, cv = fbCv(W, WS), g = cv.getContext('2d', CPU2D); g.drawImage(src, 0, 0);
+    const im = g.getImageData(0, 0, W, WS), d = im.data;
+    for (const cat of ['bottom', 'shoes', 'top', 'hair']) {
+      if (cat === 'hair' && !RG_DYE.has(o.hair)) continue;
+      const C = WCAT[cat], it = C.items.find((i) => i.id === o[cat]), R = RG_REDS[cat].map(fbRGB); if (!it) continue;
+      for (const row of new Set(Object.values(it.rows).filter(Number.isInteger))) {
+        const q = fbCv(W, WS), h = q.getContext('2d', CPU2D); h.drawImage(IMG[C.img], 0, -row * WS); const M = h.getImageData(0, 0, W, WS).data, L = (i) => M[i] * 0.3 + M[i + 1] * 0.59 + M[i + 2] * 0.11; let lo = 255, hi = 0;
+        for (let i = 0; i < M.length; i += 4) if (M[i + 3]) { const l = L(i); if (l > 34) { lo = Math.min(lo, l); hi = Math.max(hi, l); } }
+        for (let i = 0; i < M.length; i += 4) if (M[i + 3] && L(i) > 34 && d[i] === M[i] && d[i + 1] === M[i + 1] && d[i + 2] === M[i + 2]) { const c = R[clamp(Math.round((L(i) - lo) / Math.max(24, hi - lo) * 3), 0, 3)]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+      }
+    }
+    g.putImageData(im, 0, 0); cv.look = Object.assign({}, o); return { o, spr: cv };
+  }
+  /** One of their looks; a new one at most every now and then, so it never holds up a frame. */
+  function rgLook() {
+    const L = RGR.looks, k = L.length;
+    if (k < RG_WEAR.length && (!k || T > RGR.lookT)) { RGR.lookT = T + 0.3; const [hair, top, bottom, shoes] = RG_WEAR[k]; L.push(rgDress(Object.assign({}, WD.default, { skin: ['light', 'dark', 'tan', 'medium'][k % 4], hair, top, bottom, shoes, weapon: '', fem: false }))); return L[k]; }
+    return pick(L);
+  }
+  const rgBossLook = () => RGR.boss || (RGR.boss = rgDress(Object.assign({}, WD.default, { skin: 'tan', hair: 'cowboy', top: 'suit', bottom: 'slacks', shoes: 'dress', weapon: '', fem: false })));
+  lookFor = ((f) => function (kind) { return kind === 'redgang' || kind === 'redbat' ? rgLook() : f.apply(this, arguments); })(lookFor);
+
+  // ---- the bat: { t } in o.bt is a swing under way. W: how long it's drawn back first (that's when to step away or raise your guard)
+  const RG_BAT = Object.assign({}, MELEE.bat, { col: { barrel: '#b83038', hi: '#f07068', lo: '#701820', grip: '#282030', knob: '#181420' } }), RG_BIGBAT = Object.assign({}, RG_BAT, { len: 13 });
+  const RG_STREET = { W: 0.5, dmg: [8, 12], reach: 19, v: 44, cd: [1.1, 1.8] };
+  const rgSwingK = (o) => (o.bt.t < o.bt.W ? RG_BAT.t[0] * Math.min(1, o.bt.t / 0.26) : RG_BAT.t[0] + o.bt.t - o.bt.W);
+  function rgDrawBat(o, M) {
+    const deg = o.bt ? meleeAng(M, rgSwingK(o)) : MEL_REST, hand = o.bt ? meleeHands(M, rgSwingK(o), deg) : meleeHand(MEL_REST), P = [player.x, player.y, player.a];
+    player.x = o.x; player.y = o.y; player.a = o.a;                  // (meleeDrawBat draws at the player)
+    try {
+      if (o.bt && o.bt.t > o.bt.W && o.bt.t < o.bt.W + 0.12) for (let j = 3; j >= 1; j--) { const k = Math.max(RG_BAT.t[0], rgSwingK(o) - j * 0.012), a = meleeAng(M, k); meleeDrawBat(M, a, meleeHands(M, k, a), [0.4, 0.24, 0.12][j - 1], '#fff4dc'); }
+      meleeDrawBat(M, deg, hand, 1);
+    } finally { [player.x, player.y, player.a] = P; }
+  }
+  fistPose = ((f) => function (p) { return p && p.bt ? (p.bt.t < p.bt.W ? POSE.punch0 : p.bt.t < p.bt.W + 0.17 ? POSE.punch1 : -1) : p && p.kind === 'redbat' && !p.pup ? -1 : f.apply(this, arguments); })(fistPose);
+  drawPed = ((f) => function (p) {
+    if (!p || !rgKind(p)) return f.apply(this, arguments);
+    const big = p.rg && p.rg.boss, X = Math.round(p.x - CX), Y = Math.round(p.y - CY); ctx.save();
+    try {
+      if (big) { ctx.translate(X, Y); ctx.scale(1.16, 1.16); ctx.translate(-X, -Y); }
+      f.apply(this, arguments); if (p.kind === 'redbat' && p.state !== 'down' && !p.nobat) rgDrawBat(p, big ? RG_BIGBAT : RG_BAT);
+    } finally { ctx.restore(); }
+  })(drawPed);
+  /** The swing reaches you. */
+  function rgBatHits(o, C) {
+    const n = rnd(C.dmg[0], C.dmg[1]), a = angTo(o.x, o.y, player.x, player.y), shove = (m) => { for (let s = m; s >= 1; s--) if (canStand(player.x + hx(a) * s, player.y + hy(a) * s)) { player.x += hx(a) * s; player.y += hy(a) * s; return; } };
+    if (blockStops(o.x, o.y)) {
+      if (BLOCK.fresh && T - BLOCK.t0 < FIST.PARRY) { BLOCK.fresh = false; blockHit(o.x, o.y, 'parry'); dizzy(o, o.rg.boss ? 0.8 : 1.3); FIST.bonus = T + 1.8; floatText('PARRY!', player.x - 14, player.y - 20, 'aqua'); return; }
+      blockHit(o.x, o.y); shove(3); hurtPlayer(n * 0.35, 0.3); return;
+    }
+    if (player.hurtT > 0) return;
+    SFX.play('bat_hit', { x: player.x, y: player.y }); fistFx('heavy', player.x - hx(a) * 4, player.y - hy(a) * 4, a); hurtPlayer(n, 0.45); shove(5);
+  }
+  /** Someone with a bat, after you: true while they swing. */
+  function rgBat(o, dt, C) {
+    const B = o.bt, d = dist(o.x, o.y, player.x, player.y), want = angTo(o.x, o.y, player.x, player.y); if (!B) return false;
+    const t0 = B.t; B.t += dt;
+    if (B.t < B.W) { o.a += clamp(angDiff(o.a, want), -4 * dt, 4 * dt); if (d > 14 && d < 34 && seek(o, player.x, player.y, 20, dt)) { o.step += 20 * dt; o.a = want; } return true; }
+    if (t0 < B.W) SFX.play('bat_swing', { x: o.x, y: o.y });
+    if (!B.hit && B.t >= B.W + 0.05) { B.hit = 1; if (d < C.reach && (d < 8 || Math.abs(angDiff(o.a, want)) < 1.15) && lineOfSight(o.x, o.y, player.x, player.y) && !player.jump) rgBatHits(o, C); if (!o.bt) return true; }
+    if (B.t >= B.W + 0.42) { o.bt = B.n > 0 && d < 34 ? { t: 0.08, W: B.W * 0.75, n: B.n - 1 } : null; if (!o.bt) o.cd = rnd(C.cd[0], C.cd[1]); }
+    return true;
+  }
+  /** One step of a fight with you, on the street or in the hideout. */
+  function rgFightStep(o, dt, C, free = true) {
+    const d = dist(o.x, o.y, player.x, player.y); o.state = 'fight'; o.guardT = (o.guardT || 0) - dt; o.punchT = (o.punchT || 0) - dt; o.cd = (o.cd || 0) - dt;
+    if (o.kind === 'redbat') {
+      if (rgBat(o, dt, C)) return; o.a = angTo(o.x, o.y, player.x, player.y);
+      if (d > (free ? 15 : 30)) { if (seek(o, player.x, player.y, C.v, dt)) o.step += C.v * dt; o.a = angTo(o.x, o.y, player.x, player.y); } else if (o.cd <= 0 && free) o.bt = { t: 0, W: C.W, n: C.combo && Math.random() < C.combo ? 1 : 0 };
+      return;
+    }
+    o.a = angTo(o.x, o.y, player.x, player.y);
+    if (o.swing) { fistSwing(o, dt); return; }
+    if (d > (free ? 11 : 28)) { const v = o.guardT > 0 ? 20 : C.v; if (seek(o, player.x, player.y, v, dt)) o.step += v * dt; o.a = angTo(o.x, o.y, player.x, player.y); }
+    else if (o.punchT <= 0 && free && !(o.guardT > 0)) o.swing = { ch: pick(FIST.NPCCH), k: 0, t: 0, done: false };
+  }
+
+  // ---- the roster
+  const rgTown = (x, y) => { const R = META.cityRect; return (x > R[0] && x < R[2] && y > R[1] && y < R[3]) || ['SEABREEZE LANE', 'TIDEWATER COURT'].includes(districtAt(x, y)); };
+  /** The footpaths in town. */
+  function rgPaths() {
+    return RGR.paths || (RGR.paths = PED_PATHS.map((P, i) => i).filter((i) => PED_PATHS[i].length > 1 && PED_PATHS[i].every((q) => rgTown(q[0], q[1]))));
+  }
+  function rgPut(m, pi, i, t) { const P = PED_PATHS[pi], a = P[i], b = P[i + 1]; Object.assign(m, { pi, i, t, x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t }); }
+  /** A fresh member somewhere else in town. */
+  function rgNew(m) {
+    m.p = null; m.k = (Math.random() * 1e6) | 0; m.look = null;
+    for (let n = 0; n < 40; n++) { const pi = pick(rgPaths()); rgPut(m, pi, (Math.random() * (PED_PATHS[pi].length - 1)) | 0, Math.random()); if (dist(m.x, m.y, player.x, player.y) > 700) return; }
+  }
+  const rgPeds = () => RGR.m.map((m) => m.p).filter(Boolean);
+  function rgWalkOn(m) {
+    const p = spawnPed(m.bat ? 'redbat' : 'redgang', m.pi, m.i, m.t); m.p = p; m.look = m.look || rgLook();
+    Object.assign(p, { look: m.look, speed: rnd(20, 26), hp: 100, revFoe: true, _kmFoe: true, called: true, witT: Infinity, guardCd: m.bat ? Infinity : 0, rg: { role: 'roam', m, cool: rnd(0.5, 4), t: 0 } }); return p;
+  }
+  function rgLeave(m) { const p = m.p; m.p = null; if (!p) return; const pi = PED_PATHS.indexOf(p.path); if (pi >= 0) rgPut(m, pi, clamp((p.idx | 0) - (p.dir > 0 ? 1 : 0), 0, p.path.length - 2), 0.5); peds = peds.filter((q) => q !== p); }
+  function rgClear() { for (const m of RGR.m) if (m.p) { const p = m.p; if (state.talk && state.talk.who === p) closeTalk(); peds = peds.filter((q) => q !== p); } RGR.m = []; }
+  function rgRoster() {
+    while (RGR.m.length < RG_N) { const m = { bat: RGR.m.length % 3 === 1 }; rgNew(m); RGR.m.push(m); }
+    const F = focus(), here = SC === CITY; let near = 0, far = null, fd = 0;
+    for (const m of RGR.m) {
+      if (m.p && !peds.includes(m.p)) { if (m.p.rg.role === 'run') { rgNew(m); continue; } rgLeave(m); }
+      const o = m.p || m, d = dist(o.x, o.y, F.x, F.y);
+      if (m.p) { if (d > 540 && m.p.rg.role === 'roam' && !onScreen(o.x, o.y, 20)) rgLeave(m); else if (m.p.rg.role !== 'run') near++; continue; }
+      if (here && d < 400) { near++; if (!onScreen(m.x, m.y, 16) && canStand(m.x, m.y)) rgWalkOn(m); } else if (d > fd) { fd = d; far = m; }
+    }
+    if (!here || state.mode !== 'play' || state.trans || near >= RG_NEAR || !far || (RGR.near -= 0.25) > 0) return;
+    RGR.near = 2.5; if (!rgTown(F.x, F.y)) return;
+    const L = mugSpots().filter((q) => rgPaths().includes(q[0])); if (L.length) rgPut(far, ...pick(L));     // some of them come your way
+  }
+
+  // ---- on the street
+  const RG_TAUNT = ['MOVE IT!', 'THIS IS OUR STREET NOW!', 'WHAT ARE YOU LOOKING AT?', 'EMPTY YOUR POCKETS!', 'WRONG COLOR, FRIEND!', 'NICE SHOES. GIVE ME THOSE!', 'RED GANG RUNS THIS TOWN!', 'YOU GOT A PROBLEM?'];
+  const RG_LAUGH = ['HA! RUN!', 'AND STAY OUT!', 'TELL YOUR FRIENDS!', 'TOO EASY.', 'WHO\'S NEXT?'];
+  const RG_HELP = ['LEAVE ME ALONE!', 'HELP! SOMEBODY!', 'WHY ME?!', 'TAKE IT! TAKE IT!', 'OW! STOP IT!', 'NOT AGAIN!'];
+  const RG_ATTACK = ['TIME TO BLEED RED!', 'YOU ASKED FOR IT!', 'LIGHTS OUT!', 'NOBODY QUESTIONS US!', 'WRONG STREET!'];
+  const RG_RUN = ['I\'M OUT! I\'M OUT!', 'THE BOSS WILL HEAR ABOUT THIS!', 'OKAY! ENOUGH!', 'YOU\'RE CRAZY!', 'I DIDN\'T SIGN UP FOR THIS!'];
+  /** Somebody they can pick on. */
+  function rgVictim(p) {
+    let b = null, bd = 115;
+    for (const v of peds) {
+      if (v === p || v.rg || v.cop || v.ems || v.pup || v.mp || v.pan || v.beach || v.mugger || v.love || v.wild || v.sit || !['walk', 'idle'].includes(v.state) || v.dizzyT > 0 || v.rgT > T || mpHold(v) || (v.who && isPartner(v.who)) || (state.talk && state.talk.who === v)) continue;
+      const d = dist(v.x, v.y, p.x, p.y); if (d < bd && lineOfSight(p.x, p.y, v.x, v.y)) { bd = d; b = v; }
+    }
+    return b;
+  }
+  function rgCalm(p) { const q = p.rg; Object.assign(q, { role: 'roam', v: null, cool: rnd(4, 9) }); p.swing = null; p.bt = null; p.guardT = 0; p.nav = null; p.state = 'walk'; p.timer = 0; p.hp = Math.max(p.hp, 60); resumePath(p); }
+  function rgStart(p, line) {
+    const q = p.rg; if (q.role === 'run') return; if (q.role !== 'fight') { Object.assign(q, { role: 'fight', v: null, t: 0, away: 0 }); p.punchT = rnd(0.25, 0.5); p.cd = rnd(0.2, 0.5); p.swing = null; p.nav = null; if (line !== '') say(p, line || pick(RG_ATTACK), 1.8); }
+    p.state = 'fight';
+    if (rgPeds().filter((o) => o.rg.role === 'fight').length < 2) { const o = rgPeds().find((e) => e !== p && e.rg.role === 'roam' && !(e.dizzyT > 0) && e.state !== 'down' && dist(e.x, e.y, p.x, p.y) < 80 && lineOfSight(e.x, e.y, p.x, p.y)); if (o) rgStart(o, 'HEY! THAT\'S ONE OF OURS!'); }
+  }
+  /** Picking on q.v: up to them, a threat, a shove or a blow or two. */
+  function rgMess(p, dt) {
+    const q = p.rg, v = q.v, d = dist(p.x, p.y, v.x, v.y); q.t += dt;
+    const over = (s) => { if (s) say(p, s, 1.6); v.rgT = T + 40; q.v = null; q.cool = rnd(5, 12); p.bt = null; p.nav = null; p.state = 'walk'; p.timer = 0; resumePath(p); };
+    if (!peds.includes(v) || v.pup || d > 170 || q.t > 13) { over(); return; }
+    if (q.hits && (v.state === 'down' || (v.state === 'flee' && d > 26))) { p.state = 'idle'; p.a = angTo(p.x, p.y, v.x, v.y); if ((q.wait -= dt) <= 0) over(pick(RG_LAUGH)); return; }
+    if (d < 46 && !q.hits) { v.rgStop = T + 0.4; v.rgBy = p; }          // they freeze
+    if (p.bt) { p.bt.t += dt; if (p.bt.t > p.bt.W + 0.4) p.bt = null; }
+    if (d > 12) { p.state = 'walk'; if (seek(p, v.x, v.y, 46, dt)) p.step += 46 * dt; return; }
+    p.state = 'idle'; p.a = angTo(p.x, p.y, v.x, v.y);
+    if (!q.said) { q.said = 1; q.wait = 1; say(p, pick(RG_TAUNT), 1.7); return; }
+    if ((q.wait -= dt) > 0) { if (p.kind === 'redbat' && !p.bt && q.wait < 0.3) p.bt = { t: 0, W: 0.3, n: 0 }; else if (p.kind !== 'redbat' && q.wait < 0.2) p.punchAnim = 0.35; return; }
+    q.hits = (q.hits || 0) + 1; q.wait = 0.9; SFX.play(p.kind === 'redbat' ? 'bat_hit' : 'body_hit', { x: v.x, y: v.y, vol: 0.7 }); p.punchAnim = 0.18;
+    if (v.hp !== undefined && v.hp < 60) v.hp = 60; v.rgStop = 0; if (Math.random() < 0.8) say(v, pick(RG_HELP), 1.8);
+    if (Math.random() < 0.45) floorPed(v, p.x, p.y, rnd(1.6, 3)); else { harm(v, rnd(6, 12), 'punch', p.x, p.y, false); if (v.state !== 'down') { v.state = 'flee'; v.timer = rnd(4, 6); v.threat = { x: p.x, y: p.y }; } }
+  }
+  function rgRoam(p, dt, base) {
+    const q = p.rg; if (!['walk', 'idle'].includes(p.state)) { p.state = 'walk'; p.timer = 0; p.swing = null; resumePath(p); }
+    if (q.v) { rgMess(p, dt); return; }
+    if ((q.cool -= dt) <= 0) { q.cool = rnd(0.8, 2); const v = !(state.wanted > 2) && rgVictim(p); if (v) { Object.assign(q, { v, t: 0, hits: 0, said: 0, wait: 0 }); v.rgT = T + 15; } }
+    base();
+  }
+  function rgFight(p, dt) {
+    const q = p.rg, d = dist(p.x, p.y, player.x, player.y); q.t += dt;
+    if (state.mode !== 'play' || SC !== CITY || d > 210) { rgCalm(p); return; }
+    q.away = player.car || player.layer > 0 || player.water === 2 ? q.away + dt : 0; if (q.away > 3.5) { rgCalm(p); say(p, 'YEAH, KEEP DRIVING!', 1.6); return; }
+    if (player.car || state.talk || player.act) { p.a = angTo(p.x, p.y, player.x, player.y); p.state = 'idle'; p.swing = null; p.bt = null; return; }
+    rgFightStep(p, dt, RG_STREET);
+  }
+  /** Off they go, faster than you, and gone. */
+  function rgRun(p, dt) {
+    const q = p.rg, m = q.m; q.t += dt; p.state = 'walk';
+    if (!q.off) { q.off = 1; Object.assign(p, { lt: 0, lx: p.x, ly: p.y, n: 0, aim: null, nav: null }); say(p, q.told ? 'I WAS NEVER HERE!' : pick(RG_RUN), 1.7); SFX.play('talk', { x: p.x, y: p.y }); }
+    xcpRunStep(p, player.car ? Math.max(100, Math.abs(player.car.speed || 0) + 20) : 86, dt, q.t > 7 || p.n > 3);
+    if ((q.t > 0.8 && !onScreen(p.x, p.y, 10)) || q.t > 16) { peds = peds.filter((e) => e !== p); rgNew(m); }
+  }
+  updatePed = ((f) => function (p, dt) {
+    if (p.pup) return f.apply(this, arguments);
+    if (!p.rg) {
+      if (p.rgStop > T && (p.state === 'walk' || p.state === 'idle') && p.rgBy) { p.state = 'idle'; p.timer = 0.2; p.a = angTo(p.x, p.y, p.rgBy.x, p.rgBy.y); return; }   // cornered by one of them
+      return f.apply(this, arguments);
+    }
+    const q = p.rg; p.punchAnim = Math.max(0, (p.punchAnim || 0) - dt);
+    if (p.state === 'down') { f.apply(this, arguments); if (p.state !== 'down') { p.dizzyT = 0; p.state = q.role === 'fight' ? 'fight' : 'walk'; q.t = 0; } return; }
+    if (q.role !== 'run' && p.dizzyT > 0) { p.dizzyT -= dt; p.bt = null; p.swing = null; p.a += Math.sin(T * 6 + p.x) * dt * 1.6; return; }
+    if (q.role === 'run') return rgRun(p, dt);
+    if (q.role === 'talk') { p.state = 'idle'; p.a = angTo(p.x, p.y, player.x, player.y); if (!state.talk || state.talk.who !== p) rgCalm(p); return; }
+    if (q.role === 'fight') return rgFight(p, dt);
+    return rgRoam(p, dt, () => f.call(this, p, dt));
+  })(updatePed);
+  // whatever hits them wears them down, and then they've had enough: never badly hurt, never dead
+  harm = ((f) => function (p, dmg, how, fx_, fy_, by, ang) {
+    if (p && p.pup && by && rgKind(p) && !p.mp) { p.barT = T; if (how === 'shot') bleed(p.x, p.y, ang ?? 0); if (p.gid) mpAll({ t: 'rgh', g: p.gid, d: Math.round(dmg), h: how, x: mpR1(fx_), y: mpR1(fy_) }); return false; }   // (a visitor's blow: the host's game settles it)
+    if (!p || !p.rg || p.pup) return f.apply(this, arguments);
+    const q = p.rg; if (q.role === 'run') return true;
+    if (by) { p.barT = T; q.by = T; } p.hp -= dmg;
+    if (how === 'shot') { bleed(p.x, p.y, ang ?? Math.atan2(p.y - fy_, p.x - fx_)); SFX.play('bullet_flesh', { x: p.x, y: p.y }); }
+    if (p.hp <= 0) { rgBeaten(p, by || T - (q.by ?? -99) < 15, fx_, fy_); return true; }
+    if (how === 'hit') floorPed(p, fx_, fy_, rnd(1, 1.8));
+    if (by && q.role !== 'talk') rgStart(p); if (p.state === 'down' || how === 'hit') { p.state = 'down'; return true; }
+    const a = Math.atan2(p.y - fy_, p.x - fx_), x = p.x + Math.cos(a) * 2.5, y = p.y + Math.sin(a) * 2.5; if (canStand(x, y)) { p.x = x; p.y = y; }
+    return false;
+  })(harm);
+  punched = ((f) => function (p) { if (p && rgKind(p) && p.pup) return; if (!p || !p.rg) return f.apply(this, arguments); if (p.rg.role === 'run') return; if (Math.random() < (meleeOf() ? 0.24 : 0.12)) { p.swing = null; p.bt = null; dizzy(p, rnd(1, 1.7)); } else if (p.bt && p.bt.t < p.bt.W * 0.6 && Math.random() < 0.4) p.bt = null; })(punched);
+  shotAt = ((f) => function (p) { if (p && rgKind(p)) return; return f.apply(this, arguments); })(shotAt);
+  mpHold = ((f) => function (e) { return !!(e && e.rg) || f.apply(this, arguments); })(mpHold);
+  function rgBeaten(p, by, x, y) {
+    const q = p.rg; if (q.role === 'run') return; if (state.talk && state.talk.who === p) closeTalk();
+    Object.assign(q, { role: 'run', v: null, t: 0, off: 0 }); p.hp = 1; p.swing = null; p.bt = null; p.dizzyT = 0; p.guardT = 0; p.nobat = true; floorPed(p, x, y, 0.9); if (by) rgCount(p.x, p.y);
+  }
+  function rgCount(x, y) {
+    RGS.beat++; rgSave(); floatText('RED GANG BEATEN: ' + RGS.beat, x - 34, y - 50, 'gold');
+    if (RGS.beat === RG_TALK && !RGS.told) later(2.6, () => { if (state.mode === 'play' && !state.talk) say(player, 'THAT\'S FIVE OF THEM. THEY\'RE GETTING NERVOUS. SOMEBODY WILL TALK.', 4.4); });
+    if (RGS.beat >= RG_TALK && !RGS.half) { RGS.half = 1; rgSave(); const h = nwHere(); revNews({ id: 'rghalf', pri: 92, x: h.x, y: h.y, head: 'SOMEBODY IS STANDING UP TO THE RED GANG', text: 'GANG MEMBERS WERE SEEN RUNNING FOR THEIR LIVES IN ' + (districtAt(h.x, h.y) || 'TOWN') + '. WITNESSES SAY ONE PERSON CHASED THEM OFF. "THEY WEREN\'T LAUGHING ANYMORE," SAID A SHOPKEEPER. POLICE STILL DON\'T KNOW WHERE THE LEADER IS HIDING.' }); }
+  }
+
+  // ---- the interrogation: { rg } on a talk brings the cutscene bars (cutTalk). Lines go by rgStage()
+  const RG_OPEN = [
+    ['WHAT DO YOU WANT? KEEP WALKING. THIS STREET BELONGS TO THE RED GANG NOW.', 'YOU LOST? NOBODY TALKS TO US UNLESS WE SAY SO.'],
+    ['WAIT. YOU LOOK LIKE THE ONE WHO JUMPED OUR GUY. YOU GOT LUCKY.', 'ONE OF OURS CAME HOME WITH A BLACK EYE. WAS THAT YOU?'],
+    ['IT\'S YOU. YOU\'VE BEEN TAKING OUT OUR GUYS. YOU THINK THAT\'S FUNNY?', 'THAT\'S {n} OF US YOU\'VE BEATEN UP. THE BOSS IS ASKING ABOUT YOU.'],
+    ['{n} OF OUR GUYS! GONE! WHAT ARE YOU, SOME KIND OF ONE-PERSON ARMY?', 'STAY BACK! I HEARD WHAT YOU DID TO THE OTHERS. {n} OF THEM!'],
+    ['OH NO. NOT YOU. HALF THE GANG WON\'T EVEN GO OUTSIDE BECAUSE OF YOU.', '{n} OF US. {n}! THERE\'S HARDLY ANYBODY LEFT TO EAT LUNCH WITH.']];
+  const RG_NO = [
+    ['THE LEADER? HA! YOU THINK I\'D TELL YOU? GET LOST.', 'YOU DON\'T FIND THE BOSS. THE BOSS FINDS YOU.'],
+    ['YOU BEAT UP ONE OR TWO OF US AND NOW YOU WANT THE BOSS? NO CHANCE.', 'NICE TRY. MY LIPS ARE SEALED.'],
+    ['AFTER WHAT YOU DID TO OUR GUYS? I\'M TELLING YOU NOTHING.', 'THE BOSS SAYS WHOEVER TALKS IS OUT. SO I DON\'T TALK.'],
+    ['I... NO. NO! THE BOSS WOULD KILL ME. ASK SOMEBODY ELSE!', 'LOOK, I CAN\'T. YOU DON\'T KNOW THE BOSS LIKE I DO.'],
+    ['PLEASE DON\'T ASK ME THAT. EVERYONE WHO SAYS NO TO YOU ENDS UP ON THE GROUND.', 'IF I TELL YOU, I\'M DONE HERE. IF I DON\'T, I\'M DONE TOO.']];
+  const RG_MAD = [['THAT\'S IT. YOU TALK TOO MUCH.', 'I\'LL SHOW YOU WHERE. RIGHT IN YOUR TEETH.'], ['THIS ONE\'S FOR MY BUDDY!', 'YOU WON\'T GET LUCKY TWICE.'], ['YOU TOOK OUT MY FRIENDS. NOW IT\'S YOUR TURN.', 'NO MORE QUESTIONS!'], ['I\'D RATHER FIGHT YOU THAN FACE THE BOSS!', 'FOR THE OTHERS! ALL {n} OF THEM!'], ['I\'M SCARED, OKAY? SO I\'M GOING TO HIT YOU!', 'MAYBE I\'LL BE THE ONE WHO STOPS YOU!']];
+  const RG_TELL = ['OKAY! OKAY! DON\'T HURT ME! THERE\'S AN EMPTY BUILDING IN {at}. THE BOSS IS INSIDE. YOU DIDN\'T HEAR IT FROM ME!', 'I\'M NOT ENDING UP LIKE THE OTHER {n}. {at}. THE OLD EMPTY BUILDING. THE BOSS NEVER LEAVES IT. NOW LET ME GO!'];
+  const RG_LUCKY = 'FINE! I NEVER LIKED THE BOSS ANYWAY. THE EMPTY BUILDING IN {at}. NOW LEAVE ME ALONE!';
+  const RG_WHY = ['A TOWN THIS SOFT? WE TAKE WHAT WE WANT. THE BOSS HAS BIG PLANS.', 'EVERYTHING. THE SHOPS, THE STREETS, ALL OF IT. IN RED.', 'WE HAD A GOOD THING GOING UNTIL YOU STARTED KNOCKING US DOWN.', 'HONESTLY? RIGHT NOW I JUST WANT TO GET THROUGH THE DAY WITHOUT MEETING YOU.', 'I WANTED A COOL JACKET. THAT\'S ALL I WANTED.'];
+  const RG_STOP = ['OR WHAT? YOU\'LL WRITE US A LETTER?', 'YOU\'RE NOT THE POLICE. AND WE\'RE NOT AFRAID OF THEM EITHER.', 'YOU PUT OUR GUYS ON THE GROUND AND WE\'RE THE BAD ONES?', 'I\'LL STOP! I\'LL STOP! TELL THAT TO THE OTHERS.', 'BELIEVE ME, I\'M THINKING ABOUT IT.'];
+  const RG_KNOW = ['SO SOMEBODY TALKED. GO AHEAD, KNOCK ON THE BOSS\'S DOOR. YOU WON\'T WALK OUT.', 'YOU KNOW WHERE THE BOSS IS, AND YOU\'RE STILL HERE? SCARED?'];
+  const rgFill = (s) => s.replace(/\{n\}/g, RGS.beat).replace(/\{at\}/g, () => { const q = FC_SPOTS[RGS.spot]; return (q && districtAt(q[0], q[1])) || 'TOWN'; });
+  const rgTalkTo = (who, name) => { speech = speech.filter((b) => b.who !== who); player.moving = false; player.a = angTo(player.x, player.y, who.x, who.y); SFX.play('talk', { x: who.x, y: who.y }); return (state.talk = { n: { id: 'rg', name, pan: true }, who, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), rg: { how: null } }); };
+  addActionSource((px, py) => {
+    if (SC !== CITY || !rgOn() || player.car || player.act || player.layer || player.jump || state.talk) return [];
+    const p = rgPeds().filter((o) => o.rg.role === 'roam' && o.state !== 'down' && !(o.dizzyT > 0) && dist(px, py, o.x, o.y) < 34).sort((a, b) => dist(px, py, a.x, a.y) - dist(px, py, b.x, b.y))[0]; if (!p) return [];
+    return [{ id: 'rgask', label: 'INTERROGATE', icon: 'talk', x: p.x, y: p.y, r: 34, pri: 9, mark: 9, can: () => (state.wanted > 0 ? 'NOT WITH THE COPS AFTER ME.' : true), run: () => rgAsk(p) }];
+  });
+  // (no small talk with them: INTERROGATE is the way)
+  gatherActions = ((f) => function () { const L = f.apply(this, arguments); return L && SC === CITY && L.some((a) => /^ped\d/.test(a.id)) && peds.some(rgKind) ? L.filter((a) => !/^ped\d/.test(a.id) || !peds.some((p) => rgKind(p) && p.x === a.x && p.y === a.y)) : L; })(gatherActions);
+  function rgAsk(p) {
+    if (!p.rg || p.rg.role !== 'roam' || state.talk || state.mode !== 'play') return;
+    const q = p.rg, s = rgStage(), v = q.v; if (v) { v.rgStop = 0; v.state = 'flee'; v.timer = 4; v.threat = { x: p.x, y: p.y }; } p.bt = null; Object.assign(q, { role: 'talk', v: null });
+    const t = rgTalkTo(p, 'RED GANG MEMBER'), X = t.rg, end = (line, how) => { X.how = how; say2(t, rgFill(line)); t.opts = []; t.end = 1.8; return false; };
+    t.rgAfter = () => rgAsked(p, X);
+    if (q.mum) { end('YOU AGAIN? I SAID NO. WITH MY MOUTH. NOW I\'LL SAY IT WITH MY FISTS.', 'fight'); return; }
+    if (RGS.told) { say2(t, pick(RG_KNOW)); t.opts = [['TELL YOUR BOSS I\'M COMING.', () => end('TELL THEM YOURSELF, IF YOU CAN STILL WALK!', 'fight')], ['GET OUT OF THIS TOWN.', () => end(pick(RG_MAD[s]), 'fight')], ['NEVER MIND.', () => end('THAT\'S WHAT I THOUGHT.', 'leave')]]; return; }
+    const press = () => {
+      if (Math.random() < rgOdds()) { rgPick(); return end(RGS.beat < RG_TALK ? RG_LUCKY : pick(RG_TELL), 'told'); }
+      return Math.random() < 0.9 ? end(pick(RG_MAD[s]), 'fight') : end('I\'M NOT SAYING ANOTHER WORD.', 'leave');
+    };
+    const ask = (a, line) => [a, () => { t.used.add(a); say2(t, rgFill(line)); t.sel = 0; root(); return false; }];
+    const root = () => { t.opts = [['WHERE IS YOUR LEADER?', () => { say2(t, rgFill(pick(RG_NO[s]))); t.sel = 0; t.opts = [['LAST CHANCE. WHERE?', press], [RGS.beat ? 'YOU SAW WHAT I DID TO THE OTHERS.' : 'I CAN DO THIS ALL DAY.', press], ['FORGET IT.', () => (Math.random() < 0.5 ? end(pick(RG_MAD[s]), 'fight') : end('YEAH. WALK AWAY.', 'leave'))]]; return false; }],
+      ask('WHAT DO YOU WANT IN THIS TOWN?', RG_WHY[s]), ask('LEAVE THESE PEOPLE ALONE.', RG_STOP[s]), ['NEVER MIND.', () => (Math.random() < 0.35 ? end(pick(RG_MAD[s]), 'fight') : end('THAT\'S WHAT I THOUGHT.', 'leave'))]].filter((o) => !t.used.has(o[0])); };
+    say2(t, rgFill(pick(RG_OPEN[s]))); root();
+  }
+  function rgAsked(p, X) {
+    const q = p.rg; if (!q || q.role !== 'talk') return;
+    if (X.how === 'told') { Object.assign(q, { role: 'run', t: 0, off: 0, told: 1 }); p.nobat = true; rgTold(); return; }
+    if (X.how === 'leave') { q.mum = 1; rgCalm(p); return; }
+    if (X.how === 'fight' || Math.random() < 0.6) { q.role = 'roam'; rgStart(p); } else { q.mum = 1; rgCalm(p); }     // (you walked off on them: mostly they don't take that well)
+  }
+  closeTalk = ((f) => function () { const t = state.talk, r = f.apply(this, arguments); if (t && t.rgAfter) { const a = t.rgAfter; t.rgAfter = null; try { a(); } catch (e) { rgErr(e); } } return r; })(closeTalk);
+  goodbye = ((f) => function (t) { if (t && t.rg) { closeTalk(); return false; } return f.apply(this, arguments); })(goodbye);
+
+  // ---- the hideout: a random empty building; nothing to see until one of them talks
+  const RG_DOOR = DOOR_BY.redhide = { id: 'redhide', name: 'RED GANG HIDEOUT', interior: 'redhide', x0: -99, y0: -99, x1: -98, y1: -98, out: [-99, -99, Math.PI] };
+  const RG_MARK = { id: 'redhide', name: 'RED GANG HIDEOUT', x: 0, y: 0, icon: 'mm_redhide' };
+  function rgPlace(i) {                                             // (as fcPlace)
+    if (RGR.at === i) return;
+    const cut = (f) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 14; x++) f((RG_DOOR.y0 + y) * CITY.w + RG_DOOR.x0 + x, y * 14 + x); };
+    if (RGR.at !== null) { cut((q, k) => { CITY.mask[q] = RGR.old[k]; }); for (const [L, o] of [[DOORS, RG_DOOR], [META.landmarks, RG_MARK]]) { const k = L.indexOf(o); if (k >= 0) L.splice(k, 1); } const s = FC_SPOTS[RGR.at]; RGR.at = null; fcRedo(s[0], s[1]); }
+    if (i === null || !FC_SPOTS[i]) return;
+    const [x, y] = FC_SPOTS[i]; RGR.at = i; Object.assign(RG_DOOR, { x0: x - 7, y0: y - 8, x1: x + 7, y1: y, out: [x, y + 10, Math.PI], v3n: null }); Object.assign(RG_MARK, { x, y: y - 26 });
+    RGR.old = []; cut((q, k) => { RGR.old[k] = CITY.mask[q]; CITY.mask[q] = 0; }); DOORS.push(RG_DOOR); META.landmarks.push(RG_MARK); fcRedo(x, y);
+  }
+  const rgHere = (ins) => !!(ins && ins.it.id === 'redhide');
+  /** The door is there from the moment you know until the gang has left (and you aren't in there, or looking: a saved game can start inside). */
+  function rgSync() {
+    const want = !VISIT && RGS.told && RGS.spot !== null && (!RGS.done || rgHere(state.inside)) ? RGS.spot : null; if (RGR.at === want) return;
+    if (want === null && !VISIT && RGR.at !== null && (SC !== CITY || onScreen(RG_DOOR.out[0], RG_DOOR.out[1], 30))) return;
+    rgPlace(want);
+  }
+  function rgPick() {
+    const free = FC_SPOTS.map((s, i) => i).filter((i) => i !== FCW.i && i !== FC.spot && i !== FC.at), far = free.filter((i) => dist(FC_SPOTS[i][0], FC_SPOTS[i][1], player.x, player.y) > 500);
+    RGS.spot = pick(far.length ? far : free); RGS.told = 1; rgSave();
+  }
+  function rgTold() {
+    rgSync(); SFX.play('pickup_item'); as2Want('redgang');
+    pqPush({ key: 'rg:map', text: 'THE RED GANG\'S HIDEOUT IN ' + rgFill('{at}') + ' IS NOW ON YOUR MAP.', len: 7 }); later(1.2, () => { if (state.mode === 'play' && !state.talk) say(player, 'AN EMPTY BUILDING. TIME TO MEET THE BOSS.', 3.6); });
+  }
+  sportsChunk = ((f) => function (key, e) {                          // the doorway, and red paint beside it
+    f.apply(this, arguments); const m = /^g(\d+)_(\d+)$/.exec(key), S = CHUNKS.size; if (!m || RGR.at === null) return; const [x, y] = FC_SPOTS[RGR.at], ox = m[1] * S, oy = m[2] * S; if (x < ox || x >= ox + S || y + 10 < oy || y - 10 >= oy + S) return;
+    try {
+      const cv = document.createElement('canvas'); cv.width = e.img.width; cv.height = e.img.height; const g = cv.getContext('2d', CPU2D), F = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(a - ox, b - oy, w, h); }; g.drawImage(e.img, 0, 0);
+      F(x - 7, y - 6, 14, 3, '#3a3a44'); F(x - 7, y - 3, 14, 1, '#5c5c68'); F(x - 7, y - 2, 14, 2, '#1c1a26'); F(x - 7, y + 1, 14, 5, '#4a3438'); F(x - 6, y + 2, 12, 3, '#5a3c40');
+      for (let i = 0; i < 8; i++) { F(x + 11 + i, y + 3 + (i >> 1), 2, 1, '#c02830'); F(x + 18 - i, y + 3 + (i >> 1), 2, 1, '#c02830'); } F(x - 16, y + 3, 3, 2, '#c02830'); F(x - 13, y + 5, 2, 1, '#901c24'); e.img = cv;
+    } catch (err) { /* the piece keeps its old look */ }
+  })(sportsChunk);
+  V3D_FRONT.redhide = { m: 'metal', t: '#2a2a34', g: 'same', d: 'metal' }; V3D_KIND.redhide = 'work';
+  function rgPaint() {
+    if (IMG.int_redhide) return IMG.int_redhide;
+    const B = D.interiors.redhide.rg, { W, H } = B, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', CPU2D), OUT = '#181420', SH = 'rgba(10,6,20,0.35)', F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    let seed = 91; const rn = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }, ri = (n) => (rn() * n) | 0;
+    const disc = (cx, cy, r, c) => { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
+    const top = (x, y, w, h, c, hi, lo) => { F(x + 3, y + 3, w, h, SH); F(x, y, w, h, OUT); F(x + 1, y + 1, w - 2, h - 2, c); F(x + 1, y + 1, w - 2, 1, hi); F(x + 1, y + 1, 1, h - 2, hi); F(x + 1, y + h - 2, w - 2, 1, lo); F(x + w - 2, y + 1, 1, h - 2, lo); };
+    // the floor: slabs, stains, tyre marks, a lane of worn yellow paint
+    F(0, 0, W, H, '#66646c'); for (let i = 0; i < 2400; i++) F(ri(W), ri(H), 1 + ri(2), 1, ['#6e6c74', '#5e5c64', '#585660'][ri(3)]);
+    for (let y = 60; y < H; y += 72) { F(0, y, W, 1, '#504e56'); F(0, y + 1, W, 1, '#726f78'); } for (let x = 74; x < W; x += 74) { F(x, 0, 1, H, '#504e56'); F(x + 1, 0, 1, H, '#726f78'); }
+    for (let k = 0; k < 9; k++) { let x = 20 + ri(W - 40), y = 20 + ri(H - 40); for (let i = 0; i < 26; i++) { F(x, y, 1, 1, '#48464e'); x += ri(3) - 1; y += ri(2); } }
+    for (const [x, y, r] of [[90, 200, 9], [300, 290, 7], [170, 70, 6], [360, 90, 8]]) { disc(x, y, r, 'rgba(40,36,48,0.45)'); disc(x + 3, y + 2, Math.max(2, r - 4), 'rgba(30,26,40,0.5)'); }
+    for (const x of [178, 260]) for (let y = 40; y < H - 20; y += 9) if (rn() < 0.72) F(x, y, 2, 7, '#a08838'); for (const x of [38, 54]) for (let y = 180; y < 250; y += 3) if (rn() < 0.8) F(x, y, 4, 2, 'rgba(36,32,42,0.4)');
+    // their sign, sprayed across the floor: a ring with a raised fist in it
+    { const X = 220, Y = 128, R = 34, P = (x, y, w, h) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (rn() < 0.86) F(X + x + a, Y + y + b, 1, 1, rn() < 0.25 ? '#8c1c28' : '#b02832'); };
+      for (let i = 0; i < 220; i++) { const a = i / 220 * TAU; P(Math.round(Math.cos(a) * R) - 1, Math.round(Math.sin(a) * R) - 1, 3, 3); }
+      P(-10, -16, 20, 15); P(-14, -9, 5, 9); P(-8, -1, 16, 7); P(-6, 6, 12, 14); for (const x of [-6, -1, 4]) F(X + x, Y - 16, 1, 10, '#66646c'); for (const [x, n] of [[-9, 9], [3, 14], [8, 6]]) for (let i = 0; i < n; i++) if (rn() < 0.8) F(X + x, Y + 20 + i, 1, 1, '#a02530'); }
+    for (const [x, y, w, h] of B.crates) { top(x, y, w, h, '#8a6038', '#b88850', '#543620'); for (let i = 6; i < h - 3; i += 6) F(x + 2, y + i, w - 4, 1, '#644226'); F(x + 3, y + 1, 3, h - 2, '#a07444'); F(x + w - 6, y + 1, 3, h - 2, '#a07444'); if (rn() < 0.5) { const X = x + (w >> 1), Y = y + (h >> 1); for (let i = -4; i <= 4; i++) { F(X + i, Y + i, 2, 1, '#c02830'); F(X - i, Y + i, 2, 1, '#c02830'); } } }
+    for (const [x, y] of B.drums) { disc(x + 2, y + 3, 7, SH); disc(x, y, 7, OUT); disc(x, y, 6, '#a02430'); disc(x, y, 5, '#cc4448'); disc(x, y, 4, '#a02430'); F(x + 1, y - 3, 2, 2, OUT); }
+    for (const [x, y] of B.posts) { F(x - 4, y - 4, 12, 12, SH); F(x - 6, y - 6, 12, 12, OUT); F(x - 5, y - 5, 10, 10, '#5c5e6a'); F(x - 5, y - 5, 10, 2, '#8c909c'); F(x - 5, y + 3, 10, 2, '#3c3e48'); F(x - 1, y - 5, 2, 10, '#3c3e48'); }
+    { const [x, y, w, h] = B.van; F(x + 4, y + 4, w, h, SH); F(x, y, w, h, OUT); F(x + 1, y + 1, w - 2, h - 2, '#b02430'); F(x + 1, y + 1, 3, h - 2, '#d84848'); F(x + w - 4, y + 1, 3, h - 2, '#781822'); F(x + 4, y + 8, w - 8, 9, OUT); F(x + 5, y + 9, w - 10, 7, '#5c80a0'); F(x + 6, y + 10, 6, 2, '#a8c8dc'); F(x + 5, y + 20, w - 10, h - 26, '#9c202a'); for (let i = 26; i < h - 8; i += 7) F(x + 6, y + i, w - 12, 1, '#781822'); F(x + 2, y + 1, 5, 2, '#f8e8a0'); F(x + w - 7, y + 1, 5, 2, '#f8e8a0'); }
+    { const [x, y, w, h] = B.table; top(x, y, w, h, '#5a4a40', '#84705c', '#382c28'); for (let i = 0; i < 3; i++) { F(x + 5 + i * 7, y + 5, 6, 4, OUT); F(x + 5 + i * 7, y + 4, 5, 4, '#58a058'); F(x + 7 + i * 7, y + 5, 1, 2, '#c8e8c0'); } F(x + 6, y + 14, 22, 4, OUT); F(x + 7, y + 15, 14, 2, '#c89050'); F(x + 21, y + 15, 6, 2, '#5c4838'); F(x + 32, y + 5, 15, 13, '#e8e4d8'); for (let i = 0; i < 4; i++) F(x + 34, y + 7 + i * 3, 11 - (i % 2) * 3, 1, '#a0a0b0'); F(x + 39, y + 9, 3, 3, '#d03038'); }   // cash, a bat, a map of the town
+    { const [x, y, w, h] = B.sofa; top(x, y, w, h, '#8c2430', '#bc4048', '#5c1620'); F(x + w - 5, y + 1, 4, h - 2, '#701c28'); F(x + 1, y + 16, w - 6, 1, '#5c1620'); F(x + 1, y + 32, w - 6, 1, '#5c1620'); }
+    { const [x, y, w, h] = B.shelf; top(x, y, w, h, '#4c4e5a', '#7c808c', '#30323c'); for (let i = 0; i < 6; i++) { F(x + 3 + i * 5, y + 3, 3, 7, OUT); F(x + 3 + i * 5, y + 3, 2, 6, i % 2 ? '#c89050' : '#b03038'); } }   // a rack of bats
+    // block walls, tags in red, the office at the back, the way out
+    const BL = '#4e4c58'; F(0, 0, W, 8, BL); F(0, 0, 8, H, BL); F(W - 8, 0, 8, H, BL); F(0, H - 6, W, 6, BL); for (let x = 0; x < W; x += 12) { F(x, 0, 1, 8, '#3c3a46'); F(x, H - 6, 1, 6, '#3c3a46'); } for (let y = 0; y < H; y += 8) { F(0, y, 8, 1, '#3c3a46'); F(W - 8, y, 8, 1, '#3c3a46'); } F(0, 4, W, 1, '#3c3a46');
+    F(8, 8, W - 16, 1, OUT); F(8, 8, 1, H - 14, OUT); F(W - 9, 8, 1, H - 14, OUT); F(8, H - 7, W - 16, 1, OUT); F(9, 9, W - 18, 4, 'rgba(10,6,20,0.4)'); F(9, 9, 3, H - 16, 'rgba(10,6,20,0.25)');
+    for (const x of [60, 170, 250, 330]) for (let i = 0; i < 24; i++) F(x + i, 3 + Math.round(1.6 + Math.sin(i * 0.9 + x) * 2), 2, 2, '#d03038');
+    F(209, 0, 22, 9, OUT); F(211, 0, 18, 9, '#2a1a20'); F(211, 6, 18, 3, '#e0a040'); F(212, 9, 16, 5, 'rgba(248,200,110,0.35)'); F(212, H - 10, 16, 10, '#26242e'); F(212, H - 10, 16, 1, '#4a4854');
+    const l = g.createRadialGradient(W / 2, 170, 60, W / 2, 175, 270); l.addColorStop(0, 'rgba(255,200,150,0.10)'); l.addColorStop(0.4, 'rgba(40,8,20,0.08)'); l.addColorStop(1, 'rgba(24,4,20,0.5)'); g.fillStyle = l; g.fillRect(0, 0, W, H);
+    return (IMG.int_redhide = cv);
+  }
+
+  // ---- inside. RGR.hq: { ins, ph, t, L: the crew, boss }
+  const RG_CREW = ['ROOK', 'TORCH', 'BRICK'];
+  const RG_HQ = [
+    [0, 'WELL, LOOK WHO WALKED IN. {n} OF OUR GUYS. YOU PUT DOWN {n} OF OUR GUYS, AND YOU COME IN THROUGH THE FRONT DOOR?', [['THE DOOR WAS OPEN.', null], ['YOUR FRIENDS SHOULD HAVE STAYED HOME.', null]]],
+    [1, 'MY OWN BROTHER CAME BACK LIMPING. HE TURNED IN HIS RED JACKET. THAT WAS YOU. THAT WAS ALL YOU.', [['HE WAS HURTING PEOPLE.', null], ['HE RAN FAST FOR SOMEBODY WITH A LIMP.', null]]],
+    [2, 'IT STOPS TODAY. NOBODY ELSE GOES HOME WITH A BLACK EYE. NOBODY BUT YOU.', [['WHERE\'S YOUR BOSS?', 'BEHIND US. SO YOU\'RE NEVER GOING TO FIND OUT.'], ['LET\'S GET THIS OVER WITH.', 'GET \'EM!']]]];
+  const RG_BOSSTALK = {
+    first: ['SO YOU\'RE THE ONE. I BRING A WHOLE GANG TO THIS TOWN, AND ONE PERSON SENDS THEM HOME CRYING. THEY CALL ME ' + RG_BOSS + '.',
+      [['WHAT ARE YOU DOING IN MY TOWN?', 'TAKING IT. FIRST THE STREETS, SO EVERYONE\'S AFRAID. THEN THE SHOPS PAY US TO MAKE IT STOP. THEN THE WHOLE TOWN IS RED.'], ['IT\'S OVER. YOUR CREW IS GONE.', 'CREWS COME AND GO. FIRST WE SCARE THE STREETS, THEN EVERY SHOP PAYS US. THAT\'S THE PLAN, AND IT\'S WORKING.']],
+      [['I\'M GOING TO STOP YOU.', 'YOU? YOU CAN\'T STOP THIS. THREE TOWNS TRIED BEFORE YOU. THREE TOWNS PAY ME EVERY MONTH.'], ['THESE PEOPLE NEVER DID ANYTHING TO YOU.', 'THAT\'S WHY IT\'S SO EASY. AND THERE\'S NOTHING YOU CAN DO ABOUT IT.']],
+      [['WE\'LL SEE ABOUT THAT.', 'THIS BAT HAS NEVER LOST. COME HERE.'], ['LAST CHANCE. LEAVE.', 'NO. BATTER UP.']]],
+    again: ['BACK FOR MORE? I SHOULD SELL TICKETS. YOU STILL CAN\'T STOP US.', [['THIS TIME YOU\'RE LEAVING TOWN.', 'BIG WORDS. BIG BAT.'], ['ROUND TWO.', 'BATTER UP.']]] };
+  const RG_YIELD = ['STOP! STOP. I GIVE UP. NOBODY EVER PUT ME ON THE FLOOR BEFORE. NOT IN THREE TOWNS.',
+    [['WHAT HAPPENS NOW?', 'NOW WE PACK. ALL OF US. I\'LL TELL THE CREW TONIGHT: THE RED GANG IS LEAVING TOWN.'], ['LEAVE. ALL OF YOU. TONIGHT.', 'WE\'RE GOING. ALL OF US. THE RED GANG IS LEAVING TOWN, AND YOU HAVE MY WORD ON IT.']],
+    [['DON\'T COME BACK.', 'TO THIS TOWN? WITH YOU IN IT? NOT FOR ALL THE MONEY IN THE WORLD.'], ['LEAVE THE BAT.', 'KEEP IT. I\'M DONE WITH BASEBALL.']]];
+  const RG_CHEER = ['GET \'EM!', 'HIT HARDER!', 'WE\'RE NEXT!', 'FOR THE RED!'], RG_BOSSSAY = ['STRIKE ONE!', 'SWING, BATTER!', 'THIS IS MY TOWN!', 'STAND STILL!', 'YOU\'RE OUT!'];
+  const RG_IN = { W: 0.52, dmg: [8, 12], reach: 19, v: 40, cd: [1.4, 2.2] }, RG_BIG = { W: 0.56, dmg: [12, 17], reach: 22, v: 43, cd: [1, 1.6], combo: 0 }, RG_BIG2 = { W: 0.44, dmg: [12, 17], reach: 22, v: 48, cd: [0.8, 1.3], combo: 0.45 };
+  const RG_TOUGH = { crew: 1.1, boss: 5 };                        // how many times the health of somebody on the street
+  const rgHold = () => { player.act = RGR.act = { kind: 'cutup', t: 0, cut: true }; player.moving = false; CUT.ext = true; };
+  const rgFree = () => { CUT.ext = false; if (RGR.act && player.act === RGR.act) player.act = null; RGR.act = null; };
+  function rgMan(ins, x, y, bat, boss) {
+    const o = { kind: bat ? 'redbat' : 'redgang', look: boss ? rgBossLook() : RGR.looks[RGR.hq.L.length] || rgLook(), x, y, a: 0, a0: 0, turnT: 9, callT: 99, inside: ins, slot: -1, step: 0, roomWalk: { rg: 1 }, state: 'idle', hp: 100, tough: boss ? RG_TOUGH.boss : RG_TOUGH.crew, hdGun: true, hdShotT: 1e9, guardCd: bat ? Infinity : 0, kc: boss ? 1 : 0, rg: { role: 'wait', boss: !!boss, t: 0 } };   // hdGun: your aim finds them, and they don't phone the police
+    o.a = o.rgA = angTo(x, y, player.x, player.y); ins.npcs.push(o); return o;
+  }
+  enterInterior = ((f) => function (d) {
+    if (d && d.interior === 'redhide') try { rgPaint(); } catch (e) { rgErr(e); }
+    const r = f.apply(this, arguments), ins = state.inside;
+    if (d && d.interior === 'redhide' && ins && ins.it.id === 'redhide' && !VISIT && !RGS.done) try {
+      const Q = RGR.hq = { ins, ph: 'enter', t: 0, n: 0, L: [], boss: null }, B = ins.it.rg;
+      while (RGR.looks.length < 5) { RGR.lookT = -1; rgLook(); }
+      if (RGS.crew) { Q.ph = 'boss'; } else { B.front.forEach(([x, y], i) => Q.L.push(rgMan(ins, x, y, i === 1))); B.back.forEach(([x, y], i) => Q.L.push(rgMan(ins, x, y, i === 0))); }
+    } catch (e) { rgErr(e); }
+    return r;
+  })(enterInterior);
+  /** A talk of several steps: S[i] = [who, line, options [yours, their answer or null: on to the next]]. */
+  function rgSteps(S, after) {
+    const row = (i, first) => {
+      const [who, name, line, opts] = S[i], t = first || state.talk; t.who = who; t.n = { id: 'rg', name, pan: true }; t.sel = 0; if (line) say2(t, line); player.a = angTo(player.x, player.y, who.x, who.y);
+      t.opts = opts.map(([a, b]) => [a, () => { const last = i === S.length - 1; if (b) say2(t, b); if (last) { t.opts = []; t.end = 1.8; } else row(i + 1); return false; }]);
+    };
+    const t = rgTalkTo(S[0][0], S[0][1]); t.rgAfter = after; row(0, t);
+  }
+  function rgCrewTalk(Q) { rgSteps(RG_HQ.map(([i, s, o]) => [Q.L[i], RG_CREW[i], rgFill(s), o]), () => { if (RGR.hq === Q && Q.ph === 'talk') { Q.ph = 'crew'; Q.t = 0; Q.L.slice(0, 3).forEach((o, i) => rgIn(o, i === 0 ? 'GET \'EM!' : '')); SFX.play('wanted_up'); } }); }
+  function rgIn(o, line) { o.rg.role = 'fight'; o.state = 'fight'; o.punchT = rnd(0.3, 0.9); o.cd = rnd(0.3, 1); o.nav = null; if (line !== '') say(o, line || pick(RG_ATTACK), 1.5); }
+  const rgRows = (who, name, R) => R.map((opts, i) => [who, name, null, opts]);
+  function rgBossTalk(Q) { const [line, ...R] = RG_BOSSTALK[RGS.crew > 1 ? 'again' : 'first'], S = rgRows(Q.boss, RG_BOSS, R); S[0][2] = line; rgSteps(S, () => { if (RGR.hq === Q && Q.ph === 'bosstalk') { Q.ph = 'duel'; Q.t = 0; RGS.crew = 2; rgSave(); rgIn(Q.boss, 'BATTER UP!'); SFX.play('wanted_up'); } }); }
+  function rgYield(Q) { const [line, ...R] = RG_YIELD, S = rgRows(Q.boss, RG_BOSS, R); S[0][2] = line; rgSteps(S, () => { if (RGR.hq === Q && Q.ph === 'yield') { Q.ph = 'end'; Q.t = 0; Q.cut = false; Q.boss.rg.role = 'out'; Q.boss.rg.t = 1; rgHold(); } }); }
+  /** One of them in the room, every frame. */
+  function rgRoomStep(o, dt) {
+    const Q = RGR.hq, q = o.rg; q.t += dt; o.punchAnim = 0; if (!Q || Q.ins !== state.inside) return;
+    if (o.knocked && q.role !== 'floor') { o.knocked = false; rgRoomHurt(o, 90, 'hit', o.a0 || 0); return; }   // (a blast)
+    if (q.role === 'floor') { if (q.t > (q.boss ? 1.6 : 0.9)) { o.knocked = false; q.role = q.boss ? 'hold' : 'out'; q.t = 0; o.state = 'idle'; if (!q.boss) say(o, pick(RG_RUN), 1.5); } return; }
+    if (q.role === 'out') {                                          // out of the door they go
+      const [x, y] = Q.ins.it.rg.out; o.state = 'walk'; if (seek(o, x, y, q.boss ? 60 : 84, dt)) o.step += 84 * dt; if (dist(o.x, o.y, x, y) < 12 || q.t > 9) Q.ins.npcs = Q.ins.npcs.filter((e) => e !== o); return;
+    }
+    const face = () => { o.a += clamp(angDiff(o.a, angTo(o.x, o.y, player.x, player.y)), -6 * dt, 6 * dt); };
+    if (q.role === 'come') { const d = dist(o.x, o.y, player.x, player.y); if (d > 38) { o.state = 'walk'; if (seek(o, player.x, player.y, 34, dt)) o.step += 34 * dt; } else { o.state = 'idle'; face(); } return; }
+    if (q.role !== 'fight') { o.state = 'idle'; face(); if (Q.ph === 'crew' && Math.random() < dt * 0.12) say(o, pick(RG_CHEER), 1.4); return; }
+    if (o.dizzyT > 0) { o.dizzyT -= dt; o.bt = null; o.swing = null; o.a += Math.sin(T * 6 + o.x) * dt * 1.6; return; }
+    if (state.mode !== 'play' || state.trans || state.talk) { o.state = 'idle'; return; }
+    for (const e of Q.ins.npcs) if (e !== o && e.rg && e.rg.role === 'fight') { const d = dist(e.x, e.y, o.x, o.y); if (d < 11 && d > 0.01) { const x = o.x + (o.x - e.x) / d * 24 * dt, y = o.y + (o.y - e.y) / d * 24 * dt; if (canStand(x, y)) { o.x = x; o.y = y; } } }
+    const busy = Q.ins.npcs.filter((e) => e !== o && e.rg && (e.swing || e.bt)).length;
+    if (q.boss) { if ((q.say = (q.say ?? 3) - dt) <= 0) { q.say = rnd(5, 9); say(o, pick(RG_BOSSSAY), 1.5); } rgFightStep(o, dt, o.hp > 45 ? RG_BIG : RG_BIG2); } else rgFightStep(o, dt, RG_IN, busy < 1 || !!(o.swing || o.bt));   // (one at a time swings, the others close in)
+  }
+  roomWalker = ((f) => function (o, dt) { if (!o.rg) return f.apply(this, arguments); try { rgRoomStep(o, dt); o.rgA = o.a; } catch (e) { rgErr(e); } return true; })(roomWalker);
+  hdTick = ((f) => function (ins) { const r = f.apply(this, arguments); if (RGR.hq) for (const o of ins.npcs) if (o.rg && o.rgA !== undefined && !o.knocked) o.a = o.rgA; return r; })(hdTick);   // (it turns whoever is armed towards you)
+  hdGunOut = ((f) => function (ins) { if (rgHere(ins)) return; return f.apply(this, arguments); })(hdGunOut);
+  hdGunfire = ((f) => function (ins) { if (rgHere(ins)) return; return f.apply(this, arguments); })(hdGunfire);
+  function rgRoomHurt(o, dmg, how, a) {
+    const Q = RGR.hq, q = o.rg; if (!Q || (q.role !== 'fight' && !(q.role === 'wait' && Q.ph === 'crew'))) return;
+    o.hp -= dmg / o.tough; o.barT = o.hurtT = T; if (how !== 'punch') hdFxBlood(o.x, o.y, a); if (q.role === 'wait') rgIn(o);
+    const x = o.x + hx(a) * (q.boss ? 1.5 : 2.5), y = o.y + hy(a) * (q.boss ? 1.5 : 2.5); if (canStand(x, y)) { o.x = x; o.y = y; }
+    if (o.hp > 0) { if (!q.boss && Math.random() < 0.12) { o.swing = null; o.bt = null; dizzy(o, rnd(0.8, 1.4)); } return; }
+    Object.assign(o, { hp: 0, knocked: true, a0: a, a, rgA: a, hdGun: false, swing: null, bt: null, dizzyT: 0, nobat: true, nav: null, state: 'idle' }); Object.assign(q, { role: 'floor', t: 0 }); speech = speech.filter((b) => b.who !== o); SFX.play('body_hit', { x: o.x, y: o.y });
+    if (q.boss) { Q.ph = 'fall'; Q.t = 0; for (let i = HDB.length - 1; i >= 0; i--) HDB.splice(i, 1); rgHold(); } else rgCount(o.x, o.y);
+  }
+  hdPunch = ((f) => function (ins) {
+    if (!rgHere(ins)) return f.apply(this, arguments);
+    if (player.punchT > 0) { fistQueue(); return; }
+    const L = ins.npcs.filter((o) => o.rg && ['fight', 'wait'].includes(o.rg.role) && !o.knocked), M = meleeOf(), a = player.a, fx_ = player.x + hx(a) * 7, fy_ = player.y + hy(a) * 7; let hit;
+    if (M) { meleeBegin(M); hit = meleeTargets(L, M, () => true); hit.forEach((o, k) => { SFX.play(M.impact, { x: o.x, y: o.y, delay: meleeHitAt(M) + k * 0.025 }); rgRoomHurt(o, meleeDmg(M), 'bat', angTo(player.x, player.y, o.x, o.y)); }); return; }
+    fistStart(); hit = L.map((o) => [dist(o.x, o.y, fx_, fy_), o]).filter((q) => q[0] < 9).sort((p, q) => p[0] - q[0])[0];
+    if (!hit) { SFX.play('punch', { x: player.x, y: player.y }); return; } const o = hit[1]; fistOn(o); rgRoomHurt(o, fistDmg(), 'punch', angTo(player.x, player.y, o.x, o.y)); if (!o.knocked) fistAfter(o);
+  })(hdPunch);
+  hdHit = ((f) => function (ins, n, b) { if (!n.rg) return f.apply(this, arguments); SFX.play('bullet_flesh', { x: n.x, y: n.y }); rgRoomHurt(n, b.dmg, 'shot', Math.atan2(b.vx, -b.vy)); })(hdHit);
+  gatherActions = ((f) => function () { const L = f.apply(this, arguments); return L && rgHere(state.inside) ? L.filter((a) => !/^in\d/.test(a.id)) : L; })(gatherActions);   // (nobody in there is up for a chat)
+  drawPlayer = ((f) => function () { const r = f.apply(this, arguments); if (SC !== CITY && RGR.hq && state.inside === RGR.hq.ins) for (const o of state.inside.npcs) if (o.rg && !o.knocked && o.rg.role === 'fight') drawBar1(o); return r; })(drawPlayer);
+  function rgRoomTick(dt) {
+    const Q = RGR.hq; if (!Q) return; const ins = Q.ins; Q.t += dt;
+    if (state.mode !== 'play' || state.inside !== ins) {             // you went down, or got out of there
+      if (RGR.act) rgFree(); RGR.hq = null; if (!RGS.done) { if (['fall', 'yield', 'end'].includes(Q.ph)) rgClosed(); else { RGS.lost++; rgSave(); } } if (state.inside === ins) for (const o of ins.npcs) if (o.rg) { o.state = 'idle'; o.swing = null; o.bt = null; } return;
+    }
+    if (state.trans && Q.ph !== 'end') { Q.t = 0; return; }
+    if (Q.ph === 'enter') {
+      if (!Q.on) { Q.on = 1; rgHold(); } const y = Q.ins.it.h - 62; player.moving = player.y > y; if (player.moving) { player.y = Math.max(y, player.y - 42 * dt); player.step = (player.step || 0) + 42 * dt; } player.a = angTo(player.x, player.y, Q.L[1].x, Q.L[1].y);   // you walk in
+      if (!Q.said && Q.t > 0.5) { Q.said = 1; say(Q.L[1], RGS.lost ? 'YOU AGAIN?!' : 'WELL, WELL, WELL.', 1.7); SFX.play('talk', { x: Q.L[1].x, y: Q.L[1].y }); }
+      if (Q.t > 2.3) { rgFree(); CUT.k = Math.max(CUT.k, 0.01); Q.ph = 'talk'; rgCrewTalk(Q); }
+    } else if (Q.ph === 'crew') {
+      const up = Q.L.filter((o) => o.rg.role === 'fight'), wait = Q.L.filter((o) => o.rg.role === 'wait'); if (up.length < 2 && wait.length) rgIn(wait[0], 'MY TURN!');
+      if (!up.length && !wait.length && !ins.npcs.some((o) => o.rg)) { RGS.crew = 1; rgSave(); Q.ph = 'boss'; Q.t = 0; }
+    } else if (Q.ph === 'boss') {
+      if (!Q.boss) { if (Q.t < 0.7) return; const [x, y] = ins.it.rg.boss; Q.boss = rgMan(ins, x, y, true, true); Q.boss.rg.role = 'come'; Q.boss.nobat = false; Q.t = 0; rgHold(); say(Q.boss, RGS.crew > 1 ? 'YOU DON\'T LEARN.' : 'ENOUGH!', 2); SFX.play('building_door', { x, y }); }
+      player.moving = false; player.a = angTo(player.x, player.y, Q.boss.x, Q.boss.y);
+      if ((Q.t > 1.5 && dist(Q.boss.x, Q.boss.y, player.x, player.y) < 42) || Q.t > 12) { rgFree(); CUT.k = Math.max(CUT.k, 0.01); Q.ph = 'bosstalk'; Q.boss.rg.role = 'hold'; rgBossTalk(Q); }
+    } else if (Q.ph === 'fall') {
+      player.moving = false; player.a = angTo(player.x, player.y, Q.boss.x, Q.boss.y); if (!Q.said2 && Q.t > 1.7) { Q.said2 = 1; say(Q.boss, 'WAIT... WAIT!', 1.2); }
+      if (Q.t > 2.9) { rgFree(); CUT.k = Math.max(CUT.k, 0.01); Q.ph = 'yield'; rgYield(Q); }
+    } else if (Q.ph === 'end') {
+      player.moving = false; if (!Q.cut && Q.t >= 1.7) { Q.cut = true; rgClosed(); ins.npcs = ins.npcs.filter((o) => !o.rg); }
+      if (Q.t >= 6) { RGR.hq = null; rgFree(); }
+    }
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments), Q = RGR.hq; if (!Q || Q.ph !== 'end') return r;
+    const k = clamp(Math.min(Q.t - 0.4, 6 - Q.t), 0, 1), L = ['THE RED GANG LEFT TOWN THAT NIGHT.', 'THE STREETS BELONG TO EVERYONE AGAIN.'];
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+    try { ctx.fillStyle = 'rgba(0,0,0,' + k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); if (Q.t > 1.6 && Q.t < 5) { const pk = promptK(); ctx.scale(pk, pk); L.forEach((s, i) => { if (Q.t > 1.6 + i * 1.1) drawText('white', s, Math.round((VW / pk - textW('white', s)) / 2), Math.round(VH / pk / 2) - 10 + i * 14); }); } } finally { ctx.restore(); }
+    return r;
+  })(render);
+
+  // ---- the paper, the reward
+  function rgArrive() {
+    RGS.on = nowH(); rgSave(); const h = nwHere();
+    revNews({ id: 'rgstart', pri: 130, x: h.x, y: h.y, head: 'GANG IN RED TERRORIZES TOWN', text: 'THEY CAME OUT OF NOWHERE, DRESSED IN RED FROM HEAD TO TOE. PEOPLE ALL OVER TOWN WERE SHOVED, PUNCHED AND ROBBED BY WHAT THEY CALL THE RED GANG. SOME CARRY BASEBALL BATS. "SOMEBODY IS GIVING THE ORDERS," SAID ONE WITNESS. NOBODY KNOWS WHO, OR WHERE.', police: 'POLICE SAY THERE ARE TOO MANY OF THEM.' });
+  }
+  function rgClosed() {
+    if (RGS.done) return; const h = nwHere(), n = RGS.beat; RGS.done = 1; RGS.doneH = nowH(); rgSave(); rgClear(); karma('hero');
+    later(1.5, () => { player.money += RG_REWARD; SFX.play('cash'); floatText('+$' + RG_REWARD, player.x - 14, player.y - 16, 'gold'); });
+    revNews({ id: 'rgend', pri: 135, x: h.x, y: h.y, d: h.d, head: 'RED GANG LEAVES TOWN', text: 'THE RED GANG IS GONE. ITS LEADER, KNOWN AS ' + RG_BOSS + ', GAVE UP AFTER A FIGHT IN AN EMPTY WAREHOUSE IN ' + rgFill('{at}') + ' AND TOOK THE WHOLE GANG WITH THEM. ' + nwN(n) + ' MEMBERS HAD ALREADY BEEN BEATEN ON THE STREETS BY THE SAME PERSON. THE SHOPS OF THE TOWN PUT TOGETHER A REWARD OF $2,000.', police: 'POLICE FOUND A RED VAN, A RACK OF BATS AND NOBODY HOME.' });
+  }
+
+  // ---- what people say
+  const RG_NEWS = ['STAY AWAY FROM ANYONE IN RED. THEY SHOVED MY NEIGHBOR INTO A FLOWER BED.', 'HAVE YOU SEEN THEM? ALL IN RED. THEY TOOK MY LUNCH AND LAUGHED ABOUT IT.', 'THE POLICE SAY THERE ARE TOO MANY OF THOSE RED GUYS. SOMEBODY HAS TO DO SOMETHING.', 'I CROSS THE STREET WHEN I SEE RED NOW. SOME OF THEM CARRY BATS.'];
+  const RG_HINT = ['THAT GANG HAS A LEADER HIDING SOMEWHERE. IF SOMEBODY ASKED THE RED GUYS HARD ENOUGH, ONE OF THEM WOULD TALK.', 'I HEARD THE RED GANG TALKING ABOUT "THE BOSS". THEY SOUNDED SCARED. MAYBE THEY\'D TALK IF ENOUGH OF THEM GOT BEATEN.'];
+  const RG_LATE = ['SOMEBODY IS BEATING UP THE RED GANG. I SAW ONE RUN PAST MY WINDOW CRYING.', 'THE RED GUYS LOOK NERVOUS LATELY. NOW WOULD BE THE TIME TO ASK THEM ABOUT THEIR BOSS.'], RG_DOORS = ['THERE\'S AN EMPTY BUILDING IN {at} WITH A NEW DOOR AND RED PAINT ALL OVER. I\'M STAYING AWAY.', 'I SAW RED JACKETS GOING IN AND OUT OF AN EMPTY BUILDING IN {at}.'];
+  const RG_AFTER = ['THE RED GANG IS GONE! I WORE MY RED SWEATER TODAY AND NOBODY SCREAMED.', 'I CAN WALK TO WORK AGAIN. WHOEVER CHASED OFF THAT GANG, THANK YOU.', 'NO MORE RED GUYS. MY LUNCH IS MINE AGAIN.'];
+  const RG_REPLY = [['SOMEBODY SHOULD STOP THEM.', 'SOMEBODY SHOULD. BUT WHO WOULD BE THAT CRAZY?'], ['I\'LL TAKE CARE OF IT.', 'YOU? BE CAREFUL. THEY HIT FIRST AND TALK LATER.'], ['I\'LL STAY OUT OF THEIR WAY.', 'SMART. THAT\'S WHAT I DO.']];
+  function rgRumor(n) {
+    if (VISIT || !n || RGS.on === null) return null;
+    if (RGS.done) { const h = nowH() - RGS.doneH; return h > 6 && h < 144 && Math.random() < 0.4 && daily(n, 'rgr') ? pick(RG_AFTER) : null; }
+    if (nowH() < RGS.on + 1 || Math.random() > 0.55 || !daily(n, 'rgr')) return null;
+    return rgFill(pick(RGS.told ? RG_DOORS : RGS.beat >= 3 ? [...RG_LATE, ...RG_HINT] : Math.random() < 0.45 ? RG_HINT : RG_NEWS));
+  }
+  gossip = ((f) => function (n) { return rgRumor(n) || f.apply(this, arguments); })(gossip);
+  dtStart = ((f) => function (t, kind) {
+    const n = t && t.n, s = kind === 'w' && n ? rgRumor(n) : null; if (!s) return f.apply(this, arguments);
+    say2(t, s); t.sel = 0; if (RGS.done) { t.opts = rootOpts(t); return false; }
+    t.opts = RG_REPLY.map(([a, b]) => [a, () => { unuse(t, a); say2(t, b); t.opts = rootOpts(t); return false; }]); return false;
+  })(dtStart);
+  rootOpts = ((f) => function (t) {
+    const o = f.apply(this, arguments), n = t && t.n;
+    if (!rgOn() || !n || !n.lines || t.busy || t.fb || t.gs || t.xcp || t.sqt || t.rg || t.pan || t.mug || t.dl || t.biz || !Array.isArray(o)) return o;
+    const q = o.find((e) => e[0] === 'HOW\'S IT GOING?'), was = q && q[1]; if (!was) return o;
+    q[1] = function () { const s = rgRumor(n); if (!s) return was.apply(this, arguments); say2(t, pick(FB_HOW) + s); if (daily(n, 'chat')) changeRel(n, 1, t.who); };
+    return o;
+  })(rootOpts);
+
+  // ---- every frame
+  const rgBusy = () => !!RGR.hq || RGR.m.some((m) => m.p && ['fight', 'talk'].includes(m.p.rg.role));
+  revFree = ((f) => function () { return rgBusy() ? false : f.apply(this, arguments); })(revFree);
+  mugEligible = ((f) => function () { return rgBusy() ? false : f.apply(this, arguments); })(mugEligible);
+  panCanStart = ((f) => function () { return rgBusy() ? false : f.apply(this, arguments); })(panCanStart);
+  function rgTick(dt) {
+    if (!player || state.mode === 'title') return;
+    rgRoomTick(dt); if ((RGR.chk -= dt) > 0) return; RGR.chk = 0.25;
+    rgSync(); if (VISIT) { if (RGR.m.length) rgClear(); return; }
+    if (RGS.done) { if (RGR.m.length) rgClear(); return; }
+    if (RGS.due === null) { if (SQTS.done) { RGS.due = (SQTS.doneH || nowH() - RG_WAIT) + RG_WAIT; rgSave(); } return; }
+    if (RGS.on === null) { if (nowH() >= RGS.due) rgArrive(); return; }
+    rgRoster();
+    if (!RGS.seen && SC === CITY && state.mode === 'play' && !state.talk && !player.act && !player.car) { const p = rgPeds().find((o) => onScreen(o.x, o.y, -20) && lineOfSight(o.x, o.y, player.x, player.y)); if (p) { RGS.seen = 1; rgSave(); say(player, 'ALL IN RED? WHO ARE THESE PEOPLE?', 3.4); } }
+  }
+  update = ((f) => function (dt) { const t0 = T, r = f.apply(this, arguments); if (T !== t0 && !state.paused) try { rgTick(dt); } catch (e) { rgErr(e); } return r; })(update);
+  // ---- with friends: a visitor's blow on one of them
+  MPX_ON.rgh = (m) => {
+    if (VISIT || !m || typeof m.g !== 'string') return; const p = rgPeds().find((o) => o.gid === m.g), d = mpNum(m.d, 0, 80, 0); if (!p || !d) return;
+    harm(p, d, m.h === 'shot' ? 'shot' : m.h === 'hit' ? 'hit' : 'punch', mpNum(m.x, WX0, WX1, p.x), mpNum(m.y, WY0, WY1, p.y), true);
+  };
+
+  // ---- the debug menu
+  function rgReset() { if (RGR.act) rgFree(); RGR.hq = null; rgClear(); RGS = rgFresh(); rgSync(); }
+  /** Jump to a step: 'on' (the gang is in town), 'five' (five are beaten), 'told' (you know where the hideout is), 'boss' (only the leader is left). */
+  function rgTest(k) {
+    if (rgHere(state.inside)) return false;
+    rgReset(); RGS.due = nowH(); rgArrive(); if (k !== 'on') { RGS.beat = 5; RGS.half = 1; } if (k === 'told' || k === 'boss') { rgPick(); if (k === 'boss') RGS.crew = 1; rgTold(); } rgSave(); return true;
+  }
+  dbgRows = ((f) => function () {
+    const L = f.apply(this, arguments), go = (k) => () => { svResume(); if (!rgTest(k)) revSay('NOT HERE. TRY OUTSIDE.'); };
+    L.splice(L.length - 1, 0, ['RED GANG: IN TOWN', go('on')], ['RED GANG: FIVE BEATEN', go('five')], ['RED GANG: HIDEOUT ON THE MAP', go('told')], ['RED GANG: ONLY THE LEADER LEFT', go('boss')], ['RED GANG: RESET', () => { svResume(); if (rgHere(state.inside)) { revSay('NOT HERE. TRY OUTSIDE.'); return; } rgReset(); rgSave(); }]); return L;
+  })(dbgRows);
+  window.HH_REDGANG = { get S() { return RGS; }, R: RGR, test: rgTest, reset: rgReset, peds: rgPeds, ask: rgAsk, start: rgStart, odds: rgOdds, rumor: rgRumor, look: rgLook, bossLook: rgBossLook, paint: rgPaint, place: rgPlace,
+    texts: () => [RG_OPEN, RG_NO, RG_MAD, RG_TELL, RG_LUCKY, RG_WHY, RG_STOP, RG_KNOW, RG_HQ.map((q) => [q[1], q[2]]), Object.values(RG_BOSSTALK), RG_YIELD, RG_NEWS, RG_HINT, RG_LATE, RG_DOORS, RG_AFTER, RG_REPLY].flat(9).filter(Boolean) };
+  // ==== end HH-REDGANG ====
   // ==== HH-MYSTERIES (3.2, user): STATUS > MYSTERIES, always the last tab. Every mystery in the game has a row: its
   // name once it's solved, ????? until then, so the tab never says what is still out there.
   // A NEW MYSTERY ONLY HAS TO CALL addMystery (anywhere, any time) and it's in the list:
@@ -84202,6 +84840,7 @@ if (GDN.page) gdnDrawPage();
   addMystery({ id: 'spirit', name: 'GRAVEYARD SPIRIT', key: 'hh_gs', save: () => HNTS, won: mysEnd });   // HH-SPIRIT
   addMystery({ id: 'caper', name: 'THE CHRISTMAS CAPER', key: 'hh_xc', save: () => XCPS, won: mysEnd });   // HH-CAPER
   addMystery({ id: 'sasquatch', name: 'SASQUATCH SIGHTING', key: 'hh_sq', save: () => SQTS, won: mysEnd });   // HH-SASQ
+  addMystery({ id: 'redgang', name: 'THE RED GANG', key: 'hh_rg', save: () => RGS, won: mysEnd });   // HH-REDGANG
   function mysEnd(s) { return s.done ? +s.doneH || 0 : null; }
   // ---- HH-MYSHINT (3.4.1, user): a short whistle plays when someone you talk to, in person or on the phone, drops a hint
   // about a mystery that isn't solved. A NEW MYSTERY wraps the function that picks its rumor in mysHint(fn, solved):
@@ -84215,6 +84854,7 @@ if (GDN.page) gdnDrawPage();
   hntRumor = mysHint(hntRumor, () => !!HNTS.done);
   xcpRumor = mysHint(xcpRumor, () => !!XCPS.done);
   sqtRumor = mysHint(sqtRumor, () => !!SQTS.done);
+  rgRumor = mysHint(rgRumor, () => !!RGS.done);
   STATUS_TAB_NAME.mysteries = 'MYSTERIES'; STATUS_TABS.push('mysteries');
   const MYS = { top: 0, vis: 4, rh: 14 };
   /** The rows: { name } for the solved ones, null for each one that isn't. */
@@ -84522,55 +85162,6 @@ if (GDN.page) gdnDrawPage();
   })(syncPadVis);
   window.HH_FISTS = { FIST, BLOCK, blockOk, fistPose, fistFrame, fistRival, FIST_ART };   // (for tests)
   // ==== end HH-FISTS ====
-
-  // ==== HH-MUSIC (3.4.1, user): background music. For now one track, in your first home only (12 Seabreeze Ln), to see if it fits.
-  // MUSIC.TRACKS: file, vol, len = the exact length of the loop in seconds. A file holds the loop with a little of itself before
-  // (0.2 s) and after (0.4 s): any stretch of `len` seconds inside it repeats without a seam, however much silence a browser
-  // leaves at the start of an MP3. The file is fetched the first time it's needed. It isn't in LOOPS, so menus only turn it down.
-  const MUSIC = { TRACKS: { home: { file: 'assets/music_home.mp3', vol: 0.32, len: 32 } }, buf: {}, wait: {}, cur: null, src: null, g: null, on: false, off: 0 };
-  /** Which track belongs here, and how loud (0-1). */
-  function musWant() {
-    const ins = state.inside;
-    if (state.mode !== 'play' || SC === CITY || !ins || !HOME_DOOR || ins.door !== HOME_DOOR) return null;
-    const quiet = state.paused || document.visibilityState === 'hidden' || (TVX.open && TVX.scr !== 'boot') || state.trans;
-    return { id: 'home', k: quiet ? 0 : (overlayUp() || INV.open || STATUS.open || state.map || (DECO && DECO.open) ? 0.5 : 1) * (1 - SLEEPF.k) };
-  }
-  function musLoad(id, ac) {
-    if (MUSIC.wait[id]) return;
-    MUSIC.wait[id] = true;
-    fetch(MUSIC.TRACKS[id].file).then((r) => { if (!r.ok) throw new Error('music ' + r.status); return r.arrayBuffer(); })
-      .then((q) => new Promise((ok, no) => { ac.decodeAudioData(q, ok, no); }))
-      .then((q) => { MUSIC.buf[id] = q; })
-      .catch(() => { setTimeout(() => { MUSIC.wait[id] = false; }, 20000); });   // no connection: silence, and another try later
-  }
-  function musStop() {
-    if (MUSIC.src) { try { MUSIC.src.stop(); } catch (e) { /* already stopped */ } MUSIC.src.disconnect(); MUSIC.g.disconnect(); }
-    MUSIC.src = MUSIC.g = MUSIC.cur = null; MUSIC.k = 0;
-  }
-  function musTick(dt) {
-    const N = SFX.node(); if (!N) return;                            // nothing sounds before the first tap or key
-    const W = musWant();
-    if (W && !MUSIC.buf[W.id]) musLoad(W.id, N.ac);
-    if (MUSIC.src && (!W || W.id !== MUSIC.cur)) {                   // gone from here: fade out, then stop. Coming back starts it over
-      if (MUSIC.k) { MUSIC.k = 0; MUSIC.off = 0; MUSIC.g.gain.setTargetAtTime(0, N.ac.currentTime, 0.25); }
-      if ((MUSIC.off += dt) > 1.5) musStop();
-      return;
-    }
-    if (!W || !MUSIC.buf[W.id]) return;
-    const R = MUSIC.TRACKS[W.id];
-    if (!MUSIC.src) {
-      if (!W.k) return;
-      const src = N.ac.createBufferSource(), g = N.ac.createGain();
-      src.buffer = MUSIC.buf[W.id]; src.loop = true; src.loopStart = 0.1; src.loopEnd = 0.1 + R.len;
-      g.gain.value = 0; src.connect(g).connect(N.master); src.start(0, 0.2);
-      Object.assign(MUSIC, { src, g, cur: W.id, k: 0 });
-    }
-    if (Math.abs(W.k - MUSIC.k) > 0.01 || (!W.k && MUSIC.k)) { MUSIC.k = W.k; MUSIC.g.gain.setTargetAtTime(W.k * R.vol, N.ac.currentTime, W.k ? 0.35 : 0.12); }
-  }
-  update = ((f) => function (dt) { const r = f.apply(this, arguments); try { musTick(dt); } catch (e) { /* music never breaks the game */ } return r; })(update);
-  document.addEventListener('visibilitychange', () => { try { musTick(0); } catch (e) { /* no sound yet */ } });   // no frames run in the background
-  window.HH_MUSIC = { MUSIC, musWant, musStop };                     // (for tests)
-  // ==== end HH-MUSIC ====
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
