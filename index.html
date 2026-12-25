@@ -4149,6 +4149,15 @@ window.RetroSFX = (() => {
         ...INST.snare(0), ...INST.snare(0.12, 0.3), ...INST.snare(0.24, 0.35), ...INST.kick(0.36), ...INST.cymbal(0.36),
       ],
     },
+    // HH-MYSHINT (3.4.1, user): someone you talk to drops a hint about a mystery. A lone whistle gliding from note to note.
+    mystery_hint: {
+      label: 'Mystery hint', group: 'Music', dur: 2.8, vol: 0.2, echo: 0.45, maxVoices: 1, chip: { rate: 22050, smooth: 0.12 },
+      layers: [['sine', 0.5], ['triangle', 0.1]].map(([wave, gain]) => ({
+        type: 'osc', wave, gain, vibrato: { rate: 5.5, depth: 22, delay: 0.45 },
+        freq: [[0, 'G5'], [0.07, 'A5'], [0.34, 'A5'], [0.46, 'F6'], [0.95, 'F6'], [1, 'E6'], [1.36, 'E6'], [1.42, 'D#6'], [2, 'D#6'], [2.4, 'D6']].map(([t, n]) => [t, NOTE(n)]),
+        env: [[0, 0], [0.05, 1], [0.8, 0.9], [0.96, 0.2], [1.05, 0.9], [1.28, 0.75], [1.39, 0.2], [1.49, 1], [2.1, 0.8], [2.75, 0.0005]],
+      })),
+    },
     mission_fail: {
       label: 'Busted / wrecked', group: 'Music', dur: 2.0, vol: 0.6, echo: 0.4,
       layers: [
@@ -8280,7 +8289,7 @@ window.RetroSFX = (() => {
       tickNeeds(dh);
     }
     if (state.trans) { updateTransition(dt); tickTimers(dt); updateAudio(dt); pressed.clear(); return; }
-    updateActions(); updateSpeech(dt); tickPeople(dt); tickLove(dt); WALKNAV.tick(); tickPending(dt); tickHours(); tickBody(dt); tickShowers(dt);
+    updateActions(); updateSpeech(dt); tickPeople(dt); tickLove(dt); WALKNAV.tick(); tickPending(dt); tickHours(); tickBody(dt); ageDrops(dt); tickShowers(dt);
     tickTv(dt);                                                  // a TV left on at home
     if (DECO) decoTick(dt);                                      // HH-DECO: B opens decor mode; a long press on furniture
     tickDoors(dt);                                               // HH-DOORS: dynamite fuses, blown doors, trespassing
@@ -9133,7 +9142,7 @@ window.RetroSFX = (() => {
     drawDoorArrows();                                               // a hint: drawn over porch roofs, awnings and the dark
     // phone ring + markers above everything in-world
     for (const g of [tgt, mtg]) if (g) {
-      const ar = IMG.icon_arrow;
+      const ar = (g === tgt && g.kind !== 'race' && njArrowImg()) || IMG.icon_arrow;   // HH-JOBARROW: a job's arrow is blue; a marked place and a race keep theirs
       upright(g.x - CX, g.y - CY, () => {                         // HH-CAMTURN: upright on a turned view
         const X = Math.round(g.x - CX - ar.width / 2), Y = Math.round(g.y - CY - 22 + Math.sin(T * 5) * 2);
         ctx.globalAlpha = 0.35; ctx.drawImage(silhouette(ar), X + 2, Y + 8); ctx.globalAlpha = 1;
@@ -13294,8 +13303,23 @@ window.RetroSFX = (() => {
     if (!stackAdd(I.slots, I.equip, 1)) { invSay('NO ROOM', s); return; }      // HH-STACK: onto a stack of the same kind too
     I.equip = null; syncEquip(); SFX.play('menu_move');
   }
-  // ---- things you've dropped lie where they fell (in that place) until you PICK UP them again
+  // ---- things you've dropped lie where they fell (in that place) until you PICK UP them again, or they're gone:
+  // HH-DROPAGE (3.4.1, user): so they can't pile up and slow the game, each lasts DROP_LIFE seconds of play (d.t = its
+  // age: menus don't count, sleeping only the seconds it takes), blinking for the last DROP_BLINK. Never more than
+  // DROP_MAX in the whole world: the oldest go first. The age is saved, and shared with friends.
+  const DROP_LIFE = 600, DROP_BLINK = 15, DROP_MAX = 60;
   let DROPS = [], dropN = 0;
+  function ageDrops(dt) {
+    if (!DROPS.length) return;
+    let old = false;
+    for (const d of DROPS) if ((d.t = (d.t || 0) + dt) >= DROP_LIFE) old = true;
+    if (old) DROPS = DROPS.filter((d) => d.t < DROP_LIFE);
+    if (DROPS.length > DROP_MAX && MP.role !== 'guest') {        // (with friends the host decides which go)
+      const out = new Set(DROPS.slice().sort((a, b) => b.t - a.t || a.n - b.n).slice(0, DROPS.length - DROP_MAX));
+      DROPS = DROPS.filter((d) => !out.has(d));
+    }
+  }
+  const dropBlink = (d) => d.t > DROP_LIFE - DROP_BLINK && ((T * 6) | 0) % 3 === 0;   // about to go: not drawn this moment
   function dropItem(s, all = false) {
     const id = getSlot(s);
     if (!id) return false;
@@ -13335,7 +13359,7 @@ window.RetroSFX = (() => {
   const dropClock = (d) => T + d.n * 0.61;                       // so a row of dropped things doesn't bob in step
   function drawDrops() {
     for (const d of DROPS) {
-      if (d.sc !== SC) continue;
+      if (d.sc !== SC || dropBlink(d)) continue;
       const im = IMG[ITEMS[d.id].icon];
       if (!im) continue;
       const X = Math.round(d.x - CX - im.width / 2), Y = Math.round(d.y - CY - im.height / 2);
@@ -22115,7 +22139,7 @@ window.RetroSFX = (() => {
   const talkLabel = (t, label) => (t.phone && Object.prototype.hasOwnProperty.call(PHT_OPT, label) ? PHT_OPT[label] : label);
   window.HH_PHONETALK = { PHT_SAY, PHT_OPT, phtSay, talkLabel };
   // ==== end HH-PHONETALK ====
-  const say2 = (t, s) => { s = s.toUpperCase(); t.text = t.phone ? phtSay(s) : s; t.shown = 0; };
+  const say2 = (t, s) => { s = s.toUpperCase(); mysHeard(s); t.text = t.phone ? phtSay(s) : s; t.shown = 0; };
   function openTalk(n, who) {
     const s = soc(n), t = { n, who, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set() };   // used: options already picked this conversation
     state.talk = t;
@@ -23252,7 +23276,6 @@ window.RetroSFX = (() => {
     ctx.fillStyle = '#f8f0d0';
     for (const [x, y, w, h] of [[cx - 5, cy, 3, 1], [cx + 3, cy, 3, 1], [cx, cy - 5, 1, 3], [cx, cy + 3, 1, 3]]) ctx.fillRect(x, y, w, h);
     }
-    if (typeof prMapNames === 'function') prMapNames(at, inView, hover);   // HH-PROPERTY: your businesses' names
     if (hover) {
       const w = textW('white', hover.name) + 10, [X, Y] = at(hover.x, hover.y);
       const bx = clamp(Math.round(X - w / 2), 2, VW - w - 2), by = Y - 22 < MAP_TOP + 2 ? Y + 7 : Y - 21;
@@ -37344,7 +37367,7 @@ window.RetroSFX = (() => {
     }
     for (const D of DEALERS) if (D.downDay !== undefined && day - D.downDay < 2) core.dealers[D.id] = D.downDay;
     if (JOB) { core.job = JSON.parse(JSON.stringify(JOB)); if (JOB.deadline) core.job.left = svR(JOB.deadline - T); delete core.job.deadline; }
-    for (const d of DROPS) if (d.q > 0 && ITEMS[d.id]) core.drops.push([d.id, d.q, svR(d.x), svR(d.y), d.sc && d.sc.id ? d.sc.id : 'city'].concat(d.z > 0 ? [d.z] : []));   // HH-ZRULES: + height on a roof
+    for (const d of DROPS) if (d.q > 0 && ITEMS[d.id]) core.drops.push([d.id, d.q, svR(d.x), svR(d.y), d.sc && d.sc.id ? d.sc.id : 'city', d.z > 0 ? d.z : 0, svR(d.t || 0)]);   // HH-ZRULES: + height on a roof; HH-DROPAGE: + age
     for (const q of pickups) if (q.gone > 0) core.picks.push([q.type, Math.round(q.x), Math.round(q.y), q.gone === Infinity ? -1 : svR(q.gone)]);
     for (const it of Object.values(INTERIORS)) for (const L of it.locked || []) if (L.open) core.rooms.push([it.id, L.label, svR(L.openAt || 0), L.looted ? 1 : 0]);
     for (const [k, part] of Object.entries(SV.parts)) { try { core.ext[k] = part.save(); } catch (e) { console.warn('save part', k, e); } }
@@ -37428,10 +37451,10 @@ window.RetroSFX = (() => {
       JOB = j;
     });
     svTry('drops', () => {
-      for (const [id, q, x, y, sc, z] of core.drops || []) {
+      for (const [id, q, x, y, sc, z, t] of core.drops || []) {
         if (!ITEMS[id] || !(q > 0)) continue;
         const S = sc === 'city' ? CITY : INTERIORS[sc];
-        if (S) DROPS.push(Object.assign({ n: ++dropN, id, q, x, y, sc: S, t: 0 }, sc === 'city' && z > 0 ? { z: +z } : {}));   // HH-ZRULES: on a roof
+        if (S) DROPS.push(Object.assign({ n: ++dropN, id, q, x, y, sc: S, t: t > 0 ? +t : 0, sv: 1 }, sc === 'city' && z > 0 ? { z: +z } : {}));   // HH-ZRULES: on a roof
       }
     });
     svTry('pickups', () => {
@@ -39925,7 +39948,7 @@ window.RetroSFX = (() => {
   // so it rarely repeats: a task type (NJ_TYPES) x a theme from the person's interest (NJ_THEMES; 1 in 3 jobs ignores the
   // interest and uses 'misc') x sometimes a twist (rush deadline, fragile, keep it quiet, on foot, change of plans...).
   // Some jobs can fail (j.fail: a deadline, being spotted, breaking the parcel), the rest can't. Jobs from people show
-  // on the status screen's JOBS tab (source 'npc', through hhJobSource): Up/Down pick a row, E/A TRACK (a green arrow to
+  // on the status screen's JOBS tab (source 'npc', through hhJobSource): Up/Down pick a row, E/A TRACK (a blue arrow to
   // the job's next stop; to the person who gave it once it's done, wherever their day has taken them), Q/Y DROP (press
   // twice; costs a little relationship). To finish a job, talk to them: THAT JOB'S DONE. pays (cash in hand) and may add
   // their number, a tip about a place, an item or XP. Claiming a job is done when it isn't gets you called out (what
@@ -40713,7 +40736,7 @@ window.RetroSFX = (() => {
     return out;
   });
 
-  // ---- the JOBS tab: rows can be picked; TRACK (green arrow) and DROP for jobs from people
+  // ---- the JOBS tab: rows can be picked; TRACK (blue arrow) and DROP for jobs from people
   hhJobSource('npcjobs', () => NJ.list.map((j) => {
     const g = njNpc(j.giver), T_ = NJ_TYPES[j.type];
     let prog = '';
@@ -40813,7 +40836,8 @@ window.RetroSFX = (() => {
     return f.apply(this, arguments);
   })(tapStatus);
 
-  // ---- the green arrow over the tracked job's next stop (the person, once it's done), and its edge pointer
+  // ---- HH-JOBARROW (3.4.1, user: was green, DropRun's yellow): the blue arrow of every job. Here: over the tracked job's
+  // next stop (the person, once it's done), and its edge pointer; render uses the same picture for missionTarget
   let NJ_ARROW = null;
   function njArrowImg() {
     if (NJ_ARROW || !IMG.icon_arrow) return NJ_ARROW;
@@ -40823,7 +40847,7 @@ window.RetroSFX = (() => {
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
-      if (l > 90) { const k = l / 255; d[i] = 70 * k; d[i + 1] = 235 * k; d[i + 2] = 90 * k; }
+      if (l > 90) [d[i], d[i + 1], d[i + 2]] = l > 200 ? [200, 232, 255] : l > 140 ? [56, 144, 248] : [24, 80, 200];   // highlight, face, shade (the outline stays dark)
     }
     g.putImageData(id, 0, 0);
     return (NJ_ARROW = c);
@@ -43185,6 +43209,13 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.4.1', date: 'DEC 24 2026', items: [
+      'BUSINESS NAMES NO LONGER CROWD THE MAP.',
+      'JOB ARROWS ARE NOW BLUE.',
+      'DROPPED ITEMS DISAPPEAR AFTER A WHILE.',
+      '???',
+      'MUSIC NOW PLAYS AT HOME.',
+    ] },
     { v: '3.4', date: 'DEC 24 2026', items: [
       'JOBS ARE NOW SEPARATE APPS.',
       'THE SEASONS NOW CHANGE.',
@@ -50888,7 +50919,7 @@ window.RetroSFX = (() => {
   function zrDrawRoofDrops() {
     if (SC !== CITY || state.mode === 'title') return;
     for (const d of DROPS) {
-      if (!(d.z > 0) || d.sc !== SC) continue;
+      if (!(d.z > 0) || d.sc !== SC || dropBlink(d)) continue;
       const im = IMG[ITEMS[d.id] && ITEMS[d.id].icon];
       if (!im) continue;
       const [X, Y] = roofAt(d.x, d.y, d.z);
@@ -51090,7 +51121,7 @@ window.RetroSFX = (() => {
   const CUT = { k: 0, hud: 1, on: false, pres: false, intro: null, act: null, pend: false, wantTut: false };
   const CUT_IN = 0.45, CUT_OUT = 0.45, HUD_OUT = 0.15, HUD_IN = 0.3;
   const CUT_LINE = 'Alright, another day. Let\'s hustle.';
-  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb || t.gs || t.xcp));
+  const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb || t.gs || t.xcp || t.sqt));
   const cutOther = () => !!((typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
   const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || !!CUT.ext || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
@@ -66183,14 +66214,6 @@ window.RetroSFX = (() => {
     if (e.key === 'Enter') { if (!e.repeat) prNameOk(); } else if (e.key === 'Backspace') prKey('<'); else if (e.key === ' ') prKey(' '); else if (k.length === 1 && PR_KEYS.some((q) => q.includes(k))) prKey(k); else if (e.key.length !== 1) return;
     e.preventDefault(); e.stopImmediatePropagation(); audio(); setInput('kb'); PR.cur = 'ok';
   }, true);
-  /** On the map: your businesses wear their names under their icons (drawMap). */
-  function prMapNames(at, inView, hover) {
-    for (const p of PR_L) {
-      const r = prOwn(p.id); if (!r || !r.type || (hover && hover.id === 'prop:' + p.id)) continue;
-      const [X, Y] = at(p.x, p.y - 14), w = nwTW('b', r.name) + 4, x = Math.round(X - w / 2); if (!inView(X, Y, -4)) continue;
-      prFill(PR_K, x, Y + 5, w, 9); prFill(r.raid ? (((T * 4) | 0) % 2 ? '#c02028' : '#2848c0') : prStage(r) === 'open' ? (PRT[r.type].bad ? '#5a2038' : '#1c5a40') : '#6a4a18', x + 1, Y + 6, w - 2, 7); nwText(ctx, 'b', r.name, x + 2, Y + 7, 1, '#f8f4e8');
-    }
-  }
   function prBook(p) {
     const r = prOwn(p.id), c = PR_CONS[PR.con]; if (!r || (r.type && !r.done)) return; if (r.raid) { prMsg('NOT DURING A RAID', true); SFX.play('deny'); return; } if (!prPay(c.cost)) { prShort(); return; }
     if (r.done) { prRemodel(p, r, PR.type); prTask('propremodel'); }
@@ -74820,20 +74843,21 @@ window.RetroSFX = (() => {
   }
   MPX_ON.f = (m) => { if (['kt', 'dead', 'blow', 'brk', 'done'].includes(m.k)) mpFactIn(m.k, m.v); };
   const mpPk = (q) => q.type + '@' + Math.round(q.x) + ',' + Math.round(q.y);
-  const mpDropOut = (d) => [d.mid, d.id, d.q, mpR1(d.x), mpR1(d.y), d.sc && d.sc.id ? d.sc.id : 'city', d.z || 0];
+  const mpDropOut = (d) => [d.mid, d.id, d.q, mpR1(d.x), mpR1(d.y), d.sc && d.sc.id ? d.sc.id : 'city', d.z || 0, mpR1(d.t || 0)];
   const mpDropList = () => { mpScan(); return DROPS.filter((d) => d.q > 0).slice(-200).map(mpDropOut); };
   function mpDropIn(a) {
     if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].length > 16 || !ITEMS[a[1]] || !Object.prototype.hasOwnProperty.call(ITEMS, a[1])) return;
     const q = mpNum(a[2], 0, 99) | 0, S = a[5] === 'city' ? CITY : INTERIORS[a[5]], d = DROPS.find((o) => o.mid === a[0]);
     if (!q) { if (d) DROPS = DROPS.filter((o) => o !== d); MPX.dk.set(a[0], 0); return; }
-    if (d) d.q = q; else if (S && !MPX.dk.has(a[0])) DROPS.push(Object.assign({ n: ++dropN, mid: a[0], id: a[1], q, x: mpNum(a[3], -4e4, 4e4), y: mpNum(a[4], -4e4, 4e4), sc: S, t: 0 }, a[6] > 0 ? { z: mpNum(a[6], 0, 400) } : {}));
+    if (d) d.q = q; else if (S && !MPX.dk.has(a[0])) DROPS.push(Object.assign({ n: ++dropN, mid: a[0], id: a[1], q, x: mpNum(a[3], -4e4, 4e4), y: mpNum(a[4], -4e4, 4e4), sc: S, t: mpNum(a[7], 0, DROP_LIFE, 0) }, a[6] > 0 ? { z: mpNum(a[6], 0, 400) } : {}));
     MPX.dk.set(a[0], q);
   }
   MPX_ON.dr = (m) => mpDropIn(m.a);
   MPX_ON.pk = (m) => { for (const q of pickups) if (mpPk(q) === m.p) { q.gone = q.gone > 0 ? q.gone : mpNum(m.g, 1, 1e9, 60); MPX.pg.set(m.p, 1); } };
   MPX_ON.log = (m) => {                                             // (host, on arrival)
     for (const q of (Array.isArray(m.l) ? m.l : []).slice(0, 1500)) if (Array.isArray(q)) MPX_ON.f({ k: q[0], v: q[1] });
-    if (Array.isArray(m.d)) { DROPS = DROPS.filter((d) => d.mid && MPX.dk.has(d.mid) && d.mid.startsWith(MPX.pre)); for (const a of m.d.slice(0, 200)) mpDropIn(a); }
+    // (HH-DROPAGE: d.sv = came with the save, so the host's own list has it too: without this a visitor saw it twice)
+    if (Array.isArray(m.d)) { DROPS = DROPS.filter((d) => !d.sv && d.mid && MPX.dk.has(d.mid) && d.mid.startsWith(MPX.pre)); for (const a of m.d.slice(0, 200)) mpDropIn(a); }
     for (const p of (Array.isArray(m.pk) ? m.pk : []).slice(0, 300)) MPX_ON.pk({ p, g: 300 });
     if (Array.isArray(m.st)) { const S = new Set(m.st); cars = cars.filter((c) => !(c.pk && !c.gid && c !== player.car && !S.has(c.pk))); }   // (cars the host's world has lost)
     if (VISIT && Number.isFinite(m.day)) day = m.day | 0;
@@ -79171,7 +79195,7 @@ if (GDN.page) gdnDrawPage();
   // One event in all every REV_GAP hours of game time (the user's rule: about one every few in-game days), never one of each. When one is
   // due, the first moment that suits one of them starts it: the places and times are in REV_KIND.name.can(). Each kind comes up once before
   // any comes up again (REVS.bag). An event you never noticed doesn't count and gets another try later (revMiss).
-  //  - wallet: somebody with a name drops their wallet near you. Give it back, skim it or keep it (green arrow to the owner, JOBS tab).
+  //  - wallet: somebody with a name drops their wallet near you. Give it back, skim it or keep it (blue arrow to the owner, JOBS tab).
   //  - shell:  a hustler with three cups on a busy sidewalk (SHG, the game's own window). From the third round on he may palm the ball: his
   //            hand shows it for a moment, and calling him out is then the only way to win.
   //  - drive:  somebody on the run jumps in beside you while you're stopped. Lose the cops for a cut, tell them to get out, or drive to the police.
@@ -79311,8 +79335,8 @@ if (GDN.page) gdnDrawPage();
     t.revLeave = () => { REVS.held = { npc: id, amt, had: amt, at: nowH() }; };        // (closing the box: you hang on to it)
     say2(t, 'THE ID SAYS ' + n.name + '. THERE\'S $' + amt + ' IN CASH INSIDE.');
     t.opts = [
-      ['I\'LL GIVE IT BACK.', () => { t.revLeave(); t.revLeave = null; learn(n, 'seen'); return end('YOU HANG ON TO IT. THE GREEN ARROW POINTS TO ' + n.name + '.'); }],
-      ['TAKE $' + half + ', THEN GIVE IT BACK.', () => { t.revLeave = null; REVS.held = { npc: id, amt: amt - half, had: amt, at: nowH(), saw: seen(-10) }; karma('walletskim'); revGet(half, player.x, player.y); return end('$' + half + ' LIGHTER. THE GREEN ARROW POINTS TO ' + n.name + '.'); }],
+      ['I\'LL GIVE IT BACK.', () => { t.revLeave(); t.revLeave = null; learn(n, 'seen'); return end('YOU HANG ON TO IT. THE BLUE ARROW POINTS TO ' + n.name + '.'); }],
+      ['TAKE $' + half + ', THEN GIVE IT BACK.', () => { t.revLeave = null; REVS.held = { npc: id, amt: amt - half, had: amt, at: nowH(), saw: seen(-10) }; karma('walletskim'); revGet(half, player.x, player.y); return end('$' + half + ' LIGHTER. THE BLUE ARROW POINTS TO ' + n.name + '.'); }],
       ['KEEP IT ALL.', () => { t.revLeave = null; const s = seen(-25); karma('walletkeep'); crimRepAdd(1, 'wallet'); revGet(amt, player.x, player.y); return end(s ? n.name + ' SAW YOU DO IT.' : 'NOBODY SAW. THE WALLET GOES IN THE TRASH.'); }],
     ];
   }
@@ -81025,7 +81049,7 @@ if (GDN.page) gdnDrawPage();
   // ==== HH-FIREBUG (3.1.3, user; SPOILERS): somebody in town sets buildings on fire. Starts three days after the NIGHT CALLER case ends. ====
   // Never mention it plainly in the guide, the tasks or WHAT'S NEW, and never announce a fire on screen: coming across it is the point.
   //  - Who: fbAssign picks someone per save (FBS.who); if they die before you ever talked to them about it, the role passes on in silence.
-  //  - Every FB_GAP days about 7 PM a building near you, just out of view, is burning (fbStart). Everything about a fire follows the game clock
+  //  - The first FB_FIRST days after that case, then every FB_GAP days (3.4.1, user: was 3), about 7 PM a building near you, just out of view, is burning (fbStart). Everything about a fire follows the game clock
   //    (fbAge, in seconds): FB_T.truck the engine sets off, FB_T.hose at the latest there's water on it, FB_T.dur later it's out.
   //  - Crew (fbCrew*): p.fbq.role 'crew'. Onlookers: role 'watch', in front of it but never close.
   //  - Burnt: FBS.burnt holds { id, h }. fbShutId(id) is what doors, opening hours, arrows, OPEN / CLOSED signs and people's plans ask. It reopens after
@@ -81394,7 +81418,7 @@ if (GDN.page) gdnDrawPage();
     n = 0; for (const s of FBX.scorch) if (s.t < s.burn && n++ % 3 === 0) add(s.x, s.y, 20, 18, 0.35);
   }
   // ---- the mystery itself
-  const FB_GAP = 3, FB_SHUT = 168, FB_SPY = 3, FB_MEET = 4, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
+  const FB_GAP = 2, FB_FIRST = 3, FB_SHUT = 168, FB_SPY = 3, FB_MEET = 4, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
   const FB_T = { crowd: 14, truck: 85, hose: 190, dur: 150, pack: 26 };        // seconds on the game clock (a game hour is 60)
   const FBT = { fires: [], thrower: null }, FBO = new Map();                    // FBO: id -> what's drawn for a building { key, B, k }
   const FBR = { chk: 0, ent: 0, car: null, men: [], watch: [], who: null, toss: null, end: null, act: null, said: 0, wT: 0, sendT: 0, far: false, cool: 0, awayT: 0, loop: null, told: false, sent: '' };
@@ -81940,7 +81964,7 @@ if (GDN.page) gdnDrawPage();
   // ---- when
   function fbDueTick() {
     const h = nowH();
-    if (FBS.due === null) { let d = Math.floor((K.doneH || 0) / 24) + FB_GAP; if (h > d * 24 + 21) d = clock > 21 ? day + 1 : day; FBS.due = d * 24 + 19 + rnd(-0.2, 0.3); fbSave(); }
+    if (FBS.due === null) { let d = Math.floor((K.doneH || 0) / 24) + FB_FIRST; if (h > d * 24 + 21) d = clock > 21 ? day + 1 : day; FBS.due = d * 24 + 19 + rnd(-0.2, 0.3); fbSave(); }
     if (h < FBS.due || FBS.on || FBS.meet || FBR.toss) return;
     if (clock < 18.7) { FBS.due = day * 24 + 19 + rnd(-0.2, 0.3); return; }
     if (clock >= 23) { FBS.due = (day + 1) * 24 + 19 + rnd(-0.2, 0.3); return; }
@@ -82992,6 +83016,434 @@ if (GDN.page) gdnDrawPage();
     texts: () => [...XCP_TALK.flat(), ...XCP_VICTIM, ...XCP_AFTER, ...XCP_REPLY.flat(), ...XCP_OPEN, ...XCP_YES, ...XCP_NO, ...XCP_Q.flat(2).flatMap((q) => [q[0], q[2]]), ...XCP_TAUNT, ...XCP_DOOR, ...XCP_STORY.filter(Boolean).flat()] };
   // ==== end HH-CAPER ====
 
+  // ==== HH-SASQ (3.4.1, user; SPOILERS): SASQUATCH SIGHTING. Starts three or four days after the GRAVEYARD SPIRIT is at rest. ====
+  // Never mention it in the guide, the tasks or WHAT'S NEW.
+  //  1. SQTS.due: that night the news desk gets the story (sqtPaper); the paper of that morning leads with it and offers a reward for a photo.
+  //  2. From then on people talk about it (sqtRumor: WHAT'S NEW?, HOW'S IT GOING?, HEARD ANY NEWS?): the paper and the reward, or a CLUE: one of
+  //     SQT_SITES, never the same one twice (SQTS.clues). With SQT_NEED clues there are footprints out there; later talk points to today's fresh ones.
+  //  3. Every spot somebody told you about has tracks (EXAMINE THE TRACKS). Most are old. Each day from 5 AM (sqtDaily) two are fresh: SQTS.tr. A fresh trail
+  //     runs over SQT_LEGS stretches, each one found by examining the end of the one before. One of the two leads to the Sasquatch, the other is lost on the way.
+  //  4. The Sasquatch (SQTR.g) is one of the townspeople in a suit, another one each game (SQTS.who). A photo with a camera (HH-CAMERA) while the suit
+  //     is on counts for good (SQTS.photo). CONFRONT: the head comes off and you talk. Asked to come clean, they refuse, unless they're a friend of yours or it
+  //     is the SQT_GIVEUP-th time after running. Refused: with a photo you tell them so and they give in; without one they run, and tomorrow there are new tracks.
+  //  5. The end (SQTS.done): 'photo' (the reward is yours) or 'word' (no photo, no reward), each with its own headline the next morning.
+  // A new spot is one more row in SQT_SITES: x, y and how people describe it (check it with HH_SASQ.route(id)).
+  // Friends: it's the host's story; 'sq' messages show visitors the tracks and the Sasquatch. Saved in hh_sq. Debug: window.HH_SASQ, SASQUATCH rows.
+  // ===================================================================
+  const SQT_NEED = 3, SQT_LEGS = 3, SQT_REWARD = 1500, SQT_GIVEUP = 3, SQT_SCALE = 1.14;
+  const SQT_SITES = {
+    cabins: [2050, 770, 'SOUTH OF THE PINEWOOD CABINS, BELOW THE DIRT TRAIL'],
+    fork: [4330, 750, 'IN THE BIG CLEARING JUST EAST OF WHERE THE NORTH ROAD FORKS'],
+    creek: [3520, 250, 'ABOVE THE PINEWOOD CREEK, BETWEEN THE TWO ROADS UP TO THE COAST'],
+    across: [2652, 400, 'EAST OF THE PINEWOOD CABINS, ACROSS THE ROAD AND BELOW THE CREEK'],
+    mine: [4950, 900, 'JUST SOUTHWEST OF THE OLD MINE, OFF THE DIRT TRAIL'],
+    lookout: [5560, 700, 'BY THE DIRT TRAIL JUST NORTH OF THE FIRE LOOKOUT'],
+    pasture: [420, 2640, 'IN THE PASTURES SOUTH OF THE WILLOW CREEK SHOPS'],
+    camp: [900, 1350, 'IN THE FIELDS SOUTH OF THE PINEWOOD CAMPGROUND'],
+    grove: [650, 4760, 'IN THE TREES SOUTH OF THE CIDER HOUSE, JUST OFF THE COAST ROAD'],
+    ridge: [5480, 2550, 'UP ON BRAMBLE RIDGE, WEST OF THE LITTLE POND'],
+    bank: [6100, 2700, 'ON THE WEST BANK OF THE RIVER, HALFWAY DOWN BRAMBLE RIDGE'],
+    cliffs: [3500, -250, 'UP AT LOOKOUT CLIFFS, NORTH OF THE COAST ROAD'],
+    bluff: [6700, 2700, 'OUT EAST ON EAGLE BLUFF, PAST THE COAST ROAD'],
+    leap: [-280, 2800, 'OUT WEST AT GULL LEAP, BETWEEN THE COAST ROAD AND THE CLIFFS'],
+  };
+  // paper: the hour the story went to the news desk; clues: sites people named; talk: hearsay since the last clue; day: the last sqtDaily;
+  // tr: today's fresh trails { s: site, p: its points, on: does it lead to them, leg: stretches found }; last: the site it was yesterday; tries: times they ran
+  const sqtFresh = () => ({ v: 1, due: null, paper: null, clues: [], miss: 0, talk: 0, day: null, tr: [], last: null, who: null, tries: 0, photo: 0, done: null, doneH: 0 });
+  var SQTS = sqtFresh();
+  const SQTR = { chk: 0, g: null, end: null, act: null, told: false, art: {}, looks: {}, pr: null, prK: '', sendT: 0, sent: '', n: 0, seen: null, spec: null, at: -1e9, think: false };
+  const sqtSite = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SQT_SITES, id);
+  /** A trail from outside (the save, a friend's game), or null if it's no good. */
+  function sqtTrail(q) {
+    if (!q || !sqtSite(q.s) || !Array.isArray(q.p) || q.p.length !== SQT_LEGS + 1 || !q.p.every((a) => Array.isArray(a) && Number.isFinite(a[0]) && Number.isFinite(a[1]))) return null;
+    return { s: q.s, p: q.p.map((a) => [a[0], a[1]]), on: q.on ? 1 : 0, leg: clamp(q.leg | 0, 0, SQT_LEGS) };
+  }
+  try {
+    const s = JSON.parse(localStorage.getItem('hh_sq') || 'null'), num = (v) => (Number.isFinite(v) ? v : null);
+    if (s && typeof s === 'object') {
+      for (const k of ['due', 'paper', 'day']) SQTS[k] = num(s[k]);
+      for (const k of ['miss', 'talk', 'tries', 'photo', 'doneH']) SQTS[k] = num(s[k]) || 0;
+      if (Array.isArray(s.clues)) SQTS.clues = [...new Set(s.clues.filter(sqtSite))];
+      if (Array.isArray(s.tr)) SQTS.tr = s.tr.map(sqtTrail).filter(Boolean).slice(0, 2);
+      if (sqtSite(s.last)) SQTS.last = s.last;
+      if (typeof s.who === 'string' && NPC_BY[s.who]) SQTS.who = s.who;
+      if (s.done === 'photo' || s.done === 'word') SQTS.done = s.done;
+    }
+  } catch (e) { SQTS = sqtFresh(); }
+  const sqtSave = () => { if (VISIT) return; try { localStorage.setItem('hh_sq', JSON.stringify(SQTS)); } catch (e) { /* private mode */ } };
+  const sqtErr = (e) => { if (!SQTR.told) { SQTR.told = true; console.error('HH-SASQ', e); } };
+  const sqtDay = () => Math.floor((nowH() - 5) / 24);
+  const sqtWho = () => (SQTS.who && NPC_BY[SQTS.who]) || null;
+  /** People have read about it. */
+  const sqtOut = () => SQTS.paper !== null && nowH() >= (Math.floor((SQTS.paper - 6) / 24) + 1) * 24 + 6;
+  const sqtHunt = () => !VISIT && !SQTS.done && SQTS.clues.length >= SQT_NEED;
+  function sqtAssign() {
+    const w = sqtWho(); if (w && !w.dead) return;
+    const L = NPCS.filter((n) => fbCan(n) && n.id !== FBS.who && !(n.job && ['ranger', 'camp', 'lookout', 'mine'].includes(n.job.place))); if (!L.length) return;
+    SQTS.who = pick(L).id; SQTS.tries = 0; sqtSave();
+  }
+
+  // ---- 1. the paper
+  function sqtPaper() {
+    SQTS.paper = nowH(); sqtAssign(); sqtSave();
+    const [x, y] = SQT_SITES.across;
+    revNews({ id: 'sqstart', pri: 130, x, y, head: 'SASQUATCH SIGHTED IN THE BACK COUNTRY?', text: 'A HIKER SAYS SOMETHING HUGE AND COVERED IN HAIR WALKED OUT OF THE TREES, FAR FROM TOWN. "IT LOOKED RIGHT AT ME," THE HIKER SAID. "THEN IT WAS GONE." THE HERALD OFFERS A REWARD OF $1,500 FOR A CLEAR PHOTOGRAPH.' });
+  }
+
+  // ---- 2. what people say
+  const SQT_TALK = ['DID YOU READ THE PAPER? THEY THINK THERE\'S A SASQUATCH OUT IN THE BACK COUNTRY.', 'THE HERALD PAYS $1,500 FOR A PHOTO OF THAT SASQUATCH. I\'M THINKING ABOUT BUYING A CAMERA.', 'A SASQUATCH! HERE! I USED TO THINK THE PAPER ONLY PRINTED TRUE THINGS.',
+    'EVERYONE WANTS THAT REWARD FROM THE PAPER. BYTEZONE CAN HARDLY KEEP CAMERAS ON THE SHELF.', 'MY WHOLE FAMILY IS ARGUING ABOUT THE SASQUATCH. HALF OF US BELIEVE IT.'];
+  const SQT_CLUE = ['I FOUND FOOTPRINTS THE SIZE OF A FRYING PAN. IT WAS {at}.', 'YOU KNOW THE SASQUATCH FROM THE PAPER? A FRIEND OF MINE SAW TRACKS {at}.', 'DON\'T LAUGH, BUT I SAW IT. BIG, HAIRY, ON TWO LEGS. IT WAS {at}.',
+    'SOMETHING HOWLED AT ME LAST WEEK, {at}. THAT WAS NO DOG.', 'IF I WANTED THAT REWARD, I\'D LOOK {at}. PEOPLE KEEP HEARING THINGS THERE.', 'I WAS OUT WALKING {at}. THERE WERE HUGE BARE FOOTPRINTS. WHO GOES BAREFOOT OUT THERE?'];
+  const SQT_HOT = ['SOMEBODY SAW THE SASQUATCH LAST NIGHT, {at}. THE TRACKS SHOULD STILL BE FRESH.', 'I HEARD BRANCHES SNAPPING THIS MORNING, {at}. SOMETHING BIG JUST WENT THROUGH.'];
+  const SQT_REPLY = [['A SASQUATCH? REALLY?', 'I KNOW HOW IT SOUNDS. BUT SOMETHING IS OUT THERE.'], ['MAYBE IT WAS A BEAR.', 'A BEAR THAT WALKS LIKE MY UNCLE? NO.'], ['I\'LL KEEP MY EYES OPEN.', 'TAKE A CAMERA. NOBODY BELIEVES ANYONE WITHOUT A PHOTO.']];
+  const SQT_SHY = ['SASQUATCH? WHAT SASQUATCH? I WAS HOME. ALL DAY. WITH NO FUR ON.', 'NOT HERE! PEOPLE CAN HEAR US. I HAVE NO IDEA WHAT YOU\'RE TALKING ABOUT.'];
+  const SQT_AFTER = ['SO THE SASQUATCH WAS {who} IN A SUIT. I KNEW IT. OKAY, I DIDN\'T.', '{who}! IN A SASQUATCH SUIT! I\'LL NEVER LOOK AT A RUG THE SAME WAY.', 'I SORT OF MISS THE SASQUATCH. IT WAS NICE TO WONDER.'];
+  const SQT_SELF = ['YES, IT WAS ME. YES, IT WAS HOT IN THERE. CAN WE TALK ABOUT SOMETHING ELSE?', 'I STILL FIND FUR IN MY SHOES. PEOPLE ASK ME FOR AUTOGRAPHS NOW.'];
+  /** What n has to say about it, or null. */
+  function sqtRumor(n) {
+    if (VISIT || !n || !sqtOut()) return null;
+    const me = n.id === SQTS.who;
+    if (SQTS.done) { const h = nowH() - SQTS.doneH; return h > 12 && h < 144 && Math.random() < (me ? 0.9 : 0.35) && daily(n, 'sqr') ? pick(me ? SQT_SELF : SQT_AFTER).replace('{who}', sqtWho() ? sqtWho().name : 'SOMEBODY') : null; }
+    if (Math.random() > 0.5 && ++SQTS.miss < 3) return null;
+    if (!daily(n, 'sqr')) return null;
+    SQTS.miss = 0;
+    if (me) { sqtSave(); return pick(SQTS.tries ? SQT_SHY : SQT_TALK.slice(0, 3)); }
+    const hunt = sqtHunt(), left = Object.keys(SQT_SITES).filter((id) => !SQTS.clues.includes(id)), live = hunt && SQTS.tr.find((q) => q.on && !q.leg);
+    if (live && Math.random() < 0.6) { sqtSave(); return pick(SQT_HOT).replace('{at}', SQT_SITES[live.s][2]); }
+    if (!left.length || (SQTS.talk < 2 && Math.random() < (hunt ? 0.6 : 0.35))) { SQTS.talk++; sqtSave(); return pick(SQT_TALK); }
+    const id = pick(left), s = SQT_CLUE[(hashStr(n.id) % 5 + SQTS.clues.length) % SQT_CLUE.length].replace('{at}', SQT_SITES[id][2]);
+    SQTS.talk = 0; SQTS.clues.push(id); if (SQTS.clues.length === SQT_NEED) SQTR.think = true; sqtSave(); return s;
+  }
+  gossip = ((f) => function (n) { return sqtRumor(n) || f.apply(this, arguments); })(gossip);
+  dtStart = ((f) => function (t, kind) {
+    const n = t && t.n, s = kind === 'w' && n ? sqtRumor(n) : null; if (!s) return f.apply(this, arguments);
+    say2(t, s); t.sel = 0; if (SQTS.done || n.id === SQTS.who) { t.opts = rootOpts(t); return false; }
+    t.opts = SQT_REPLY.map(([a, b]) => [a, () => { unuse(t, a); say2(t, b); t.opts = rootOpts(t); return false; }]); return false;
+  })(dtStart);
+  rootOpts = ((f) => function (t) {
+    const o = f.apply(this, arguments), n = t && t.n;
+    if (!sqtOut() || SQTS.done || !n || !n.lines || t.busy || t.fb || t.gs || t.xcp || t.sqt || t.pan || t.mug || t.dl || t.biz || !Array.isArray(o)) return o;
+    const q = o.find((e) => e[0] === 'HOW\'S IT GOING?'), was = q && q[1]; if (!was) return o;
+    q[1] = function () { const s = sqtRumor(n); if (!s) return was.apply(this, arguments); say2(t, pick(FB_HOW) + s); if (daily(n, 'chat')) changeRel(n, 1, t.who); };
+    return o;
+  })(rootOpts);
+
+  // ---- 3. the tracks
+  /** Open country all the way from a to b: no road, wall, water or cliff. */
+  function sqtClear(ax, ay, bx, by) {
+    const L = dist(ax, ay, bx, by), n = Math.ceil(L / 6);
+    for (let i = 1; i <= n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (!canStand(x, y, 4) || !W_GRND.has(surfaceAt(x, y))) return false; }
+    return true;
+  }
+  const sqtTown = (x, y) => { const R = META.cityRect; return x > R[0] - 70 && x < R[2] + 70 && y > R[1] - 70 && y < R[3] + 70; };
+  /** A trail from (x, y): SQT_LEGS stretches over open country, never doubling back, ending where there's room. null: there is none. */
+  function sqtRoute(x, y) {
+    for (let k = 0; k < 90; k++) {
+      const P = [[x, y]], far = k < 55; let a = rnd(0, TAU);
+      while (P.length <= SQT_LEGS) {
+        const [px, py] = P[P.length - 1]; let ok = null;
+        for (let i = 0; i < 16 && !ok; i++) {
+          const b = a + rnd(-1, 1) * (P.length > 1 ? 1.1 : Math.PI), r = far ? rnd(160, 240) : rnd(100, 160), X = Math.round(px + hx(b) * r), Y = Math.round(py + hy(b) * r);
+          if (P.slice(0, -1).some((q) => dist(q[0], q[1], X, Y) < r) || sqtTown(X, Y) || wDoorNear(X, Y, 130) || !canStand(X, Y, P.length < SQT_LEGS ? 10 : 17) || !sqtClear(px, py, X, Y)) continue;
+          ok = [X, Y, b];
+        }
+        if (!ok) break; P.push([ok[0], ok[1]]); a = ok[2];
+      }
+      if (P.length > SQT_LEGS) return P;
+    }
+    return null;
+  }
+  const sqtNew = (s, on) => { const p = sqtRoute(SQT_SITES[s][0], SQT_SITES[s][1]); return p ? { s, p, on, leg: 0 } : null; };
+  /** Once a day: which tracks are fresh. Not while you're on a trail. */
+  function sqtDaily() {
+    if (SC !== CITY || !sqtHunt() || SQTR.g || SQTR.end || SQTS.day === sqtDay()) return;   // (the ground outside can only be read from outside)
+    if (SQTS.tr.some((q) => q.leg && q.p.some((a) => dist(a[0], a[1], player.x, player.y) < 420))) return;
+    SQTS.day = sqtDay(); const mix = (L) => L.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), T0 = [];
+    for (const id of mix(SQTS.clues.filter((q) => q !== SQTS.last))) { const q = sqtNew(id, 1); if (q) { T0.push(q); break; } }
+    for (const id of mix(SQTS.clues.filter((q) => !T0.length || q !== T0[0].s))) { const q = sqtNew(id, 0); if (q) { T0.push(q); break; } }
+    SQTS.tr = T0; if (T0.length) SQTS.last = T0[0].s; sqtSave();
+  }
+  const SQT_WIND = ['NORTH', 'NORTHEAST', 'EAST', 'SOUTHEAST', 'SOUTH', 'SOUTHWEST', 'WEST', 'NORTHWEST'];
+  const sqtDir = (a, b) => SQT_WIND[((Math.round(angTo(a[0], a[1], b[0], b[1]) / (TAU / 8)) % 8) + 8) % 8];
+  const SQT_OLD = ['THESE ARE OLD. THE EDGES HAVE CRUMBLED. IT\'S LONG GONE.', 'OLD TRACKS. THERE ARE LEAVES IN THEM. NOTHING TO FOLLOW HERE.', 'DAYS OLD, AT LEAST. THEY FADE OUT AFTER A FEW STEPS.'];
+  const SQT_COLD = ['THEY JUST STOP HERE. IT MUST HAVE DOUBLED BACK. I LOST IT.', 'THE GROUND IS TOO HARD HERE. THE TRAIL IS GONE.'];
+  /** What can be examined right now: { x, y, q (the fresh trail) or s (an old site) }. */
+  function sqtSpots() {
+    const L = []; if (!sqtHunt()) return L;
+    for (const q of SQTS.tr) if (q.leg < SQT_LEGS) L.push({ x: q.p[q.leg][0], y: q.p[q.leg][1], q });
+    for (const s of SQTS.clues) if (!SQTS.tr.some((q) => q.s === s)) L.push({ x: SQT_SITES[s][0], y: SQT_SITES[s][1], s });
+    return L;
+  }
+  function sqtExamine(o) {
+    SFX.play('md_dig', { x: o.x, y: o.y, vol: 0.4 }); player.a = angTo(player.x, player.y, o.x, o.y);
+    if (o.s) { say(player, SQT_OLD[hashStr(o.s) % SQT_OLD.length], 4); return; }
+    const q = o.q;
+    if (q.lost || (!q.on && q.leg === SQT_LEGS - 1)) { q.lost = 1; say(player, SQT_COLD[hashStr(q.s) % SQT_COLD.length], 4); return; }
+    const d = sqtDir(q.p[q.leg], q.p[q.leg + 1]); q.leg++; sqtSave();
+    say(player, (q.leg === 1 ? 'THESE ARE FRESH! THE GROUND IS STILL DAMP. THEY LEAD ' : q.leg < SQT_LEGS ? 'STILL FRESH. NOW THEY TURN ' : 'THESE WERE MADE MINUTES AGO. IT\'S CLOSE. ') + d + '.', 4.4);
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || VISIT || player.car || player.act || player.layer || player.jump || state.talk || SQTR.g && SQTR.g.role !== 'walk') return [];
+    const o = sqtSpots().find((q) => dist(px, py, q.x, q.y) < 40); if (!o) return [];
+    return [{ id: 'sqtracks', label: 'EXAMINE THE TRACKS', x: o.x, y: o.y, r: 30, pri: 8, mark: 7, run: () => sqtExamine(o) }];
+  });
+  /** One footprint, toes up: 0 old, 1 fresh. */
+  function sqtFoot(k) {
+    const key = 'foot' + k; if (SQTR.art[key]) return SQTR.art[key];
+    const c = fbCv(5, 8), g = c.getContext('2d'), F = (x, y, w, h) => g.fillRect(x, y, w, h); g.fillStyle = k ? 'rgba(26,16,10,0.6)' : 'rgba(30,22,14,0.42)';   // (3.4.1, user: small)
+    F(0, 1, 1, 1); F(2, 0, 1, 1); F(4, 0, 1, 1); F(0, 2, 5, 2); F(1, 4, 3, 1); if (k) F(1, 5, 3, 3); else F(1, 6, 3, 1);
+    return (SQTR.art[key] = c);
+  }
+  /** Every print there is to see: [x, y, a, left foot, fresh], from { o: old sites, t: [[points, stretches found]] }. */
+  function sqtPrints(sp) {
+    const key = JSON.stringify(sp); if (SQTR.prK === key) return SQTR.pr;
+    const L = [], line = (ax, ay, bx, by, k, gap) => {
+      const d = dist(ax, ay, bx, by), a = angTo(ax, ay, bx, by), n = Math.floor(d / 11);
+      for (let i = 0; i <= n; i++) { if (gap && fbN(ax + i * 7) < gap) continue; const w = Math.sin(i * 0.17) * Math.sin(i / Math.max(1, n) * Math.PI) * 9, s = (i % 2 ? 3 : -3) + w; L.push([ax + hx(a) * i * 11 + Math.cos(a) * s, ay + hy(a) * i * 11 + Math.sin(a) * s, a + (i % 2 ? 0.14 : -0.14), i % 2, k]); }
+    };
+    for (const s of sp.o) { const [x, y] = SQT_SITES[s], a = fbN(x + y) * TAU; line(x - hx(a) * 52, y - hy(a) * 52, x + hx(a) * 52, y + hy(a) * 52, 0, 0.22); }
+    for (const [P, leg] of sp.t) {
+      if (!leg) { const a = angTo(P[0][0], P[0][1], P[1][0], P[1][1]); line(P[0][0] - hx(a) * 30, P[0][1] - hy(a) * 30, P[0][0] + hx(a) * 46, P[0][1] + hy(a) * 46, 1, 0); }
+      for (let i = 0; i < leg; i++) line(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], 1, 0);
+    }
+    SQTR.prK = key; return (SQTR.pr = L);
+  }
+  const sqtSpec = () => (VISIT ? SQTR.spec : sqtHunt() ? { o: SQTS.clues.filter((s) => !SQTS.tr.some((q) => q.s === s)), t: SQTS.tr.map((q) => [q.p, q.leg]) } : null);
+  function sqtDrawTracks() {
+    const sp = sqtSpec(); if (!sp) return;
+    for (const [x, y, a, l, k] of sqtPrints(sp)) {
+      if (x < CX - 20 || x > CX + VW + 20 || y < CY - 20 || y > CY + VH + 20) continue;
+      const im = sqtFoot(k); ctx.save(); ctx.translate(x - CX, y - CY); ctx.rotate(a); if (l) ctx.scale(-1, 1); ctx.drawImage(im, -2.5, -4); ctx.restore();
+    }
+  }
+
+  // ---- 4. the Sasquatch: a person's sheet grown over with fur; with the head off, their own head shows
+  const SQT_FUR = ['#24140e', '#3c2416', '#543420', '#6e472c', '#8a5e3c'].map(fbRGB);
+  const SQT_SKIN = ['#8c6a54', '#a88468', '#181014'].map(fbRGB);        // bare rubber hands and face, and the eyes
+  function sqtLook(who) {
+    const key = who || 'mask'; if (SQTR.looks[key]) return SQTR.looks[key];
+    const n = who ? NPC_BY[who] : null, src = composeOutfit({ skin: 'light', hair: 'bald', top: 'puffer', bottom: 'sweats', shoes: 'boots', weapon: '' }), W = src.width, cv = fbCv(W, WS), g = cv.getContext('2d', CPU2D);
+    g.drawImage(src, 0, 0); const im = g.getImageData(0, 0, W, WS), d = im.data, was = new Uint8ClampedArray(d);
+    const part = (row) => { const c = WCAT.skin, q = fbCv(W, WS), h = q.getContext('2d', CPU2D); h.drawImage(IMG[c.img], 0, -c.items.find((i) => i.id === 'light').rows[row] * WS); return h.getImageData(0, 0, W, WS).data; };
+    const head = part('head'), hands = part('hands'), own = n ? (() => { const q = npcLook(n).spr; return q.getContext('2d', CPU2D).getImageData(0, 0, W, WS).data; })() : null;
+    const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+    for (let f = 0; f < WN; f++) {
+      const x0 = f * WS, x1 = x0 + WS, at = (D8, x, y) => x >= x0 && x < x1 && y >= 0 && y < WS && D8[(y * W + x) * 4 + 3] > 40, near = (D8, x, y, r) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.abs(a) + Math.abs(b) <= r + 1 && at(D8, x + a, y + b)) return true; return false; };
+      for (let y = 0; y < WS; y++) for (let x = x0; x < x1; x++) {
+        const i = (y * W + x) * 4, u = x - x0, r = fbN(u * 13.7 + y * 7.1), in_ = was[i + 3] > 40;
+        if (!in_) { if (near(was, x, y, 1)) put(i, SQT_FUR[r > 0.5 ? 1 : 0]); else if (r > 0.62 && near(was, x, y, 2)) put(i, SQT_FUR[0]); continue; }   // shaggy edges, a size bigger
+        if (at(hands, x, y)) { put(i, SQT_SKIN[r > 0.5 ? 1 : 0]); continue; }
+        const l = (was[i] * 0.3 + was[i + 1] * 0.59 + was[i + 2] * 0.11) / 255; put(i, SQT_FUR[clamp(Math.round(0.6 + l * 2.4 + (r - 0.5) * 2 + (at(head, x, y) ? 0.7 : 0)), 0, 4)]);
+      }
+      if (!own && !/^(swim|tread|down)/.test(WD.poses[f])) {             // the face, at the front of the head
+        const H = []; for (let y = 0; y < WS; y++) for (let x = x0; x < x1; x++) if (at(head, x, y)) H.push([x, y]);
+        if (H.length) { const cx = Math.round(H.reduce((s, q) => s + q[0], 0) / H.length), y0 = Math.min(...H.map((q) => q[1])); for (let x = cx - 2; x <= cx + 2; x++) for (let y = y0 - 1; y <= y0 + 1; y++) if (Math.abs(x - cx) < 2 || y > y0 - 1) put((y * W + x) * 4, SQT_SKIN[Math.abs(x - cx) === 1 && y === y0 ? 2 : y < y0 ? 1 : 0]); for (let x = cx - 2; x <= cx + 2; x++) put(((y0 + 2) * W + x) * 4, SQT_FUR[4]); }
+      }
+      if (own) for (let y = 0; y < WS; y++) for (let x = x0; x < x1; x++) if (at(own, x, y) && near(head, x, y, 2)) { const i = (y * W + x) * 4; put(i, [own[i], own[i + 1], own[i + 2]]); }
+    }
+    g.putImageData(im, 0, 0); return (SQTR.looks[key] = cv);
+  }
+  function sqtDraw(g) {
+    if (!g || g.x < CX - 50 || g.x > CX + VW + 50 || g.y < CY - 50 || g.y > CY + VH + 50) return;
+    const f = g.mv ? POSE.walk0 + (Math.floor((g.step || 0) / WALK_PX) + 2) % WD.walkFrames : POSE.idle, X = g.x - CX, Y = g.y - CY;
+    ctx.save(); ctx.translate(X, Y); ctx.scale(SQT_SCALE, SQT_SCALE); ctx.translate(-X, -Y); drawRot(sqtLook(g.off || null), f * WS, 0, WS, WS, g.x, g.y, g.a, [1, 2], 16); ctx.restore();
+  }
+  drawSmash = ((f) => function (w) {
+    const r = f.apply(this, arguments);
+    if (w === 'ground' && SC === CITY) try { sqtDrawTracks(); const g = VISIT ? (SQTR.seen && mpNow() - SQTR.at < 2500 ? SQTR.seen : null) : SQTR.g; if (g) sqtDraw(g); } catch (e) { sqtErr(e); }
+    return r;
+  })(drawSmash);
+  function sqtHold() { player.act = SQTR.act = { kind: 'cutup', t: 0, cut: true }; player.moving = false; CUT.ext = true; }
+  function sqtFree() { CUT.ext = false; if (SQTR.act && player.act === SQTR.act) player.act = null; SQTR.act = null; }
+  const sqtLive = () => (sqtHunt() ? SQTS.tr.find((q) => q.on && q.leg >= SQT_LEGS) || null : null);
+  function sqtSpawn(q) {
+    const [x, y] = q.p[SQT_LEGS], w = sqtWho(); if (!w || (w.ent && !w.ent.inside && dist(w.ent.x, w.ent.y, player.x, player.y) < 420)) return;   // (never in two places at once)
+    SQTR.g = { x, y, hx: x, hy: y, a: angTo(player.x, player.y, x, y), step: 0, mv: false, role: 'walk', t: 0, rest: 2, aim: null, nav: null, off: null, wind: 0 };
+  }
+  /** Gone for today: tomorrow there are new tracks. */
+  function sqtGone() { SQTR.g = null; SQTS.tr = SQTS.tr.filter((q) => !q.on); SQTS.day = sqtDay(); sqtSave(); }
+  function sqtBolt(g) {
+    Object.assign(g, { role: 'bolt', t: 0, n: 0, aim: null, nav: null, lx: g.x, ly: g.y, lt: 0, off: null });
+    SFX.play('w_growl', { x: g.x, y: g.y });
+  }
+  function sqtWalk(g, dt) {
+    const d = dist(g.x, g.y, player.x, player.y), los = d < 90 && lineOfSight(g.x, g.y, player.x, player.y); g.t += dt; WILD.hostT = Math.max(WILD.hostT, 20);   // (no bear walks in on this)
+    if (bullets.some((b) => b.owner === 'player' && dist(b.x, b.y, g.x, g.y) < 26) && !player.car && d < 170 && !(state.wanted > 0) && !player.act && !state.talk) { sqtMeet(g, true); return; }
+    if (player.car && d < 80 && Math.abs(player.car.speed || 0) > 12) { sqtBolt(g); return; }
+    if (d > 480 && !onScreen(g.x, g.y, 14)) { SQTR.g = null; return; }
+    if (los && d < 36) { g.mv = false; g.a += clamp(angDiff(g.a, angTo(g.x, g.y, player.x, player.y)), -3 * dt, 3 * dt); if (!g.saw) { g.saw = 1; say(g, '...', 1.4); } return; }   // caught in the open: holds still and hopes
+    if (g.rest > 0) { g.rest -= dt; g.mv = false; g.a += Math.sin(T * 0.9) * dt * 0.5; return; }
+    if (!g.aim) for (let i = 0; i < 12 && !g.aim; i++) { const a = rnd(0, TAU), r = rnd(14, 46), x = g.hx + hx(a) * r, y = g.hy + hy(a) * r; if (canStand(x, y, 5) && sqtClear(g.x, g.y, x, y)) g.aim = [x, y]; }
+    if (!g.aim || xcpGo(g, g.aim[0], g.aim[1], 17, dt)) { g.aim = null; g.nav = null; g.mv = false; g.rest = rnd(1.5, 4); }
+  }
+  // a photo while the suit is on counts, also from behind and on the run
+  camKeep = ((f) => function (c, a) {
+    const n = PHOTOS.L[PHOTOS.L.length - 1], r = f.apply(this, arguments);
+    try {
+      const q = PHOTOS.L[PHOTOS.L.length - 1], g = SQTR.g;
+      if (q && q !== n && g && !g.off && SC === CITY && !DV.on && camSees(a, g.x, g.y) && lineOfSight(player.x, player.y, g.x, g.y)) {
+        q.k = (q.k || []).concat('SASQUATCH').slice(-6); phoSave(); if (!SQTS.photo) { SQTS.photo = 1; sqtSave(); say(player, 'GOT IT! THAT\'S A CLEAR SHOT.', 2.6); }
+      }
+    } catch (e) { sqtErr(e); }
+    return r;
+  })(camKeep);
+  addActionSource(() => {
+    const g = SQTR.g; if (SC !== CITY || VISIT || !g || g.role !== 'walk' || player.car || player.act || state.talk) return [];
+    return [{ id: 'sqmeet', label: 'CONFRONT THE SASQUATCH', icon: 'talk', x: g.x, y: g.y, r: 34, pri: 10, mark: 9, can: () => (state.wanted > 0 ? 'NOT WITH THE COPS AFTER ME.' : true), run: () => sqtMeet(g) }];
+  });
+  function sqtMeet(g, shot) {
+    if (SQTR.g !== g || state.talk || state.mode !== 'play' || player.car || state.trans) return;
+    Object.assign(g, { role: 'meet', t: 0, n: 0, mv: false, shot: !!shot }); speech = speech.filter((b) => b.who !== g); sqtHold();
+  }
+  /** The scene before the talk: a roar, a zipper, a head that comes off. */
+  function sqtMeetTick(g, dt) {
+    g.t += dt; g.mv = false; g.a += clamp(angDiff(g.a, angTo(g.x, g.y, player.x, player.y)), -5 * dt, 5 * dt);
+    if (g.role === 'talk') { if (!state.talk || state.talk.who !== g) sqtBolt(g); return; }
+    if (g.role === 'hold') return;
+    if (state.mode !== 'play' || player.act !== SQTR.act) { sqtFree(); g.off = null; g.role = 'walk'; return; }
+    player.moving = false; player.a = angTo(player.x, player.y, g.x, g.y);
+    const again = SQTS.tries > 0, w = sqtWho(), S = g.shot ? [[0.2, g, 'DON\'T SHOOT! DON\'T SHOOT! IT\'S A SUIT!', 2], [1.9, null], [2.3, player, 'A SUIT?!', 1.4]]
+      : again ? [[0.3, player, 'I KNOW IT\'S YOU, ' + firstName(w) + '.', 2], [2, g, 'GRRR... OH, FORGET IT.', 1.8], [3.2, null]]
+      : [[0.3, g, 'GRRRAAAAAWR!', 1.6], [2, player, 'IS THAT A ZIPPER?', 1.8], [3.6, g, '...GRR?', 1.2], [4.6, null]];
+    while (g.n < S.length && g.t >= S[g.n][0]) { const [, who, s, l] = S[g.n++]; if (who) { say(who, s, l); if (who === g && g.n === 1 && !g.shot) SFX.play('w_growl', { x: g.x, y: g.y }); } else { g.off = SQTS.who; SFX.play('pickup_item', { x: g.x, y: g.y }); } }
+    if (g.n < S.length || g.t < S[S.length - 1][0] + 1.3) return;
+    sqtFree(); CUT.k = Math.max(CUT.k, 0.01); g.role = 'talk'; sqtTalk(g, again);
+  }
+
+  // ---- the talk: { sqt } on it brings the cutscene bars (cutTalk)
+  const SQT_WHY = ['NOBODY EVER LOOKS UP IN THIS TOWN. ONE BIG HAIRY SHAPE BY THE TREES, AND SUDDENLY EVERYONE IS TALKING TO EACH OTHER. IT FELT GOOD.', 'IT WAS A JOKE FOR ONE AFTERNOON. THEN THE PAPER PRINTED IT, AND I COULDN\'T STOP. YOU SHOULD SEE PEOPLE RUN.',
+    'I LOVE IT OUT HERE. IF PEOPLE THINK A SASQUATCH LIVES IN THESE WOODS, MAYBE NOBODY WILL EVER BUILD ON THEM.'];
+  const SQT_NO = ['COME CLEAN? TO THE PAPER? NO WAY. I\'D NEVER HEAR THE END OF IT.', 'I TOLD YOU, NO! THE WHOLE TOWN WOULD LAUGH AT ME.'];
+  const SQT_YES = { photo: 'YOU HAVE A... OH NO. IS MY ZIPPER SHOWING? ALRIGHT. ALRIGHT! BETTER THEY HEAR IT FROM ME. I\'LL GO TO THE HERALD.', friend: 'FOR ANYONE ELSE I\'D SAY NO. BUT YOU\'RE A FRIEND. FINE. I\'LL TELL THE HERALD EVERYTHING.', tired: 'YOU\'RE NEVER GOING TO STOP, ARE YOU? MY FEET HURT AND THIS SUIT SMELLS. OKAY. I\'LL TELL THE HERALD.' };
+  function sqtTalk(g, again) {
+    const w = sqtWho(), t = state.talk = { n: { id: 'sqt', name: w.name, pan: true }, who: g, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), sqt: { how: null, why: again } };
+    SFX.play('talk', { x: g.x, y: g.y }); soc(w).met = true; saveSocial();
+    t.sqtAfter = () => sqtAfter(g, t);
+    say2(t, again ? 'YOU AGAIN? I WALKED ALL NIGHT TO GET AWAY FROM YOU. IN RUBBER FEET!' : g.shot ? 'PLEASE PUT THAT AWAY! IT\'S ME, ' + w.name + '! IT\'S ONLY A SUIT!' : 'OKAY, OKAY. YOU GOT ME. IT\'S ME, ' + w.name + '. PLEASE DON\'T TELL ANYONE.');
+    sqtAsk(t);
+  }
+  function sqtAsk(t) {
+    const X = t.sqt, say = (a, s, k) => [a, () => { if (k) X[k] = true; t.used.add(a); say2(t, s); t.sel = 0; sqtAsk(t); return false; }];
+    const L = [say(SQTS.tries ? 'WHY DO YOU KEEP DOING THIS?' : 'WHAT ARE YOU DOING OUT HERE?', SQT_WHY[hashStr(SQTS.who) % SQT_WHY.length], 'why'), say('WHERE DID YOU GET THAT SUIT?', 'I MADE IT. TWO BATH RUGS, A WINTER COAT AND A LOT OF GLUE. THE FEET ARE FROM A COSTUME SHOP.'), say('DO YOU KNOW THERE\'S A REWARD FOR YOU?', 'FIFTEEN HUNDRED DOLLARS! NOBODY EVER OFFERED THAT MUCH FOR ME WITHOUT THE FUR.')];
+    t.opts = [...(X.why ? [['COME CLEAN. TELL THE PAPER IT WAS YOU.', () => sqtClean(t)]] : []), ...L].filter((q) => !t.used.has(q[0]));
+  }
+  const sqtSoft = () => (soc(sqtWho()).rel >= 60 ? 'friend' : SQTS.tries >= SQT_GIVEUP ? 'tired' : null);
+  function sqtClean(t) {
+    const soft = sqtSoft(), end = (s, how) => { t.sqt.how = how; say2(t, s); t.opts = []; t.end = 1.8; return false; }; t.sel = 0;
+    if (soft) return end(SQT_YES[soft], 'yes');
+    say2(t, SQT_NO[SQTS.tries ? 1 : 0]);
+    t.opts = SQTS.photo ? [['I HAVE A PHOTO OF YOU.', () => end(SQT_YES.photo, 'yes')], ['THEN THE HERALD GETS MY PHOTO.', () => end(SQT_YES.photo, 'yes')]]
+      : [['PEOPLE DESERVE THE TRUTH.', () => end('THEN PROVE IT! YOU DON\'T EVEN HAVE A PHOTO! SO LONG!', 'no')], ['THEN I\'LL TELL THEM MYSELF.', () => end('WITHOUT A PHOTO? WHO WOULD BELIEVE YOU? SO LONG!', 'no')]];
+    return false;
+  }
+  function sqtAfter(g, t) {
+    if (SQTR.g !== g || g.role !== 'talk') return;
+    if (t.sqt.how === 'yes') { g.role = 'hold'; SQTR.end = { t: 0, cut: false, name: sqtWho().name }; sqtHold(); return; }
+    SQTS.tries++; sqtSave(); sqtBolt(g);                             // no, or you walked off: they're off too
+    later(1.4, () => { if (state.mode === 'play' && !state.talk) say(player, SQTS.photo ? 'RUN ALL YOU WANT. TOMORROW I\'LL FIND NEW TRACKS.' : 'TOMORROW THERE\'LL BE NEW TRACKS. AND I NEED A PHOTO.', 4); });
+  }
+  closeTalk = ((f) => function () {
+    const t = state.talk, r = f.apply(this, arguments); if (t && t.sqtAfter) { const a = t.sqtAfter; t.sqtAfter = null; a(); }
+    if (SQTR.think && t && !t.sqt) { SQTR.think = false; later(0.8, () => { if (state.mode === 'play') say(player, 'THAT\'S THREE PLACES NOW. TIME TO GO LOOK FOR TRACKS.', 4); }); }
+    return r;
+  })(closeTalk);
+  goodbye = ((f) => function (t) { if (t && t.sqt) { closeTalk(); return false; } return f.apply(this, arguments); })(goodbye);
+
+  // ---- 5. how it ends
+  function sqtClosed() {
+    if (SQTS.done) return; const w = sqtWho(), ph = !!SQTS.photo, h = nwHere(), at = { id: 'sqend', pri: 130, x: h.x, y: h.y };
+    SQTS.done = ph ? 'photo' : 'word'; SQTS.doneH = nowH(); SQTS.tr = []; sqtSave(); karma('kind');
+    const why = ['"I ONLY WANTED PEOPLE TO TALK TO EACH OTHER AGAIN," ', '"IT WAS A JOKE FOR ONE AFTERNOON," ', '"I WANTED TO KEEP THE WOODS WILD," '][hashStr(w.id) % 3] + w.name + ' TOLD THE HERALD.';
+    if (ph) {
+      later(1.5, () => { player.money += SQT_REWARD; SFX.play('cash'); floatText('+$' + SQT_REWARD, player.x - 14, player.y - 16, 'gold'); });
+      revNews(Object.assign(at, { head: 'SASQUATCH UNMASKED: IT WAS ' + w.name, text: 'THE SASQUATCH IS A PERSON IN A SUIT MADE OF BATH RUGS. ' + w.name + ' CAME CLEAN AFTER SOMEBODY TOOK A CLEAR PHOTOGRAPH. ' + why + ' THE $1,500 REWARD HAS BEEN PAID.' }));
+    } else revNews(Object.assign(at, { head: w.name + ' ADMITS: I WAS THE SASQUATCH', text: 'THE SASQUATCH WALKED INTO OUR OFFICE WITH ITS HEAD UNDER ONE ARM. ' + w.name + ' CAME CLEAN ABOUT THE SUIT, THE TRACKS AND THE HOWLING. ' + why + ' NOBODY EVER SENT IN A PHOTOGRAPH, SO THE REWARD STAYS UNCLAIMED.' }));
+  }
+  function sqtEndTick(dt) {
+    const E = SQTR.end; if (!E) return; E.t += dt; player.moving = false;
+    if (!E.cut && (E.t >= 1.7 || state.mode !== 'play')) { E.cut = true; sqtClosed(); SQTR.g = null; }
+    if (E.t >= 6 || state.mode !== 'play') { SQTR.end = null; sqtFree(); }
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments), E = SQTR.end; if (!E || PCAM.on) return r;
+    const k = clamp(Math.min(E.t - 0.4, 6 - E.t), 0, 1), L = [E.name + ' WENT STRAIGHT TO THE HERALD.', 'THE SASQUATCH HAS WALKED ITS LAST MILE.'];
+    ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+    try { ctx.fillStyle = 'rgba(0,0,0,' + k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); if (E.t > 1.6 && E.t < 5) { const pk = promptK(); ctx.scale(pk, pk); L.forEach((s, i) => { if (E.t > 1.6 + i * 1.1) drawText('white', s, Math.round((VW / pk - textW('white', s)) / 2), Math.round(VH / pk / 2) - 10 + i * 14); }); } } finally { ctx.restore(); }
+    return r;
+  })(render);
+  /** The paper's picture of it: a dark shape between the trees. */
+  nwPhoto = ((f) => function (s, w, h) {
+    const c = f.apply(this, arguments); if (!c || !s || !/SASQUATCH/.test(s.h || '')) return c;
+    try {
+      const q = fbCv(WS, WS), g = q.getContext('2d', CPU2D); g.drawImage(sqtLook(null), (POSE.walk0 + 1) * WS, 0, WS, WS, 0, 0, WS, WS); const im = g.getImageData(0, 0, WS, WS), d = im.data;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const v = d[i] > 90 ? [112, 104, 88] : [40, 36, 30]; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; }
+      g.putImageData(im, 0, 0); const o = c.getContext('2d'); o.save(); o.imageSmoothingEnabled = false; o.translate(Math.round(w * 0.56), Math.round(h / 2)); o.rotate(0.5); o.drawImage(q, -WS * 0.8, -WS * 0.8, WS * 1.6, WS * 1.6); o.restore();
+    } catch (e) { sqtErr(e); }
+    return c;
+  })(nwPhoto);
+  const sqtBusy = () => !!SQTR.g || !!SQTR.end;
+  revFree = ((f) => function () { return sqtBusy() ? false : f.apply(this, arguments); })(revFree);
+  mugEligible = ((f) => function () { return sqtBusy() ? false : f.apply(this, arguments); })(mugEligible);
+  panCanStart = ((f) => function () { return sqtBusy() ? false : f.apply(this, arguments); })(panCanStart);
+
+  // ---- every frame
+  function sqtTick(dt) {
+    if (!player || state.mode === 'title') return;
+    if (VISIT) { const g = SQTR.seen; if (g && mpNow() - SQTR.at < 2500) { const k = 1 - Math.exp(-dt * 9), d = dist(g.x, g.y, g.tx, g.ty); g.x += (g.tx - g.x) * k; g.y += (g.ty - g.y) * k; g.step += d * k; g.a += angDiff(g.a, g.ta) * k; } return; }
+    sqtEndTick(dt);
+    if (!SQTS.done && (SQTR.chk -= dt) <= 0) {
+      SQTR.chk = 1;
+      if (SQTS.due === null) { if (HNTS.done) { SQTS.due = Math.max(Math.floor((HNTS.doneH || nowH()) / 24) + 3 + Math.floor(Math.random() * 2), day + 1) * 24; sqtSave(); } }
+      else if (SQTS.paper === null) { if (nowH() >= SQTS.due) sqtPaper(); } else { if (!SQTR.g) sqtAssign(); sqtDaily(); }
+      const q = !SQTR.g && !SQTR.end && SC === CITY && state.mode === 'play' && sqtLive(); if (q && dist(player.x, player.y, q.p[SQT_LEGS][0], q.p[SQT_LEGS][1]) < 300) sqtSpawn(q);
+    }
+    const g = SQTR.g;
+    if (g) {
+      if (SC !== CITY) { if (g.role === 'bolt') sqtGone(); else if (g.role !== 'hold') { if (g.role === 'meet') sqtFree(); SQTR.g = null; } }
+      else if (g.role === 'walk') { if (state.mode === 'play') sqtWalk(g, dt); else SQTR.g = null; }
+      else if (g.role === 'bolt') { g.t += dt; xcpRunStep(g, player.car ? Math.max(100, Math.abs(player.car.speed || 0) + 20) : g.t < 0.9 ? 62 : 92, dt, g.t > 6 || g.n > 3); if ((g.t > 1 && !onScreen(g.x, g.y, 12)) || g.t > 20) sqtGone(); }
+      else sqtMeetTick(g, dt);
+    }
+    sqtNet(dt);
+  }
+  update = ((f) => function (dt) { const t0 = T, r = f.apply(this, arguments); if (T !== t0 && !state.paused) try { sqtTick(dt); } catch (e) { sqtErr(e); } return r; })(update);
+
+  // ---- with friends: they see the tracks and whoever made them
+  function sqtNet(dt) {
+    if (!MP.role || MP.st !== 'on' || (SQTR.sendT -= dt) > 0) return; SQTR.sendT = 0.15;
+    const g = SQTR.g, m = { t: 'sq', g: g ? [mpR1(g.x), mpR1(g.y), mpR2(g.a), g.mv ? 1 : 0, g.off || 0] : 0, p: sqtSpec() }, s = JSON.stringify(m); if (s === SQTR.sent && SQTR.n++ < 10) return; SQTR.sent = s; SQTR.n = 0; mpAll(m);
+  }
+  MPX_ON.sq = (m, fr) => {
+    if (!VISIT || fr !== 0) return;
+    const p = m.p; SQTR.spec = p && Array.isArray(p.o) && Array.isArray(p.t) ? { o: p.o.filter(sqtSite).slice(0, 20), t: p.t.slice(0, 2).map((q) => Array.isArray(q) && sqtTrail({ s: 'camp', p: q[0], leg: +q[1] })).filter(Boolean).map((q) => [q.p, q.leg]) } : null;
+    if (!Array.isArray(m.g)) { SQTR.seen = null; return; }
+    const X = mpNum(m.g[0], WX0, WX1, NaN), Y = mpNum(m.g[1], WY0, WY1, NaN); if (!Number.isFinite(X) || !Number.isFinite(Y)) return;
+    const g = SQTR.seen && dist(SQTR.seen.x, SQTR.seen.y, X, Y) < 90 ? SQTR.seen : (SQTR.seen = { x: X, y: Y, a: 0, step: 0 }); Object.assign(g, { tx: X, ty: Y, ta: mpNum(m.g[2], -1000, 1000, 0), mv: !!m.g[3], off: typeof m.g[4] === 'string' && NPC_BY[m.g[4]] ? m.g[4] : null }); SQTR.at = mpNow();
+  };
+
+  // ---- the debug menu
+  function sqtReset() { if (SQTR.end || (SQTR.g && SQTR.g.role === 'meet')) sqtFree(); Object.assign(SQTR, { g: null, end: null, think: false, chk: 0 }); SQTS = sqtFresh(); }
+  /** Jump to a step: 'paper' (the story is in the next paper), 'talk' (people talk about it), 'tracks' (three clues), 'near' (at the end of today's trail). */
+  function sqtTest(k) {
+    if (state.inside && (k === 'tracks' || k === 'near')) {   // (leaving takes a short fade: go on once we're outside)
+      if (!state.trans) exitInterior();
+      const tr = state.trans, f = tr.act; tr.act = () => { f(); if (!sqtTest(k)) revSay('NOT HERE. TRY ON FOOT.'); }; return true;
+    }
+    sqtReset(); SQTS.due = nowH(); sqtPaper(); if (k === 'paper') { sqtSave(); return true; }
+    SQTS.paper -= 24; if (k !== 'talk') { SQTS.clues = Object.keys(SQT_SITES).map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, SQT_NEED).map((q) => q[1]); sqtDaily(); }
+    if (k === 'near') {
+      const q = SQTS.tr.find((e) => e.on); if (!q) return false; q.leg = SQT_LEGS - 1; const [x, y] = q.p[q.leg]; if (player.car) return false; player.x = x; player.y = y; snapCamera();
+    }
+    sqtSave(); return true;
+  }
+  dbgRows = ((f) => function () {
+    const L = f.apply(this, arguments), go = (k) => () => { svResume(); if (!sqtTest(k)) revSay('NOT HERE. TRY ON FOOT.'); };
+    L.splice(L.length - 1, 0, ['SASQUATCH: IN THE NEXT PAPER', go('paper')], ['SASQUATCH: PEOPLE TALK', go('talk')], ['SASQUATCH: THREE CLUES', go('tracks')], ['SASQUATCH: GO TO FRESH TRACKS', go('near')], ['SASQUATCH: RESET', () => { svResume(); sqtReset(); sqtSave(); }]); return L;
+  })(dbgRows);
+  window.HH_SASQ = { get S() { return SQTS; }, R: SQTR, SITES: SQT_SITES, test: sqtTest, reset: sqtReset, rumor: sqtRumor, spots: sqtSpots, examine: sqtExamine, daily: sqtDaily, route: (id) => sqtRoute(SQT_SITES[id][0], SQT_SITES[id][1]), meet: sqtMeet, look: sqtLook,
+    texts: () => [...SQT_TALK, ...SQT_CLUE, ...SQT_HOT, ...SQT_REPLY.flat(), ...SQT_SHY, ...SQT_AFTER, ...SQT_SELF, ...SQT_WHY, ...SQT_NO, ...Object.values(SQT_YES), ...SQT_OLD, ...SQT_COLD, ...Object.values(SQT_SITES).map((q) => q[2])] };
+  // ==== end HH-SASQ ====
   // ==== HH-MYSTERIES (3.2, user): STATUS > MYSTERIES, always the last tab. Every mystery in the game has a row: its
   // name once it's solved, ????? until then, so the tab never says what is still out there.
   // A NEW MYSTERY ONLY HAS TO CALL addMystery (anywhere, any time) and it's in the list:
@@ -83004,7 +83456,20 @@ if (GDN.page) gdnDrawPage();
   addMystery({ id: 'arsonist', name: 'THE ARSONIST', key: 'hh_fb', save: () => FBS, won: mysEnd });
   addMystery({ id: 'spirit', name: 'GRAVEYARD SPIRIT', key: 'hh_gs', save: () => HNTS, won: mysEnd });   // HH-SPIRIT
   addMystery({ id: 'caper', name: 'THE CHRISTMAS CAPER', key: 'hh_xc', save: () => XCPS, won: mysEnd });   // HH-CAPER
+  addMystery({ id: 'sasquatch', name: 'SASQUATCH SIGHTING', key: 'hh_sq', save: () => SQTS, won: mysEnd });   // HH-SASQ
   function mysEnd(s) { return s.done ? +s.doneH || 0 : null; }
+  // ---- HH-MYSHINT (3.4.1, user): a short whistle plays when someone you talk to, in person or on the phone, drops a hint
+  // about a mystery that isn't solved. A NEW MYSTERY wraps the function that picks its rumor in mysHint(fn, solved):
+  // say2 plays the tune when that line is said. The Night Caller's own odd remarks (KC_HINT, KC_NEWS, KC_BYE, KC_HI) are left
+  // out on purpose: the tune would point straight at them.
+  var MYS_HINT;                                                      // the hint picked last and not said yet
+  function mysHint(fn, solved) { return function () { const s = fn.apply(this, arguments); if (s && !solved()) MYS_HINT = s.toUpperCase(); return s; }; }
+  function mysHeard(s) { if (!MYS_HINT) return; const hit = s.includes(MYS_HINT); MYS_HINT = null; if (hit) SFX.play('mystery_hint'); }
+  kcRumor = mysHint(kcRumor, () => !!K.done);
+  fbRumor = mysHint(fbRumor, () => !!FBS.done);
+  hntRumor = mysHint(hntRumor, () => !!HNTS.done);
+  xcpRumor = mysHint(xcpRumor, () => !!XCPS.done);
+  sqtRumor = mysHint(sqtRumor, () => !!SQTS.done);
   STATUS_TAB_NAME.mysteries = 'MYSTERIES'; STATUS_TABS.push('mysteries');
   const MYS = { top: 0, vis: 4, rh: 14 };
   /** The rows: { name } for the solved ones, null for each one that isn't. */
@@ -83312,6 +83777,55 @@ if (GDN.page) gdnDrawPage();
   })(syncPadVis);
   window.HH_FISTS = { FIST, BLOCK, blockOk, fistPose, fistFrame, fistRival, FIST_ART };   // (for tests)
   // ==== end HH-FISTS ====
+
+  // ==== HH-MUSIC (3.4.1, user): background music. For now one track, in your first home only (12 Seabreeze Ln), to see if it fits.
+  // MUSIC.TRACKS: file, vol, len = the exact length of the loop in seconds. A file holds the loop with a little of itself before
+  // (0.2 s) and after (0.4 s): any stretch of `len` seconds inside it repeats without a seam, however much silence a browser
+  // leaves at the start of an MP3. The file is fetched the first time it's needed. It isn't in LOOPS, so menus only turn it down.
+  const MUSIC = { TRACKS: { home: { file: 'assets/music_home.mp3', vol: 0.32, len: 32 } }, buf: {}, wait: {}, cur: null, src: null, g: null, on: false, off: 0 };
+  /** Which track belongs here, and how loud (0-1). */
+  function musWant() {
+    const ins = state.inside;
+    if (state.mode !== 'play' || SC === CITY || !ins || !HOME_DOOR || ins.door !== HOME_DOOR) return null;
+    const quiet = state.paused || document.visibilityState === 'hidden' || (TVX.open && TVX.scr !== 'boot') || state.trans;
+    return { id: 'home', k: quiet ? 0 : (overlayUp() || INV.open || STATUS.open || state.map || (DECO && DECO.open) ? 0.5 : 1) * (1 - SLEEPF.k) };
+  }
+  function musLoad(id, ac) {
+    if (MUSIC.wait[id]) return;
+    MUSIC.wait[id] = true;
+    fetch(MUSIC.TRACKS[id].file).then((r) => { if (!r.ok) throw new Error('music ' + r.status); return r.arrayBuffer(); })
+      .then((q) => new Promise((ok, no) => { ac.decodeAudioData(q, ok, no); }))
+      .then((q) => { MUSIC.buf[id] = q; })
+      .catch(() => { setTimeout(() => { MUSIC.wait[id] = false; }, 20000); });   // no connection: silence, and another try later
+  }
+  function musStop() {
+    if (MUSIC.src) { try { MUSIC.src.stop(); } catch (e) { /* already stopped */ } MUSIC.src.disconnect(); MUSIC.g.disconnect(); }
+    MUSIC.src = MUSIC.g = MUSIC.cur = null; MUSIC.k = 0;
+  }
+  function musTick(dt) {
+    const N = SFX.node(); if (!N) return;                            // nothing sounds before the first tap or key
+    const W = musWant();
+    if (W && !MUSIC.buf[W.id]) musLoad(W.id, N.ac);
+    if (MUSIC.src && (!W || W.id !== MUSIC.cur)) {                   // gone from here: fade out, then stop. Coming back starts it over
+      if (MUSIC.k) { MUSIC.k = 0; MUSIC.off = 0; MUSIC.g.gain.setTargetAtTime(0, N.ac.currentTime, 0.25); }
+      if ((MUSIC.off += dt) > 1.5) musStop();
+      return;
+    }
+    if (!W || !MUSIC.buf[W.id]) return;
+    const R = MUSIC.TRACKS[W.id];
+    if (!MUSIC.src) {
+      if (!W.k) return;
+      const src = N.ac.createBufferSource(), g = N.ac.createGain();
+      src.buffer = MUSIC.buf[W.id]; src.loop = true; src.loopStart = 0.1; src.loopEnd = 0.1 + R.len;
+      g.gain.value = 0; src.connect(g).connect(N.master); src.start(0, 0.2);
+      Object.assign(MUSIC, { src, g, cur: W.id, k: 0 });
+    }
+    if (Math.abs(W.k - MUSIC.k) > 0.01 || (!W.k && MUSIC.k)) { MUSIC.k = W.k; MUSIC.g.gain.setTargetAtTime(W.k * R.vol, N.ac.currentTime, W.k ? 0.35 : 0.12); }
+  }
+  update = ((f) => function (dt) { const r = f.apply(this, arguments); try { musTick(dt); } catch (e) { /* music never breaks the game */ } return r; })(update);
+  document.addEventListener('visibilitychange', () => { try { musTick(0); } catch (e) { /* no sound yet */ } });   // no frames run in the background
+  window.HH_MUSIC = { MUSIC, musWant, musStop };                     // (for tests)
+  // ==== end HH-MUSIC ====
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();
