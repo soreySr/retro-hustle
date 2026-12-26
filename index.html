@@ -5888,18 +5888,48 @@ window.RetroSFX = (() => {
       o.fl = { t: rnd(2.5, 4) }; o.a = angTo(who.x, who.y, o.x, o.y) + rnd(-0.4, 0.4);
     }
   }
+  // ---- HH-BIRDFLY (3.6.2, user): birds have height. b.z is how high one is (px, up to BIRD.TOP: over the tallest roofs); it's drawn that
+  // much further up and larger (birdDraw), its shadow staying on the ground or roof under it (birdShadows), and comes down in a glide.
+  const BIRD = { TOP: 60, SMALL: 0.8, GROW: 100, LIFT: 0.4 };
+  const birdClimb = (z, dt) => Math.min(BIRD.TOP, z + (20 + (BIRD.TOP - z) * 0.6) * dt);   // quick off the ground, easing off near the top
+  const birdSink = (z, dt) => Math.max(0, z - Math.min(30, 8 + z * 0.7) * dt);             // softly onto the ground
+  /** The height to draw b at (a friend's birds come a few times a second: eased between). */
+  function birdZ(b) {
+    if (!(T - (b.mT ?? -9) < 1.5)) { b.zv = undefined; return b.z || 0; }
+    const dt = T - (b.zT ?? T); b.zT = T;
+    return (b.zv = (b.zv ?? b.z) + (b.z - (b.zv ?? b.z)) * (1 - Math.exp(-9 * Math.max(0, dt))));
+  }
+  /** Where a bird h high is drawn: in perspective with the roofs, and up the screen (whichever way the view is turned). */
+  function birdAt(b, h) {
+    const [X, Y] = roofAt(b.x, b.y, h), q = TURN.on ? TURN.a : 0;
+    return [X + Math.sin(q) * h * BIRD.LIFT, Y - Math.cos(q) * h * BIRD.LIFT];
+  }
+  function birdPut(im, X, Y, a, s) {
+    ctx.save(); ctx.translate(Math.round(X * RS) / RS, Math.round(Y * RS) / RS); ctx.rotate(a); ctx.scale(s, s);
+    ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2)); ctx.restore();
+  }
+  function birdDraw(b, im) { const h = birdZ(b), [X, Y] = birdAt(b, h); birdPut(im, X, Y, b.a, BIRD.SMALL + h / BIRD.GROW); }
+  /** The shadows of the birds in the air, on the ground or (onRoof) on the roofs under them. */
+  function birdShadow(b, im, onRoof) {
+    if (!onScreen(b.x, b.y, 24)) return;
+    const h = birdZ(b), S = terrH(b.x, b.y) > 0 ? 0 : roofSupport(b.x, b.y, h);
+    if (onRoof !== S > 0) return;
+    const [X, Y] = roofAt(b.x, b.y, S), d = h - S, o = 1 + d * 0.1;
+    ctx.save(); ctx.globalAlpha = 0.4 - 0.2 * Math.min(1, d / BIRD.TOP); birdPut(silhouette(im), X + o, Y + o * 1.3, b.a, (BIRD.SMALL - 0.15 * Math.min(1, d / BIRD.TOP)) * (1 + S / BIRD.GROW)); ctx.restore();
+  }
   /** A duck in the air: straight off at first, then back to its pond once nobody is near where it wants to land; till then it circles. */
   function duckFly(an, P, dt) {
-    const F = an.fl; F.t -= dt; an.moving = true;
+    const F = an.fl, z0 = an.z || 0; let high = false; F.t -= dt; an.moving = true;
     if (F.t <= 0) {
       if (F.to && birdSpook({ x: F.to[0], y: F.to[1] }, P.flee * 1.3)) F.to = null;
       for (let k = 0; k < 3 && !F.to; k++) { const q = zonePoint(an.zone); if (animalOk(an, q[0], q[1]) && !birdSpook({ x: q[0], y: q[1] }, P.flee * 1.3)) F.to = q; }
-      if (F.to) { const q = angTo(an.x, an.y, F.to[0], F.to[1]); an.a = dist(an.x, an.y, F.to[0], F.to[1]) < 24 ? q : an.a + clamp(angDiff(an.a, q), -4 * dt, 4 * dt); } else an.a += 0.9 * dt;
+      high = !!F.to && z0 > dist(an.x, an.y, F.to[0], F.to[1]) * 0.8 + 4;   // too high to land from here: round once more, coming down
+      if (F.to && !high) { const q = angTo(an.x, an.y, F.to[0], F.to[1]); an.a = dist(an.x, an.y, F.to[0], F.to[1]) < 24 ? q : an.a + clamp(angDiff(an.a, q), -4 * dt, 4 * dt); } else an.a += 0.9 * dt;
     }
-    const d = F.to ? dist(an.x, an.y, F.to[0], F.to[1]) : 1e9, v = Math.min(62, 16 + d);
-    an.z = d < 40 ? Math.min(an.z || 0, d * 0.65) : Math.min(26, (an.z || 0) + 34 * dt);
+    const d = F.to ? dist(an.x, an.y, F.to[0], F.to[1]) : 1e9, v = high ? 62 : Math.min(62, 16 + d), top = d * 0.7;
+    an.z = high ? birdSink(z0, dt) : z0 > top ? Math.max(top, z0 - 48 * dt) : Math.min(top, birdClimb(z0, dt));
     an.x += hx(an.a) * v * dt; an.y += hy(an.a) * v * dt; an.step += v * dt;
-    if (d < 3) { [an.x, an.y] = F.to; an.tx = an.x; an.ty = an.y; an.wait = rnd(2, 5); an.z = 0; an.fl = null; }
+    if (d < 3 && !high) { [an.x, an.y] = F.to; an.tx = an.x; an.ty = an.y; an.wait = rnd(2, 5); an.z = 0; an.fl = null; }
   }
   function updateAnimals(dt) {
     const f = focus(), car = player.car || player;
@@ -6313,12 +6343,11 @@ window.RetroSFX = (() => {
   function drawAnimals() {
     for (const an of animals) if (!(an.z > 8)) drawAnimal(an);     // (higher up: over the tree tops, HH-WILD)
   }
+  const flyImg = (an) => wildImg(an.kind, 'fly' + (((T * (an.fl && an.fl.to ? 5 : 9) + an.wait) | 0) % 2));   // (slower beats on the way down)
   function drawAnimal(an) {
     if (an.z > 1) {
-      if (!onScreen(an.x, an.y, 24)) return;
-      const im = wildImg(an.kind, 'fly' + (((T * 9 + an.wait) | 0) % 2)), Z = an.z;
-      ctx.globalAlpha = 0.3; ctx.fillStyle = '#181428'; pxEllipse(ctx, Math.round(an.x - CX) + 3, Math.round(an.y - CY) + 4, 4, 2); ctx.globalAlpha = 1;
-      drawRot(im, 0, 0, im.width, im.height, an.x, an.y - Z, an.a, null, 16);
+      if (!onScreen(an.x, an.y, 48)) return;
+      birdDraw(an, flyImg(an));
     } else {
       const im = IMG['anim_' + an.kind], w = im.width / 2;
       const fr = an.moving ? ((an.step / 5) | 0) % 2 : (((T * 0.6 + an.x) | 0) % 2);
@@ -43545,6 +43574,12 @@ window.RetroSFX = (() => {
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.6.2', date: 'DEC 26 2026', items: [
+      'CARS CAN NOW GO OFF JUMPS.',
+      'NO MORE POP-UPS ABOUT WILD ANIMALS.',
+      'THE MAP NOW LEADS TO THE AIRPORT.',
+      'BIRDS RISE AND GROW AS THEY FLY.',
+    ] },
     { v: '3.6.1', date: 'DEC 26 2026', items: [
       'CHANGES TO THE ART STYLE.',
     ] },
@@ -72582,7 +72617,7 @@ window.RetroSFX = (() => {
     m: 'jerky hot_dog burger wings sandwich cheese tuna_bites cat_treats jerky_strips dog_treats sushi_salmon sushi_tuna fish_bluegill fish_perch fish_crappie fish_carp fish_catfish fish_trout fish_bass fish_pike fish_mackerel fish_flounder fish_seabass fish_cod fish_snapper fish_striper fish_tuna' };
   for (const k of Object.keys(WFOOD)) WFOOD[k] = new Set(WFOOD[k].split(' '));
   const WILD = { list: [], food: [], id: 1, spawnT: 0, townT: 20, hostT: 25, peace: 0, scareT: 0, flash: 0, venom: 0, venomT: 0, stealT: 20, sendT: 0, top: 0, vis: 1, rh: 19, sight: new Map(), at: -1e9, on: true, area: null };
-  let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };   // (ph / sea = the day each land / ocean kind was photographed)
+  let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, paid: 0, day: {} };   // (ph / sea = the day each land / ocean kind was photographed)
   const wHas = (k, id) => id === 'wildfeed' || (WK[k].eat === '*' ? !!(ITEMS[id] && ((ITEMS[id].food && !ITEMS[id].drink && id !== 'gift_basket') || WFOOD.m.has(id))) : WFOOD[WK[k].eat].has(id));
   /** The food in your bag this kind would eat: WILDLIFE FEED first, then the least filling. */
   function wildFood(k) {
@@ -72691,9 +72726,15 @@ window.RetroSFX = (() => {
     const K = WK[a.k], H = K.host, near = wNear(a, L), foot = wNear(a, L, true);
     a.moving = false; a.t -= dt; a.cool -= dt; if (a.calm > 0) a.calm -= dt;
     if (a.st === 'dead') return;
-    if (K.fly && a.st !== 'flee' && a.z > 0) a.z = Math.max(0, a.z - 26 * dt);
     if ((a.snd -= dt) <= 0) { a.snd = rnd(9, 24); if (a.k !== 'gull' && a.k !== 'snake' && near && near.d < 150 && !H) wVoice(a, 0.6); }
     if (K.fly && a.st !== 'flee') { const w = birdSpook(a, K.shy); if (w) { wFlee(a, w.x, w.y); for (const o of WILD.list) if (o !== a && o.g === a.g && o.st !== 'flee' && dist(o.x, o.y, a.x, a.y) < 60) wFlee(o, w.x, w.y); } }   // HH-BIRDS: before food or anything else
+    if (K.fly && a.st !== 'flee' && a.z > 0) {                      // HH-BIRDFLY: glides down before it does anything else
+      a.z = birdSink(a.z, dt); a.st = 'idle'; a.moving = true;
+      const v = Math.min(K.run, 8 + a.z * 1.1) * dt, X = a.x + hx(a.a) * v, Y = a.y + hy(a.a) * v;
+      if (wHome(a, a.x + hx(a.a) * 6, a.y + hy(a.a) * 6) && wHome(a, X, Y)) { a.x = X; a.y = Y; } else a.a += 3 * dt;
+      if (a.z <= 0) { a.t = rnd(1, 3); a.hx = a.tx = a.x; a.hy = a.ty = a.y; }
+      return;
+    }
     if (a.st === 'flip') { if (((T * 1.3 + a.off) | 0) % 3 === 0) a.a += Math.sin(T * 9) * 0.6 * dt; return; }
     // cars coming at it
     if (a.st !== 'flee' && a.st !== 'hunt' && a.z <= 0) for (const c of cars) if (Math.abs(c.speed || 0) > 22 && Math.abs(c.x - a.x) < 46 && Math.abs(c.y - a.y) < 46) { wFlee(a, c.x, c.y, 1.4); break; }
@@ -72703,7 +72744,7 @@ window.RetroSFX = (() => {
     if (a.st === 'eat') { if (a.t <= 0) { const q = a.eat; a.eat = null; WILD.food = WILD.food.filter((o) => o !== q); a.full = T + 20; if (H) { a.st = 'idle'; const f = foot || near; for (const o of WILD.list) if (o.g === a.g && WK[o.k].host) wLeave(o, f); } else if (K.fly) { a.heart = T; a.st = 'idle'; a.t = 2; } else { a.pal = q ? q.i : null; a.palT = 45; a.bold = true; a.heart = T; a.st = 'near'; a.t = 6; } } return; }
     if (H) { wildHostile(a, K, H, foot, L, dt); return; }
     if (a.st === 'flee') {
-      if (K.fly) a.z = Math.min(26, a.z + 34 * dt);
+      if (K.fly) a.z = birdClimb(a.z, dt);
       const X = a.x + hx(a.fa) * 30, Y = a.y + hy(a.fa) * 30; if (!wGo(a, X, Y, K.run, dt, 12)) a.fa += rnd(0.8, 1.6);
       if (K.sea && cellAt(a.x, a.y) === 3 && !onScreen(a.x, a.y, 10)) a.gone = true;
       if (a.t <= 0 && !(K.sea && cellAt(a.x, a.y) === 3)) { if (K.fly && (!wHome(a, a.x, a.y) || birdSpook(a, K.shy * 1.3))) { a.t = 0.6; if (near && near.d > 240) a.gone = true; return; } a.st = 'idle'; a.t = rnd(1, 3); a.hx = a.x; a.hy = a.y; }
@@ -72720,7 +72761,7 @@ window.RetroSFX = (() => {
     if (near) {
       const d = near.d, calm = near.car ? 1.7 : near.v < 6 ? 0.42 : near.v > 30 ? 1 : 0.75;
       if (K.spray && d < 27 && !near.car && !near.busy && a.cool <= 0) {
-        if (a.st !== 'warn') { a.st = 'warn'; a.t = 1.5; if (near.i < 0 || near.i === MP.me) wTip('skunk', 'A SKUNK LIFTS ITS TAIL', 'STEP BACK OR IT WILL SPRAY.'); }
+        if (a.st !== 'warn') { a.st = 'warn'; a.t = 1.5; }
         wFace(a, near.x, near.y, dt); if (a.t <= 0) { a.sprayT = T; SFX.play('w_spray', { x: a.x, y: a.y }); a.cool = 25; if (d < 32) wHit(a, near, 'spray', 60); wFlee(a, near.x, near.y); } return;
       }
       if (a.st === 'warn') { if (d > 40 || a.t < -1) a.st = 'idle'; else { wFace(a, near.x, near.y, dt); return; } }
@@ -72759,11 +72800,9 @@ window.RetroSFX = (() => {
     }
     if (a.st === 'bite') { if (f) wFace(a, f.x, f.y, dt); if (a.t <= 0) { if (on && d < H.reach + 5) wHit(a, f, H.venom ? 'venom' : 'bite', rnd(...H.dmg)); a.st = 'rest'; a.t = H.cool; a.lunge = T; a.bites = (a.bites || 0) + 1; } return; }
     if (a.st === 'rest') { if (f) { wFace(a, f.x, f.y, dt); if (!H.still && !H.charge && d < 26) { const q = angTo(f.x, f.y, a.x, a.y), x = a.x + hx(q) * 14 * dt, y = a.y + hy(q) * 14 * dt; if (wOk(a, x, y)) { a.x = x; a.y = y; a.moving = true; a.step += 14 * dt; } } } if (a.t <= 0) { if ((a.bites || 0) >= (H.max || 4)) { a.bites = 0; wLeave(a, f); } else { a.st = 'hunt'; a.t = H.still ? 1.2 : 6; } } return; }
-    if (seen && d < H.see * (f.v < 6 ? 0.8 : 1)) { a.st = 'warn'; a.nerve = 0; wVoice(a); wFaceTip(a, f); for (const o of WILD.list) if (o.g === a.g && o.st !== 'dead' && o.st !== 'warn' && o.st !== 'flee') { o.st = 'warn'; o.nerve = -rnd(0, 0.6); } return; }
+    if (seen && d < H.see * (f.v < 6 ? 0.8 : 1)) { a.st = 'warn'; a.nerve = 0; wVoice(a); if (f.i < 0 || f.i === MP.me) wSee(a.k); for (const o of WILD.list) if (o.g === a.g && o.st !== 'dead' && o.st !== 'warn' && o.st !== 'flee') { o.st = 'warn'; o.nerve = -rnd(0, 0.6); } return; }
     wRoam(a, K, dt);
   }
-  const wTip = (k, head, body) => { if (WILDS.tip[k]) return; WILDS.tip[k] = 1; wNote('orange', head, body, 6); };
-  function wFaceTip(a, f) { if (f && !(f.i < 0 || f.i === MP.me)) return; wSee(a.k); wTip(a.k, (a.k === 'coyote' || a.k === 'wolf' ? a.k === 'wolf' ? 'WOLVES!' : 'COYOTES!' : 'A ' + WK[a.k].n + '!'), a.k === 'snake' ? 'THAT RATTLE IS A WARNING. STEP AWAY AND IT WON\'T BITE.' : 'BACK AWAY, SCARE IT OFF, OR FEED IT. A CAR OR A CLIFF TOP IS SAFE.'); }
 
   // ---- what reaches you
   function wildHurtMe(what, k, n, x, y, id) {
@@ -72772,7 +72811,7 @@ window.RetroSFX = (() => {
     if (what === 'spray') { player.hygiene = Math.max(0, player.hygiene - n); player.pongT = T + 40; say(player, 'UGH! SKUNK! I NEED A SHOWER!', 2.6); for (let i = 0; i < 10; i++) parts.push({ x: player.x + rnd(-6, 6), y: player.y + rnd(-6, 6), vx: rnd(-10, 10), vy: rnd(-14, -2), life: rnd(0.8, 1.6), t: 0, kind: 'smoke' }); return; }
     if (what === 'steal') {
       const id_ = wildFood(k); if (!id_ || id_ === 'wildfeed') return;
-      takeItems(id_, 1); SFX.play('w_snatch', { x: player.x, y: player.y }); say(player, 'HEY! MY ' + ITEMS[id_].name + '!', 2.2); wTip('thief', 'IT STOLE YOUR FOOD', 'RACCOONS GRAB SNACKS FROM YOUR BAG. FEED THEM FIRST AND THEY WON\'T.');
+      takeItems(id_, 1); SFX.play('w_snatch', { x: player.x, y: player.y }); say(player, 'HEY! MY ' + ITEMS[id_].name + '!', 2.2);
       return;
     }
     if (player.hurtT > 0) return;
@@ -72852,25 +72891,32 @@ window.RetroSFX = (() => {
     const K = WK[a.k];
     if (a.st === 'dead') return 'dead';
     if (a.st === 'flip') return 'flip';
-    if (K.fly && a.z > 1) return 'fly' + (((T * 9 + a.off) | 0) % 2);
+    if (K.fly && a.z > 1) return 'fly' + (((T * (a.st === 'flee' ? 9 : 5) + a.off) | 0) % 2);
     if (a.k === 'snake') return a.moving ? ((a.step / 4) | 0) % 2 : 'coil';
     if (a.k === 'skunk' && (a.st === 'warn' || T - (a.sprayT || -9) < 1)) return 'up';
     if (a.moving) return ((a.step / (K.r > 5 ? 7 : 5)) | 0) % 2;
     return (K.fly || a.k === 'deer') && (a.st === 'eat' || ((T * 1.4 + a.off) | 0) % 3 === 0) ? 'rest' : 0;
   }
   function wildDraw1(a) {
-    if (!onScreen(a.x, a.y, 24)) return;
+    if (!onScreen(a.x, a.y, a.z > 1 ? 48 : 24)) return;
+    if (a.z > 1) { birdDraw(a, wildImg(a.k, wPose(a), a.male)); return; }
     const pose = wPose(a), im = wildImg(a.k, pose, a.male), wet = WK[a.k].sea && cellAt(a.x, a.y) === 3, dead = a.st === 'dead';
-    let x = a.x, y = a.y - a.z; const lunge = a.st === 'bite' ? 3 : 0; x += hx(a.a) * lunge; y += hy(a.a) * lunge;
+    let x = a.x, y = a.y; const lunge = a.st === 'bite' ? 3 : 0; x += hx(a.a) * lunge; y += hy(a.a) * lunge;
     if (dead) { ctx.globalAlpha = clamp((90 - (T - a.dT)) / 4, 0, 1); ctx.fillStyle = 'rgba(122,16,24,0.7)'; pxEllipse(ctx, Math.round(x - CX) + 2, Math.round(y - CY) + 1, WK[a.k].r + 1, WK[a.k].r * 0.7); }
-    if (a.z > 2) { ctx.globalAlpha = 0.3; ctx.fillStyle = '#181428'; pxEllipse(ctx, Math.round(a.x - CX) + 3, Math.round(a.y - CY) + 4, 4, 2); ctx.globalAlpha = 1; }
     if (wet) ctx.globalAlpha = 0.75;
-    drawRot(im, 0, 0, im.width, im.height, x, y, a.a + (dead ? 0.35 : 0), wet || a.z > 2 ? null : [1, 2], 16); ctx.globalAlpha = 1;
+    drawRot(im, 0, 0, im.width, im.height, x, y, a.a + (dead ? 0.35 : 0), wet ? null : [1, 2], 16); ctx.globalAlpha = 1;
     if (a.st === 'eat' && ((T * 6) | 0) % 2) { ctx.fillStyle = '#e8c888'; ctx.fillRect(Math.round(x + hx(a.a) * (im.height / 2) - CX), Math.round(y + hy(a.a) * (im.height / 2) - CY), 1, 1); }
     const u = (T - (a.heart ?? -9)) / 1.3; if (u >= 0 && u < 1) petHeart(a.x, a.y, u);
     if (['warn', 'hunt', 'bite'].includes(a.st)) upright(Math.round(x - CX), Math.round(y - CY), () => { const X = Math.round(x - CX) - 1, Y = Math.round(y - CY) - (im.height >> 1) - 10, c = a.st === 'warn' ? '#f8d038' : ((T * 8) | 0) % 2 ? '#f84838' : '#ff9080'; ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 1, 4, 9); ctx.fillStyle = c; ctx.fillRect(X, Y, 2, 4); ctx.fillRect(X, Y + 5, 2, 2); });
   }
+  function birdShadows(onRoof) {
+    if (SC !== CITY) return;
+    for (const a of WILD.list) if (a.z > 1) birdShadow(a, wildImg(a.k, wPose(a), a.male), onRoof);
+    for (const a of animals) if (a.z > 1) birdShadow(a, flyImg(a), onRoof);
+  }
+  drawRaised = ((f) => function (L) { const r = f.apply(this, arguments); if (L === LAYER.ROOF) birdShadows(true); return r; })(drawRaised);
   drawAnimals = ((f) => function () {
+    birdShadows(false);
     const r = f.apply(this, arguments);
     for (const q of WILD.food) if (onScreen(q.x, q.y, 6)) { const X = Math.round(q.x - CX), Y = Math.round(q.y - CY); ctx.fillStyle = '#181428'; ctx.fillRect(X - 2, Y - 1, 5, 4); ctx.fillStyle = '#d8a860'; ctx.fillRect(X - 1, Y, 3, 2); ctx.fillStyle = '#f0d8a0'; ctx.fillRect(X, Y, 1, 1); }
     for (const a of WILD.list) if (!(a.z > 8)) wildDraw1(a);
@@ -72923,10 +72969,11 @@ window.RetroSFX = (() => {
   const wildInView = (a) => a.st !== 'dead' && onScreen(a.x, a.y, -4) && lineOfSight(player.x, player.y, a.x, a.y);
   /** The camera calls this for each picture: inShot(x, y) says if a world point is in it. Marks the animals in the guide.
    *  Gives { all, fresh }: the names of the kinds in the picture, and of those photographed for the first time. */
+  const birdSeen = (a) => { if (!(a.z > 1)) return [a.x, a.y]; const [X, Y] = birdAt(a, a.z); return [X + CX, Y + CY]; };
   function wildSnap(inShot) {
     const L = new Set(), S = new Set();
     if (DV.on) { for (const q of [...DV.big, ...DV.fish]) if (!q.wild && !q.gone && Math.abs(q.z - DV.z) < 60 && inShot(q.x, q.y)) S.add(q.id); }
-    else if (SC === CITY) { for (const a of WILD.list) if (inShot(a.x, a.y - (a.z || 0)) && wildInView(a)) L.add(a.k); for (const a of animals) if (WK[a.kind] && inShot(a.x, a.y - (a.z || 0)) && wildInView(a)) L.add(a.kind); }
+    else if (SC === CITY) { for (const a of WILD.list) if (inShot(...birdSeen(a)) && wildInView(a)) L.add(a.k); for (const a of animals) if (WK[a.kind] && inShot(...birdSeen(a)) && wildInView(a)) L.add(a.kind); }
     return { all: [...[...L].map((k) => WK[k].n), ...[...S].map(wildSeaName)], fresh: wildMark([...L], [...S]) };
   }
   function wildPhoto(a, k) {                                       // (the old free photo: gone once the camera block sets WILD.cam)
@@ -73024,10 +73071,10 @@ window.RetroSFX = (() => {
   statusDrag = ((f) => function (D, gy) { if (STATUS.tab === 'wildlife') { if (D.wtop === undefined) D.wtop = WILD.top; WILD.top = D.wtop; wildScroll(Math.round((D.y - gy) / WILD.rh)); return; } return f.apply(this, arguments); })(statusDrag);
 
   saveAdd('wild', {
-    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, sea: WILDS.sea, fed: WILDS.fed, seen: WILDS.seen, tip: WILDS.tip, paid: WILDS.paid, day: WILDS.day })),
+    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, sea: WILDS.sea, fed: WILDS.fed, seen: WILDS.seen, paid: WILDS.paid, day: WILDS.day })),
     load: (o) => {
-      const N = { ph: {}, sea: {}, fed: {}, seen: {}, tip: {}, paid: 0, day: {} };
-      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of DV_LOG) { const v = o.sea && +o.sea[k]; if (v > 0 && Number.isFinite(v)) N.sea[k] = Math.floor(v); } for (const k of [...WGO, 'thief']) if (o.tip && o.tip[k]) N.tip[k] = 1; N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
+      const N = { ph: {}, sea: {}, fed: {}, seen: {}, paid: 0, day: {} };
+      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of DV_LOG) { const v = o.sea && +o.sea[k]; if (v > 0 && Number.isFinite(v)) N.sea[k] = Math.floor(v); } N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
       WILDS = N;
     },
   });
@@ -75612,7 +75659,7 @@ window.RetroSFX = (() => {
   const mpTell3 = (o, a, i) => { o.mX = mpXY(a[i]); o.mY = mpXY(a[i + 1]); o.mA = mpNum(a[i + 2], -1000, 1000); if (o.a === undefined) o.a = o.mA; o.mT = T; };
   updateAnimals = ((f) => function (dt) {
     if (!mpMir()) return f.apply(this, arguments);
-    const A = animals; for (const a of MPA.am.a.slice(0, 60)) if (MPA.fresh && Array.isArray(a) && A[a[0]]) { const q = A[a[0]]; mpTell3(q, a, 1); q.moving = !!a[4]; q.z = mpNum(a[5], 0, 40, 0); q.fl = q.z > 8 && q.kind === 'duck' ? q.fl || { t: 0 } : null; q.tx = q.mX; q.ty = q.mY; q.wait = 1; }
+    const A = animals; for (const a of MPA.am.a.slice(0, 60)) if (MPA.fresh && Array.isArray(a) && A[a[0]]) { const q = A[a[0]]; mpTell3(q, a, 1); q.moving = !!a[4]; q.z = mpNum(a[5], 0, 90, 0); q.fl = q.z > 8 && q.kind === 'duck' ? q.fl || { t: 0 } : null; q.tx = q.mX; q.ty = q.mY; q.wait = 1; }
     for (const q of A) if (T - (q.mT ?? -9) < 1.5) { q.step += mpEase(q, dt) || 0; q.soundT -= dt; if (q.soundT <= 0) { q.soundT = rnd(8, 20); const P = ANIMAL[q.kind]; if (P.sound && dist(q.x, q.y, player.x, player.y) < 260) SFX.play(P.sound, { x: q.x, y: q.y }); } }
     animals = A.filter((q) => !(T - (q.mT ?? -9) < 1.5)); try { return f.apply(this, arguments); } finally { animals = A; }
   })(updateAnimals);
@@ -75889,8 +75936,8 @@ window.RetroSFX = (() => {
       const k = Array.isArray(q) && WGO[q[1] | 0], id = Array.isArray(q) ? mpNum(q[0], 1, 1e9, 0) | 0 : 0; if (!k || WK[k].farm || !id) continue;
       let a = old.get(id); if (!a || a.k !== k) { a = { wild: 1, id, k, x: mpXY(q[2]), y: mpXY(q[3]), a: mpNum(q[4], -1000, 1000), step: 0, z: 0, off: id % 9, cool: 5, snd: 9, bold: false, palT: 0, nerve: 0 }; a.hx = a.x; a.hy = a.y; a.tx = a.x; a.ty = a.y; if (WK[k].host) a.hpMax = WK[k].host.hp; }
       const st = WL_ST[q[5] | 0] || 'idle', f = q[6] | 0; if (['warn', 'bite'].includes(st) && a.st !== st) wVoice(a);
-      if (st === 'warn' && a.st !== 'warn' && dist(a.x, a.y, player.x, player.y) < 90 && WK[k].host) wFaceTip(a, null);
-      mpTell3(a, q, 2); a.st = st; a.t = 1; a.moving = !!(f & 1); a.male = !!(f & 2); a.full = f & 4 ? T + 1 : 0; a.z = mpNum(q[7], 0, 40); a.hp = mpNum(q[8], 0, 400); a.pal = mpNum(q[9], -1, MP_MAX, -1); if (a.pal < 0) a.pal = null; a.g = mpNum(q[10], 0, 1e9); if (f & 8) a.heart = a.heart && T - a.heart < 1.3 ? a.heart : T; if (st === 'dead') a.dT = a.dT || T;
+      if (st === 'warn' && a.st !== 'warn' && dist(a.x, a.y, player.x, player.y) < 90 && WK[k].host) wSee(a.k);
+      mpTell3(a, q, 2); a.st = st; a.t = 1; a.moving = !!(f & 1); a.male = !!(f & 2); a.full = f & 4 ? T + 1 : 0; a.z = mpNum(q[7], 0, 90); a.hp = mpNum(q[8], 0, 400); a.pal = mpNum(q[9], -1, MP_MAX, -1); if (a.pal < 0) a.pal = null; a.g = mpNum(q[10], 0, 1e9); if (f & 8) a.heart = a.heart && T - a.heart < 1.3 ? a.heart : T; if (st === 'dead') a.dT = a.dT || T;
       L.push(a);
     }
     WILD.list = L; WILD.id = Math.max(WILD.id, ...L.map((a) => a.id + 1)); WILD.at = mpNow();
@@ -81179,10 +81226,11 @@ if (GDN.page) gdnDrawPage();
   // ==== HH-DIRT, part 2 (3.4.2, user): the dirt bike club, THE MUDHOUNDS, at WILLOW CREEK MX, in the fields west of the village road.
   //  - THE TRACK is always there and open to anyone. GAME_DATA.dirt is its plan: sections, routes made of them, and the double jumps (part 1
   //    makes the ground and the heights from it; the picture is painted from it by tools/dirt-tests/src/paint.py).
-  //  - JUMPS: any motorcycle in the box rides at its own height (dtRide: c.mxz, c.mxv, c.mxair). It leaves the first mound with the speed
+  //  - JUMPS: any motorcycle, car or truck (dtWheels) in the box rides at its own height (dtRide: c.mxz, c.mxv, c.mxair). It leaves the first mound with the speed
   //    it climbed at, keeps going the way it went, and only turns under you in the air. Come down on the long back of the second mound and
   //    it's smooth. Short (into its face), long (on the flat), or with the bike crossways: you come off (dtLand, DTL has the limits).
-  //    Other vehicles can't get up the mounds; on foot you climb them like any hill (HH-ISLE).
+  //    A car flies and lands by the same numbers, but nobody falls out of one: a bad landing dents it and takes its speed (dtSlam), and
+  //    the steep sides and backs of the mounds are walls to its whole body (dtWall). On foot you climb them like any hill (HH-ISLE).
   //  - THE CLUB: BO TUCKETT, 8 AM to 8 PM every day at the paddock. Joining is free. Bo shows the rankings and starts races.
   //  - RACES (GAME_DATA.dirt.R): six riders, laps, your own dirt bike or one of the club's. dtAI steers the others with the same physics, so
   //    they can come off too. Off the track you're slow, and you have to come back on where you left. Coming off costs time: you're put
@@ -81225,22 +81273,49 @@ if (GDN.page) gdnDrawPage();
   function dtRiderO(c) { if (!(c.driver === 'racer') || String(c.kind).slice(0, 3) !== 'mx_' || c.mtDown) return null; const L = dtLook(String(c.kind).slice(3)); return L && L.o; }
 
   // ---- riding over the jumps
+  /** What can go off them: anything on wheels (not a boat, a helicopter, or a car you're flying). */
+  const dtWheels = (c) => isMoto(c) || !!(c && c.K && !isBoat(c) && !isHeli(c) && !flyCar(c));
+  /** In the box, or so close that a car's body reaches into it. */
+  const dtNear = (x, y) => x > DTD.x - 32 && y > DTD.y - 32 && x < DTD.x + DTD.w + 32 && y < DTD.y + DTD.h + 32;
+  /** How far car c's body, standing at (x, y, a) with its wheels z px up, reaches into jump j: [its steep sides, the back of its first mound], in px. */
+  function dtInto(c, j, x, y, a, z) {
+    const X = x - j.x, Y = y - j.y, u = X * j.dx + Y * j.dy, v = Math.abs(X * -j.dy + Y * j.dx), r = c.hl + c.hw, o = [0, 0];
+    if (u < -j.up - r || u > j.end + r || v > 25 + r) return o;
+    for (const p of carPoints(c, x, y, a)) {
+      if (dtH(p[0], p[1]) <= z + 4) continue;
+      const P = p[0] - j.x, Q = p[1] - j.y; o[0] = Math.max(o[0], 23 - Math.abs(P * -j.dy + Q * j.dx)); o[1] = Math.max(o[1], 3.5 - P * j.dx - Q * j.dy);
+    }
+    if (v <= 23) o[0] = 0; if (u <= 3.5) o[1] = 0;                   // (up on it: no wall)
+    return o;
+  }
+  /** Would car c, going to (x, y, a), run its body into a mound from the side or the back? (One that's already half over it, rolling off the edge, isn't held.) */
+  function dtWall(c, x, y, a) {
+    const up = (X, Y) => (c.mxair ? c.mxz : dtH(X, Y));
+    for (const j of DT_J) {
+      const n = dtInto(c, j, x, y, a, up(x, y)), X = c.x - j.x, Y = c.y - j.y;
+      const side = n[0] > 0 && Math.abs(X * -j.dy + Y * j.dx) > 25, back = n[1] > 0 && X * j.dx + Y * j.dy > 7; if (!side && !back) continue;   // (25, 7: where it's level again)
+      const o = dtInto(c, j, c.x, c.y, c.a, up(c.x, c.y)); if (!(o[0] > 0 || o[1] > 0)) return true;
+    }
+    return false;
+  }
+  /** Damage to a car from the jumps, worn parts and all, as from any crash (HH-BODYSHOP). */
+  function dtDent(c, d) { const was = BODY_CRASH; BODY_CRASH = 1; BODY_SP = c.speed; try { damageCar(c, d, c === player.car); } finally { BODY_CRASH = was; } }
   /** What the ground does under c in the next moment along its way, in px/s up (fwd) or what it just did. */
   function dtRise(c, fwd) {
     const v = Math.hypot(c.vx, c.vy); if (v < 1) return 0; const ux = c.vx / v, uy = c.vy / v, k = fwd ? 3 : -2.5;
     return (dtH(c.x + ux * k, c.y + uy * k) - dtH(c.x, c.y)) / k * v;
   }
   const dtDust = (c, n, up) => { for (let i = 0; i < n; i++) parts.push({ x: c.x - hx(c.a) * 7 + rnd(-3, 3), y: c.y - hy(c.a) * 7 + rnd(-3, 3), vx: -c.vx * rnd(0.05, 0.25) + rnd(-up, up), vy: -c.vy * rnd(0.05, 0.25) + rnd(-up, up), life: rnd(0.25, 0.6), t: 0, kind: 'md_soil', col: pick(['#a87c50', '#8a6440', '#c49a68']) }); };
-  /** The height of bike c after it moved from (x0, y0); own: this game rides it, so landings count. */
+  /** The height of bike or car c after it moved from (x0, y0); own: this game rides it, so landings count. */
   function dtRide(c, dt, own, x0, y0) {
     const h = dtH(c.x, c.y);
     if (c.mxz === undefined) { c.mxz = h; c.mxv = 0; c.mxair = false; c.mxt = 0; }
     if (!(dt > 0)) return;
     if (!c.mxair) {
       const z1 = c.mxz + c.mxv * dt - DTL.G / 2 * dt * dt, step = dist(x0, y0, c.x, c.y);
-      if (own && h - c.mxz > step * 1.25 + 0.6) {                    // the wall of a mound: like any wall
+      if (own && h - c.mxz > step * 1.25 + 0.6 && (isMoto(c) || c.mxz <= 0)) {   // the wall of a mound: like any wall (a car already half up its edge can get back on)
         const v = Math.hypot(c.vx, c.vy); c.x = x0; c.y = y0; c.vx *= -0.25; c.vy *= -0.25; c.speed *= -0.25;
-        if (v > 30) { SFX.play('bump', { x: c.x, y: c.y, vol: Math.min(1, v / 90) }); if (c === player.car) { shake = Math.min(0.3, v / 300); if (v > 80) c.mtHit = { v: v * 0.8, vx: c.vx * -4, vy: c.vy * -4 }; } }
+        if (v > 30) { SFX.play('bump', { x: c.x, y: c.y, vol: Math.min(1, v / 90) }); if (c === player.car) { shake = Math.min(0.3, v / 300); if (v > 80 && isMoto(c)) c.mtHit = { v: v * 0.8, vx: c.vx * -4, vy: c.vy * -4 }; } if (v > 40 && !isMoto(c)) dtDent(c, (v - 35) * 0.3); }
         return;
       }
       if (h < z1 - 0.2 && (c.mxv > 6 || c.mxz - h > 1.5)) { c.mxair = true; c.mxt = 0; c.mxz = z1; c.mxv -= DTL.G * dt; c.mxtop = z1; if (c.mxv > 25 && own) { dtDust(c, 5, 14); if (onScreen(c.x, c.y, 10)) SFX.play('jump', { x: c.x, y: c.y, vol: 0.5 }); } }
@@ -81260,10 +81335,18 @@ if (GDN.page) gdnDrawPage();
     if (q && left > 0 && left <= q.j.H * 0.36 && q.u > q.j.gap - q.j.face && hit >= DTL.OFF) hit = DTL.OFF - 1;   // the wheels just catch the top
     const why = v > 30 && crook > DTL.CROOK ? 'CROOKED!' : hit >= DTL.OFF ? (q && q.u < q.j.gap ? 'TOO SHORT!' : 'TOO FAR!') : null, big = t > 0.32;
     c.mxlast = { hit, crook, t, why, u: q ? q.u : null };
+    if (why && !isMoto(c)) { dtSlam(c, why, hit, v); return; }
     if (why) { if (me) dtThrow(c, why); else if (c.mx) dtSpill(c); return; }
     if (onScreen(c.x, c.y, 10)) { dtDust(c, big ? 10 : 4, 22); SFX.play('bump', { x: c.x, y: c.y, vol: clamp(hit / 110, 0.15, 0.7) }); }
     if (hit > DTL.WOB || crook > DTL.CWOB) { c.vx *= 0.72; c.vy *= 0.72; c.speed = c.vx * hx(c.a) + c.vy * hy(c.a); if (me) { shake = Math.max(shake || 0, 0.18); if (big) floatText('ROUGH', player.x - 12, player.y - 26, 'white'); } return; }
-    if (big) { const f = v > 1 ? Math.min(1.06, (v + 6) / v) : 1; c.vx *= f; c.vy *= f; c.speed = Math.hypot(c.vx, c.vy); if (me) { floatText('CLEAN LANDING', player.x - 26, player.y - 26, 'gold'); DTS.air++; } }
+    if (big) { const f = v > 1 ? Math.min(1.06, (v + 6) / v) : 1; c.vx *= f; c.vy *= f; c.speed = Math.hypot(c.vx, c.vy); if (me) { floatText('CLEAN LANDING', player.x - 26, player.y - 26, 'gold'); if (isMoto(c)) DTS.air++; } }
+  }
+  /** A car comes down badly: it stays on its wheels, but it's dented, and most of its speed is gone. */
+  function dtSlam(c, why, hit, v) {
+    c.vx *= 0.42; c.vy *= 0.42; c.speed = c.vx * hx(c.a) + c.vy * hy(c.a);
+    if (onScreen(c.x, c.y, 10)) { dtDust(c, 12, 26); mtScrape(c.x, c.y, c.vx, c.vy, 6); SFX.play('crash', { x: c.x, y: c.y, vol: clamp(hit / 130, 0.35, 0.9) }); }
+    if (c === player.car) { shake = Math.max(shake || 0, 0.3); floatText(why, c.x - 18, c.y - 26, 'red'); }
+    dtDent(c, clamp(8 + Math.max(0, hit - DTL.OFF) * 0.3 + (why === 'CROOKED!' ? v * 0.06 : 0), 8, 30));
   }
   /** You come off (HH-MOTO's fall, from the height the bike is at). */
   function dtThrow(c, why) {
@@ -81276,17 +81359,20 @@ if (GDN.page) gdnDrawPage();
   }
   {
     moveCar = ((f) => function (c, dt) {
-      if (!isMoto(c) || c.dead || SC !== CITY || !dtIn(c.x, c.y)) { if (c && c.mxz !== undefined) { c.mxz = undefined; c.mxair = false; } return f.apply(this, arguments); }
+      if (!dtWheels(c) || c.dead || SC !== CITY || !dtIn(c.x, c.y)) { if (c && c.mxz !== undefined) { c.mxz = undefined; c.mxair = false; } return f.apply(this, arguments); }
       const x = c.x, y = c.y, r = f.apply(this, arguments); dtRide(c, dt, true, x, y); return r;
     })(moveCar);
   }
-  carHitsWorld = ((f) => function (c, x, y, a) {                     // the mounds are no wall to a bike, and a high one clears the bales
-    if (SC !== CITY || !isMoto(c) || !dtIn(x, y)) return f.apply(this, arguments);
-    const up = c.mxair && c.mxz - dtH(x, y) > 7;
-    for (const p of carPoints(c, x, y, a)) { const v = cellAt(p[0], p[1]); if (v >= 2 && v !== 4 && !(v === 5 && up)) return true; }
-    return false;
+  carHitsWorld = ((f) => function (c, x, y, a) {                     // the mounds are no wall to a bike or a car, and a high one clears the bales
+    if (SC !== CITY || !dtWheels(c) || !(isMoto(c) ? dtIn(x, y) : dtNear(x, y))) return f.apply(this, arguments);
+    const up = c.mxair && c.mxz - dtH(x, y) > 7; let on = up;
+    for (const p of carPoints(c, x, y, a)) {
+      const v = cellAt(p[0], p[1]); if (v < 2 || v === 4) continue; if (v !== 5) return true;
+      if (!on && !(on = carPoints(c, c.x, c.y, c.a).some((q) => cellAt(q[0], q[1]) === 5))) return true;   // (come down on top of the bales: it can drive off them)
+    }
+    return !isMoto(c) && dtWall(c, x, y, a);                         // a car is wide: the steep sides stop its corners too
   })(carHitsWorld);
-  carCollisions = ((f) => function () {                              // a bike in the air goes over what's on the ground
+  carCollisions = ((f) => function () {                              // a bike or a car in the air goes over what's on the ground
     const up = SC === CITY && cars.some((c) => c.mxair && c.mxz - dtH(c.x, c.y) > 7), all = cars, pc = DTR.st && player.car, was = pc && pc.mtHit; if (up) cars = all.filter((c) => !(c.mxair && c.mxz - dtH(c.x, c.y) > 7));
     try { return f.apply(this, arguments); } finally { if (up) cars = all; if (pc && pc.mtHit !== was) pc.mtHit = was; }   // (in a race, rubbing shoulders doesn't throw you)
   })(carCollisions);
@@ -81296,9 +81382,10 @@ if (GDN.page) gdnDrawPage();
       if (DTR.st === 'grid') { c.speed = c.vx = c.vy = 0; return; }
       if (DTR.st !== 'race') { thr = c.speed > 3 ? -0.75 : 0; st = 0; hb = c.speed < 30; }
     }
-    if (!isMoto(c) || SC !== CITY || !dtIn(c.x, c.y)) return f.call(this, c, thr, st, hb, dt);
+    if (!dtWheels(c) || c.dead || SC !== CITY || !dtIn(c.x, c.y)) return f.call(this, c, thr, st, hb, dt);
     if (c.mxair) {                                                   // up there: the way you went, whatever you do with the bars; the bike turns a little
-      c.a += st * 1.7 * dt; c.slip = 0; c.speed = Math.max(0, c.vx * hx(c.a) + c.vy * hy(c.a)); moveCar(c, dt); return;
+      const na = c.a + st * 1.7 * dt; if (isMoto(c) || !carHitsWorld(c, c.x, c.y, na)) c.a = na;   // (a long car's corners don't swing into a post)
+      c.slip = 0; c.speed = Math.max(0, c.vx * hx(c.a) + c.vy * hy(c.a)); moveCar(c, dt); return;
     }
     const sl = dtRise(c, false), v = Math.abs(c.speed); if (sl) c.speed -= clamp(sl / Math.max(20, v), -0.6, 0.6) * 46 * dt;   // up slows, down helps
     if (DTR.st === 'race' && c === player.car && CITY.surf[(c.y | 0) * CITY.w + (c.x | 0)] !== 5 && c.speed > 52) c.speed = Math.max(52, c.speed - 210 * dt);   // the rough, in a race
@@ -81306,11 +81393,11 @@ if (GDN.page) gdnDrawPage();
     return f.call(this, c, thr, st, hb, dt);
   })(drive);
   drawCar = ((f) => function (c) {
-    if (!isMoto(c) || c.dead || SC !== CITY || !dtIn(c.x, c.y) || (HELI && HELI.late)) return f.apply(this, arguments);
+    if (!dtWheels(c) || c.dead || SC !== CITY || !dtIn(c.x, c.y) || (HELI && HELI.late)) return f.apply(this, arguments);
     const g = dtH(c.x, c.y), z = c.mxair ? c.mxz : g, F = c.mx && c.mx.fall;
     if (z < 0.4 && !F) return f.apply(this, arguments);
     const at = (h) => (V3D.on ? v3dAt(c.x, c.y, h) : [c.x - CX, c.y - CY - h * 0.5]), [X, Y] = at(z), px = c.x - CX, py = c.y - CY, up = z - g, s = V3D.on ? V3D.C.cam / (V3D.C.cam - z) : 1 + z / 200, [ux, uy] = jumpUp(), was = FLY.inAir;
-    if (up > 1.5) { const [GX, GY] = at(g), o = up * 0.22; ctx.save(); ctx.globalAlpha *= 0.5 - clamp(up / 26, 0, 1) * 0.12; ctx.translate(GX - px + o, GY - py + o); for (const im of [IMG[c.K.img], ...mtRiders(c)]) drawRot(silhouette(im), 0, 0, im.width, im.height, c.x, c.y, c.a); ctx.restore(); }
+    if (up > 1.5) { const [GX, GY] = at(g), o = up * 0.22; ctx.save(); ctx.globalAlpha *= 0.5 - clamp(up / 26, 0, 1) * 0.12; ctx.translate(GX - px + o, GY - py + o); for (const im of [IMG[c.K.img], ...(isMoto(c) ? mtRiders(c) : [])]) drawRot(silhouette(im), 0, 0, im.width, im.height, c.x, c.y, c.a); ctx.restore(); }
     ctx.save(); ctx.translate(X + ux * up * 0.65, Y + uy * up * 0.65); ctx.scale(s, s); ctx.translate(-px, -py); if (up > 1.5) FLY.inAir = true;
     try { f.apply(this, arguments); } finally { FLY.inAir = was; ctx.restore(); }
     if (F && F.spr) { const k = v3dAt(F.x, F.y, V3D.on ? dtH(F.x, F.y) + F.z : 0); ctx.save(); ctx.translate(k[0] - (F.x - CX) + ux * F.z * 0.5, k[1] - (F.y - CY) + uy * F.z * 0.5); drawRot(F.spr, (F.z > 0 ? (((T * 9) | 0) % 2 ? POSE.down1 : POSE.down0) : POSE.down0) * WS, 0, WS, WS, F.x, F.y, F.a, [1, 1], 16); ctx.restore(); }
@@ -81698,7 +81785,7 @@ if (GDN.page) gdnDrawPage();
     let r; try { r = u.apply(this, arguments); } finally { if (on) clockSpeed = sp; }
     if (T === t0 || state.mode === 'title' || state.paused) return r;
     try {
-      if (SC === CITY) for (const c of cars) if (c.mxz !== undefined || isMoto(c)) { if ((c.mp || c.pup) && isMoto(c) && dtIn(c.x, c.y)) dtRide(c, dt, false, c.x, c.y); if (c.dtLoan && !DTR.st && c !== player.car && dist(c.x, c.y, player.x, player.y) > 500 && !onScreen(c.x, c.y, 60)) c.gone = 1; }
+      if (SC === CITY) for (const c of cars) if (c.mxz !== undefined || c.mp || c.pup || isMoto(c)) { if ((c.mp || c.pup) && dtWheels(c) && dtIn(c.x, c.y)) dtRide(c, dt, false, c.x, c.y); if (c.dtLoan && !DTR.st && c !== player.car && dist(c.x, c.y, player.x, player.y) > 500 && !onScreen(c.x, c.y, 60)) c.gone = 1; }
       if (state.trans) return r; if (DTR.st) dtRaceTick(dt); else if (SC === CITY && state.mode === 'play') dtMeetTick(dt);
     } catch (e) { console.warn('dirt', e); if (DTR.st) dtEnd(); }
     return r;
@@ -87956,7 +88043,7 @@ arch: (P, x, y, w, h) => { P.F(x + 1, y + h, w, 2, TV_SH); P.F(x, y, w, h, TV_K)
     for (const [k, q] of [['mask', 'M'], ['surf', 'S'], ['tables', 'tables'], ['chairs', 'chairs']]) Object.defineProperty(it, k, { enumerable: false, configurable: true, get: () => build()[q] });
     Object.defineProperty(IMG, 'int_' + id, { enumerable: false, configurable: true, get: () => build().img });
     if (d.home) Object.defineProperty(IMG, 'int_' + id + '_cover', { enumerable: false, configurable: true, get: () => tvKeep('cover' + id, () => tvMk(d.home.bed.cover[2], d.home.bed.cover[3], (F) => { const [, , w, h] = d.home.bed.cover; F(0, 0, w, h, L.rug); F(0, 0, w, 3, '#f0f0f8'); F(0, 5, w, 2, L.ac2); F(0, h - 5, w, 2, L.ac2); for (let k = 3; k < w - 2; k += 6) F(k, h >> 1, 2, 2, L.ac2); })) });
-    TV_MADE.push(id); DOOR_BY[id] = Object.assign({ id, name, interior: id, x0: -9999, x1: -9998, y0: -9999, y1: -9998, out: [0, 0, 0] }, d.at || {});
+    TV_MADE.push(id); DOOR_BY[id] = DOOR_BY[id] || Object.assign({ id, name, interior: id, x0: -9999, x1: -9998, y0: -9999, y1: -9998, out: [0, 0, 0] }, d.at || {});   // the main airport keeps its door in the city: directions lead there (3.6.2, user)
     return it;
   }
 
