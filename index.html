@@ -5588,13 +5588,23 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const knob = document.getElementById('knob');
   if (stick) {
     stick.addEventListener('pointerdown', (e) => {
-      audio(); joy.active = true; joy.src = 'touch'; joy.id = e.pointerId; stick.setPointerCapture(e.pointerId);
+      audio(); if (joyHeld(e)) return; joy.active = true; joy.src = 'touch'; joy.id = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (_) { /* the page's own listeners follow it */ }
       const r = stick.getBoundingClientRect(); joy.ox = r.left + r.width / 2; joy.oy = r.top + r.height / 2; moveJoy(e);
     });
     stick.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) moveJoy(e); });
-    const end = (e) => { if (e.pointerId !== joy.id) return; joy.active = false; joy.src = null; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
-    stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
   }
+  // ==== HH-JOYSAFE (3.7.2, user: in a boxing bout with a friend the stick could stop working). The stick only listened to its own element, so a
+  // finger lifted while a menu hid it was never seen, and every touch after that was ignored. Now the whole page is watched: lifting that
+  // finger anywhere, the last finger leaving the screen or the game going to the background lets go, and a new touch takes over a lost one. ====
+  const joyLive = new Set();                                       // the fingers on the screen
+  function joyDrop() { joy.active = false; joy.src = null; joy.id = null; joy.x = joy.y = 0; if (knob) knob.style.transform = ''; try { if (JF.on) JF.reset(); } catch (_) { /* no floating stick */ } }
+  /** Is another finger really holding the stick? (e: the new touch; a primary one is the only finger down) */
+  const joyHeld = (e) => joy.active && joy.src === 'touch' && !e.isPrimary && joyLive.has(joy.id);
+  window.addEventListener('pointerdown', (e) => { if (e.isPrimary) joyLive.clear(); joyLive.add(e.pointerId); }, true);
+  for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, (e) => { joyLive.delete(e.pointerId); if (joy.src === 'touch' && e.pointerId === joy.id) joyDrop(); }, true);
+  for (const k of ['touchend', 'touchcancel']) window.addEventListener(k, (e) => { if (e.touches.length) return; joyLive.clear(); if (joy.src === 'touch') joyDrop(); }, { capture: true, passive: true });
+  window.addEventListener('blur', () => { if (joy.src === 'touch') joyDrop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && joy.src === 'touch') joyDrop(); });
   function moveJoy(e) {
     const R = stick.getBoundingClientRect().width / 2 || 56;          // the stick scales with the layout
     let dx = (e.clientX - joy.ox) / (R * 0.65), dy = (e.clientY - joy.oy) / (R * 0.65);
@@ -13381,7 +13391,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function saveStats() { try { localStorage.setItem('hh_stats', JSON.stringify(STATS)); } catch (e) { /* private mode */ } }
   // ==== HH-STATS (3.4, user): what the three attributes do. All start at 10, where everything is as it was before; the most is at 100.
   //  - STRENGTH: punches and melee blows do up to 1.75 times the damage (strMul: fistStart, meleeDmg), up to 1.2 in the ring (strRing).
-  //    One workout per in-game day, gym or home (STATS.wday = the day of the last one; it counts from the first set finished), worth up to GYM_GAIN points.
+  //    One workout per in-game day on each machine (3.7.2, user: was one in all), at a gym or at home: STATS.gym = { d: the day, m: { machine: 1 } } (gymUsed, gymMark; it counts from the first set finished), worth up to GYM_GAIN points.
   //  - CHARISMA: when they like what you said, you gain up to twice as much (sayRel, in place of changeRel at those lines).
   //  - INTELLIGENCE: hotwiring, unlocking and cloning a key take down to 0.4 of the time (intMul).
   //  Learned by doing (statUp, slower from 40 and from 70 on): charisma from good answers, intelligence from break-ins done with skill and repairs. ====
@@ -18665,8 +18675,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   function gymDrawPlayer() { gymDraw(player.act.m, PLAYER_SPR, player.act.ph); }
-  function gymCan() {
-    if (STATS.wday === day) return 'I NEED TO REST BETWEEN SESSIONS.';   // HH-STATS
+  // HH-STATS: which machines you've trained on today, each one by itself
+  const gymKey = (m) => (m.home && VISIT ? 'v' : '') + m.id;         // (a friend's home machine isn't yours with the same number)
+  const gymUsed = (key) => !!(STATS.gym && STATS.gym.d === day && STATS.gym.m && STATS.gym.m[key]);
+  function gymMark(key) { if (!STATS.gym || STATS.gym.d !== day || !STATS.gym.m) STATS.gym = { d: day, m: {} }; STATS.gym.m[key] = 1; delete STATS.wday; saveStats(); }
+  const GYM_USED = 'I ALREADY USED THIS ONE TODAY. ON TO THE NEXT.';
+  function gymCan(m) {
+    if (gymUsed(gymKey(m))) return GYM_USED;
     if (state.wanted > 0) return 'NOT WITH THE COPS AFTER ME.';
     if (player.injured || player.health < 25) return "I'M TOO HURT TO TRAIN.";
     if (player.hunger < 15) return "I'M TOO HUNGRY TO TRAIN.";
@@ -18684,9 +18699,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function gymSetDone(A) {
     A.sets++;
     player.sleep = Math.max(0, player.sleep - 1);
-    if (A.sets === 1) { STATS.wday = day; saveStats(); }          // HH-STATS: that's today's workout
+    if (A.sets === 1) gymMark(gymKey(A.m));                        // HH-STATS: that's today's workout on this machine
     const up = (A.str || 0) < GYM_GAIN && statGain('str');
-    if (up && (A.str = (A.str || 0) + 1) === GYM_GAIN) say(player, "THAT'S ALL THE STRENGTH I'LL GAIN TODAY.", 3);
+    if (up && (A.str = (A.str || 0) + 1) === GYM_GAIN) say(player, "THAT'S ALL THE STRENGTH I'LL GAIN ON THIS ONE TODAY.", 3);
     if (up) floatText('+1 STRENGTH', player.x - 22, player.y - 18, 'gold');
     else floatText('SET DONE', player.x - 16, player.y - 18, 'green');
     SFX.play('pickup_item', { x: player.x, y: player.y });
@@ -18725,7 +18740,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     if (!best) return [];
     const m = best;
-    return [{ id: m.id, label: GYM_VERB[m.t] + ' ' + GYM_NAME[m.t], x: m.ax, y: m.ay, r: m.r, pri: 4, mark: 7, can: gymCan, run: () => beginWorkout(m) }];
+    return [{ id: m.id, label: GYM_VERB[m.t] + ' ' + GYM_NAME[m.t], x: m.ax, y: m.ay, r: m.r, pri: 4, mark: 7, can: () => gymCan(m), run: () => beginWorkout(m) }];
   });
   // ==== end HH-GYM ====
 
@@ -42560,7 +42575,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const o = R && decoObjs(R).find((q) => q.u === info.u);
     const m = o && hgMachine(R, o);
     if (!m) return;
-    const c = gymCan();
+    const c = gymCan(m);
     if (c !== true) { say(player, c, 2); SFX.play('deny'); return; }
     beginWorkout(m);
   }
@@ -44422,6 +44437,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.7.2', date: 'DEC 26 2026', items: [
+      'ONE WORKOUT PER DAY ON EACH GYM MACHINE.',
+      'THE TOUCH STICK NO LONGER GETS STUCK.',
+      'BOXING: THE MENU BUTTON IS OUT OF THE WAY.',
+      'NEW SHIPWRECK MODELS THAT DON\'T FLICKER.',
+      'A NEW SHEEP RUG, WITHOUT THE HEAD.',
+    ] },
     { v: '3.7.1', date: 'DEC 26 2026', items: [
       'THE LONG BRIDGE NOW OPENS SOONER.',
     ] },
@@ -45974,7 +45996,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     st.textContent = '#joyzone { position: absolute; display: none; pointer-events: auto; touch-action: none; z-index: 0; }' +
       'body.joyfloat .pad .stick { pointer-events: none; transition: opacity .15s; }' +
       'body.joyfloat .pad .stick.idle { opacity: 0; visibility: hidden; }'   /* HH-JOYHIDE: hidden until touched */ +
-      'body.joyfloat:not(.incar):not(.menuup):not(.padhide) #joyzone { display: block; }';
+      'body.joyfloat:not(.incar) #joyzone { display: block; } body.menuup #joyzone, body.padhide #joyzone { pointer-events: none; }'   /* HH-JOYSAFE: still there behind a menu, for the finger already on it */;
     document.head.appendChild(st);
     const z = document.createElement('div'); z.id = 'joyzone'; pad.insertBefore(z, pad.firstChild); JF.zone = z;
     const place = (cx, cy) => {                                     // the stick's centre at (cx, cy) in page px, kept on screen
@@ -45985,20 +46007,18 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     };
     const reset = () => { stick.style.left = ''; stick.style.bottom = ''; stick.classList.add('idle'); };
     z.addEventListener('pointerdown', (e) => {
-      if (joy.active) return;
+      if (joyHeld(e)) return;                                       // HH-JOYSAFE
       audio(); e.preventDefault();
       const [cx, cy] = place(e.clientX, e.clientY);
-      joy.active = true; joy.src = 'touch'; joy.id = e.pointerId; z.setPointerCapture(e.pointerId);
+      joy.active = true; joy.src = 'touch'; joy.id = e.pointerId; try { z.setPointerCapture(e.pointerId); } catch (_) { /* HH-JOYSAFE */ }
       joy.ox = cx; joy.oy = cy; stick.classList.remove('idle'); moveJoy(e);
     });
     z.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) moveJoy(e); });
-    const end = (e) => { if (e.pointerId !== joy.id) return; joy.active = false; joy.src = null; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; reset(); };
-    z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end); z.addEventListener('lostpointercapture', end);
     JF.reset = reset;
   })();
   /** Each frame: is the floating stick in use (the landscape touch layout), and where is its zone. */
   function joyFloatSync() {
-    const z = JF.zone; if (!z) return;
+    const z = JF.zone; if (!z || MPX.bg) return;                   // (HH-JOYSAFE: not in the world's step behind a menu, where the stick is let go for a moment)
     // HH-SMOOTH: measuring the page made the browser work its layout out again every frame (1-6 ms): when the page's size or look changes, else four times a second
     const lk = fitKey + document.body.className;
     if (lk === JF.lk && --JF.wait > 0) { if (JF.on && !joy.active && stick.style.left) JF.reset(); return; }
@@ -60070,7 +60090,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const px = player.x, py = player.y;
     const r = u.apply(this, arguments);
     const stash = bbStash; bbStash = null;
-    if (stash) { for (const k of stash) keys.add(k); joy.active = stash.joy; }
+    if (stash) { for (const k of stash) keys.add(k); joy.active = stash.joy && !!joy.src; }
     try { if (state.mode === 'play' || state.mode === 'dead') bbFrame(dt, px, py); } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
     return r;
   })(update);
@@ -60692,6 +60712,115 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   const dvTone = (c) => [furnShade(c, -0.45), furnShade(c, -0.22), c, furnShade(c, 0.4)];
+  // ==== HH-WRECKS (3.7.2, user): the shipwrecks as solid models: a height and a colour for every px (wkModel), cut into slices that are
+  // always all drawn and never rounded one by one, so nothing jumps or blinks while you move. Light, edges and shadows come from the heights.
+  function wkModel(w, h, paint) {
+    const Z = new Float32Array(w * h), C = new Uint8Array(w * h * 3), M = {}, rgb = (c) => M[c] || (M[c] = dvRgb(c));
+    const put = (x, y, z, c, dig) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (!dig && z < Z[i]) return; Z[i] = z; const q = rgb(c); C[i * 3] = q[0]; C[i * 3 + 1] = q[1]; C[i * 3 + 2] = q[2]; };
+    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : Z[(y | 0) * w + (x | 0)]);
+    const K = { w, h, put, at,
+      box(x, y, a, b, z, c, dig) { for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) put(x + i, y + j, z, c, dig); },
+      line(x0, y0, x1, y1, t, z0, z1, c, dig) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.6); for (let k = 0; k <= n; k++) { const u = k / n; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) put(x0 + (x1 - x0) * u + i - (t - 1) / 2, y0 + (y1 - y0) * u + j - (t - 1) / 2, z0 + (z1 - z0) * u, typeof c === 'function' ? c(u, i, j, k) : c, dig); } },
+      disc(x, y, r, z, c, dig) { for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) if (i * i + j * j <= r * r + 0.4) put(x + i, y + j, z, c, dig); },
+      tint(x, y, c, k) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h || !at(x, y)) return; const i = (y * w + x) * 3, q = rgb(c); for (let j = 0; j < 3; j++) C[i + j] += (q[j] - C[i + j]) * k; },
+      grow(seed, n, cols, k = 0.7) { const r = dvRnd(seed); for (let q = 0; q < n; q++) { const x = r() * w, y = r() * h, s = 1 + r() * 2.6, c = cols[(r() * cols.length) | 0]; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i * i + j * j < s * s * (0.5 + dvHash(x + i, y + j, seed) * 0.8)) K.tint(x + i, y + j, c, k); } } };
+    paint(K);
+    const top = new Uint8ClampedArray(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, z = Z[i]; if (!z) continue; const n = at(x, y - 1), e = at(x + 1, y), b = at(x, y + 1), l = at(x - 1, y); let k = 0.97 + dvHash(x >> 1, y >> 1, 77) * 0.07;
+      if (Math.max(n, e, b, l) - z >= 4) k *= 0.45; else { if (z - n > 1.5 || z - l > 1.5) k *= 1.2; else if (z - b > 1.5 || z - e > 1.5) k *= 0.8; for (let q = 1; q < 9; q++) if (at(x - q, y - q) > z + q * 1.3) { k *= 0.68; break; } }
+      for (let j = 0; j < 3; j++) top[i * 3 + j] = C[i * 3 + j] * k;
+    }
+    let H = 0; for (const z of Z) H = Math.max(H, z);
+    /** The slice from height a to b: tops that end in it in their own light, the rest as sides (planks or plates, darker lower down). */
+    const slice = (a, b, dark = 0.5) => { const d = new ImageData(w, h), o = d.data; for (let i = 0; i < w * h; i++) { if (Z[i] <= a) continue; const t = Z[i] <= b, k = dark + 0.24 * a / H - ((a / 2 | 0) % 2 ? 0.07 : 0); for (let j = 0; j < 3; j++) o[i * 4 + j] = t ? top[i * 3 + j] : C[i * 3 + j] * k; o[i * 4 + 3] = 255; } return d; };
+    return { w, h, H, slice };
+  }
+  /** A model as the dive draws it: slices 2 px apart at three times the size, drawn smoothly so turned edges don't shimmer. */
+  function wkStack(m) {
+    const big = (d, ink) => { const a = document.createElement('canvas'); a.width = m.w + 2; a.height = m.h + 2; const g = a.getContext('2d'), t = document.createElement('canvas'); t.width = m.w; t.height = m.h; t.getContext('2d').putImageData(d, 0, 0); if (ink) { for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(t, x, y); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#141428'; g.fillRect(0, 0, a.width, a.height); } else g.drawImage(t, 1, 1); const c = document.createElement('canvas'); c.width = a.width * 3; c.height = a.height * 3; const q = c.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(a, 0, 0, c.width, c.height); return c; };
+    const L = [[0, big(m.slice(0, 2), true)]]; for (let z = 0; z < m.H; z += 2) L.push([z, big(m.slice(z, z + 2))]); return { L, w: m.w + 2, h: m.h + 2 };
+  }
+  function wkPut(S, x, y, z0, a) {
+    const p = dvScr(x, y, z0), r = Math.hypot(S.w, S.h) * 0.6 * p[2] + 20; if (p[0] < -r || p[0] > VW + r || p[1] < -r || p[1] > VH + r) return;
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    for (const [z, im] of S.L) { const q = dvScr(x, y, z0 + z); ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(a - viewA()); ctx.scale(q[2], q[2]); ctx.drawImage(im, -S.w / 2, -S.h / 2, S.w, S.h); ctx.restore(); }
+    ctx.imageSmoothingEnabled = sm;
+  }
+  const WK_SEA = ['#3c7c58', '#2c5c50', '#58986c', '#a86878', '#c8a860'], WK_RUST = ['#a05830', '#7c4428', '#b87040', '#5c4038'];
+  /** A steel stern trawler, bow up the picture. */
+  const wkTrawler = (K) => {
+    const cx = 23, hw = (y) => { const u = y / 103; return u < 0.42 ? 20 * Math.pow(u / 0.42, 0.58) : 20 - 3.4 * Math.pow((u - 0.42) / 0.58, 2) - (u > 0.95 ? (u - 0.95) * 60 : 0); };
+    for (let y = 1; y < 104; y++) { const W = hw(y); for (let d = Math.ceil(-W); d < W; d++) { const e = W - Math.abs(d + 0.5), up = Math.max(0, 1 - y / 34) * 6; if (e < 2) K.put(cx + d, y, 14 + up, e < 1 ? '#34586c' : '#ccd4c8'); else if (y < 23) K.put(cx + d, y, 11 + up * 0.7, (y % 6) ? '#6c8078' : '#5a6c66'); else K.put(cx + d, y, 9, Math.abs(d) % 4 === 0 ? '#665840' : (y + (Math.abs(d) >> 2) * 7) % 19 === 0 ? '#5c4e38' : '#84725a'); } }
+    K.box(cx - 5, 13, 10, 4, 19, '#7c4c34'); K.box(cx - 6, 14, 2, 2, 20, '#b06838'); K.box(cx + 4, 14, 2, 2, 20, '#b06838'); K.line(cx, 12, cx, 4, 1, 17, 18, (u, i, j, k) => (k % 3 ? '#8a8478' : '#54504c'));   // the anchor winch and its chain
+    K.box(cx - 9, 28, 18, 17, 13, '#8c9890'); K.box(cx - 7, 30, 14, 13, 2, '#0c141c', true); for (let k = 0; k < 3; k++) K.line(cx - 8 + k * 3, 30, cx - 4 + k * 3, 43, 2, 13.5, 13.5, k % 2 ? '#7a6444' : '#8c7450');   // the hold, half its boards gone
+    K.box(cx - 11, 50, 22, 26, 26, '#d4d8c8'); for (let x = -10; x < 10; x++) for (let y = 0; y < 3; y++) K.put(cx + x, 50 + y, 21 + y, x % 5 === 0 ? '#a8b0a4' : '#18303e', true);   // the wheelhouse, its windows looking forward
+    for (let y = 56; y < 72; y += 6) for (const x of [-11, 10]) K.box(cx + x, y, 1, 3, 22, '#18303e', true);
+    K.box(cx - 9, 55, 18, 1, 26, '#b4bcb0'); K.box(cx - 9, 73, 18, 1, 26, '#b4bcb0'); K.box(cx - 7, 60, 14, 2, 31, '#e8ece0'); K.disc(cx, 61, 1.5, 32, '#8c9490'); K.disc(cx + 5, 68, 2.2, 29, '#a8aca0'); K.disc(cx + 5, 68, 0.8, 27, '#20282c', true); for (const [x, y] of [[-7, 66], [-6, 66], [-5, 66], [-7, 67], [-6, 67], [-5, 67], [-4, 67], [-6, 68], [-5, 68], [-4, 68], [-5, 69]]) K.put(cx + x, y, 12, '#101820', true);   // radar, a vent, a hole rusted through
+    K.box(cx - 4, 77, 8, 6, 24, '#b04834'); K.box(cx - 3, 78, 6, 4, 23, '#181820', true);   // the funnel
+    K.line(cx + 3, 48, cx + 26, 16, 2, 22, 5, (u, i) => (i ? '#6c4c34' : '#a07850')); K.line(cx + 26, 16, cx + 13, 30, 1, 5, 12, '#48443c');   // the boom, down over the side
+    K.box(cx - 10, 95, 20, 5, 15, '#6c7470'); for (let x = -8; x < 8; x++) for (let y = 0; y < 5; y++) K.put(cx + x, 95 + y, 18 - Math.abs(y - 2), (x + y * 2) % 3 ? '#3c7460' : '#68a080');   // the net drum
+    for (let y = 0; y < 9; y++) for (let x = -7 - y * 0.6; x < 5 + y * 0.8; x++) if ((Math.round(x) + y) % 3 === 0 || (Math.round(x) - y) % 4 === 0) K.put(cx + x, 100 + y, y < 4 ? 14 - y : 3, '#4c8468');   // and the net over the stern
+    for (const x of [-14, 13]) K.box(cx + x, 91, 2, 3, 25, '#b06838'); K.box(cx - 14, 91, 29, 2, 25, '#b87440');   // the gallows
+    for (let y = 34; y < 49; y++) { const n = 4 + dvHash(y, 3) * 4 - Math.abs(y - 41) * 0.4; for (let d = 0; d < n; d++) K.put(cx - Math.ceil(hw(y)) + d, y, d < 1 ? 0 : 3, '#141c24', true); }   // where she was holed
+    K.grow(21, 70, WK_RUST, 0.6); K.grow(8, 46, WK_SEA);
+  };
+  /** A wooden galleon, bow up the picture: broken open amidships, her main mast down across the sand. */
+  const wkGalleon = (K) => {
+    const cx = 55, y0 = 12, L = 142, hw = (u) => (u < 0.3 ? 24 * Math.pow(u / 0.3, 0.62) : u > 0.7 ? 24 - 7 * Math.pow((u - 0.7) / 0.3, 1.4) : 24);
+    const plank = (d, y, a, b) => (Math.abs(d) % 4 === 0 ? b : (y + ((d + 40) >> 2) * 11) % 23 === 0 ? b : dvHash(d >> 2, (y + ((d + 40) >> 2) * 11) / 23, 9) > 0.7 ? (a === '#806040' ? '#735639' : a === '#907048' ? '#826541' : '#8c6841') : a);
+    for (let y = 0; y < L; y++) { const u = y / L, W = hw(u), fc = u < 0.27, qd = u > 0.68, pp = u > 0.86; for (let d = Math.ceil(-W); d < W; d++) { const e = W - Math.abs(d + 0.5), z = pp ? 25 : qd ? 19 : fc ? 18 : 11; if (e < 2.4) K.put(cx + d, y0 + y, z + 4, e < 1.2 ? '#54381f' : '#a87c4c'); else K.put(cx + d, y0 + y, z, plank(d, y, pp ? '#9c7448' : qd || fc ? '#907048' : '#806040', '#5c4228')); } }
+    for (const [u, z] of [[0.27, 22], [0.68, 23], [0.86, 29]]) { const y = y0 + Math.round(u * L), W = Math.floor(hw(u)) - 2; for (let d = -W; d < W; d++) if (Math.abs(d) > 4) K.put(cx + d, y, z, d % 4 ? '#a87c4c' : '#c09860'); }   // the rails at each deck's edge, with a way through
+    for (let k = 0; k < 4; k++) { K.box(cx - 3, y0 + 39 + k * 2, 7, 1, 17 - k * 1.6, '#b08850'); K.box(cx - 3, y0 + 95 - k * 2, 7, 1, 18 - k * 1.6, '#b08850'); }   // the ladders between them
+    K.line(cx, y0 + 5, cx, 0, 3, 22, 25, (u, i) => (i === 0 ? '#b08850' : i === 2 ? '#5c4228' : '#8a6438'));   // the bowsprit
+    const grate = (x, y, a, b, z) => { K.box(x - 1, y - 1, a + 2, b + 2, z + 2, '#a87c4c'); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) K.put(x + i, y + j, i % 3 === 0 || j % 3 === 0 ? z : z - 7, i % 3 === 0 || j % 3 === 0 ? '#6c4c2c' : '#100c10', true); };
+    grate(cx - 6, y0 + 51, 13, 10, 11); grate(cx - 5, y0 + 17, 11, 7, 18); grate(cx - 6, y0 + 129, 13, 7, 25);
+    for (const y of [49, 87]) for (const s of [-1, 1]) { K.box(cx + s * 17 - 3, y0 + y, 6, 6, 13, '#6c4428'); K.box(cx + (s < 0 ? -26 : 14), y0 + y + 1, 12, 3, 16, '#34343e'); K.box(cx + (s < 0 ? -26 : 14), y0 + y + 1, 12, 1, 16.4, '#5c5c68'); K.box(cx + (s < 0 ? -27 : 25), y0 + y + 1, 2, 3, 16, '#24242c'); }   // cannons, run out
+    for (let y = 63; y < 87; y++) { const e = Math.min(y - 63, 86 - y), W = hw(y / L), n = 14 + Math.min(12, e * 2.4) + dvHash(y >> 1, 5) * 5; for (let d = 0; d < n; d++) { const X = cx - W + d; K.put(X, y0 + y, d < 5 ? 0 : 2, dvHash(X | 0, y, 4) > 0.8 ? '#3c3028' : '#1c1618', true); } }   // the break, down into the hold
+    for (let y = 66; y < 86; y += 5) for (let q = 0; q < 23; q++) K.box(Math.round(cx - 24 + q), y0 + y, 1, 2, Math.max(3, 15 - q * 0.75), q % 7 ? '#8a6640' : '#a07c50');   // her ribs
+    for (const [x, y] of [[40, 82], [45, 90], [51, 86]]) { K.disc(x, y, 3, 7, '#7a5430'); K.disc(x, y, 1.6, 7.5, '#9c7448'); }   // barrels below
+    K.disc(cx, y0 + 33, 4, 20, '#5c4228'); K.disc(cx, y0 + 33, 3, 30, '#8a6438'); K.disc(cx, y0 + 33, 1.4, 31, '#d0a870'); K.disc(cx, y0 + 111, 3.4, 21, '#5c4228'); K.disc(cx, y0 + 111, 2.4, 34, '#8a6438'); K.disc(cx, y0 + 111, 1, 35, '#d0a870');   // stumps
+    for (let y = -15; y < 17; y++) for (let x = -14; x < 15; x++) { const X = 91 + x + y * 0.25, Y = 82 + y, r = Math.abs(x) / 14 + Math.max(0, Math.abs(y) - 9) / 9; if (r > 0.95 + (dvHash(x >> 1, y >> 1, 6) - 0.5) * 0.5 || dvNoise(x + 60, y + 60, 7, 12) > 0.7) continue; K.put(X, Y, 3 + Math.sin(y * 0.7 + x * 0.2) * 1.6, Math.sin(y * 0.7 + x * 0.2) > 0.3 ? '#d8d0b8' : Math.sin(y * 0.7 + x * 0.2) < -0.5 ? '#a49c88' : '#c0b8a0'); }   // the sail, spread on the sand
+    K.line(cx + 2, y0 + 74, 106, 52, 4, 17, 8, (u, i, j) => (j < 1 ? '#b08850' : j > 2 ? '#5c4228' : '#8a6438')); K.line(82, 45, 97, 78, 3, 14, 10, (u, i) => (i ? '#6c4c2c' : '#a07c50')); K.disc(99, 55, 4.4, 13, '#6c4828'); K.disc(99, 55, 3, 11, '#94704a', true);   // the main mast, its yard and the crow's nest
+    for (const [a, b, c, d] of [[84, 47, 76, 32], [96, 77, 80, 96], [102, 52, 92, 34]]) K.line(a, b, c, d, 1, 11, 16, '#4c4438');
+    K.disc(cx, y0 + 103, 3.4, 25, '#7a5430'); K.disc(cx, y0 + 103, 2, 20, '#806040', true); K.box(cx - 5, y0 + 103, 11, 1, 25.5, '#b08850'); K.box(cx, y0 + 98, 1, 11, 25.5, '#b08850');   // the wheel
+    for (const x of [-10, 0, 10]) { K.box(cx + x - 1, y0 + L - 2, 3, 3, 31, '#c89838'); K.put(cx + x, y0 + L - 1, 32, '#f0d880'); }   // stern lanterns
+    K.grow(33, 110, WK_SEA, 0.62); K.grow(34, 50, ['#5c4228', '#4c3824'], 0.5);
+  };
+  /** A twin-engined cargo plane, nose up the picture: a wing tip gone, the tail broken off. */
+  const wkPlane = (K) => {
+    const cx = 78, wing = (s) => { for (let d = 8; d < 75; d++) { const u = d / 75, c = 25 - u * 13, y0 = 42 + u * 7, cut = s > 0 && d > 50; if (cut && d < 57 + dvHash(d, 2) * 2) continue; for (let j = 0; j < c; j++) { const dx = cut ? 5 : 0, dy = cut ? 9 + (d - 57) * 0.25 : 0, v = j / c; if (d > 72 && (j < 2 || j > c - 3)) continue; if (s < 0 && d > 40 && d < 53 && v > 0.22 && v < 0.68) { K.put(cx + s * d, y0 + j, d % 5 === 0 || Math.abs(v - 0.45) < 0.05 ? 7 : 1, d % 5 === 0 || Math.abs(v - 0.45) < 0.05 ? '#6c7880' : '#1c242c', true); continue; } K.put(cx + s * d + s * dx, y0 + j + dy, 5 + Math.sin(Math.min(1, v * 1.5) * Math.PI * 0.62) * 4, v > 0.74 && v < 0.79 ? '#64707a' : d % 13 === 0 ? '#7c8890' : v < 0.1 ? '#d4dce0' : '#a0acb4'); } } };
+    wing(-1); wing(1); for (let d = 60; d < 68; d++) for (let j = 0; j < 14; j++) K.tint(cx - d, 50 + j, '#c84038', 0.75);
+    for (const s of [-1, 1]) { const X = cx + s * 28, Y = s > 0 ? 34 : 33; for (let y = 0; y < 29; y++) { const r = 5.4 * (y < 4 ? 0.75 + y * 0.07 : y > 18 ? 1 - (y - 18) / 13 : 1); for (let d = Math.ceil(-r); d < r; d++) K.put(X + d, Y + y, 8 + Math.sqrt(Math.max(0, r * r - d * d)) * 1.5, y < 2 ? '#2c3038' : y === 7 || y === 8 ? '#5c6870' : d < -1 ? '#c0c8cc' : d > 2 ? '#7c8890' : '#a4b0b8'); }
+      if (s < 0) { K.disc(X, Y - 2, 2, 15, '#c8a040'); K.line(X - 12, Y - 4, X, Y - 2, 2, 11, 14, '#30343c'); K.line(X, Y - 2, X + 11, Y + 1, 2, 14, 9, '#30343c'); K.line(X, Y - 3, X + 1, Y - 13, 2, 14, 5, '#30343c'); } else { K.disc(X + 6, 18, 2, 5, '#c8a040'); K.line(X - 4, 13, X + 16, 23, 2, 3, 4, '#30343c'); K.line(X + 6, 18, X + 3, 28, 2, 4, 2, '#30343c'); } }   // engines: one propeller bent, the other thrown clear
+    for (let y = 4; y < 130; y++) {
+      if (y > 83 + dvHash(y, 1) * 2 && y < 92) continue; const u = (y - 4) / 126, r = 12 * (u < 0.15 ? Math.pow(Math.max(0.02, u / 0.15), 0.5) : u > 0.55 ? 1 - Math.pow((u - 0.55) / 0.45, 1.25) * 0.78 : 1), off = y > 90 ? 5 + (y - 90) * 0.1 : 0;
+      for (let d = Math.ceil(-r); d < r; d++) { const q = d / r, z = 8 + Math.sqrt(Math.max(0, 1 - q * q)) * r; if ((y > 78 && y < 85 && dvHash(d >> 1, y, 3) > 0.62 - (y - 78) * 0.1) || (y > 90 && y < 96 && dvHash(d >> 1, y, 4) > 0.3 + (y - 90) * 0.12)) { K.put(cx + d + off, y, 4, '#141c24', true); continue; } K.put(cx + d + off, y, z, Math.abs(q) > 0.56 && Math.abs(q) < 0.68 && y > 24 && y % 7 < 3 ? '#1c3040' : Math.abs(q) > 0.76 && Math.abs(q) < 0.88 ? '#c04038' : y % 15 === 0 ? '#808c94' : q < -0.3 ? '#dce4e6' : q > 0.35 ? '#94a0a8' : '#bcc6cc'); } }
+    for (let y = 11; y < 17; y++) for (let d = -8; d < 8; d++) if (Math.abs(d) < 4 + (y - 11) * 0.9) K.put(cx + d, y, 17 + (y - 11) * 0.5, d === 0 || Math.abs(d) === 4 ? '#8c98a0' : y === 11 ? '#6c98b0' : '#1c3446', true);   // the cockpit
+    K.box(cx - 3, 32, 7, 9, 21, '#8c98a0'); K.box(cx - 2, 33, 5, 7, 9, '#141c24', true);   // a hatch, open
+    for (const s of [-1, 1]) for (let d = 3; d < 29; d++) for (let j = 0; j < 13 - d * 0.2; j++) K.put(cx + 8 + s * d, 114 + d * 0.16 + j, 13, j < 1 ? '#d4dce0' : j > 8 - d * 0.1 && j < 10 - d * 0.1 ? '#64707a' : '#a0acb4');   // the tail
+    for (let y = 108; y < 131; y++) { K.box(cx + 7, y, 2, 1, 17 + (y - 108) * 0.85, y > 121 ? '#c04038' : '#d4dce0'); } for (let k = 0; k < 6; k++) { const x = cx - 8 + dvHash(k, 21) * 20, y = 84 + dvHash(k, 22) * 7; K.box(x, y, 6, 5, 5, '#8a6a40'); K.box(x + 2, y, 1, 5, 5.2, '#5c4428'); }   // its load, spilled at the break
+    K.grow(14, 120, ['#4a7058', '#6c8478', '#8c8468', '#58986c'], 0.55);
+  };
+  /** The old wreck on the sand, bow to the left: a coaster's bones, her planks sprung and her mast down. */
+  const wkBeached = (K) => {
+    const cy = 21, hw = (x) => { const u = (x - 5) / 82; return u < 0.3 ? 15 * Math.pow(Math.max(0, u) / 0.3, 0.6) : 15 - 4 * Math.pow((u - 0.3) / 0.7, 2.2); };
+    for (let x = 5; x < 88; x++) { const u = (x - 5) / 82, W = hw(x), fore = u < 0.27, aft = u > 0.76, gone = u > 0.4 && u < 0.7; for (let d = Math.ceil(-W); d < W; d++) {
+      const e = W - Math.abs(d + 0.5), rise = Math.max(0, 0.3 - u) * 26, jag = Math.round(dvHash(x >> 1, d > 0 ? 1 : 2, 31) * 6);
+      if (e < 1.8) K.put(x, cy + d, gone && d > 0 ? 6 + jag : gone ? 13 + (jag >> 1) : 17 + rise + (aft ? 6 : 0), e < 1 ? '#6a4a30' : '#a07c54');
+      else if (fore || aft) K.put(x, cy + d, fore ? 13 + rise * 0.8 : 18, dvHash(x >> 3, d >> 1, 32) > 0.9 ? '#2c2018' : (d + 40) % 3 === 0 ? '#6c5038' : dvHash(x >> 4, (d + 40) / 3, 33) > 0.6 ? '#a48660' : '#947650');
+      else { const s = dvNoise(x + 9, d + 40, 8, 5); K.put(x, cy + d, s > 0.5 ? 4 : 2, s > 0.5 ? (dvHash(x, d, 34) > 0.85 ? '#c8ac70' : '#dcc48c') : (d + 40) % 3 === 0 ? '#38281c' : '#54402c'); } } }
+    for (let x = 30; x < 68; x += 6) for (let d = -14; d < 15; d++) { const W = hw(x); if (Math.abs(d) >= W - 1) continue; const z = 4 + Math.pow(Math.abs(d) / W, 2) * 13; if (d > 6 && x > 38 && x < 60 && dvHash(x, 7) > 0.45) continue; K.box(x, cy + d, 2, 1, z, Math.abs(d) < 2 ? '#7a5c40' : '#8c6c4a'); }   // the ribs, with the sand blown in between
+    K.box(26, cy - 1, 44, 2, 5, '#6a4e34'); for (const x of [27, 68]) for (let d = -11; d < 12; d++) K.put(x, cy + d, 14, d % 3 ? '#7c5e40' : '#54402c');
+    K.line(9, cy, 0, cy, 2, 26, 29, '#8c6c4a');   // the bowsprit
+    K.box(11, cy - 3, 5, 6, 24, '#5c4630'); K.box(12, cy - 2, 3, 4, 25, '#7a6048');
+    K.disc(24, cy, 3.4, 20, '#54402c'); K.disc(24, cy, 2.2, 31, '#8c6c4a'); K.put(24, cy, 34, '#c8a878'); K.put(23, cy, 33, '#c8a878'); K.put(24, cy - 1, 32, '#a88860');   // the stump of the mast
+    K.line(31, cy - 4, 62, 41, 3, 19, 3, (u, i, j) => (j < 1 ? '#a88860' : j > 1 ? '#5c4630' : '#8c6c4a')); K.line(43, 38, 55, 24, 2, 9, 14, (u, i) => (i ? '#5c4630' : '#94744e'));   // and the mast, over the side
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 15; x++) { if (dvNoise(x + 30, y + 9, 5, 8) > 0.68 || x + y * 0.8 > 19 + dvHash(x, y, 35) * 4) continue; const q = Math.sin(x * 0.9 + y * 0.3); K.put(40 + x + y * 0.4, 28 + y * 0.95, 10 - y * 0.45 + q, q > 0.4 ? '#f0e8d0' : q < -0.5 ? '#b8ac90' : '#d8ccb0'); }   // a rag of sail on it
+    K.box(74, cy - 8, 11, 16, 25, '#8a6a48'); for (let y = -8; y < 8; y += 3) K.box(74, cy + y, 11, 1, 25, '#664c34'); for (let y = -5; y < 3; y++) for (let x = 0; x < 6; x++) if (dvHash(x, y, 36) > 0.25) K.put(76 + x, cy + y, 17, '#1c1410', true);   // what's left of the cabin
+    for (const y of [-6, 0, 5]) K.box(86, cy + y, 2, 3, 21, '#1c1410', true);
+    K.grow(41, 46, ['#6c7c54', '#54402c', '#b8a47c'], 0.45);
+  };
   function dvArtAll() {
     if (DV_ART.ok) return; DV_ART.ok = true;
     const A = DV_ART, add = (k, v) => { (A[k] = A[k] || []).push(v); };
@@ -60758,16 +60887,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const lid = (col, hi) => (F) => { dvBall(F, 8, 6, 8, 6, [furnShade(col, -0.5), furnShade(col, -0.25), col, hi]); for (let k = 1; k < 16; k += 3) F(k, 2, furnShade(col, -0.35), 1, 8); for (let k = 0; k < 16; k++) F(k, 6 + (k >> 1) % 2, '#241828'); };
     A.clam = [[[dvCv(16, 12, lid('#a08cb0', '#e8d8f0')), 1, 0], [dvCv(16, 12, (F) => { for (let k = 0; k < 16; k++) F(k, 5 + (k >> 1) % 2, k % 2 ? '#58d8d0' : '#3888b0', 1, 2); F(7, 5, '#ffffff', 2, 2); }, false), 3, 0]]];
     A.chest = [[[dvCv(18, 14, (F) => { F(0, 0, '#5a3818', 18, 14); }), 1, 0], [dvCv(18, 14, (F) => { F(0, 0, '#8a5828', 18, 14); F(0, 0, '#b07c40', 18, 1); for (let k = 3; k < 14; k += 3) F(0, k, '#6c4420', 18, 1); for (const x of [2, 14]) { F(x, 0, '#c89020', 2, 14); F(x, 0, '#f8e088', 1, 14); } F(7, 9, '#c89020', 4, 5); F(7, 9, '#f8e088', 4, 1); F(8, 11, '#181428', 2, 2); F(0, 7, '#4a2c10', 18, 1); }), 6, 0]]];
-    // the wrecks
-    const hull = (F, w, h, C, pr, plank) => { for (let y = 0; y < h; y++) { const u = y / h, p = pr(u); if (p <= 0) continue; const W = w / 2 * p; for (let x = Math.ceil(-W); x < W; x++) { const e = W - Math.abs(x); F(w / 2 + x, y, e < 1.6 ? C[0] : e < 3 ? C[3] : plank && (Math.abs(x) % 4 < 1) ? C[1] : (y % 17 === (Math.abs(x) >> 2) * 5 % 17) ? C[1] : C[2]); } } };
-    const spots = (F, w, h, n, seed, cols) => { const r = dvRnd(seed); for (let k = 0; k < n; k++) { const x = w * (0.2 + r() * 0.6), y = h * (0.12 + r() * 0.8), s = 1 + r() * 3; F(x, y, cols[(r() * cols.length) | 0], s, s * 0.8 + 1); } };
-    const bow = (u) => (u < 0.42 ? Math.pow(u / 0.42, 0.62) : 1 - Math.max(0, u - 0.8) * 0.7);
-    DV_BIGART.trawler = [[dvCv(40, 100, (F) => { hull(F, 40, 100, ['#1c3444', '#3c5460', '#5c7478', '#a0b0a8'], bow, false); F(11, 64, '#141c28', 18, 24); F(11, 64, '#38505c', 18, 1); spots(F, 40, 100, 46, 21, ['#a05830', '#7c4428', '#4a8058', '#2c4450']); F(14, 26, '#101820', 9, 7); F(15, 27, '#243844', 5, 2); }), 5, 0],
-      [dvCv(40, 100, (F) => { for (let k = 0; k < 34; k++) F(19 + k * 0.4, 62 + k, '#8a6a48', 2, 1); }, false), 14, 0], [dvCv(22, 24, (F) => { F(0, 0, '#c8ccc0', 22, 24); F(0, 0, '#e8e8dc', 22, 2); F(0, 0, '#e8e8dc', 2, 24); F(20, 2, '#8c9490', 2, 22); F(2, 22, '#8c9490', 20, 2); F(4, 0, '#284858', 5, 3); F(12, 0, '#284858', 5, 3); spots(F, 22, 24, 16, 5, ['#a05830', '#8c9490', '#4a8058']); F(9, 11, '#6c7470', 5, 5); }), 17, 0, 0, -4]];
-    DV_BIGART.galleon = [[dvCv(54, 146, (F, g) => { hull(F, 54, 146, ['#2c1c10', '#4c3420', '#74543a', '#9a7450'], (u) => (u < 0.3 ? Math.pow(u / 0.3, 0.7) : 1 - Math.pow(Math.max(0, u - 0.7) / 0.3, 2) * 0.35), true); F(18, 38, '#140c10', 18, 14); for (let k = 0; k < 18; k += 4) F(18 + k, 38, '#4c3420', 1, 14); F(8, 78, '#100a10', 16, 26); for (let y = 78; y < 104; y += 6) F(8, y, '#5c4028', 13, 2); F(34, 92, '#140c10', 9, 9); spots(F, 54, 146, 60, 33, ['#3c6c48', '#2c5040', '#5c4028', '#8a6844']); g.clearRect(1, 118, 9, 13); g.clearRect(44, 24, 12, 12); }), 5, 0],
-      [dvCv(50, 32, (F) => { F(0, 0, '#6a4a2c', 50, 32); for (let k = 0; k < 50; k += 4) F(k, 0, '#4c3420', 1, 32); F(0, 0, '#9a7450', 50, 2); F(0, 30, '#2c1c10', 50, 2); F(16, 8, '#140c10', 16, 10); spots(F, 50, 32, 16, 8, ['#3c6c48', '#4c3420']); }), 15, 0, 0, 56], [dvCv(92, 12, (F) => { for (let k = 0; k < 92; k++) F(k, 3 + k * 0.05, k % 9 ? '#8a6844' : '#5c4028', 1, 4); F(24, 0, '#a8845c', 3, 12); F(60, 0, '#a8845c', 3, 12); }), 20, 0, 12, -10], [dvCv(30, 22, (F) => { const r = dvRnd(4); for (let y = 0; y < 22; y++) for (let x = 0; x < 30; x++) if (dvNoise(x, y, 6, 9) > 0.42 && r() > 0.08) F(x, y, y % 6 ? '#b8b098' : '#98907c'); }), 12, 0, -34, 20]];
-    DV_BIGART.plane = [[dvCv(150, 30, (F) => { for (let x = 0; x < 150; x++) { if (x > 116 && x < 128) continue; const k = Math.abs(x - 75) / 75, y0 = 4 + k * 9, h = 18 - k * 8; F(x, y0, x % 14 ? '#8c98a0' : '#6a7680', 1, h); F(x, y0, '#c0ccd0', 1, 2); F(x, y0 + h - 3, '#5c6870', 1, 3); } for (const x of [38, 100]) { F(x, 0, '#4c5860', 9, 20); F(x, 0, '#8c98a0', 2, 20); F(x - 6, 0, '#2c3038', 21, 1); } spots(F, 150, 26, 60, 14, ['#6a7680', '#4a7058', '#a08050']); }), 5, 0, 0, -10],
-      [dvCv(22, 120, (F) => { for (let y = 0; y < 120; y++) { if (y > 76 && y < 84) continue; const u = y / 120, W = 11 * (u < 0.14 ? Math.pow(u / 0.14, 0.5) : 1 - Math.max(0, u - 0.55) * 1.3); for (let x = Math.ceil(-W); x < W; x++) F(11 + x, y, x < -W * 0.35 ? '#c8d4d8' : x > W * 0.45 ? '#6a7680' : y % 12 ? '#a4b0b8' : '#7c8890'); } F(6, 6, '#203040', 10, 5); F(6, 6, '#5888a0', 4, 2); F(7, 30, '#c84038', 8, 3); for (let y = 22; y < 74; y += 7) { F(3, y, '#203040', 1, 3); F(18, y, '#203040', 1, 3); } spots(F, 22, 120, 22, 6, ['#4a7058', '#7c8890']); }), 14, 0], [dvCv(48, 12, (F) => { F(0, 3, '#8c98a0', 48, 7); F(0, 3, '#c0ccd0', 48, 1); F(22, 0, '#c84038', 4, 12); }), 12, 0, 0, 52]];
+    // the wrecks: HH-WRECKS
+    DV_BIGART.trawler = wkStack(wkModel(52, 110, wkTrawler)); DV_BIGART.galleon = wkStack(wkModel(112, 158, wkGalleon)); DV_BIGART.plane = wkStack(wkModel(158, 134, wkPlane));
   }
   // ---- what grows where: one thing per 26 px square, by depth and by patches of reef, grass and rock
   const DV_CELL = 26, DV_DEC = new Map();
@@ -60794,9 +60915,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   // ---- the wrecks (each has a treasure chest on it)
   const DV_WRECKS = [
-    { id: 'trawler', name: 'THE SUNKEN TRAWLER', x: 3500, y: 5570, a: 0.6, r: 46, cx: 1, cy: 32 },
-    { id: 'galleon', name: 'THE LOST GALLEON', x: 4700, y: 5990, a: -0.9, r: 74, cx: -8, cy: 40 },
-    { id: 'plane', name: 'THE CARGO PLANE WRECK', x: 2250, y: 6560, a: 2.4, r: 84, cx: 24, cy: 34 },
+    { id: 'trawler', name: 'THE SUNKEN TRAWLER', x: 3500, y: 5570, a: 0.6, r: 46, cx: 0, cy: 31, up: 9 },
+    { id: 'galleon', name: 'THE LOST GALLEON', x: 4700, y: 5990, a: -0.9, r: 74, cx: -11, cy: 44, up: 19 },
+    { id: 'plane', name: 'THE CARGO PLANE WRECK', x: 2250, y: 6560, a: 2.4, r: 84, cx: 26, cy: 30, up: 1 },
   ];
   function dvWreckCheck() {
     for (const w of DV_WRECKS) if (!DV.wrecks.includes(w.id) && dist(player.x, player.y, w.x, w.y) < 90 && -DV.z > dvBottom(w.x, w.y) - 75) { DV.wrecks.push(w.id); notice('FOUND: ' + w.name + '!'); xpReward(60); SFX.play('mission_complete'); dvSave(); }
@@ -60833,7 +60954,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (let j = Math.floor((y - R) / DV_FC); j <= Math.floor((y + R) / DV_FC); j++) for (let i = Math.floor((x - R) / DV_FC); i <= Math.floor((x + R) / DV_FC); i++) { const q = dvFindAt(i, j); if (q && !DV.took.has(q.key) && Math.hypot(q.x - x, q.y - y) < R) L.push(q); }
     for (const w of DV_WRECKS) {
       const c = Math.cos(w.a), s = Math.sin(w.a), X = w.x + w.cx * c - w.cy * s, Y = w.y + w.cx * s + w.cy * c, key = 'w' + w.id;
-      if (!DV.took.has(key) && Math.hypot(X - x, Y - y) < R) L.push({ key, x: X, y: Y, b: dvBottom(X, Y), kind: 'chest', id: null, u: dvHash(per, 5, w.x), w: dvHash(per, 6, w.x), a: w.a, bonus: 2 });
+      if (!DV.took.has(key) && Math.hypot(X - x, Y - y) < R) L.push({ key, x: X, y: Y, b: dvBottom(X, Y), kind: 'chest', id: null, u: dvHash(per, 5, w.x), w: dvHash(per, 6, w.x), a: w.a, bonus: 2, up: w.up });
     }
     return L;
   }
@@ -61194,8 +61315,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         for (let k = 0; k < A.length && k < q.n; k++) { const z = zb + A[k][1] * (q.k === 'kelp' ? 1 : q.s); list.push([q.k === 'kelp' ? z : Math.min(z, DV.z - 0.2), 0, q, A[k], A, z]); }   // (you swim over everything but kelp)
         if (q.k === 'vent' && Math.random() < 0.012) DV.bub.push({ x: q.x + rnd(-2, 2), y: q.y + rnd(-2, 2), z: zb + 16, r: rnd(0.8, 2), t: 0, ph: rnd(0, 6) });
       }
-      for (const w of DV_WRECKS) if (Math.hypot(w.x - player.x, w.y - player.y) < reach + 90) for (const l of DV_BIGART[w.id]) list.push([Math.min(zb + l[1], DV.z - 0.3), 1, w, l, 0, zb + l[1]]);
-      for (const q of dvFindsNear(player.x, player.y, reach)) { if (q.kind === 'clam' || q.kind === 'chest') { for (const l of DV_ART[q.kind][0]) { const z = zb + l[1] + (q.bonus > 1 ? 18 : 0); list.push([Math.min(z, DV.z - 0.1), 2, q, l, 0, z]); } } else list.push([zb + 2, 2, q, null, 0, zb + 2]); }
+      for (const w of DV_WRECKS) if (Math.hypot(w.x - player.x, w.y - player.y) < reach + 90) list.push([Math.min(zb + 4, DV.z - 0.3), 1, w, null, 0, zb]);
+      for (const q of dvFindsNear(player.x, player.y, reach)) { if (q.kind === 'clam' || q.kind === 'chest') { for (const l of DV_ART[q.kind][0]) { const z = zb + l[1] + (q.up || 0); list.push([Math.min(z, DV.z - 0.1), 2, q, l, 0, z]); } } else list.push([zb + 2, 2, q, null, 0, zb + 2]); }
     }
     for (const p of DV.puff) list.push([zb + 3 + p.t * 6, 5, p]);
     for (const q of DV.fish) for (const f of q.f) list.push([q.z + f.z, 3, q, f]);
@@ -61205,16 +61326,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     list.push([DV.z, 9]);
     list.sort((a, b) => a[0] - b[0]);
     let at = zb, acc = 0; DV.glow = [];
-    const haze = (z) => { acc += z - at; at = z; const a = 1 - Math.exp(-acc / V); if (a > 0.045 || z >= DV.z) { if (a > 0.004) { g.globalAlpha = a; g.fillStyle = css; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; } acc = 0; } };
+    const haze = (z, now) => { acc += z - at; at = z; const a = 1 - Math.exp(-acc / V); if (a > 0.045 || now || z >= DV.z) { if (a > 0.004) { g.globalAlpha = a; g.fillStyle = css; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; } acc = 0; } };
     for (const e of list) {
-      const z = e[5] ?? e[0], q = e[2]; if (e[0] <= DV.z) haze(e[0]);
+      const z = e[5] ?? e[0], q = e[2]; if (e[0] <= DV.z) haze(e[0], e[1] === 1);
       const over = z - DV.z, al = over > 3 && (e[1] > 2 || (e[1] === 0 && q.k === 'kelp')) ? clamp(1 - over / 80, 0.18, 1) : 1; if (al < 1) g.globalAlpha = al;
       if (e[1] === 0) {
         const l = e[3], sw = l[2]; let dx = 0, dy = 0; if (sw) { const w = Math.sin(T * 1.1 + q.ph + q.x * 0.02 - l[1] * 0.02); dx = w * sw; dy = Math.cos(T * 0.8 + q.ph) * sw * 0.5; }
         if (over > 0 && q.k === 'kelp' && Math.hypot(q.x - player.x, q.y - player.y) < 20) g.globalAlpha = al * 0.55;
         dvPut(l[0], q.x + dx, q.y + dy, z, q.a, q.s);
         if (e[4].glow) DV.glow.push([q.x, q.y, z, e[4].glow, 2 + Math.sin(T * 1.6 + q.ph)]);
-      } else if (e[1] === 1) { const l = e[3], c = Math.cos(q.a), s = Math.sin(q.a), lx = l[3] || 0, ly = l[4] || 0; dvPut(l[0], q.x + lx * c - ly * s, q.y + lx * s + ly * c, z, q.a, 1); }
+      } else if (e[1] === 1) wkPut(DV_BIGART[q.id], q.x, q.y, z, q.a);
       else if (e[1] === 2) {
         const im = e[3] ? e[3][0] : q.kind === 'cash' ? IMG.icon_cash : IMG[ITEMS[q.id].icon];
         if (!e[3]) { const p = dvScr(q.x, q.y, z); g.fillStyle = 'rgba(16,20,40,0.3)'; g.fillRect(p[0] - 5 * p[2], p[1] + 2 * p[2], 11 * p[2], 4 * p[2]); }
@@ -71905,8 +72026,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (!bxIn() || state.mode !== 'play') { bxLeave(); return u.apply(this, arguments); }   // (arrested, or the room is gone)
       if (!BXUI.open && !state.paused && !fsOtherUp()) {
         const G = BX.g;
-        if (pressed.has('fire')) BX.hit = true; if (pressed.has('jump') && G.st === 'fight') BX.dodge = true; if (pressed.has('act') || pressed.has('fire')) BX.next = true;
-        if (pressed.has('act') && !state.trans) { if (G.st === 'count' && G.me.down) BX.hit = true; else if (G.st === 'fight' || G.st === 'intro' || G.st === 'count') { Object.assign(BXUI, { open: true, mode: 'pit', sel: 0, t: 0, msg: null }); BX.hit = false; pressed.clear(); SFX.play('menu_move'); } }
+        if (pressed.has('fire')) BX.hit = true; if (pressed.has('jump') && G.st === 'fight') BX.dodge = true; if (pressed.has('act') || pressed.has('fire') || pressed.has('map')) BX.next = true;
+        if ((pressed.has('act') || pressed.has('map')) && !state.trans) { if (G.st === 'count' && G.me.down && !pressed.has('map')) BX.hit = true; else if (G.st === 'fight' || G.st === 'intro' || G.st === 'count') { Object.assign(BXUI, { open: true, mode: 'pit', sel: 0, t: 0, msg: null }); BX.hit = false; pressed.clear(); SFX.play('menu_move'); } }
         for (const k of ['act', 'fire', 'inv', 'map', 'phone', 'status', 'swap', 'next', 'horn', 'lock', 'pickup', 'pickdn', 'a1', 'a2', 'a3', 'a4', 'a5']) pressed.delete(k);
       }
       clockSpeed = sp * 0.2;                                       // (the town's clock slows down, as for karts and paintball)
@@ -71934,13 +72055,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   exitInterior = ((f) => function () { if (BX.g) bxLeave(); BX.amb = null; return f.apply(this, arguments); })(exitInterior);
   fireLabel = ((f) => function () { return bxFighting() ? (BX.g.me.down ? 'Get Up' : 'Punch') : f.apply(this, arguments); })(fireLabel);
   useLabel = ((f) => function () { return bxFighting() ? 'Menu' : f.apply(this, arguments); })(useLabel);
-  /** The touch pad during a fight: PUNCH, BLOCK, DODGE and MENU. */
+  /** The touch pad during a fight: PUNCH, BLOCK and DODGE under your thumb. MENU is the small button beside PAUSE (3.7.2, user: it sat between BLOCK and PUNCH). */
   let bxPad = false, bxJumpT = null;
   function bxPads() {
-    const on = bxFighting(), b = document.getElementById('btn-jump'); if (on !== bxPad) { bxPad = on; document.body.classList.toggle('inbx', on); if (b) { if (on) { bxJumpT = b.textContent; b.textContent = 'Dodge'; } else if (bxJumpT != null) b.textContent = bxJumpT; } const q = document.getElementById('btn-block'); if (on && q) q.textContent = 'Block'; }
+    const on = bxFighting(), b = document.getElementById('btn-jump'); if (on !== bxPad) { bxPad = on; document.body.classList.toggle('inbx', on); if (b) { if (on) { bxJumpT = b.textContent; b.textContent = 'Dodge'; } else if (bxJumpT != null) b.textContent = bxJumpT; } const q = document.getElementById('btn-block'), m = document.getElementById('btn-map'); if (on && q) q.textContent = 'Block'; if (m) m.textContent = on ? 'Menu' : 'Map'; }
     if (on) { const t = useLabel(); if (USE_BTN && t !== useLbl) { useLbl = t; USE_BTN.textContent = t; } }
   }
-  { const st = document.createElement('style'); st.textContent = 'body.touchui.inbx .btns #btn-block { display: block; } body.touchui.inbx .btns #btn-lock, body.touchui.inbx .btns #btn-swap, body.touchui.inbx #btn-map { display: none; }'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'body.touchui.inbx .btns #btn-block { display: block; } body.touchui.inbx .btns #btn-lock, body.touchui.inbx .btns #btn-swap, body.touchui.inbx .btns #btn-act { display: none; }'; document.head.appendChild(st); }
   render = ((f) => function () { try { bxPads(); } catch (e) { /* the usual buttons */ } return f.apply(this, arguments); })(render);
   HOURS.boxing = { open: 9, close: 23 };
 
@@ -76289,7 +76410,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const k0 = [...keys], j = joy.active; keys.clear(); pressed.clear(); joy.active = false;
     for (const m of L) m.open = false; state.paused = false; state.map = null; state.profile = null; T -= dt; MPX.bg = true;
     try { u.apply(self, args); } catch (e) { console.warn('multiplayer, behind a menu', e); } finally {
-      MPX.bg = false; L.forEach((m, i) => { m.open = was[i]; }); state.paused = pz || state.paused; state.map = mp_; state.profile = pf; for (const k of k0) keys.add(k); joy.active = j;
+      MPX.bg = false; L.forEach((m, i) => { m.open = was[i]; }); state.paused = pz || state.paused; state.map = mp_; state.profile = pf; for (const k of k0) keys.add(k); joy.active = j && !!joy.src;
     }
   }
   update = ((u) => function (dt) {
@@ -88825,9 +88946,7 @@ if (GDN.page) gdnDrawPage();
     tiki: (x, y) => ({ H: 40, solid: [[x - 14, y - 10, 28, 20]], parts: () => [[tvKeep('tiki', () => tvVox(37, 27, 42, (F, z) => {
       const c = z % 7 === 0 ? '#6c6458' : '#8c8474', X = z < 4 ? 1 : z > 34 ? 6 : 4, W = 37 - X * 2, Y = z < 4 ? 2 : 4, D0 = z < 4 ? 22 : 18; tvSlab(F, X, Y, W, D0, z < 4 ? '#787064' : c); const f = Y + D0 - 1, M = (a, w, q) => F(18 + a, f, w, 1, q), M2 = (a, w, q) => { M(a, w, q); M(-a - w + 1, w, q); };
       if (z > 6 && z < 15) { M(-9, 19, '#281c20'); if (z === 9 || z === 13) M(-9, 19, '#f0e8d0'); if (z > 9 && z < 13) M(-6, 13, '#a83830'); } if (z >= 16 && z < 25) { F(15, f, 7, 3, '#9c9484'); F(15, f + 2, 7, 1, '#686054'); } if (z >= 23 && z < 30) { M2(5, 7, '#281c20'); if (z > 24 && z < 28) M2(7, 3, '#48d8c0'); } if (z === 31 || z === 32) M2(3, 10, '#5c5448'); if (z > 36) for (let k = 0; k < 8; k++) F(6 + k * 3, Y + 2, 2, D0 - 4, k % 2 ? '#d85838' : '#e8a838'); })), x - 18, y - 13]] }),
-    wreck: (x, y) => ({ H: 38, solid: [[x - 40, y - 8, 78, 20]], parts: () => [[tvKeep('wreck', () => tvVox(93, 43, 38, (F, z, g) => {
-      if (z < 17) for (let u = 0; u < 86; u++) { const k = u < 24 ? Math.sqrt(u / 24) : u > 74 ? 0.86 : 1, w = Math.round((9 + z * 0.35) * k), cy = 22 + Math.round((z - 8) * 0.35); if (u > 42 && u < 56 && z > 3 && z < 13) { F(4 + u, cy - w, 1, 3, '#5a3c28'); continue; } if (z > 13 && u > 30 && u < 66 && (u % 9 < 3)) continue; const c = z % 4 === 3 ? '#4c3222' : (u + z * 7) % 23 === 0 ? '#4c3222' : '#76502f'; F(4 + u, cy - w, 1, z < 11 ? w * 2 + 1 : 2, z < 11 && z > 9 ? '#94683c' : c); if (z >= 11) F(4 + u, cy + w - 1, 1, 2, c); }
-      if (z > 8) { F(32 + (z >> 3), 21 + (z >> 3), 3, 3, '#6a462a'); if (z < 30) F(66 + (z >> 3), 22 + (z >> 3), 3, 3, '#6a462a'); if (z > 24 && z < 27) F(24 + (z >> 3), 10, 2, 28, '#6a462a'); if (z > 17 && z < 25) for (let k = 0; k < 9; k++) F(25 + (z >> 3), 12 + k * 3, 1, (k * z) % 5 ? 3 : 1, '#e0d8c0'); } })), x - 46, y - 20]] }),
+    wreck: (x, y) => ({ H: 38, solid: [[x - 40, y - 8, 78, 20]], parts: () => [[tvKeep('wreck', () => { const m = wkModel(93, 47, wkBeached); return tvFull(93, 47, 35, (F, z, g) => g.putImageData(m.slice(z, z + 1, 0.62), 0, 0)); }), x - 46, y - 20]] }),
     falls: (x, y) => ({ H: 40, solid: [[x - 46, y - 34, 92, 40]], parts: () => { const f = Math.floor(T * 7) % 4; return [[tvKeep('falls' + f, () => tvVox(97, 49, 40, (F, z) => {
       const r = tvRng(z * 31 + 7), top = z > 35; for (let u = 0; u < 97; u += 1) { const e = Math.round(tvNoise(u, z * 1.4, 9, 4) * 7 + Math.max(0, z - 20) * 0.1), d0 = 41 - e, wet = u > 33 && u < 64; F(u, 3 + Math.round(tvNoise(u, z, 11, 9) * 5), 1, d0 - 4, top ? (wet ? '#58c0d8' : '#78b048') : u % 11 < 2 ? '#6c645c' : '#8c8278'); if (wet) { const k = (u * 5 + ((z + f * 3) * 2)) % 12; F(u, d0 - 2, 1, 4, z < 4 ? '#f4fcff' : k < 3 ? '#ffffff' : k < 7 ? '#a8e4f8' : '#68c0e4'); } else if (r() < 0.05) F(u, d0 - 1, 2, 1, '#58a850'); if (z === 39) for (let v = 9; v < d0 - 2; v++) { if (wet) { if ((v + u * 7 + f * 3) % 12 < 4 && u % 3 === 1) F(u, v, 1, 1, '#98dcf0'); else if (u < 36 || u > 61) F(u, v, 1, 1, '#3890b0'); } else { const q = tvTex('grass', u, v, 5); if (q !== 1) F(u, v, 1, 1, TV_MAT.grass[0][q === 0 ? 0 : 2]); } } } })), x - 48, y - 36]]; } }),
     pineapple: (x, y) => ({ H: 50, solid: [[x - 11, y - 11, 23, 23]], parts: () => [[tvKeep('pineapple', () => tvVox(33, 33, 52, (F, z, g) => {
@@ -90069,7 +90188,23 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   for (const [id, c, d] of [['nt_sheep', '#4c7c9c', '#f8f4ec'], ['nt_fair', '#2c5844', '#e8d8b0'], ['nt_lumber', '#c83c30', '#281c1c']]) SWIM_BACK[id] = (F) => { F(0, 0, c, 8, 6); for (let y = 1; y < 6; y += 2) for (let x = y >> 1 & 1; x < 8; x += 3) F(x, y, d); };
   Object.assign(TV_FURN, {
     nt_gclock(R, O) { O([[1, 0, 14, 16]], '#5c3820'); O([[3, 2, 10, 10]], '#8a5830'); O([[4, 3, 8, 8]], '#f8f0dc'); R(8, 4, 1, 4, '#181428'); R(8, 7, 3, 1, '#181428'); R(2, 13, 12, 1, '#a87848'); R(6, 13, 4, 2, '#f0c040'); },
-    nt_sheeprug(R, O, W, H) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x - W / 2 + 0.5) / (W / 2), v = (y - H / 2 + 0.5) / (H / 2), r = u * u + v * v + Math.sin(Math.atan2(v, u) * 14) * 0.06; if (r > 0.96) continue; R(x, y, 1, 1, r > 0.86 ? '#c8c0b0' : (x * 5 + y * 7) % 9 < 2 ? '#e0d8c8' : '#f8f4ec'); } R(W - 9, H / 2 - 4, 7, 8, '#383038'); R(W - 6, H / 2 - 2, 1, 1, '#f8f4ec'); R(W - 6, H / 2 + 1, 1, 1, '#f8f4ec'); },
+    // a whole sheepskin, no head (3.7.2, user): broad at the shoulders and haunches, a short stub at each leg, and soft curls of wool that thin out to the skin at the rim
+    nt_sheeprug(R, O, W, H) {
+      const h = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); }, cy = H / 2, L = [], M = new Uint8Array(W * H), on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && M[y * W + x];
+      const inside = (x, y) => { const u = x / W, v = Math.abs(y - cy) / cy, k = u < 0.17 ? Math.sqrt(Math.max(0, (u - 0.05) / 0.12)) : u > 0.83 ? Math.sqrt(Math.max(0, (0.95 - u) / 0.12)) : 1; if (v < (0.68 - 0.09 * Math.cos((u - 0.5) * 6.2)) * k) return true;
+        const t = (v - 0.45) / 0.4; return t > 0 && t < 1 && (Math.abs(u - 0.2 + 0.07 * t) < 0.066 - 0.018 * t || Math.abs(u - 0.8 - 0.07 * t) < 0.07 - 0.018 * t); };
+      for (let y = 2, n = 0; y < H - 1; y += 2.7, n++) for (let x = 2 + (n % 2) * 1.7; x < W - 1; x += 3.4) L.push([x + (h(x, y) - 0.5) * 1.8, y + (h(y, x) - 0.5) * 1.5, h(x + 3, y)]);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (inside(x + 0.5, y + 0.5)) M[y * W + x] = 1;
+      for (const [x, y] of L) if (inside(x, y)) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = Math.round(x + a), Y = Math.round(y + b); if (a * a + b * b < 5 && X > 0 && Y > 0 && X < W - 1 && Y < H - 1) M[Y * W + X] = 1; }   // the curls make the rim bumpy
+      const C = ['#b4a78e', '#cfc4ae', '#e2d8c5', '#efe8d9', '#f9f5ec', '#ffffff'];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!on(x, y)) { if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) R(x, y, 1, 1, FURN_OUT); continue; }
+        let d = 1e9, q = null; for (const c of L) { const e = (c[0] - x - 0.5) ** 2 + (c[1] - y - 0.5) ** 2; if (e < d) { d = e; q = c; } }
+        let k = 3.35 - ((x + 0.5 - q[0]) + (y + 0.5 - q[1])) * 0.62 + (q[2] - 0.5) * 0.9 - (d > 3 ? 0.5 : 0);   // each curl a little ball, lit from the top left
+        if (!on(x, y + 1) || !on(x + 1, y)) k -= 1.5; else if (!on(x, y + 2) || !on(x + 2, y)) k -= 0.6; if (Math.abs(y + 0.5 - cy) < 1) k -= 0.55;
+        R(x, y, 1, 1, C[Math.max(0, Math.min(5, Math.round(k)))]);
+      }
+    },
     nt_scope(R, O) { R(2, 13, 2, 2, '#6a4828'); R(12, 13, 2, 2, '#6a4828'); R(7, 1, 2, 2, '#6a4828'); O([[5, 5, 7, 6]], '#8a6038'); O([[6, 0, 5, 12]], '#d8b048'); R(7, 1, 1, 10, '#f8e8a0'); O([[5, 0, 7, 3]], '#a87820'); O([[7, 11, 3, 4]], '#383848'); },
     nt_lavalamp(R, O) { O([[4, 11, 8, 4]], '#484858'); O([[5, 1, 6, 11]], '#58286c'); R(6, 8, 4, 3, '#f86828'); R(7, 5, 2, 2, '#f89838'); R(6, 3, 2, 1, '#f8b858'); O([[5, 0, 6, 2]], '#484858'); },
     nt_barrel(R, O) { O([[3, 0, 10, 16], [1, 2, 14, 12], [0, 4, 16, 8]], '#a07040'); R(3, 4, 10, 1, '#c09058'); R(3, 8, 10, 1, '#805428'); R(3, 11, 10, 1, '#805428'); R(5, 6, 4, 4, '#f8f0dc'); R(6, 7, 2, 2, '#58a8c8'); },
@@ -94235,7 +94370,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     cd_volt: [['demo', 'PLAY THE DEMO', 156, 58, 40, () => { SFX.play('casino_win', { vol: 0.2 }); const s = 100 * (3 + Math.floor(Math.random() * 90)), best = s > (CDS.ev.demo || 0); if (best) CDS.ev.demo = s; cdSay(s + ' POINTS!' + (best ? ' MY NEW HIGH SCORE!' : ' STILL CHASING ' + CDS.ev.demo + '.')); }]],
     cd_owl: [['juke', 'PLAY THE JUKEBOX ($1)', 20, 120, 20, () => FURN.cd_juke.use.run()]],
     cd_slice: [['toss', 'WATCH ENZO TOSS A PIE', 78, 82, 20, () => cdSay('IT WENT UP. IT\'S STILL UP.', 'HE CAUGHT IT BEHIND HIS BACK!', 'THERE\'S DOUGH ON THE LIGHT. THERE\'S A LOT OF DOUGH ON THE LIGHT.')]],
-    cd_gym: [...[[113, 92], [157, 92], [201, 92]].map(([x, y], i) => ['lift' + i, 'LIFT', x, y, 16, () => cdTrain('ho_whistle', ['ONE MORE! ONE MORE! ...THAT WAS IT.', 'MAGDA NODDED. SHE NODDED!', 'MY ARMS ARE NOODLES NOW.'])]), ['run', 'RUN ON THE TREADMILL', 250, 92, 20, () => cdTrain('tread', ['FIVE MILES. STILL IN THE SAME ROOM.', 'MY LEGS HAVE FILED A COMPLAINT.'])], ['bag', 'HIT THE HEAVY BAG', 120, 128, 24, () => { for (let k = 0; k < 4; k++) later(k * 0.22, () => SFX.play('punch', { vol: 0.5 })); cdTrain('punch', ['LEFT, LEFT, RIGHT. THE BAG IS WINNING.', 'TEO SAYS BREATHE. OH RIGHT. BREATHE.']); }]],
+    cd_gym: [...[[113, 92], [157, 92], [201, 92]].map(([x, y], i) => ['lift' + i, 'LIFT', x, y, 16, () => cdTrain('lift' + i, 'ho_whistle', ['ONE MORE! ONE MORE! ...THAT WAS IT.', 'MAGDA NODDED. SHE NODDED!', 'MY ARMS ARE NOODLES NOW.'])]), ['run', 'RUN ON THE TREADMILL', 250, 92, 20, () => cdTrain('run', 'tread', ['FIVE MILES. STILL IN THE SAME ROOM.', 'MY LEGS HAVE FILED A COMPLAINT.'])], ['bag', 'HIT THE HEAVY BAG', 120, 128, 24, () => { if (cdTrain('bag', 'punch', ['LEFT, LEFT, RIGHT. THE BAG IS WINNING.', 'TEO SAYS BREATHE. OH RIGHT. BREATHE.'])) for (let k = 1; k < 4; k++) later(k * 0.22, () => SFX.play('punch', { vol: 0.5 })); }]],
     cd_dump: [['fold', 'LEARN TO FOLD A DUMPLING', 100, 80, 18, () => { if (cdDaily('fold')) { gainXp(4); if (Math.random() < 0.6) addItem('cd_bao'); } cdSay('EIGHTEEN PLEATS. MINE HAS FOUR.', 'MEI LING SAID "HM." THAT\'S PRAISE.', 'IT LOOKS LIKE A SOCK. A DELICIOUS SOCK.'); }]],
     cd_tea: [['cer', 'SIT FOR A TEA CEREMONY ($12)', 100, 90, 30, () => { if (!cdPay(12, 'JADE MOUNTAIN TEA')) return; cdFade(1.6, () => { cdTime(0.5); player.sleep = Math.min(100, player.sleep + 25); player.health = Math.min(maxHealth(), player.health + 20); later(0.4, () => cdSay('THREE CUPS. THE THIRD ONE TASTED LIKE RAIN.', 'HENRY DIDN\'T SAY A WORD. IT WAS THE BEST TALK ALL WEEK.')); }, 'drip'); }]],
     cd_note: [['set', 'STAY FOR A SET ($8)', 104, 82, 34, () => { if (!(clock >= 18 || clock < 2)) { tvNo('THE BAND STARTS AT 6 PM.'); return; } if (!cdPay(8, 'THE LOW NOTE')) return; cdFade(2, () => { cdTime(1.5, 0.3); if (cdDaily('set')) { gainXp(8); statUp('cha', 0.5); } SFX.play('ho_clap'); later(0.4, () => cdSay('SHE HELD THE LAST NOTE UNTIL THE ICE MELTED.', 'I DIDN\'T KNOW A PIANO COULD APOLOGIZE.', 'NOBODY WANTED TO CLAP FIRST. THEN EVERYBODY DID.')); }, 'cn_pop'); }, { can: cdHot }], ['tip', 'TIP THE BAND ($5)', 150, 84, 18, () => { if (!pay(5)) { tvNo('I NEED FIVE DOLLARS.'); return; } SFX.play('cash', { vol: 0.5 }); if (cdDaily('btip')) changeRel(NPC_BY.c_delphine, 2); cdSay('"THIS ONE\'S FOR YOU, LOW NOTE."', 'THE DRUMMER WINKED.'); }]],
@@ -94250,7 +94385,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     cd_port: [['work', 'WORK A SHIFT ON THE DOCKS', 128, 116, 22, () => { if (!cdDaily('shift')) { tvNo('ONE SHIFT A DAY. HARBORMASTER\'S RULES.'); return; } if (clock > 18 || clock < 5) { CDS.d.shift = 0; tvNo('THE DAY CREW STARTS AT 5 AM.'); return; } cdFade(2.4, () => { cdTime(4, 1.6); const n = 80 + Math.round(statK('str') * 60); player.money += n; SFX.play('cash'); floatText('+$' + n, player.x - 10, player.y - 20, 'green'); statGain('str', 0.5); gainXp(8); later(0.5, () => cdSay('FOUR HOURS, NINETY CRATES, ONE SHANTY I CAN\'T STOP HUMMING.', 'CASSIUS SAYS I LIFT LIKE A LONGSHOREMAN. A SMALL ONE.')); }, 'cn_thump'); }, { can: cdHot, pri: 6 }], ['chart', 'LOOK AT THE HARBOR CHART', 131, 66, 20, cdLk('EVERY DOT IS A SHIP. THORA KNOWS EVERY DOT\'S BIRTHDAY.')]],
     cd_hosp: [['treat', 'GET TREATED $' + AIL_FEE, 144, 74, 40, () => ailTreat(), { pri: 7, can: () => (player.injured || player.sick || player.health < maxHealth() ? cdHot() : 'I FEEL FINE.') }], ['vend', 'SIT WITH SOMEBODY WAITING', 206, 118, 26, () => { if (cdDaily('wait')) { gainXp(5); statUp('cha', 0.25); } cdSay('WE TALKED ABOUT HIS GARDEN. IT HELPED BOTH OF US.', 'SHE SHOWED ME PICTURES OF HER DOG. GOOD DOG.'); }]],
   });
-  function cdTrain(snd, L) { if (player.sleep < 12) { tvNo('TOO TIRED. I\'D DROP IT ON MYSELF.'); return; } SFX.play(snd, { vol: 0.5 }); cdFade(1.5, () => { cdTime(0.75, 2); if (STATS.wday !== day) { STATS.wday = day; const up = statGain('str'); saveStats(); if (up) floatText('+1 STRENGTH', player.x - 22, player.y - 26, 'red'); gainXp(4); } later(0.4, () => cdSay(...L)); }); }
+  function cdTrain(id, snd, L) { if (gymUsed('cd_' + id)) { tvNo(GYM_USED); return false; } if (player.sleep < 12) { tvNo('TOO TIRED. I\'D DROP IT ON MYSELF.'); return false; } SFX.play(snd, { vol: 0.5 }); cdFade(1.5, () => { cdTime(0.75, 2); { gymMark('cd_' + id); const up = statGain('str'); saveStats(); if (up) floatText('+1 STRENGTH', player.x - 22, player.y - 26, 'red'); gainXp(4); } later(0.4, () => cdSay(...L)); }); return true; }
   function cdRead() { cdFade(1.6, () => { cdTime(1, 0.4); if (cdDaily('read')) { statUp('int', 0.6); gainXp(5); } later(0.4, () => cdSay('I LEARNED WHY THE STREETS ARE STRAIGHT AND THE PEOPLE AREN\'T.', 'CHAPTER NINE! I DID NOT SEE THAT COMING!', 'SOMEBODY UNDERLINED "GO OUTSIDE." TWICE.', 'PHILIPPA LEFT A BOOKMARK ON MY TABLE. AND A SMALL SMILE.')); }, 'card_deal'); }
   let cdWantedLine = () => pick(['WANTED: "FINGERS" MALLOY, FOR BIKE SEATS. JUST THE SEATS.', 'WANTED: THE TRENCH COAT MAN. SELLS WATCHES. THE WATCHES ARE COOKIES.', 'MISSING: ONE TUBA. LAST SEEN IN A CAB.', 'WANTED FOR JAYWALKING: ALL OF YOU.']);
   addActionSource((px, py) => {
