@@ -44448,6 +44448,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.8.1', date: 'DEC 26 2026', items: [
+      'COMIC BOOK PUNCHES IN THE BOXING RING.',
+    ] },
     { v: '3.8', date: 'DEC 26 2026', items: [
       'RARE COMIC BOOK PUNCHES THAT HIT MUCH HARDER.',
     ] },
@@ -71913,13 +71916,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       return 'block';
     }
     let n = A.dmg * rnd(0.9, 1.12); if (e.guard) { n *= 0.65; e.guard = false; } if (e.open > 0) n *= 1.5; if (e.act && !e.act.done) n *= k === G.me ? 1.15 : 1 + 0.9 * k.s;   // caught swinging: the good ones make you pay
-    const heavy = A.fin || M.hay || e.open > 0; k.land++; e.hitT = G.tt; G.cheer = Math.max(G.cheer, heavy ? 1 : 0.45);
+    const pop = bxWham(G, k, e, A, n); if (pop) n = pop.n;          // HH-WHAM: now and then, a comic book one
+    const heavy = pop || A.fin || M.hay || e.open > 0; k.land++; e.hitT = G.tt; G.cheer = Math.max(G.cheer, heavy ? 1 : 0.45);
     const on = e.act && !e.act.done && e !== G.me && !heavy && Math.random() < 0.95 * e.s; if (!on) e.act = null;   // (a light punch doesn't stop a good fighter's own)
     if (e !== G.me || G === BX.amb || e.auto) { const I = e.I; I.took = (G.tt - (I.tookT || -9) < 0.9 ? I.took || 0 : 0) + 1; I.tookT = G.tt; if (I.took >= 2 && Math.random() < 0.15 + 0.75 * e.s) { I.gIn = 0.02; I.gFor = rnd(0.4, 0.9); I.took = 0; } }   // caught twice: the good ones cover up
-    e.q = false; e.slip = null; if (!on) e.stun = Math.max(e.stun, M.hay ? 0.6 : A.fin ? 0.38 : 0.13);
-    bxSfx(G, 'body_hit', e, { rate: heavy ? 0.82 : M.side ? 0.92 : 1.08 }); bxFx(G, heavy ? 'heavy' : 'hit', hitX, hitY, a); bxPush(e, a, M.hay ? 11 : A.fin ? 7 : 2);
+    e.q = false; e.slip = null; if (!on) e.stun = Math.max(e.stun, pop ? 0.8 : M.hay ? 0.6 : A.fin ? 0.38 : 0.13);
+    bxSfx(G, 'body_hit', e, { rate: heavy ? 0.82 : M.side ? 0.92 : 1.08 }); bxFx(G, heavy ? 'heavy' : 'hit', hitX, hitY, a); bxPush(e, a, pop ? 13 : M.hay ? 11 : A.fin ? 7 : 2);
     if (e === G.me && G !== BX.amb) shake = Math.max(shake, heavy ? 0.45 : 0.18);
-    bxHurt(G, k, e, n); return 'hit';
+    bxHurt(G, k, e, n); if (pop && pop.kind === 'ko' && k === G.me && e.down) { e.down.up = 99; if (G.st === 'count') G.msgT = 0; } return 'hit';   // (the one that ends it: they don't get up)
   }
   function bxHurt(G, k, e, n) { e.hp -= n; k.dealt[G.round] = (k.dealt[G.round] || 0) + n; if (e.hp <= 0) { e.hp = 0; if (G === BX.amb) e.hp = e.max; else bxDown(G, e); } }
   function bxIn2(k) { const [x0, y0, x1, y1] = BXD.ring; k.x = clamp(k.x, x0 + BX_R + 1, x1 - BX_R - 1); k.y = clamp(k.y, y0 + BX_R + 1, y1 - BX_R - 1); }
@@ -72339,6 +72343,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- drawing a fight
   function bxFrame(G, k) {
     if (k.down) return k.down.t < 0.14 ? POSE.down0 : k.down.t < 0.28 ? POSE.down1 : POSE.lie;
+    if (bxPop(G, k)) return POSE[k.pop.f];
     if (G.st === 'over' && G.win === k && G.t > 0.6) return Math.floor(G.t * 4) % 2 ? POSE.block0 : POSE.lhook0;
     const A = k.act; if (A) { const f = A.M.f; return POSE[A.done ? f[2] : A.t > A.w - 0.07 ? f[1] : f[0]]; }
     if (k.guard) return G.tt - k.gHit < 0.13 ? POSE.block1 : POSE.block0;
@@ -72349,6 +72354,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     let x = k.x, y = k.y; const im = bxSprite(k.id), f = bxFrame(G, k), b = k.mv > 6 ? Math.sin(k.step * 0.55) * 0.5 : Math.sin(T * 4 + (k.side > 0 ? 2 : 0)) * 0.25; x += Math.cos(k.a) * b; y += Math.sin(k.a) * b;
     if (k.hitT > G.tt - 0.12) { x += rnd(-0.8, 0.8); y += rnd(-0.8, 0.8); } if (k.slip && k.slip.t < 0.24) { ctx.globalAlpha = 0.35; drawRot(im, f * WS, 0, WS, WS, x - k.slip.vx * 7, y - k.slip.vy * 7, k.a, null, 16); ctx.globalAlpha = 1; }
     drawRot(im, f * WS, 0, WS, WS, x, y, k.a + (k.stun > 0.3 ? Math.sin(T * 9) * 0.14 : 0), [1, 2], 16);
+    if (bxPop(G, k)) whamGlove(im, k.id + (BXC.bare ? 'b' : ''), k.pop.f, k.pop.kind, G.tt - k.pop.t0, x, y, k.a, !BXC.bare);
     const A = k.act; if (A && A.M.side && !A.feint) { const q = (A.t - A.w + 0.05) / 0.15; if (q > 0 && q < 1) fistSmear(k, A.M.side, q); }
     if (A && A.M.hay && !A.done) { const s = Math.min(1, A.t / A.w), X = k.x + hx(k.a + 0.9) * 7 - CX, Y = k.y + hy(k.a + 0.9) * 7 - CY, r = 1.5 + s * 2 + Math.sin(T * 30) * 0.5; ctx.globalAlpha = 0.75; ctx.fillStyle = '#ff3020'; ctx.fillRect(X - r, Y - 0.75, r * 2, 1.5); ctx.fillRect(X - 0.75, Y - r, 1.5, r * 2); ctx.fillStyle = '#fff0a0'; ctx.fillRect(X - 1, Y - 1, 2, 2); ctx.globalAlpha = 1; }   // the red flash: get out of the way
     if ((k.stun > 0.3 || (k.down && k.down.t > 0.4)) && G.st !== 'over') for (let i = 0; i < 3; i++) { const a = T * 5 + i * TAU / 3; ctx.fillStyle = i % 2 ? '#ffffff' : '#f8d038'; ctx.fillRect(k.x + Math.cos(a) * 6 - CX - 0.75, k.y + Math.sin(a) * 6 - CY - 0.75, 1.5, 1.5); }
@@ -72394,6 +72400,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (G.st === 'break') { mid('gold', 'END OF ROUND ' + G.round, 40); const s = [0, 0]; for (const q of G.cards) if (q) { s[0] += q[0]; s[1] += q[1]; } mid('white', s[0] > s[1] ? 'YOU ARE AHEAD' : s[0] < s[1] ? 'YOU ARE BEHIND' : 'IT IS EVEN', 51); }
     if (G.st === 'count') { if (G.count) mid('gold', String(G.count), 42, 4); if (me.down) { const s = ctl('TAP SPACE TO GET UP!', 'TAP GET UP!', 'TAP X TO GET UP!'), v = clamp(me.down.tap / me.down.need, 0, 1), y = VH - HINTS.h - (INPUT === 'touch' ? 52 : 30); bx(c - 62, y - 3, 124, 22); mid('white', s, y); ctx.fillStyle = '#181428'; ctx.fillRect(c - 55, y + 10, 110, 6); ctx.fillStyle = v < 1 ? '#f0a030' : '#40c858'; ctx.fillRect(c - 54, y + 11, Math.round(108 * v), 4); } }
     else if (G.msgT > 0 && G.msg && !(G.st === 'intro')) mid(G.msg.font, G.msg.s, 36, 2);
+    try { whamDraw(); } catch (e) { WHAM.list = []; }               // HH-WHAM
     if (BXS.w + BXS.l < 2 && !HINTS.h && (G.st === 'intro' || (G.st === 'fight' && G.round === 1 && G.t < 9))) { const s = ctl('SPACE PUNCH  G BLOCK  J DODGE', 'PUNCH, HOLD BLOCK, OR DODGE', 'X PUNCH  LT BLOCK  RT DODGE'), q = textW('pager', s) + 10, y = VH - (INPUT === 'touch' ? 14 : 24); bx(Math.round((VW - q) / 2), y, q, 11); mid('pager', s, y + 2); }
     try { hintsLay(); hintsDraw(); pqDraw(WIDE && INPUT === 'touch' ? Math.min(VH, PAD_TOP - 1) : VH - HINTS.h); } catch (e) { /* no prompts */ }
   }
@@ -77071,13 +77078,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // my punch on them is only a picture here; theirs on me is settled here and the answer goes back
   bxHitNow = ((f) => function (G, k, e, A) { if (!(G === BX.g && bxIsMp())) return f.apply(this, arguments); return undefined; })(bxHitNow);
   bxNetStep = (G, k, dt) => {
-    const n = k.net, A = k.act; if (A && A.done && !A.said) { A.said = true; const hp = G.me.hp, r = bxLand(G, k, G.me); if (k.act !== A && r !== 'parry') k.act = A; mpTo(bxPal(), { t: 'qxr', q: A.q, r, n: mpR1(hp - Math.max(0, G.me.hp)), h: mpR1(Math.max(0, G.me.hp)) }); }
+    const n = k.net, A = k.act; if (A && A.done && !A.said) { A.said = true; const hp = G.me.hp, r = bxLand(G, k, G.me); if (k.act !== A && r !== 'parry') k.act = A; mpTo(bxPal(), { t: 'qxr', q: A.q, r, p: A.pop === 'ko' ? 2 : A.pop ? 1 : 0, n: mpR1(hp - Math.max(0, G.me.hp)), h: mpR1(Math.max(0, G.me.hp)) }); }
     if (n.at === undefined) { k.mv = 0; return; } const age = Math.min(0.3, (mpNow() - n.at) / 1000), tx = n.x + n.vx * age, ty = n.y + n.vy * age, d = dist(k.x, k.y, tx, ty), e = d > 45 ? 1 : 1 - Math.exp(-dt * 15); k.x += (tx - k.x) * e; k.y += (ty - k.y) * e; k.a += angDiff(k.a, n.a) * (1 - Math.exp(-dt * 16)); k.mv = Math.hypot(n.vx, n.vy); k.step += k.mv * dt; k.st = n.st;
   };
   MPX_ON.qxr = (m, fr) => {
     if (!bxFrom(fr)) return; const G = BX.g, k = G.me, e = G.op, a = angTo(k.x, k.y, e.x, e.y), X = e.x - hx(a) * 5, Y = e.y - hy(a) * 5, n = mpNum(m.n, 0, 40); if (m.h !== undefined) e.hp = mpNum(m.h, 0, 100, e.hp);
     if (n) k.dealt[G.round] = (k.dealt[G.round] || 0) + n;
-    if (m.r === 'hit') { const h = n > 9; k.land++; G.cheer = 1; e.hitT = G.tt; e.act = null; bxSfx(G, 'body_hit', e, { rate: h ? 0.82 : 1.05 }); bxFx(G, h ? 'heavy' : 'hit', X, Y, a); } else if (m.r === 'block') { e.gHit = G.tt; bxSfx(G, 'block', e); bxFx(G, 'block', X, Y, a + Math.PI); } else if (m.r === 'parry') { k.act = null; k.stun = 0.75; k.open = 1.2; bxSfx(G, 'block', e, { rate: 1.35 }); bxFx(G, 'parry', X, Y, a); } else if (m.r === 'slip') { k.open = 0.8; bxSfx(G, 'punch', k); } else bxSfx(G, 'punch', k);
+    if (m.r === 'hit') { if (m.p === 1 || m.p === 2) bxWhamGo(G, k, e, m.p === 2 ? 'ko' : 'hit'); const h = n > 9; k.land++; G.cheer = 1; e.hitT = G.tt; e.act = null; bxSfx(G, 'body_hit', e, { rate: h ? 0.82 : 1.05 }); bxFx(G, h ? 'heavy' : 'hit', X, Y, a); } else if (m.r === 'block') { e.gHit = G.tt; bxSfx(G, 'block', e); bxFx(G, 'block', X, Y, a + Math.PI); } else if (m.r === 'parry') { k.act = null; k.stun = 0.75; k.open = 1.2; bxSfx(G, 'block', e, { rate: 1.35 }); bxFx(G, 'parry', X, Y, a); } else if (m.r === 'slip') { k.open = 0.8; bxSfx(G, 'punch', k); } else bxSfx(G, 'punch', k);
   };
   MPX_ON.qxs = (m, fr) => {
     if (!bxFrom(fr)) return; BXN.seen = mpNow(); const G = BX.g, k = G.op, N = (v, l) => mpNum(v, -l, l); if (m.r !== G.round) return;
@@ -91485,24 +91492,18 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   window.HH_FISTS = { FIST, BLOCK, blockOk, fistPose, fistFrame, fistRival, FIST_ART };   // (for tests)
   // ==== end HH-FISTS ====
   // ==== HH-WHAM (3.8, user): comic book hits. Now and then a clean punch of yours lands far harder than usual (WHAM.MUL times) and
-  // SMASHHH!!! or WHAMMM!!! goes up over the two of you (at WHAM.SIZE, with nothing behind it: user). On somebody nearly out (WHAM.LOW health or less) it can be the
-  // blow that ends it: KRAKOOOM!!!, in its own colours, and they're knocked out whatever they had left. Rare: WHAM.P a punch, WHAM.PKO once
+  // SMAAASH!! or WHAAAM!! goes up over the two of you (small, with nothing behind it: user). On somebody nearly out (WHAM.LOW health or less) it can be the
+  // blow that ends it: BOOOOM!!, in its own colours, and they're knocked out whatever they had left. Rare: WHAM.P a punch, WHAM.PKO once
   // a person, never two within WHAM.CD seconds. fistOn() asks (whamTry), so every fist fight has it, on the street and indoors; a blocked
-  // punch, a friend and the boxing ring don't. The lettering is drawn in code: pixel letters (WHAM_ART) sheared up a slope, one after another.
-  const WHAM = { P: 0.05, PKO: 0.22, CD: 40, LOW: 40, MUL: 1.9, SLOPE: 0.24, SIZE: 0.5, STEP: 0.02, HOLD: 0.35, OUT: 0.08, last: -99, list: [], pics: new Map(), force: null,
-    HIT: ['SMASHHH!!!', 'WHAMMM!!!', 'KAPOWWW!!!', 'THWACKK!!!'], KO: ['KRAKOOOM!!!', 'BOOOOM!!!', 'KA-BLAMMM!!!', 'LIGHTS OUT!!!'],
+  // punch and a friend don't. The boxing ring has its own (bxWham, below). The lettering is drawn in code: pixel letters (WHAM_ART) going up in steps, one after another,
+  // always on whole game pixels like the rest of the art (user): nothing here is scaled down.
+  const WHAM = { P: 0.05, PKO: 0.22, CD: 40, LOW: 40, MUL: 1.9, SLOPE: 0.24, H: 5, STEP: 0.02, HOLD: 0.35, OUT: 0.08, last: -99, list: [], pics: new Map(), force: null,
+    HIT: ['SMAAASH!!', 'WHAAAM!!'], KO: ['BOOOOM!!'],                // (the user's three words, and only these)
     PAL: { hit: { ink: ['#fffbd0', '#fff078', '#ffd838', '#f8a820'], edge: '#181428', drop: '#7a1020' },
       ko: { ink: ['#ff8068', '#f84030', '#e02020', '#b01028'], edge: '#ffffff', drop: '#181428' } } };
   const WHAM_ART = {
-    S: '.#####.|#######|###..##|####...|.#####.|...####|##..###|#######|.#####.', M: '##...##|###.###|#######|#######|##.#.##|##...##|##...##|##...##|##...##',
-    A: '..###..|.#####.|###.###|##...##|##...##|#######|#######|##...##|##...##', H: '##...##|##...##|##...##|#######|#######|#######|##...##|##...##|##...##',
-    W: '##...##|##...##|##.#.##|##.#.##|##.#.##|##.#.##|#######|###.###|.#...#.', K: '##..###|##.###.|#####..|####...|####...|#####..|##.###.|##..###|##...##',
-    P: '######.|#######|##...##|##...##|#######|######.|##.....|##.....|##.....', O: '.#####.|#######|###.###|##...##|##...##|##...##|###.###|#######|.#####.',
-    T: '#######|#######|#.###.#|..###..|..###..|..###..|..###..|..###..|..###..', C: '.#####.|#######|###..##|##.....|##.....|##.....|###..##|#######|.#####.',
-    B: '######.|#######|##...##|##..##.|######.|##...##|##...##|#######|######.', R: '######.|#######|##...##|##...##|#######|######.|##.###.|##..###|##...##',
-    L: '###....|###....|###....|###....|###....|###....|###....|#######|#######', I: '####|####|.##.|.##.|.##.|.##.|.##.|####|####',
-    G: '.#####.|#######|##....#|##.....|##.####|##.####|##...##|#######|.######', U: '##...##|##...##|##...##|##...##|##...##|##...##|###.###|#######|.#####.',
-    N: '##...##|###..##|####.##|#######|#######|##.####|##..###|##...##|##...##', '-': '....|....|....|....|####|####|....|....|....', '!': '###|###|###|###|###|.#.|...|###|###', ' ': '..|..|..|..|..|..|..|..|..' };
+    S: '.##|#..|###|..#|##.', M: '#...#|##.##|#.#.#|#...#|#...#', A: '.#.|#.#|###|#.#|#.#', H: '#.#|#.#|###|#.#|#.#', W: '#...#|#...#|#.#.#|##.##|#...#',
+    O: '###|#.#|#.#|#.#|###', B: '##.|#.#|##.|#.#|##.', '!': '#|#|#|.|#' };
   /** A word's pictures: each letter on its own (with where it goes). */
   function whamPics(word, kind) {
     const key = kind + word; let W = WHAM.pics.get(key); if (W) return W;
@@ -91510,14 +91511,13 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     W = { L: [], w: 0 };
     let at = 0;
     for (const ch of word) {
-      const G = WHAM_ART[ch].split('|'), w = G[0].length, x0 = at; at += w + (ch === ' ' ? 0 : 1);
-      if (ch === ' ') continue;
-      const up = (x) => Math.round((x0 + x) * WHAM.SLOPE), top = up(w - 1), low = up(0), c = can(w + 4, 9 + top - low + 5), g = c.getContext('2d'), on = new Set();
-      G.forEach((r, y) => { for (let x = 0; x < w; x++) if (r[x] === '#') on.add((x + 1) + ',' + (y + 1 + top - up(x))); });
+      const G = WHAM_ART[ch].split('|'), w = G[0].length, x0 = at; at += w + 1;
+      const top = Math.round((x0 + (w - 1) / 2) * WHAM.SLOPE), c = can(w + 3, WHAM.H + 3), g = c.getContext('2d'), on = new Set();   // each letter upright, a step higher than the last
+      G.forEach((r, y) => { for (let x = 0; x < w; x++) if (r[x] === '#') on.add((x + 1) + ',' + (y + 1)); });
       const dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); }, each = (f) => { for (const k of on) { const [x, y] = k.split(',').map(Number); f(x, y); } };
-      each((x, y) => { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) dot(x + i + 1, y + j + 2, C.drop); });   // the drop, then the edge, then the ink
+      each((x, y) => { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) dot(x + i + 1, y + j + 1, C.drop); });   // the drop, then the edge, then the ink
       each((x, y) => { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) dot(x + i, y + j, C.edge); });
-      each((x, y) => dot(x, y, C.ink[clamp(((y - 1 - top + up(x - 1)) / 9 * 4) | 0, 0, 3)]));
+      each((x, y) => dot(x, y, C.ink[Math.min(3, y - 1)]));
       W.L.push({ c, x: x0 - 1, y: -top - 1 });
     }
     W.w = at - 1; W.rise = W.w * WHAM.SLOPE;
@@ -91544,36 +91544,65 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   const whamFist = () => !!FIST.pop && !!FIST.cur && FIST.popT0 === FIST.t0 && T >= FIST.t0 && T - FIST.t0 < WHAM.FIST && player.weapon === 'fist' && !player.car && !(player.downT > 0);
   function whamFistDraw() {
     if (!whamFist() || !PLAYER_SPR || state.mode !== 'play') return;
-    const n = Object.keys(WHAM_AT).find((k) => POSE[k] === playerFrame()); if (!n) return;
-    const [fx, fy] = WHAM_AT[n], k = T - FIST.t0, key = n + SPR_KEY + FIST.pop, ko = FIST.pop === 'ko'; let c = WHAM.fists.get(key);
+    const n = Object.keys(WHAM_AT).find((k) => POSE[k] === playerFrame()); if (n) whamGlove(PLAYER_SPR, SPR_KEY, n, FIST.pop, T - FIST.t0, player.x, player.y, player.a);
+  }
+  /** The big glowing fist (big: a boxing glove, one size up again) on a fighter with the sheet spr in pose n, k seconds into it. */
+  function whamGlove(spr, id, n, kind, k, px, py, pa, big) {
+    if (!WHAM_AT[n]) return;
+    const [fx, fy] = WHAM_AT[n], key = n + id + kind, ko = kind === 'ko', B = big ? 6 : 4; let c = WHAM.fists.get(key);
     if (!c) {                                                      // the fist's own colour, one size up, on a sheet the size of you
-      const q = document.createElement('canvas'); q.width = q.height = 1; const h = q.getContext('2d', CPU2D); h.drawImage(PLAYER_SPR, POSE[n] * WS + fx - 1, fy - 1, 1, 1, 0, 0, 1, 1);
+      const q = document.createElement('canvas'); q.width = q.height = 1; const h = q.getContext('2d', CPU2D); h.drawImage(spr, POSE[n] * WS + fx - 1, fy - 1, 1, 1, 0, 0, 1, 1);
       const [r, g, b] = h.getImageData(0, 0, 1, 1).data, col = (m) => `rgb(${Math.min(255, r * m | 0)},${Math.min(255, g * m | 0)},${Math.min(255, b * m | 0)})`;
-      c = document.createElement('canvas'); c.width = c.height = WS; const p = c.getContext('2d'), x = clamp(fx - 2, 1, WS - 5), y = clamp(fy - 3, 1, WS - 5), box = (s, X, Y, w, hh) => { p.fillStyle = s; p.fillRect(X, Y, w, hh); };
-      box('#181428', x - 1, y, 6, 3); box('#181428', x, y - 1, 4, 5); box(col(1.04), x, y, 4, 4); for (const i of [0, 2]) box(col(1.25), x + i, y, 1, 1); for (const i of [1, 3]) box(col(0.84), x + i, y, 1, 2); box(col(0.8), x, y + 3, 4, 1);   // (four fingers, the wrist in shade)
+      c = document.createElement('canvas'); c.width = c.height = WS; const p = c.getContext('2d'), x = clamp(fx - B / 2, 1, WS - B - 1), y = clamp(fy - 1 - B / 2, 1, WS - B - 1), box = (s, X, Y, w, hh) => { p.fillStyle = s; p.fillRect(X, Y, w, hh); };
+      if (big) {                                                   // a round glove: lit at the front, in shade by the wrist
+        box('#181428', x - 1, y + 1, 8, 4); box('#181428', x, y, 6, 6); box('#181428', x + 1, y - 1, 4, 8);
+        box(col(1), x, y + 1, 6, 4); box(col(1), x + 1, y, 4, 6); box(col(1.35), x + 1, y, 3, 1); box(col(1.35), x + 1, y + 1, 1, 1); box(col(0.75), x + 1, y + 5, 4, 1); box(col(0.75), x + 5, y + 2, 1, 3);
+      } else {
+        box('#181428', x - 1, y, 6, 3); box('#181428', x, y - 1, 4, 5); box(col(1.04), x, y, 4, 4); for (const i of [0, 2]) box(col(1.25), x + i, y, 1, 1); for (const i of [1, 3]) box(col(0.84), x + i, y, 1, 2); box(col(0.8), x, y + 3, 4, 1);   // (four fingers, the wrist in shade)
+      }
       if (WHAM.fists.size > 40) WHAM.fists.clear(); WHAM.fists.set(key, c);
     }
-    const A = Math.round(player.a / (TAU / 16)) * TAU / 16, dx = fx - WS / 2, dy = fy - 1 - WS / 2, X = player.x + dx * Math.cos(A) - dy * Math.sin(A) - CX, Y = player.y + dx * Math.sin(A) + dy * Math.cos(A) - CY;
-    const f = Math.min(1, k / 0.05) * Math.min(1, (WHAM.FIST - k) / 0.12), pulse = 1 + Math.sin(k * 40) * 0.08, G = ctx.globalAlpha;
-    ctx.globalCompositeOperation = 'lighter'; for (let r = 7; r >= 3; r--) { ctx.globalAlpha = G * f * 0.1; bwDisc(X, Y, r * pulse, ko ? '#ff6030' : '#ffd050'); } ctx.globalCompositeOperation = 'source-over';   // soft: a little more light nearer the fist
+    const A = Math.round(pa / (TAU / 16)) * TAU / 16, dx = fx - WS / 2, dy = fy - 1 - WS / 2, X = px + dx * Math.cos(A) - dy * Math.sin(A) - CX, Y = py + dx * Math.sin(A) + dy * Math.cos(A) - CY;
+    const f = clamp(k / 0.05, 0, 1) * clamp((WHAM.FIST - k) / 0.12, 0, 1), pulse = 1 + Math.sin(k * 40) * 0.08, G = ctx.globalAlpha;
+    ctx.globalCompositeOperation = 'lighter'; for (let r = big ? 9 : 7; r >= 3; r--) { ctx.globalAlpha = G * f * (big ? 0.055 : 0.1); bwDisc(X, Y, r * pulse, ko ? '#ff6030' : '#ffd050'); } ctx.globalCompositeOperation = 'source-over';   // soft: a little more light nearer the fist
     ctx.globalAlpha = G;
-    drawRot(c, 0, 0, WS, WS, player.x, player.y, player.a, null, 16);
+    drawRot(c, 0, 0, WS, WS, px, py, pa, null, 16);
   }
+  // (user, 3.8.1) in the boxing ring and the fight club too (HH-BOXING: bxLand asks bxWham). Rarer a punch, since a bout has far more of them:
+  // at most one SMAAASH!! a bout (WHAM.RP a clean punch), and one chance (WHAM.RKO) each time they're nearly out (WHAM.RLOW of their
+  // health) at the one that ends it: down, and they don't get up. Yours only; between friends both of you can, and a friend can still beat the count.
+  Object.assign(WHAM, { RP: 0.009, RKO: 0.13, RLOW: 0.3 });
+  function bxWham(G, k, e, A, n) {
+    if (G !== BX.g || !(k === G.me || (G.o.mp && k.net)) || A.feint || A.M.hay || k.auto) return null;
+    const F = WHAM.force; let kind = null;
+    if (e.hp <= e.max * WHAM.RLOW) { if (F ? F === 'ko' : e.whamK !== e.kd && Math.random() < WHAM.RKO) kind = 'ko'; e.whamK = e.kd; }
+    else if (F ? F === 'hit' : !k.whams && Math.random() < WHAM.RP) kind = 'hit';
+    if (!kind) return null;
+    if (kind === 'ko') n = Math.max(n, e.hp + 1); else { k.whams = 1; n = Math.min(40, Math.max(n, 9) * WHAM.MUL); if (n >= e.hp) kind = 'ko'; }
+    WHAM.force = null; A.pop = kind; A.r = Math.max(A.r, 0.34); bxWhamGo(G, k, e, kind); return { kind, n };
+  }
+  /** Shows it: the word, the glove, the thump. */
+  function bxWhamGo(G, k, e, kind) {
+    const f = k.act ? k.act.M.f[2] : 'jab'; k.pop = { kind, t0: G.tt, A: k.act, f }; G.msgT = 0; G.cheer = Math.max(G.cheer, 2);
+    whamShow(kind, (k.x + e.x) / 2, (k.y + e.y) / 2); WHAM.list[0].top = 62;   // (under them sooner: the health bars and the round are up there)
+    bxSfx(G, 'body_hit', e, { rate: 0.6 }); bxSfx(G, 'punch', e, { rate: 0.7 }); shake = Math.max(shake, kind === 'ko' ? 0.3 : 0.2);
+  }
+  const bxPop = (G, k) => !!k.pop && G.tt - k.pop.t0 < WHAM.FIST && (!k.act || k.act === k.pop.A) && !k.down && !k.slip && !k.guard;
   function whamShow(kind, x, y, delay = 0) {
-    const L = WHAM[kind === 'ko' ? 'KO' : 'HIT'].filter((w) => w !== WHAM.said), word = pick(L); WHAM.said = word;
+    const word = pick(WHAM[kind === 'ko' ? 'KO' : 'HIT']);
     WHAM.last = T; WHAM.list = [{ kind, word, x, y, t0: T + delay }];
   }
   function whamDraw() {
     if (!WHAM.list.length) return;
-    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = RS < 2;
+    const smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     try {
       WHAM.list = WHAM.list.filter((q) => {
         const t = T - q.t0, W = whamPics(q.word, q.kind), all = W.L.length * WHAM.STEP + 0.05, end = all + WHAM.HOLD + (q.kind === 'ko' ? 0.15 : 0);
         if (t < 0) return t > -1; if (t > end + WHAM.OUT) return false;
-        const Z = WHAM.SIZE, o = scrPt(q.x, q.y), hw = W.w * Z / 2 + 1, hh = (W.rise + 11) * Z / 2, big = (t > end ? 1 - (t - end) / WHAM.OUT : 1) * Z, half = (v) => Math.round(v * 2) / 2;
-        const X = half(clamp(o.x, hw + 2, Math.max(hw + 2, VW - hw - 2))), Y = half(o.y < 48 ? o.y + 12 + hh : Math.max(hh + 13, o.y - 16 - hh));   // just over their health bars (under them when they're at the top of the screen)
-        const j = t < all + 0.05 ? Math.round(Math.sin(t * 95)) / 2 : 0, put = (c, x, y, k) => { const w = c.width * k, h = c.height * k; ctx.drawImage(c, X + j + (x + c.width / 2) * big - w / 2, Y + (y + c.height / 2) * big - h / 2, w, h); };
-        W.L.forEach((l, i) => { const u = t - i * WHAM.STEP; if (u >= 0) put(l.c, l.x - W.w / 2, l.y - 4.5 + W.rise / 2, big * (u < 0.05 ? 2 - u / 0.05 : 1)); });   // each slams down in turn
+        const o = scrPt(q.x, q.y), hw = Math.ceil(W.w / 2) + 1, hh = (W.rise + WHAM.H + 3) / 2;
+        const X = Math.round(clamp(o.x, hw + 2, Math.max(hw + 2, VW - hw - 2)) - W.w / 2), Y = Math.round((o.y < (q.top || 48) ? o.y + 12 + hh : Math.max(hh + 13, o.y - 16 - hh)) + (W.rise - WHAM.H) / 2);   // just over their health bars (under them when they're at the top of the screen)
+        const j = t < all + 0.05 ? Math.round(Math.sin(t * 95) * 0.8) : 0, gone = t > end ? Math.ceil((t - end) / WHAM.OUT * W.L.length) : 0;
+        W.L.forEach((l, i) => { const u = t - i * WHAM.STEP, c = l.c, k = u < 0.035 ? 2 : 1; if (u >= 0 && i >= gone) ctx.drawImage(c, X + j + l.x - (k - 1) * (c.width >> 1), Y + l.y - (k - 1) * (c.height >> 1), c.width * k, c.height * k); });   // each slams down in turn, and they go the same way
         return true;
       });
     } finally { ctx.imageSmoothingEnabled = smooth; }
