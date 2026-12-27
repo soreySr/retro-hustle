@@ -827,16 +827,17 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
     D.furn[id] = { id, name, w: n, h: n, type: 'decor', price, place, store: 'xm', xm: 1, art: 'xm', col: '#2c7840', col2: '#f8d038' };
 })();
 </script>
-<script>/* HH-MALL data (2.8.6, user): the UPTOWN MALL rebuilt as one big building of real shops (512 x 400), every piece drawn from
+<script>/* HH-MALL data (2.8.6, user): the UPTOWN MALL rebuilt as one big building of real shops (664 x 400; 512 before LOTUS + LANTERN), every piece drawn from
    above here in code. Top row: UPTOWN STYLE (clothes), SOLE STREET (shoes), the FOOD COURT (three stalls, tables to sit at).
+   Far right (3.9.1, HH-LOTUS): LOTUS + LANTERN, the Asian gift shop, its way in at the right end of the concourse, above MALL SECURITY.
    Bottom row: NEST HOME (left), the front hall, BYTEZONE (right). The concourse with its fountain runs between them and MALL
    SECURITY (locked) is on its right. NEST HOME's furniture is painted by HH-FURN / paintMall in the game code (it needs the furniture art). The walls and furniture come from the same rects as the picture (solid()).
-   npcs: 2, 4, 6-9 are posts (Leo, the guard's spot, Noor, Bianca, Ravi, Suki): keep the order. Every shop is a map spot of its own
+   npcs: 2, 4, 6-9 are posts (Leo, the guard's spot, Noor, Bianca, Ravi, Suki), 14 is Mina's: keep the order. Every shop is a map spot of its own
    (landmarks with in: 'mall', shown when the map is zoomed in; marking one leads to the mall's door). */
 (function () {
   const D = window.GAME_DATA, old = D && D.interiors && D.interiors.mall;
   if (!old || old.shops) return;
-  const W = 512, H = 400, K = '#181428', PI = Math.PI;
+  const W = 664, H = 400, K = '#181428', PI = Math.PI;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -865,7 +866,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   // ---- the walls: the building, the shops' back walls (you see their face) and the walls between them
   fill(M, 0, 0, W, 20, 2); fill(M, 0, 0, 4, H, 2); fill(M, W - 4, 0, W, H, 2); fill(M, 0, H - 4, W, H, 2);
   const face = (x0, x1, c, hi, lo) => { F(x0, 0, x1 - x0, 20, c); F(x0, 2, x1 - x0, 1, hi); F(x0, 17, x1 - x0, 3, lo); F(x0, 20, x1 - x0, 3, 'rgba(30,20,40,0.24)'); };
-  face(0, 162, '#a84868', '#d07890', '#703048'); face(162, 330, '#c85828', '#f08850', '#883818'); face(330, W, '#e0b048', '#f8d888', '#a07828');
+  face(0, 162, '#a84868', '#d07890', '#703048'); face(162, 330, '#c85828', '#f08850', '#883818'); face(330, 510, '#e0b048', '#f8d888', '#a07828'); face(510, W, '#a42c34', '#d8a840', '#6c1820');
   F(0, 0, W, 2, K);
   const wall = (x, y, w, h) => { F(x, y, w, h, K); F(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2), '#e8e0d0'); solid(x, y, w, h); };
   F(0, 0, 4, H, '#c8bca8'); F(3, 0, 1, H, K); F(W - 4, 0, 4, H, '#c8bca8'); F(W - 4, 0, 1, H, K); F(0, H - 4, W, 4, '#c8bca8'); F(0, H - 4, W, 1, K);
@@ -1010,6 +1011,52 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   piece(402, 374, 30, 18, '#c8a070', '#e8c898', '#8a6840'); F(416, 375, 2, 16, '#e8dcc0'); F(405, 378, 8, 6, '#2c5ca8'); F(421, 378, 8, 6, '#e04890');
   piece(316, 272, 14, 60, '#4a5878', '#7888a8', '#303c58'); for (let i = 0; i < 6; i++) { F(318, 275 + i * 9, 9, 7, ['#e8ecf4', '#58b0d8', '#f04878', '#f8c828', '#e8ecf4', '#58e088'][i]); F(319, 277 + i * 9, 4, 1, K); }   // cases and chargers
 
+
+  // ==== LOTUS + LANTERN (522-660, 20-396; HH-LOTUS, 3.9.1): the Asian gift shop down the mall's right side. Its show furniture (lotusShow, 16 px a
+  // square) is painted by paintMall like NEST HOME's. Clothes, hats and masks along the back, swords on the right, decor on the left, a zen garden at the bottom
+  planks(522, 20, 660, 396, '#a4683c', '#985e34', '#6c3e22'); F(522, 20, 3, 376, 'rgba(20,16,40,0.24)'); fill(S, 522, 20, 660, 396, 10);
+  for (const [a, b] of [[20, 143], [171, 396]]) { F(508, a, 14, b - a, K); F(509, a, 12, b - a, '#a42c34'); F(510, a, 1, b - a, '#d8505c'); F(518, a, 1, b - a, '#e8b850'); F(520, a, 1, b - a, '#6c1820'); solid(508, a, 14, b - a); }
+  for (const y of [82, 104, 126]) { F(508, y, 6, 14, K); F(509, y + 1, 4, 12, '#a8d8e8'); F(509, y + 2, 1, 6, '#e8f8ff'); }                                                       // windows on the food court
+  for (const y of [139, 171]) { F(506, y, 18, 4, K); F(507, y + 1, 16, 2, '#d8a840'); }                                                                                           // the gate's two beams
+  F(508, 143, 14, 28, 'rgba(30,20,40,0.14)'); F(511, 145, 78, 24, '#6c1820'); F(512, 146, 76, 22, '#b83040'); F(514, 148, 72, 1, '#f0c050'); F(514, 165, 72, 1, '#f0c050'); for (let x = 518; x < 584; x += 11) { F(x, 156, 4, 2, '#f0c050'); F(x + 1, 155, 2, 4, '#f0c050'); }   // the runner in
+  // the robes hanging along the back wall, wide sleeves out
+  const SILK = [['#28407c', '#5878c0', '#f0ece0'], ['#a82838', '#e05868', '#f0c050'], ['#2c2834', '#585066', '#d8a840'], ['#2f8870', '#68c0a4', '#f0ece0'], ['#e8dcc8', '#ffffff', '#a82838'], ['#c86890', '#f0a8c4', '#ffffff'], ['#6c4894', '#a884d0', '#f0c050']];
+  box(526, 3, 74, 25, '#5c2c20', '#94503c'); F(528, 5, 70, 2, '#d8a840'); solid(526, 3, 74, 25); F(526, 28, 75, 2, 'rgba(30,20,40,0.28)');
+  for (let i = 0; i < 7; i++) { const [c, l, o] = SILK[i], x = 528 + i * 10; F(x, 8, 9, 8, K); F(x + 1, 8, 7, 7, c); F(x + 2, 15, 5, 10, K); F(x + 2, 15, 5, 9, c); F(x + 1, 8, 7, 1, l); F(x + 4, 8, 1, 8, o); F(x + 2, 17, 5, 2, o); F(x + 4, 5, 1, 3, '#a8acb8'); }
+  // the hats on their shelf
+  box(604, 3, 52, 25, '#5c2c20', '#94503c'); solid(604, 3, 52, 25); F(604, 28, 53, 2, 'rgba(30,20,40,0.28)'); F(605, 25, 50, 2, '#d8a840');
+  disc(612, 14, 6, K); disc(612, 14, 5, '#d8b068'); disc(612, 14, 3, '#f0d090'); F(612, 13, 1, 2, '#8c6430'); disc(626, 14, 6, K); disc(626, 14, 5, '#28242e'); disc(626, 14, 2, '#50485c'); disc(638, 14, 4, K); disc(638, 14, 3, '#a82838'); F(638, 13, 1, 2, '#f0c050'); disc(649, 15, 4, K); disc(649, 15, 3, '#34303c'); F(645, 8, 2, 4, '#f0c050'); F(652, 8, 2, 4, '#f0c050'); F(647, 11, 5, 1, '#f0c050');
+  // the robe rail and a kimono laid out flat
+  piece(530, 54, 39, 16, '#5c2c20', '#94503c', '#381810'); F(531, 61, 37, 2, '#d8a840'); for (let i = 0; i < 7; i++) { const [c, l, o] = SILK[(i * 3 + 2) % 7]; F(532 + i * 5, 56, 4, 12, c); F(532 + i * 5, 56, 1, 12, l); F(533 + i * 5, 61, 2, 2, o); }
+  piece(578, 52, 40, 22, '#d8c8a4', '#f0e4c8', '#a08c64'); F(581, 55, 34, 8, K); F(582, 56, 32, 6, '#28407c'); F(591, 55, 14, 17, K); F(592, 56, 12, 15, '#28407c'); F(597, 56, 2, 15, '#f0ece0'); F(592, 63, 12, 3, '#e8b850'); F(582, 56, 32, 1, '#5878c0'); for (const [x, y] of [[584, 58], [588, 60], [608, 58], [611, 60], [594, 58], [601, 69], [594, 68]]) F(x, y, 2, 1, '#f0a8c4');
+  // the masks on the right wall
+  box(640, 36, 20, 50, '#3c2430', '#74485c'); solid(640, 36, 20, 50); F(641, 60, 18, 1, '#d8a840');
+  pix(645, 39, ['k.....k', 'kwk.kwk', 'kwwwwwk', 'krkwkrk', 'kwwwwwk', '.kwkwk.', '..kkk..'], { k: K, w: '#fcf4ec', r: '#d83040' }); pix(645, 50, ['yk...ky', 'krrrrrk', 'kwkrkwk', 'krrrrrk', 'krwkwrk', '.kkkkk.'], { k: K, y: '#f0c850', r: '#c82c34', w: '#fff8e8' });
+  pix(645, 64, ['.kkkkk.', 'krrrrrk', 'kwkrkwk', 'krrRrrk', 'kwkRkwk', '..kRk..', '...k...'], { k: K, r: '#d84038', R: '#f07060', w: '#f8f4ec' }); pix(645, 75, ['.kkkkk.', 'kwwrwwk', 'kbbrbbk', 'kwwrwwk', '.kwkwk.', '..kkk..'], { k: K, w: '#fcf8f0', r: '#d02838', b: '#28407c' });
+  // slippers and wooden sandals
+  piece(533, 92, 40, 16, '#d8c8a4', '#f0e4c8', '#a08c64'); [['#c89860', '#e8c890'], ['#a82838', '#f0c050'], ['#2c2834', '#585066'], ['#2f8870', '#f0c050']].forEach(([c, l], i) => shoe(535 + i * 9, 96, c, l));
+  // the counter: Mina's till, wrapping paper and a small brass bell
+  counter(600, 106, 60, 13, '#7c2c24', '#b85444', '#4c1814'); F(622, 108, 12, 8, '#f0ece0'); F(622, 111, 12, 2, '#d02838'); F(627, 108, 2, 8, '#d02838'); disc(644, 112, 3, K); disc(644, 112, 2, '#e8b850'); F(643, 111, 1, 1, '#fff4c0');
+  // the swords: a long glass case on the right wall, and a stand of them in the middle of the floor
+  const blade = (x, y, w, grip, gold, curve) => { F(x, y, 7, 3, K); F(x + 1, y + 1, 5, 1, grip); F(x + 7, y - 1, 2, 5, K); F(x + 7, y, 1, 3, gold); F(x + 9, y, w, 3, K); F(x + 9, y + 1, w - 1, 1, '#d8e4f0'); if (curve) { F(x + 9 + (w >> 1), y - 1, w - (w >> 1), 3, K); F(x + 9 + (w >> 1), y, w - (w >> 1) - 1, 1, '#f8fcff'); F(x + 9 + (w >> 1), y + 1, w - (w >> 1) - 1, 1, '#8c4a2c'); } };
+  piece(572, 186, 44, 20, '#5c2c20', '#94503c', '#381810'); F(575, 188, 2, 16, '#38180e'); F(609, 188, 2, 16, '#38180e'); blade(577, 190, 28, '#a82838', '#f0c850', 1); blade(577, 199, 24, '#28304c', '#c8ccd8', 1);
+  box(636, 136, 24, 92, '#4c2018', '#7c4434'); solid(636, 136, 24, 92); F(634, 138, 2, 92, 'rgba(30,20,40,0.28)'); F(638, 138, 20, 88, K); F(639, 139, 18, 86, '#8c2430');
+  [[641, 34, '#28304c', '#f0c850', 1], [645, 28, '#2c6848', '#e0b050', 0], [649, 32, '#a82838', '#f0c850', 1], [653, 24, '#c89860', '#8c6430', 2]].forEach(([x, L, g1, gold, k], i) => { for (const y of [i % 2 ? 146 : 142, i % 2 ? 188 : 184]) { F(x, y, 2, 7, g1); F(x - 1, y + 7, 4, 1, gold); F(x, y + 8, 2, L - 4, k === 2 ? '#d8a868' : '#e8f0f8'); F(x + 1, y + 8, 1, L - 4, k === 2 ? '#a87840' : '#98a4b8'); } });
+  F(639, 139, 18, 1, 'rgba(220,240,255,0.5)'); F(656, 141, 1, 82, 'rgba(220,240,255,0.35)');                                               // light on the glass
+  // decor: the shelf by the window wall and the table of tea things
+  piece(526, 186, 18, 66, '#5c2c20', '#94503c', '#381810'); piece(566, 222, 50, 18, '#7c4830', '#b07450', '#4c2818');
+  // the zen garden: raked sand and stones, a koi pond, bamboo along the glass
+  piece(530, 332, 56, 50, '#8a5c34', '#b88450', '#5c3820'); F(533, 335, 50, 44, '#e8dcc0'); for (let y = 337; y < 378; y += 3) F(533, y, 50, 1, '#cfc0a0');
+  for (const [x, y, r] of [[547, 350, 6], [570, 364, 8], [566, 342, 4]]) { disc(x, y, r + 3, '#e8dcc0'); for (let a = 0; a < 40; a++) F(Math.round(x + Math.cos(a / 40 * PI * 2) * (r + 2)), Math.round(y + Math.sin(a / 40 * PI * 2) * (r + 2)), 1, 1, '#cfc0a0'); disc(x, y, r - 1, K); disc(x, y, r - 2, '#787c84'); disc(x - 1, y - 1, Math.max(1, r - 4), '#a0a4ac'); } disc(562, 368, 2, '#5c9048'); disc(552, 354, 1, '#5c9048');
+  disc(631, 359, 22, 'rgba(30,20,40,0.28)'); disc(630, 357, 22, K); for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, x = Math.round(630 + Math.cos(a) * 19), y = Math.round(357 + Math.sin(a) * 19); disc(x, y, 2, i % 3 ? '#8c9098' : '#a8acb0'); F(x - 1, y - 1, 2, 1, '#c8ccd0'); }
+  disc(630, 357, 16, '#1c4c70'); disc(630, 357, 15, '#2c78a0'); disc(628, 355, 10, '#3c90b8'); for (const [x, y, c, d] of [[622, 352, '#f07030', '#ffffff'], [634, 362, '#ffffff', '#e04830'], [636, 349, '#f8b030', '#fff0c0']]) { F(x, y, 6, 2, c); F(x + 1, y - 1, 3, 1, c); F(x + 2, y, 2, 1, d); F(x - 2, y - 1, 2, 1, c); F(x - 2, y + 2, 2, 1, c); } disc(621, 363, 3, '#48984c'); F(621, 363, 3, 1, '#2c78a0'); disc(641, 357, 2, '#48984c'); F(620, 361, 2, 2, '#f8b0d0'); F(620, 361, 1, 1, '#ffffff');
+  for (let y = -22; y <= 22; y++) { const w = Math.round(Math.sqrt(484 - y * y)); solid(630 - w, 357 + y, w * 2, 1); }
+  F(526, 385, 132, 11, K); F(527, 386, 130, 10, '#4a3020'); solid(526, 385, 132, 11); F(528, 387, 128, 8, '#2c5830'); for (let i = 0; i < 84; i++) { const x = 528 + (i * 37) % 124, y = 386 + (i * 5) % 9, c = ['#3c7c38', '#58a040', '#80c050', '#a8dc70'][(i * 7) % 4]; if (i % 3) { F(x, y, 4, 1, c); F(x + 1, y + 1, 2, 1, '#28502c'); } else F(x, y, 1, 3, c); } for (let i = 0; i < 9; i++) { const x = 535 + i * 14, y = 389 + (i * 3) % 4; disc(x, y, 2, K); F(x - 1, y - 1, 3, 3, '#a8c858'); F(x, y, 1, 1, '#4c7030'); }                       // bamboo from above: canes and thin leaves
+  const lotusShow = [['ll_bamboo', 527, 187], ['ll_vase', 527, 203], ['ll_cat', 527, 219], ['ll_bonsai', 527, 235], ['ll_teaset', 567, 223], ['ll_incense', 583, 223], ['ll_redlantern', 599, 223],
+    ['ll_screen', 530, 262], ['ll_rug_tatami', 530, 282], ['ll_teatable', 538, 282], ['ll_rug_lotus', 584, 276], ['ll_gong', 598, 258], ['ll_futon', 626, 250], ['ll_chest', 608, 300], ['ll_floorlantern', 642, 300]];
+  const lotusBrowse = [[526, 20, 74, 8, 'BROWSE CLOTHES', 'mall_lotus_wear'], [604, 20, 52, 8, 'BROWSE HATS', 'mall_lotus'], [530, 54, 39, 16, 'BROWSE CLOTHES', 'mall_lotus_wear'], [578, 52, 40, 22, 'BROWSE CLOTHES', 'mall_lotus_wear'], [640, 36, 20, 50, 'BROWSE MASKS', 'mall_lotus'], [534, 92, 38, 16, 'BROWSE SHOES', 'mall_lotus'],
+    [600, 106, 60, 13, 'BROWSE EVERYTHING', 'mall_lotus'], [636, 136, 24, 92, 'BROWSE SWORDS', 'mall_lotus'], [572, 186, 44, 20, 'BROWSE SWORDS', 'mall_lotus'], [526, 186, 18, 66, 'BROWSE HOME GOODS', 'mall_lotus_decor'], [566, 222, 50, 18, 'BROWSE HOME GOODS', 'mall_lotus_decor'], [530, 262, 48, 52, 'BROWSE HOME GOODS', 'mall_lotus_decor'], [598, 250, 60, 66, 'BROWSE HOME GOODS', 'mall_lotus_decor']];
+
   // ==== NEST HOME (4-196, 262-396): the floor here, its furniture in paintMall
   planks(4, 262, 196, 396, '#b08458', '#a87c50', '#7a5434'); F(4, 262, 192, 3, 'rgba(20,16,40,0.3)');
   piece(4, 364, 54, 13, '#3c7868', '#58a090', '#285448'); box(10, 366, 11, 9, '#3a3a48', '#5a5a68'); F(12, 368, 7, 2, '#58e088'); F(30, 367, 12, 7, '#f8f0e0'); F(31, 368, 5, 3, '#c86858'); F(37, 368, 4, 1, '#888c9c'); F(37, 370, 4, 1, '#888c9c');
@@ -1025,17 +1072,18 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   D.interiors.mall = { id: 'mall', name: 'UPTOWN MALL', w: W, h: H,
     npcs: [{ kind: 'woman', x: 104, y: 84, a: 1.2 }, { kind: 'tourist', x: 256, y: 73, a: PI }, { kind: 'shopkeeper', x: 188, y: 36, a: PI }, { kind: 'suit', x: 164, y: 196, a: -PI / 2 },
       { kind: 'cop', x: 438, y: 188, a: -PI / 2 }, { kind: 'medic', x: 420, y: 74, a: 0 }, { kind: 'shopkeeper', x: 30, y: 386, a: 0 }, { kind: 'shopkeeper', x: 28, y: 36, a: PI },
-      { kind: 'shopkeeper', x: 342, y: 386, a: 0 }, { kind: 'shopkeeper', x: 420, y: 40, a: PI }, { kind: 'civilian', x: 374, y: 314, a: 0 }, { kind: 'woman', x: 72, y: 346, a: 0.6 }, { kind: 'civilian', x: 298, y: 74, a: 1.5708 }, { kind: 'tourist', x: 256, y: 240, a: 0 }],
+      { kind: 'shopkeeper', x: 342, y: 386, a: 0 }, { kind: 'shopkeeper', x: 420, y: 40, a: PI }, { kind: 'civilian', x: 374, y: 314, a: 0 }, { kind: 'woman', x: 72, y: 346, a: 0.6 }, { kind: 'civilian', x: 298, y: 74, a: 1.5708 }, { kind: 'tourist', x: 256, y: 240, a: 0 },
+      { kind: 'shopkeeper', x: 630, y: 98, a: PI }, { kind: 'woman', x: 562, y: 84, a: 0 }, { kind: 'tourist', x: 594, y: 176, a: PI }],
     locked: [{ x0: 432, y0: 194, x1: 452, y1: 214, label: 'MALL SECURITY' }], dark: [{ x0: 456, y0: 176, x1: 508, y1: 232 }],
     ambience: 'store', radio: null, exit: { x0: 248, y0: 393, x1: 264, y1: 400 }, spawn: [256, 382, 0],
     browse: [[60, 20, 96, 8, 'BROWSE EVERYTHING', 'mall_clothes'], [66, 46, 29, 16, 'BROWSE TOPS', 'mall_clothes'], [111, 46, 22, 22, 'BROWSE TOPS', 'mall_clothes'], [69, 81, 22, 22, 'BROWSE PANTS', 'mall_clothes'], [12, 76, 40, 18, 'BROWSE TOPS', 'mall_clothes'],
       [220, 20, 104, 8, 'BROWSE SHOES', 'mall_shoes'], [232, 46, 50, 19, 'BROWSE SHOES', 'mall_shoes'], [232, 82, 50, 19, 'BROWSE SHOES', 'mall_shoes'], [312, 38, 16, 80, 'BROWSE SHOES', 'mall_shoes'],
       [334, 50, 54, 13, 'ORDER FOOD', 'mall_pretzels'], [391, 50, 54, 13, 'ORDER FOOD', 'mall_noodles'], [448, 50, 46, 13, 'ORDER FOOD', 'mall_smoothies'],
       [12, 272, 68, 42, 'BROWSE SOFAS + TABLES', 'mall_home'], [12, 322, 26, 14, 'BROWSE SOFAS + TABLES', 'mall_home'], [86, 298, 36, 24, 'BROWSE SOFAS + TABLES', 'mall_home'], [132, 270, 60, 36, 'BROWSE BEDS', 'mall_home'],
-      [88, 340, 24, 12, 'BROWSE TV STANDS', 'mall_home'], [138, 322, 24, 24, 'BROWSE RUGS', 'mall_home'], [180, 340, 12, 44, 'BROWSE PLANTS', 'mall_home'], [74, 376, 60, 16, 'BROWSE DECOR', 'mall_home']],
+      [88, 340, 24, 12, 'BROWSE TV STANDS', 'mall_home'], [138, 322, 24, 24, 'BROWSE RUGS', 'mall_home'], [180, 340, 12, 44, 'BROWSE PLANTS', 'mall_home'], [74, 376, 60, 16, 'BROWSE DECOR', 'mall_home'], ...lotusBrowse],
     phone_shop: { x: 373, y: 315, phones: [350, 288, 46, 54], pcs: [424, 296, 20, 58], tvs: [488, 270, 20, 112], cams: [440, 263, 44, 15] },
-    chairs, tables, img: 'int_mall', mask: rle(M), surf: rle(S), nestShow: nest,
-    shops: { style: [4, 20, 160, 128], shoes: [164, 20, 328, 128], food: [332, 20, 508, 142], nest: [4, 262, 196, 396], byte: [316, 262, 508, 396] } };
+    chairs, tables, img: 'int_mall', mask: rle(M), surf: rle(S), nestShow: nest, lotusShow,
+    shops: { style: [4, 20, 160, 128], shoes: [164, 20, 328, 128], food: [332, 20, 508, 142], nest: [4, 262, 196, 396], byte: [316, 262, 508, 396], lotus: [522, 20, 660, 396] } };
 
   // ---- the map: a pin and an icon for every shop, set out over the building as they are inside
   const icon = (id, f) => { const c = document.createElement('canvas'); c.width = 7; c.height = 7; const q = c.getContext('2d'); f((x, y, w, h, col) => { q.fillStyle = col; q.fillRect(x, y, w, h); }); D.assets[id] = c.toDataURL('image/png'); };
@@ -1045,6 +1093,7 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
   pin('food', 'FOOD COURT (MALL)', 3384, 2963, '#3c8858', (P) => { P(1, 1, 1, 5, '#fff'); P(2, 1, 1, 2, '#fff'); P(4, 1, 1, 5, '#fff'); P(5, 1, 1, 2, '#fff'); });             // cutlery
   pin('nest', 'NEST HOME (MALL)', 3216, 3085, '#3c7868', (P) => { P(1, 2, 1, 3, '#f0d8b0'); P(5, 2, 1, 3, '#f0d8b0'); P(2, 3, 3, 2, '#f0d8b0'); P(2, 2, 3, 1, '#c8a070'); });  // a sofa
   pin('byte', 'BYTEZONE (MALL)', 3384, 3085, '#2c5ca8', (P) => { P(2, 1, 3, 5, '#fff'); P(3, 2, 1, 2, '#58b0d8'); P(3, 5, 1, 1, K); });                                          // a phone
+  pin('lotus', 'LOTUS + LANTERN (MALL)', 3384, 3024, '#a42c34', (P) => { P(3, 1, 1, 1, '#f8d048'); P(2, 2, 3, 3, '#f86850'); P(3, 2, 1, 3, '#ffd0a0'); P(3, 5, 1, 1, '#f8d048'); });   // a lantern
 
   // ---- three new people behind the counters
   const P = D.people;
@@ -1087,6 +1136,17 @@ window.GAME_DATA = {"assets":{"heli_a":"assets/heli_a.png","heli_b":"assets/heli
         { say: 'I CAN SMELL THE GARLIC FROM THE FOUNTAIN.', ans: 'THAT\'S MY WHOLE ADVERTISING BUDGET!', rel: 6 },
         { say: 'I\'M MORE OF A PRETZEL PERSON.', ans: 'LUCKY YOU, I MAKE THOSE TOO.', rel: 3 },
         { say: 'MALL FOOD IS ALL THE SAME.', ans: 'OH, YOU HAVE NOT TRIED MINE, THEN.', rel: -4 }] } }, 'dana');
+    person({ job: { place: 'mall', title: 'GIFT SHOP MANAGER', start: 10, end: 18, post: 14 }, id: 'mina', name: 'MINA SEO', gender: 'F', heritage: 'KOREAN-AMERICAN', age: 52,
+      look: { skin: 'light', hair: 'bun', top: 'll_hanbok', bottom: 'll_silkskirt', shoes: 'll_slippers' }, personality: 'proper', interest: 'CALLIGRAPHY', places: ['mall', 'gallery', 'cafe'], home: { door: 'condo', unit: 'UNIT 8E' },
+      car: { body: 'sedan', rgb: [164, 44, 52], desc: 'DARK RED SEDAN' }, inv: ['INK BRUSH', 'WRAPPING PAPER'], out: 8.8, back: 20,
+      lines: { greet: { lo: 'WELCOME TO LOTUS + LANTERN.', mid: 'WELCOME BACK. TEA?', hi: 'THERE YOU ARE! SIT, THE KETTLE IS ON.' },
+        bye: { lo: 'THANK YOU. TAKE CARE.', mid: 'CARRY IT WITH BOTH HANDS.', hi: 'COME BACK SOON. BRING YOUR APPETITE.' },
+        small: 'EVERY PIECE IN HERE HAS A STORY. SOME OF THEM ARE EVEN SHORT.', hang: 'AFTER WORK I LIKE {place}. IT IS QUIET.',
+        knock: { in: 'COME IN. SHOES OFF, PLEASE.', busy: 'MY INK IS STILL WET. LATER.', away: 'NOT TONIGHT, THANK YOU.' } },
+      talk: { intro: 'I BUY FROM FAMILY WORKSHOPS IN SEOUL, KYOTO, HANOI AND SUZHOU. I KNOW EVERY MAKER BY NAME.', replies: [
+        { say: 'THAT\'S A LOT OF PHONE CALLS.', ans: 'AT FOUR IN THE MORNING! MY NEIGHBORS ARE SAINTS.', rel: 6 },
+        { say: 'ARE THE SWORDS REAL?', ans: 'VERY. PLEASE STOP SWINGING YOUR ARMS.', rel: 3 },
+        { say: 'I CAN GET THIS CHEAPER ONLINE.', ans: 'YOU CAN GET SOMETHING CHEAPER ONLINE. NOT THIS.', rel: -4 }] } }, 'dana');
   }
 })();
 </script>
@@ -4008,6 +4068,21 @@ window.RetroSFX = (() => {
         { type: 'noise', color: 'brown', filter: { type: 'lowpass', freq: [[0, 260], [0.08, 700], [0.18, 240]] }, env: [[0, 0], [0.08, 1], [0.2, 0.0005]], gain: 0.5 },
       ],
     },
+    sword_swing: {                                       // HH-LOTUS: a thin blade through the air, higher and quicker than the bat
+      label: 'Sword swing', group: 'World', dur: 0.24, vol: 0.36, echo: 0.06, variants: 3, pitchVar: 1.5, maxVoices: 2,
+      layers: [
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: [[0, 1100], [0.07, 4200], [0.18, 1500]], q: 2.6 }, env: [[0, 0], [0.065, 1], [0.18, 0.0005]], gain: 0.8 },
+        { type: 'osc', wave: 'sine', freq: [[0, 2300], [0.2, 2050]], env: [[0, 0], [0.06, 0.5], [0.22, 0.0005]], gain: 0.1 },
+      ],
+    },
+    sword_hit: {                                         // HH-LOTUS: a sharp cut and a body thud
+      label: 'Sword hit', group: 'World', dur: 0.3, vol: 0.55, echo: 0.1, variants: 3, pitchVar: 1.5, maxVoices: 3,
+      layers: [
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: [[0, 5200], [0.06, 2200]], q: 1.8 }, env: hit(0.001, 0.07), gain: 0.7 },
+        ...INST.thud(0.006, 150, 58, 0.13, 0.8),
+      ],
+    },
+    ll_gong: { label: 'Bronze gong', group: 'World', dur: 2.6, vol: 0.6, echo: 0.25, layers: [...INST.bell(110, 0, 2.5, 0.7, 1.47), ...INST.bell(164, 0.01, 2.2, 0.4, 2.09), { type: 'noise', color: 'pink', filter: { type: 'bandpass', freq: [[0, 500], [0.4, 1400], [1.6, 600]], q: 1.2 }, env: [[0, 0], [0.12, 0.5], [1.8, 0.0005]], gain: 0.35 }] },
     bat_hit: {                                           // HH-MELEE: the wood's knock and a body thud
       label: 'Bat hit', group: 'World', dur: 0.3, vol: 0.6, echo: 0.1, variants: 3, pitchVar: 1.5, maxVoices: 3, chip: { drive: 2 },
       layers: [
@@ -5097,6 +5172,20 @@ for(const b of CD.blocks)if(b.kind==='yard'){const [x,y,w,h]=b.in;for(let v=16;v
 for(let u=760;u<6900;u+=57){if([2300,3500,4700].some(q=>Math.abs(q-u)<90)||Math.abs(u-3300)<70)continue;if(G()<0.55)box(X0+u,Y0+5722,46,17,G()<0.5?2:1);if(G()<0.4)box(X0+u,Y0+5744,46,17,1);}
 CD.ships=[[X0+2080,Y0+6010,470,84,'#8c2c30'],[X0+4460,Y0+6010,520,88,'#28405c']];
 for(const [x,y,w,h,c] of CD.ships)CD.blds.push({x,y,w,h,st:'cont',H:50,c,sc:'#383848',front:1,z:'port',seed:9,sign:'',ship:1});
+})();
+</script>
+<script>/* HH-LOTUS data (3.9.1, user): what LOTUS + LANTERN, the Asian gift shop in the UPTOWN MALL, sells only there: clothes, hats and shoes (extra rows in
+   the wardrobe sheets, as HH-CONCRETE's) and furniture. The room, Mina and the map pin are in the HH-MALL data script; pictures, masks, swords
+   and the stores are in the HH-LOTUS block of the game code. ids: ll_. */
+(function(){const D=window.GAME_DATA;if(!D||!D.carn||!D.furn||D.lotus)return;
+D.lotus={wear:{top:[['ll_kimono','INDIGO KIMONO'],['ll_crane','CRANE KIMONO'],['ll_haori','BLACK HAORI'],['ll_tang','SILK TANG JACKET'],['ll_qipao','JADE QIPAO'],['ll_hanbok','HANBOK JACKET'],['ll_gi','WHITE GI'],['ll_aodai','AO DAI TUNIC']],
+  hair:[['ll_cone','BAMBOO CONE HAT'],['ll_ronin','RONIN STRAW HAT'],['ll_gat','BLACK GAT'],['ll_silkcap','SILK CAP'],['ll_kabuto','KABUTO HELMET']],
+  bottom:[['ll_hakama','HAKAMA'],['ll_gipants','GI PANTS'],['ll_silkpants','SILK TROUSERS'],['ll_silkskirt','HANBOK SKIRT']],shoes:[['ll_geta','WOODEN GETA'],['ll_tabi','TABI BOOTS'],['ll_slippers','SILK SLIPPERS']]}};
+for(const c of D.wardrobe.categories){const L0=D.lotus.wear[c.id];if(!L0)continue;const L=D.carn.wear[c.id],two=c.id==='top'?2:1;let r=D.carn.rows[c.id]+L.length*two;for(const [id,name] of L0){L.push([id,name]);c.items.push({id,name,rows:two===2?{torso:r++,sleeves:r++}:{main:r++}});}}
+const T={place:'top'};
+for(const [id,[name,w,h,type,price,o]] of Object.entries({ll_rug_tatami:['TATAMI RUG',3,2,'decor',110],ll_rug_dragon:['DRAGON RUG',3,2,'decor',240],ll_rug_lotus:['LOTUS ROUND RUG',2,2,'decor',120],ll_screen:['FOLDING SCREEN',3,1,'decor',280],ll_teatable:['LOW TEA TABLE',2,2,'furniture',190,{surface:true}],ll_cushion:['FLOOR CUSHION',1,1,'furniture',35,{seat:true}],
+  ll_futon:['FUTON BED',2,3,'furniture',420,{bed:true,seat:false}],ll_chest:['LACQUER CHEST',2,1,'furniture',340,{storage:'drawer'}],ll_floorlantern:['PAPER FLOOR LANTERN',1,1,'decor',85],ll_gong:['BRONZE GONG',1,1,'decor',210],ll_koi:['KOI BOWL',2,2,'decor',360],ll_zen:['ZEN SAND GARDEN',2,1,'decor',130],
+  ll_redlantern:['RED SILK LANTERN',1,1,'decor',45,T],ll_bonsai:['JUNIPER BONSAI',1,1,'plant',75,T],ll_bamboo:['LUCKY BAMBOO',1,1,'plant',28,T],ll_cat:['GOLDEN LUCKY CAT',1,1,'decor',38,T],ll_vase:['PORCELAIN VASE',1,1,'decor',95,T],ll_teaset:['TEA SET',1,1,'decor',55,T],ll_incense:['INCENSE BURNER',1,1,'decor',32,T]}))D.furn[id]=Object.assign({id,name,w,h,type,price,store:'tv',tv:'lotus',art:'tv',col:'#a42c34',col2:'#f0c850'},o||{});
 })();
 </script>
 <script>
@@ -7561,7 +7650,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const d = dist(p.x, p.y, player.x, player.y);
     p.fightT -= dt; p.punchAnim -= dt;
     if (playerGone() || player.car || d > 140 || p.fightT <= 0 || (p.hp ?? 100) < 25) { endFight(p, 'flee'); return; }
-    if (player.weapon !== 'fist') { if (gunOf(p)) startGunfight(p); else endFight(p, 'flee'); return; }
+    if (player.weapon !== 'fist' || meleeOf()) { if (gunOf(p)) startGunfight(p); else endFight(p, 'flee'); return; }
     p.a = angTo(p.x, p.y, player.x, player.y);
     p.punchT -= dt; p.guardT = (p.guardT || 0) - dt;
     if (p.swing) { fistSwing(p, dt); return; }                     // HH-FISTS: combos, and a guard now and then
@@ -8149,7 +8238,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!down && !FIST.held && !fistAfter(hit)) punched(hit);
     scare(hit.x, hit.y, 36, hit);
   }
-  // HH-MELEE (2.4.2, user): melee weapons, swung with the punch button (Space / X / the touch SWING button) on the
+  // HH-MELEE (2.4.2, user): melee weapons, swung with the punch button (Space / X / the touch SMACK button) on the
   // street, in the gang houses and in shops and homes; Q cycles to them after the guns. Each one is an item with
   // { weapon: <MELEE id>, melee: true } and one MELEE entry: dmg [min, max] a blow at the starting STRENGTH (a punch is 18-28), reach (px from you
   // to whoever it hits; a punch reaches about 15), arc (radians either side of the way you face), cd (s between swings;
@@ -8158,11 +8247,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // block (the swing, the drawing, the bat on sale at SUMMIT SPORTS). A new weapon: a MELEE entry, an ITEMS entry with
   // its icon, MELEE_ORDER and a shop row.
   const MELEE = {
-    bat: { dmg: [30, 40], reach: 18, arc: 1.05, cd: 0.42, hits: 2, push: 4, len: 11, t: [0.035, 0.08, 0.07, 0.2],
+    bat: { dmg: [30, 40], reach: 18, arc: 1.05, cd: 0.42, hits: 2, push: 4, len: 11, t: [0.055, 0.09, 0.08, 0.19],
       sound: 'bat_swing', impact: 'bat_hit', col: { barrel: '#d0a060', hi: '#f0c888', lo: '#986830', grip: '#3c3048', knob: '#5c4838' } },
   };
   const MELEE_ORDER = ['bat'];
-  const meleeOf = () => (player && MELEE[player.weapon]) || null;
+  const meleeOf = () => (player && (MELEE[player.weapon] || skSmack())) || null;   // (HH-SKATE: or a skateboard you're carrying)
   // Guns the player can hold: pistol (one shot per press) and assault rifle (automatic while Fire is held).
   const GUNS = {
     pistol: { ammo: 'ammo', dmg: [34, 44], spread: 0.02, rate: 0, sound: 'gunshot', speed: 300 },
@@ -12345,7 +12434,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     g.putImageData(id, 0, 0);
     g.globalCompositeOperation = 'destination-over'; g.drawImage(wet, 0, 0);      // underwater shapes go beneath
     const out = document.createElement('canvas'); out.width = W; out.height = WS; out.getContext('2d').drawImage(cv, 0, 0);
-    out.look = Object.assign({}, o);                  // HH-SWIM draws the level swim from it
+    out.wade = wade; out.look = Object.assign({}, o);                  // HH-SWIM draws the level swim from it
     return out;
   }
   let PLAYER_WADE = null;
@@ -14020,7 +14109,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const it = ITEMS[id], out = [];
     if (it.food) out.push({ label: it.drink ? 'DRINK' : 'EAT', run: () => eatItem(s) });
     if (it.heal || it.clean || it.ammo) out.push({ label: 'USE', run: () => useItem(s) });
-    if ((it.weapon || it.tool || it.decor) && s.kind !== 'equip') out.push({ label: it.decor ? 'HOLD' : 'EQUIP', run: () => equipFrom(s) });
+    if ((it.weapon || it.tool || it.decor) && s.kind !== 'equip') out.push({ label: it.decor && !it.weapon ? 'HOLD' : 'EQUIP', run: () => equipFrom(s) });
     if (s.kind === 'equip') out.push({ label: 'PUT AWAY', run: () => putAway(s) });
     if (INV.store === 'drawer') { const o = drawerMoveOpt(s, id); if (o) out.push(o); }   // HH-DRAWER: PUT IN DRAWER / TAKE OUT
     if (INPUT !== 'touch') out.push({ label: 'MOVE', run: () => { INV.carry = { from: s, id }; SFX.play('menu_move'); } });   // keys / controller: carry it to another slot
@@ -36675,7 +36764,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ls.forEach(([f, t], k) => drawText(f, t, Math.round(cx - textW(f, t) / 2), LY + 54 + k * 9));
   }
   // HH-MALL: each clerk in the mall sells from their own shop (the mall itself has no single store)
-  const MALL_SELLS = { noor: () => openStore('mall_home'), leo: () => openStore('mall_shoes'), bianca: () => openStore('mall_clothes'), ravi: () => openShop() };
+  const MALL_SELLS = { mina: () => openStore('mall_lotus'), noor: () => openStore('mall_home'), leo: () => openStore('mall_shoes'), bianca: () => openStore('mall_clothes'), ravi: () => openShop() };
   const MALL_STALLS = [['PRETZELS', 'mall_pretzels'], ['NOODLES', 'mall_noodles'], ['A SMOOTHIE', 'mall_smoothies']];
   rootOpts = ((f) => function (t) {
     const o = f.apply(this, arguments);
@@ -36692,7 +36781,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     SUS_ZONES.furn = (SUS_ZONES.furn || []).concat([[14, 4, 72, 20, 'BEHIND THE COUNTER']]);
     SUS_ZONES.appl = (SUS_ZONES.appl || []).concat([[12, 4, 64, 20, 'BEHIND THE COUNTER']]);
     SUS_ZONES.mall = [[4, 20, 52, 45, 'BEHIND THE COUNTER'], [164, 20, 214, 45, 'BEHIND THE COUNTER'], [332, 29, 494, 49, 'BEHIND THE COUNTER'],
-      [4, 378, 58, 396, 'BEHIND THE COUNTER'], [316, 378, 370, 396, 'BEHIND THE COUNTER']];   // HH-MALL
+      [4, 378, 58, 396, 'BEHIND THE COUNTER'], [316, 378, 370, 396, 'BEHIND THE COUNTER'], [600, 88, 660, 106, 'BEHIND THE COUNTER']];   // HH-MALL
   }
 
   // ---- the rooms, painted from the same rects as their collision maps
@@ -36759,6 +36848,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         if (!/rug/.test(id) && y < 376) { g.fillStyle = 'rgba(30,20,40,0.28)'; g.fillRect(x + 1, y + im.height, im.width, 2); }
         g.drawImage(im, x, y);
       }
+      for (const [id, x, y] of MALL_IT.lotusShow || []) { const im = furnArt(id, 16); if (im) g.drawImage(im, x, y); }   // HH-LOTUS
     } catch (e) { /* the mall without its show pieces */ }
     return c;
   }
@@ -36773,6 +36863,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const [id, x, y] of show) {
       const f = FURN[id]; if (!f || /rug/.test(f.art)) continue;
       for (let yy = y + 1; yy < y + f.h * NEST_U - 1; yy++) M.fill(2, yy * W + x + 1, yy * W + x + f.w * NEST_U - 1);
+    }
+    for (const [id, x, y] of MALL_IT.lotusShow || []) {              // HH-LOTUS
+      const f = FURN[id]; if (!f || /rug/.test(id)) continue;
+      for (let yy = y + 1; yy < y + f.h * 16 - 1; yy++) M.fill(2, yy * W + x + 1, yy * W + x + f.w * 16 - 1);
     }
   })();
 
@@ -43898,6 +43992,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     "poppy": {"hi":["HI! DON'T MOVE, THERE'S A KITTEN ON YOU! ...NO? THERE WILL BE!","OH, HELLO! THEY ALL LOOKED UP! ALL OF THEM! THEY KNOW YOU!"],"bye":["GIVE YOURS A SCRATCH FROM ME!","BYE! CHECK YOUR POCKETS FOR HAMSTERS!"],"mood":["THE OLD ONE GOT A HOME! NINE YEARS OLD! THE QUIET ONE! I'M CRYING! I'M FINE!","A PARROT TAUGHT ANOTHER PARROT A WORD. I CAN'T SAY IT.","I HAVE BEEN SNEEZED ON BY FIVE DIFFERENT SPECIES!"],"shop":["HI! LOOKING FOR A FRIEND, OR FOOD FOR ONE?"],"job":["I OWN THE PET SHOP! I INTRODUCE PEOPLE TO WHOEVER'S BEEN WAITING FOR THEM!"],"nice":["AWW! TAIL WAG! THAT'S MY TAIL WAG!"],"self":["I'M ALLERGIC. TO ALL OF THEM! I TAKE A PILL EVERY MORNING, AND I KISS THE FIRST NOSE I SEE!"],"why":["THEY DON'T KNOW WHAT YOU DO FOR A LIVING! THEY ONLY KNOW THAT YOU CAME HOME!"],"mind":["SOME PEOPLE BRING THEM BACK. THEY SAY \"IT DIDN'T WORK OUT\". I SAY \"OF COURSE\". THEN I GO SIT ON THE FLOOR IN THE BACK UNTIL SOMEBODY CLIMBS ON ME."],"dream":["AN EMPTY SHOP! EVERY SINGLE CAGE! EMPTY! AND ME, OUT OF A JOB!"],"love":["WHO'S A GOOD HUMAN? YOU ARE!"],"flat":["AW. NO TAIL ON THAT ONE."],"rude":["HEY! BAD! ...SORRY. IT WORKS ON PUPPIES."],"q":[["THERE'S A CAT WHO HIDES FROM EVERYBODY! SHE'S BEEN HERE FOR MONTHS! WHO'S SHE WAITING FOR?",["s","SOMEBODY WHO'D SIT DOWN AND WAIT.","...A MAN DID THAT. ON TUESDAY. TWO HOURS, ON THE FLOOR. SHE'S COMING HOME WITH HIM ON FRIDAY!"],["f","A DOG WITH A MAP.","HA! SHE'D LET HIM THINK IT WAS HIS IDEA!"],["c","SOMEBODY QUIET.","YES. ALL THE LOUD PEOPLE WANT THE LOUD ONES. SHE'S SO PATIENT."]],["IF YOU WERE ON MY WALL OF LITTLE CARDS, WHAT WOULD YOUR CARD SAY?",["s","\"GOOD WITH OTHERS. NEEDS A WINDOW.\"","I'D TAKE YOU HOME! TODAY! I'D FILL OUT THE FORM!"],["f","\"NOT HOUSE TRAINED.\"","HAHA! \"HAS POTENTIAL!\""],["c","\"LEAVE ME BE. THEN COME BACK.\"","THAT'S EVERY CAT I EVER LOVED!"]]],"e":{"pet":"YOU'VE GOT ONE OF YOUR OWN! TELL ME EVERYTHING! WHAT DO THEY DO WITH THEIR FEET?","nye":"FIREWORKS! CURTAINS SHUT, RADIO ON, TREATS! TELL EVERYBODY! I MADE A FLYER!","xmas":"THEY AREN'T PRESENTS! THEY'RE FAMILY! I SAY IT A HUNDRED TIMES A WEEK! WITH A HAT ON!","val":"EVERYONE'S A PAIR BUT THE OLD BULLDOG! HE'S GOT A CARD, THOUGH! FROM ME!"},"p":[["nina","NINA COMES TO SAY HELLO TO ALL OF THEM BY NAME. IT TAKES AN HOUR. IT'S THEIR FAVORITE HOUR!"]]},
     "tank": {"hi":["FREEZE! ...GOOD REFLEXES. HI.","YOU'RE IN ONE PIECE. WE CAN FIX THAT. MASK UP."],"bye":["COVER YOUR SIX.","DISMISSED. DRINK SOME WATER."],"mood":["ELEVEN BIRTHDAY KIDS. I'M THE ONLY CASUALTY.","GREEN PAINT IN MY EAR. IT'S TUESDAY'S.","GOOD. SOMEBODY'S GRANDMA TOOK THE FLAG."],"shop":["MASK FIRST. TALK SECOND."],"job":["I OWN THE PAINTBALL ARENA. I USED TO BUILD BRIDGES FOR THE ARMY. NOW I BUILD PLYWOOD CASTLES FOR NINE-YEAR-OLDS."],"nice":["COPY THAT. ...APPRECIATE IT."],"self":["ARMY ENGINEER. TWELVE YEARS. I GOT REAL TIRED OF THINGS THAT DON'T WASH OFF."],"why":["IT'S ALL OF IT. THE RUNNING, THE PLAN, YOUR BUDDY YELLING. AND AT THE END EVERYBODY GETS UP."],"mind":["I'VE GOT A BUDDY WHO CAN'T DO THE NOISE. HE SITS IN THE OFFICE AND DOES MY BOOKS. ON HIS BAD DAYS I CLOSE THE ARENA. I TELL PEOPLE IT'S PLUMBING."],"dream":["A CASTLE. THREE STORIES. A DRAWBRIDGE THAT WORKS."],"love":["DIRECT HIT."],"flat":["YOU'RE OUT. WALK IT OFF."],"rude":["FRIENDLY FIRE. I EXPECTED BETTER."],"q":[["YOUR WHOLE TEAM'S OUT. IT'S YOU AND FOUR OF THEM. WHAT'S THE MOVE?",["s","DRAW FIRE. LET THE KIDS WIN.","...THAT'S NOT IN THE HANDBOOK. IT OUGHT TO BE."],["f","RUN AT THEM, SCREAMING.","DUMB. IT WORKS ABOUT HALF THE TIME. WHICH IS WHAT BUGS ME."],["c","SIT. WAIT. LET THEM GET BORED.","THAT'S HOW GRANDMA DID IT."]],["A KID TOOK A HIT AND CRIED. HIS DAD TOLD HIM TO TOUGHEN UP. WHAT'D I SAY?",["s","YOU TOLD HIM IT DOES STING.","YEP. SHOWED HIM MINE. WE COMPARED. HE WENT BACK IN. DAD SAT OUT."],["f","YOU SHOT THE DAD.","...THE DAD HAD A MASK ON. IT WAS WITHIN THE RULES."],["c","\"WATER, FIVE MINUTES, THEN YOUR CALL.\"","GOOD. HIS CALL. THAT'S THE PART THAT MATTERS."]]],"e":{"hal":"ZOMBIES VERSUS HUMANS. EVERYBODY WANTS TO BE A ZOMBIE. HUMANS WIN ANYWAY. I TRAIN THE HUMANS.","nye":"I'M IN THE OFFICE WITH MY BUDDY THAT NIGHT. HEADPHONES. CARDS. WE DO FINE.","rain":"MUD AND PAINT. YOU CAN'T TELL WHO'S WHO. THAT'S WHEN YOU LEARN WHO LISTENS.","win":"YOU WON? HOW MANY WERE ON YOUR TEAM? THEN YOU SAY \"WE\"."},"p":[["vee","VEE'S GOT NO PLAN, NO COVER AND NO FEAR. SHE'S NEVER LOST. I CAN'T USE HER AS AN EXAMPLE."]]},
     "augie": {"hi":["WHADDAYA, SNEAKIN'? LIFT YOUR FEET.","YOU AGAIN. LEMME SEE THE HANDS. ...EH. THEY'RE HANDS."],"bye":["GO HOME. EAT A STEAK.","CHIN. DOWN. EVEN GOIN' OUT THE DOOR."],"mood":["KID THREW A JAB TODAY. AN ACTUAL JAB. I HAD TO GO LOOK OUT THE WINDOW.","LOUSY. MY COFFEE'S GOT A TOOTH IN IT.","MY ULCER'S GOT AN ULCER."],"shop":["YOU HERE TO FIGHT, OR YOU HERE TO TALK ABOUT IT?"],"job":["I MANAGE FIGHTERS. I YELL, I HOLD THE BUCKET, I DRIVE 'EM HOME."],"nice":["WHAT ARE YOU, SELLIN' SOMETHIN'? ...ALRIGHT. ALRIGHT, THANKS."],"self":["ELEVEN AND NINE. THAT WAS ME. NOBODY REMEMBERS THE ELEVEN. I REMEMBER THE NINE."],"why":["TWO GUYS WHO'D NEVER SAY SORRY TO NOBODY HUG AT THE END. EVERY TIME. SHOW ME THAT IN AN OFFICE."],"mind":["I HAD A KID, A GOOD ONE. I LET HIM TAKE ONE FIGHT TOO MANY. HE'S ALRIGHT. HE RUNS A FLOWER STAND UP THE COAST. HE CALLS ME BY MY BROTHER'S NAME."],"dream":["ONE CLEAN CHAMPION. WHO QUITS WHILE HE STILL KNOWS MY NAME."],"love":["...HUH. THAT LANDED."],"flat":["YOU'RE DANCIN'. STOP DANCIN'."],"rude":["LEAD WITH THAT AGAIN, AND I'LL FIND YOU AN OPPONENT."],"q":[["YOUR FIGHTER'S AHEAD ON POINTS. TWO ROUNDS TO GO. HE'S HURT, AND HE WANTS TO STAY IN. WELL?",["s","I THROW THE TOWEL.","...YEAH. TOOK ME FORTY YEARS TO SAY IT THAT FAST. YEAH."],["f","I GET IN THERE MYSELF.","HEH. I TRIED THAT. IN '91. THEY STILL SHOW THE TAPE."],["c","I LOOK IN HIS EYES. THEN I DECIDE.","THAT'S IT. THE MOUTH LIES. THE KNEES LIE. IT'S ALL IN THE EYES."]],["DMITRI SAYS THE '84 FIGHT WAS WON IN THE SIXTH. I SAY IT WAS THE THIRD. YOU WEREN'T THERE. PICK ONE.",["s","YOU BOTH LOVED IT. THAT COUNTS.","DON'T YOU GET SMART WITH ME. ...I STILL GOT THE PROGRAM. HE'S GOT THE OTHER ONE."],["f","THE INTERMISSION.","THERE AIN'T NO... GET OUTTA MY GYM."],["c","THE THIRD. THE REST WAS WAITING.","HA! SAY THAT AGAIN WHEN HE'S AROUND!"]]],"e":{"box":"MY GYM, MY CARD, MY ULCER. YOU OUGHTA COME. SIT UP FRONT. BRING A NAPKIN.","win":"SO YOU WON. GOOD. YOU KNOW WHAT YOU DID WRONG? 'CAUSE I GOT A LIST.","snow":"GOOD. RUN IN IT.","xmas":"I HANG GLOVES ON THE TREE. THE LITTLE ONES. ONE FOR EVERY KID I EVER TRAINED. IT'S LEANIN'."},"p":[["dmitri","VOLKOV? BEST HANDS I EVER SAW. WORST LUCK. DON'T TELL HIM I SAID THE FIRST PART."]]},
+    "mina": {"hi":["AH. WELCOME. MIND THE BONSAI, IT IS OLDER THAN YOU.","COME IN, COME IN. TEA FIRST."],"bye":["BOTH HANDS! CARRY IT WITH BOTH HANDS!","GO WELL. EAT SOMETHING."],"mood":["A BOX CAME FROM KYOTO. FORTY BOWLS, NOT ONE CHIP. I DANCED A LITTLE.","PEACEFUL. NOBODY HAS TOUCHED THE GONG TODAY."],"shop":["TAKE YOUR TIME. GOOD THINGS DO NOT MIND WAITING."],"job":["I RUN THE GIFT SHOP. I UNPACK, I DUST, AND I TELL PEOPLE NOT TO SWING THE SWORDS."],"nice":["OH! THAT DESERVES THE GOOD TEA."],"self":["I WAS AN ACCOUNTANT FOR TWENTY YEARS. THEN I BOUGHT ONE TEAPOT."],"why":["MY GRANDMOTHER WRAPPED EVERY GIFT IN CLOTH. SHE SAID THE WRAPPING IS THE FIRST THING YOU SAY."],"mind":["MY SON WANTS ME TO SELL ONLINE. I WANT TO SEE WHO TAKES THE BOWLS HOME."],"dream":["ONE SPRING, VISIT EVERY WORKSHOP I BUY FROM. ON SLOW TRAINS."],"love":["THAT WAS WELL SAID. I WILL WRITE IT DOWN WITH THE GOOD BRUSH."],"flat":["HM. LET IT STEEP A LITTLE LONGER."],"rude":["I HAVE POURED COLD TEA OUT FOR LESS THAN THAT."],"q":[["A BOWL ARRIVES WITH A CRACK. DO I SEND IT BACK?",["s","MEND IT WITH GOLD.","YES. THE CRACK BECOMES THE BEST PART."],["f","TELL PEOPLE IT CAME WITH A SMILE.","HA! I SOLD ONE EXACTLY THAT WAY."],["c","KEEP IT FOR YOUR OWN TEA.","IT IS ON MY SHELF NOW. YOU KNOW ME TOO WELL."]],["A BOY WANTS THE SWORD. HE IS NINE. WHAT DO I SAY?",["s","COME BACK WHEN YOU'RE TALLER THAN IT.","I MEASURED HIM. HE HAS HOPE."],["f","SELL HIM THE GONG INSTEAD.","HIS MOTHER HAS NOT FORGIVEN ME."],["c","GIVE HIM A PAPER FAN.","HE FANNED ME FOR AN HOUR. SUCH A GOOD BOY."]]],"e":{"rain":"RAIN IS GOOD FOR TEA AND BAD FOR PAPER LANTERNS.","snow":"SNOW ON BAMBOO. PEOPLE PAINT THAT, YOU KNOW.","xmas":"I WRAP EVERYTHING IN CLOTH THIS MONTH. MY FINGERS KNOW FOUR HUNDRED KNOTS."},"p":[["suki","SUKI BRINGS ME NOODLES. I BRING SUKI BOWLS. A PERFECT ECONOMY."]]},
     "ren": {"hi":["HEY. WIPE YOUR WHEELS.","OH, IT'S YOU. YOU'RE LIMPING. NICE."],"bye":["LATER. BEND YOUR KNEES.","DON'T DIE. IT'S BAD FOR BUSINESS."],"mood":["A KID LANDED HER FIRST DROP IN. SHE SCREAMED. I SCREAMED. THE MAILMAN SCREAMED.","SORE. THE GOOD KIND."],"shop":["HEY. PICTURES ARE ON THE BOTTOM. THAT'S THE POINT."],"job":["I OWN THE SKATE SHOP. I SELL PEOPLE A PLANK AND A WARNING."],"nice":["HUH. OKAY. THAT ROLLED."],"self":["I HAD ONE SPONSOR, ONE SUMMER. A YOGURT COMPANY. I STILL CAN'T LOOK AT PEACH."],"why":["YOU FALL FORTY TIMES IN FRONT OF EVERYBODY. THEN YOU DON'T. NOTHING ELSE FEELS LIKE THE ONE WHERE YOU DON'T."],"mind":["DOCTOR SAYS THE KNEE'S GOT ONE MORE YEAR IN IT. HE SAID THAT THREE YEARS AGO. I HAVEN'T BEEN BACK TO ASK."],"dream":["A ROOF OVER THE PARK. SO THE KIDS CAN SKATE WHEN IT RAINS."],"love":["OH, THAT'S CLEAN. RIGHT ON THE BOLTS."],"flat":["EH. SKETCHY LANDING."],"rude":["THAT'S A SLAM. WALK IT OFF."],"q":[["KID BREAKS HIS FIRST BOARD. HE'S CRYING. HE'S GOT FOUR DOLLARS. WHAT DO I DO?",["s","SELL HIM ONE FOR FOUR DOLLARS.","...YEAH. THAT'S THE PRICE. IT'S ALWAYS BEEN THE PRICE."],["f","GIVE HIM TWO HALVES BACK.","HA! HE KEPT THEM! THEY'RE ON HIS WALL!"],["c","LET HIM SWEEP UP FOR IT.","HE'S BEEN HERE EVERY SATURDAY SINCE. BEST BROOM IN TOWN."]],["SIGN SAYS NO SKATING. BENCH SAYS PLEASE. WHO DO YOU LISTEN TO?",["s","WHOEVER'S SITTING ON THE BENCH.","GOOD ANSWER. YOU ASK FIRST. THEN YOU ASK THE BENCH."],["f","THE BENCH. IT'S OLDER.","RESPECT YOUR ELDERS. I'M PUTTING THAT ON A SHIRT."],["c","THE SIGN. THERE'S A PARK.","YEAH, YEAH. IT'S A GOOD PARK, THOUGH."]]],"e":{"rain":"WET WHEELS, WET FLOOR. EVERYBODY COMES IN HERE AND STANDS AROUND BEING SAD.","snow":"NO SKATING. I SAND OLD DECKS AND LISTEN TO LOUD RECORDS.","xmas":"EVERY PARENT ASKS WHICH ONE'S THE SAFE ONE. I SELL THEM A HELMET."},"p":[["jesse","JESSE TALKS TO THE BOARD BEFORE A TRICK. IT WORKS. I DON'T ASK."]]},
     "felix": {"hi":["AH! AN ADVENTURER RETURNS! DID YOU SLEEVE THEM? TELL ME YOU SLEEVED THEM!","OH, HELLO! I JUST SHUFFLED, AND YOU TURNED UP ON TOP!"],"bye":["MAY YOUR DRAWS BE KIND!","END TURN! HA. ...I SAY IT TO MY WIFE, TOO."],"mood":["I PULLED A DOUBLE FOIL! AND I HAD NOBODY TO TELL! SO I TOLD THE MAILMAN!","SOMEONE PLAYED A COMBO I'VE NEVER SEEN. IN MY OWN SHOP!","GOOD! SLIGHTLY OVER MY HAND LIMIT!"],"shop":["WELCOME, TRAVELER! PACKS, SINGLES, OR A QUICK MATCH?"],"job":["I OWN THE CARD SHOP! I SELL CARDBOARD WITH DREAMS PRINTED ON IT!"],"nice":["OH! PLUS TWO TO MORALE! PERMANENT!"],"self":["I WAS THE KID WITH NO FRIENDS AND ONE DECK. THEN SOMEBODY AT THE NEXT TABLE HAD A DECK. THAT'S THE WHOLE STORY OF MY LIFE, AND IT'S THE BEST ONE I KNOW."],"why":["YOU CAN HAVE THE WORST DECK IN THE ROOM AND GET ONE GOOD DRAW!"],"mind":["THE RENT'S GOING UP. ONE CARD WOULD COVER IT FOR A YEAR. IT'S MY FIRST ONE, FROM MY FIRST PACK. I TAKE IT OUT, I LOOK AT IT, I PUT IT BACK."],"dream":["A TOURNAMENT WITH A HUNDRED KIDS IN IT, AND A TABLE FOR EVERYBODY WHO CAME ALONE!"],"love":["CRITICAL HIT!"],"flat":["HM. THAT FIZZLED. NO TARGET."],"rude":["I'M GOING TO COUNTER THAT. COUNTERED."],"q":[["YOU DRAW THE BEST CARD IN THE GAME. DO YOU PLAY IT, FRAME IT OR TRADE IT?",["s","GIVE IT TO A KID WHO'S LOSING.","...I DID THAT ONCE. HE'S THIRTY NOW. HE STILL COMES IN. HE'S GOT IT IN HIS WALLET."],["f","EAT IT. NOBODY CAN BEAT IT THEN.","NO! THAT... IS LEGAL, ACTUALLY! THERE'S NO RULE!"],["c","PLAY IT. THAT'S WHAT IT'S FOR.","YES! CARDS WANT TO BE PLAYED! I SHOULD PUT THAT OVER THE DOOR!"]],["A KID WANTS TO TRADE HIS DRAGON FOR A FROG. THE FROG'S WORTH A NICKEL. DO I STOP HIM?",["s","WHY DOES HE WANT THE FROG?","I ASKED! IT LOOKS LIKE HIS GRANDPA! I LET HIM HAVE BOTH!"],["f","NEVER BET AGAINST THE FROG.","HE BEAT ME WITH IT! WITH THE FROG!"],["c","TELL HIM THE PRICE. THEN LET HIM.","FAIR AND HONEST! THAT'S SHOP POLICY! AS OF RIGHT NOW!"]]],"e":{"cards":"YOU'VE BEEN PLAYING! I CAN SEE IT! YOU'RE HOLDING YOUR HAND LIKE A HAND!","rain":"RAINY SATURDAY! EVERY TABLE'S FULL! YOU CAN HEAR THE SHUFFLING FROM THE STREET!","foo":"I PRINTED ONE FAKE CARD. \"THE TAX MAN.\" SOMEBODY BUILT A WHOLE DECK AROUND IT.","xmas":"FORTY PARENTS, ALL ASKING FOR \"THE ONE WITH THE DRAGON\"! THERE ARE NINE DRAGONS!"},"p":[["ngoc","NGOC BUILT A DECK OUT OF PURE PROBABILITY. IT HAS NO DRAGONS. IT HAS NO JOY. SHE'S NINE AND OH."]]},
     "dino": {"hi":["EH, LOOK AT THIS ONE. TOOK THE CORNER LIKE IT WAS NOTHING.","YOU'RE WARMED UP. I CAN HEAR IT."],"bye":["SLOW IN. FAST OUT. THAT GOES FOR DOORS.","CIAO. WATCH THE CURB."],"mood":["A LITTLE GIRL LAPPED HER FATHER. TWICE. I GAVE HER THE FLAG.","TIRES ARE SOFT, SUN'S LOW. PERFECT.","I SMELL LIKE RUBBER AND ESPRESSO. AS GOD INTENDED."],"shop":["HELMET, GLOVES, AND LEAVE THE EGO ON THE HOOK."],"job":["I OWN THE KART TRACK. I TOOK A KID'S BIRTHDAY PARTY AND GAVE IT AN APEX."],"nice":["YOU'VE GOT GOOD LINES. ANYBODY EVER TELL YOU THAT?"],"self":["TWENTY YEARS, ELEVEN CUPS, ONE VERY BAD SUNDAY. I LIMP WHEN IT RAINS. I TELL PEOPLE IT'S STYLE."],"why":["AT THAT SPEED THERE'S NO YESTERDAY. THERE'S ONLY THE NEXT CORNER."],"mind":["THE VERY BAD SUNDAY, THERE WAS ANOTHER DRIVER. HE WALKS FINE. WE BOTH SAY IT WAS THE OIL. IT WAS ME. I BRAKED LATE."],"dream":["ONE OF MY KIDS ON A BIG GRID. I'D WATCH IT WITH THE SOUND OFF."],"love":["BELLISSIMO. RIGHT ON THE APEX."],"flat":["YOU'RE OVERSTEERING, MY FRIEND."],"rude":["THAT'S A BLACK FLAG. INTO THE PITS."],"q":[["LAST LAP, YOU'RE SECOND. THERE'S A GAP. IT'S A SMALL ONE. DO YOU GO?",["s","NOT IF IT PUTS HIM IN THE WALL.","...NO. NO, YOU DON'T. I WISH I'D KNOWN YOU TWENTY YEARS AGO."],["f","HONK.","IN A KART? HA! ...I'M PUTTING A HORN ON NUMBER SEVEN."],["c","WAIT FOR THE EXIT. TAKE HIM THERE.","MAMMA MIA. PATIENCE. WHERE WERE YOU WHEN I HAD A TEAM?"]],["KID SAYS HIS KART'S SLOWER THAN THE OTHERS. THEY'RE ALL THE SAME. WHAT DO I TELL HIM?",["s","GIVE HIM SEVEN. \"THE FAST ONE.\"","AND YOU KNOW WHAT? IT WAS. HE WON BY A MILE."],["f","PAINT FLAMES ON IT.","THREE TENTHS A LAP. I'VE MEASURED IT. DON'T ASK ME HOW IT WORKS."],["c","TELL HIM TO BRAKE LESS.","HEH. THAT'S WHAT EVERYBODY HEARS. IT'S WHAT NOBODY DOES."]]],"e":{"kart":"YOU'VE BEEN ROUND MY TRACK. YOU'RE LATE ON TURN FOUR. EVERYBODY'S LATE ON TURN FOUR.","rain":"A WET TRACK'S THE TRUTH. NO ENGINE'S GONNA SAVE YOU THERE.","car":"I BRING THE OLD RACER. I DON'T POLISH THE DENT. THE DENT'S THE BEST PART.","dirt":"DIRT? IT'S RACING FOR PEOPLE WHO DON'T MIND LAUNDRY. ...I WENT TWICE LAST WEEK."},"p":[["mateo","MATEO DRIVES LIKE THE TRACK OWES HIM MONEY. IF HE EVER LEARNS TO BRAKE, I'M CALLING SOMEBODY."]]},
@@ -44657,6 +44752,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.9.1', date: 'DEC 27 2026', items: [
+      'WALK OR RIDE UP THE SKATE PARK RAMPS AND JUMP OFF THEM.',
+      'ON FOOT, SMACK PEOPLE WITH YOUR SKATEBOARD.',
+      'NEW IN THE UPTOWN MALL: LOTUS + LANTERN, AN ASIAN GIFT SHOP WITH HOME DECOR, CLOTHES, HATS, MASKS AND SWORDS.',
+      'MELEE WEAPONS SWING WITH YOUR WHOLE BODY AND SIT UNDER YOUR HAT.',
+    ] },
     { v: '3.9', date: 'DEC 27 2026', items: [
       'THE BOXING RING SAYS TKO WHEN THE REF STOPS A FIGHT.',
       'THE BOXING CLUB MOVED BEHIND THE LIBRARY. THE SKATE PARK IS BACK.',
@@ -50669,7 +50770,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ==== HH-MELEE (2.4.2, user): melee weapons, starting with a BASEBALL BAT from SUMMIT SPORTS ====
   // The weapons' numbers (MELEE, MELEE_ORDER, meleeOf) sit beside GUNS. Put one in your hand (EQUIP in the bag, or Q,
   // which cycles fists -> guns -> melee weapons) and the punch button swings it: Space, X on a controller, the touch
-  // button (it reads SWING). The press starts the swing and settles who it hits; the blow lands (impact sound) as the
+  // button (it reads SMACK; 3.9.1, user). The press starts the swing and settles who it hits; the blow lands (impact sound) as the
   // bat passes in front of you, meleeHitAt(M) s later (about 80 ms for the bat). A swing catches up to M.hits people
   // within M.reach and M.arc of the way you face (lock-on turns you to your target as with fists or guns).
   //  - On the street a blow works like a punch for everything around it: it's an attack (crime 'punch': a star if
@@ -50682,36 +50783,133 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //    takes one down for good); in shops and homes, at a tenth of their health or less they're down for good, as when
   //    shot there (meleeDownInside).
   //  - On a roof it swings at the air, like fists there reach nobody.
-  // The swing as drawn (meleeAng / meleeHands): the bat hangs at your right side (MEL_REST, 170 degrees: 0 straight
-  // ahead, + to your right), is drawn back and raised to the right (wind-up, M.t[0]), swept across the front to your
-  // left with an ease in and out (M.t[1]: fastest as it passes in front, with a fading smear behind the barrel),
-  // slows past the left (follow-through, M.t[2]) and comes back round over your head to your side (M.t[3]). The body
-  // uses the punch poses (punch0 drawing back, punch1 through the swing), then walks or stands as usual.
+  // The swing as drawn (3.9.1, user: the weapon under the hat, and a swing that goes with the body). meleePose(M, k) has it all: the weapon trails
+  // from your right hand at rest (MEL_REST degrees: 0 straight ahead, + to your right), is drawn back to the right (M.t[0]), swept across the
+  // front to your left, fastest as it passes in front (M.t[1]), slows past the left (M.t[2]), then is lifted back across the front to your side
+  // (M.t[3]; it looks shorter while it points up at you). The body turns with it, a touch ahead of it, and steps into the blow.
+  // meleeRig draws somebody holding it, in place of their usual sprite: the body with arms that reach the grip, the weapon in the hands, then the
+  // head, hair, hat and mask on top. At rest it's the usual sprite, the weapon in its right hand, and the head over it.
   const MEL = { t0: -99, M: null };
-  const MEL_REST = 170, MEL_COCK = 115, MEL_END = -75, MEL_FOLLOW = -100;
+  const MEL_REST = 160, MEL_COCK = 115, MEL_END = -75, MEL_FOLLOW = -100;
   const meleeTotal = (M) => M.t[0] + M.t[1] + M.t[2] + M.t[3];
   const meleeEase = (k) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(k, 0, 1));
-  /** Seconds from the press until the bat is straight in front of you (where the blow lands). */
+  /** Seconds from the press until the weapon is straight in front of you (where the blow lands). */
   function meleeHitAt(M) { const f = MEL_COCK / (MEL_COCK - MEL_END); return M.t[0] + M.t[1] * Math.acos(1 - 2 * f) / Math.PI; }
-  /** The bat's angle (degrees) k s into a swing. */
+  /** The weapon's angle (degrees) k s into a swing. */
   function meleeAng(M, k) {
-    const [a, b, c, d] = M.t;
-    if (k < a) return MEL_REST + (MEL_COCK - MEL_REST) * meleeEase(k / a);
+    const [a, b, c, d] = M.t, R = M.deck ? 0 : MEL_REST;           // (a skateboard is carried flat under the arm)
+    if (k < a) return R + (MEL_COCK - R) * meleeEase(k / a);
     if (k < a + b) return MEL_COCK + (MEL_END - MEL_COCK) * meleeEase((k - a) / b);
     if (k < a + b + c) { const q = (k - a - b) / c; return MEL_END + (MEL_FOLLOW - MEL_END) * (1 - (1 - q) * (1 - q)); }
-    if (k < a + b + c + d) return MEL_FOLLOW + (MEL_REST - 360 - MEL_FOLLOW) * meleeEase((k - a - b - c) / d);
-    return MEL_REST;
+    if (k < a + b + c + d) return MEL_FOLLOW + (R - MEL_FOLLOW) * meleeEase((k - a - b - c) / d);
+    return R;
   }
-  /** Where the hands hold it (px from your middle, unturned: -y is ahead, +x your right). */
-  const meleeHand = (deg) => { const f = clamp(deg / 2, -50, 85) * Math.PI / 180; return [4 * Math.sin(f), -4 * Math.cos(f)]; };
-  function meleeHands(M, k, deg) {
-    const [a, b, c, d] = M.t;
-    if (k >= a + b + c && k < a + b + c + d) {                     // on the way back round: from the left to your side
-      const e = meleeEase((k - a - b - c) / d), p = meleeHand(MEL_FOLLOW), q = meleeHand(MEL_REST);
-      return [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e];
+  /** k s into a swing: the right hand (x, y: px from your middle, unturned: -y is ahead, +x your right), the weapon's angle g, how long it looks
+   *  (len 0-1), how far the body is turned (tw, radians), the step into it (lean, px) and whether the left hand is on the grip (two, 0-1). rest: the hand at rest. */
+  function meleePose(M, k, rest) {
+    const [a, b, c, d] = M.t, g = meleeAng(M, k), one = M.hands === 1, arc = (g) => { const f = g * (g > 0 ? 0.6 : one ? 0.3 : 0.45) * Math.PI / 180; return [6.2 * Math.sin(f), -0.5 - 6.2 * Math.cos(f)]; };
+    const mix = (p, q, e) => [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e], turn = (q) => 0.42 * clamp(meleeAng(M, q) / 105, -1, 1), s = a + b + c;
+    if (k < a) { const e = meleeEase(k / a), [x, y] = mix(rest, arc(MEL_COCK), e); return { x, y, g, len: 1, tw: 0.42 * e, lean: -0.5 * e, two: one ? 0 : e, up: e }; }
+    if (k < s) { const [x, y] = arc(g), e = clamp((k - a) / b, 0, 1); return { x, y, g, len: 1, tw: k + 0.018 < s ? turn(k + 0.018) : -0.4, lean: -0.5 + 2 * meleeEase(e * 1.4), two: one ? 0 : 1, up: 1 }; }
+    const e = meleeEase((k - s) / d), w = Math.sin(Math.PI * e), [x, y] = mix(arc(MEL_FOLLOW), rest, e);
+    return { x: x + 2 * w, y: y - 4 * w, g, len: 1 - 0.45 * w, tw: -0.4 * (1 - e), lean: 1.5 * (1 - e), two: one ? 0 : clamp(1 - e * 2.5, 0, 1), up: 1 - e };
+  }
+  /** What meleeRig needs of one composed look (spr), worked out once: the body without arms or head (dry and under water), the head on its own
+   *  with the outline it has beyond the body, the hands, where the right hand is in each pose, and the colours of the arms. */
+  function meleeKit(spr) {
+    if (spr.mel) return spr.mel;
+    const o = spr.look, W = WS * WN, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = WS; return c; }, cv = [mk(), mk(), mk(), mk(), mk()], [bg, wg, hg, ag, sg] = cv.map((c) => c.getContext('2d', CPU2D));
+    for (const [cat, part] of gearOrder(o)) {
+      const head = cat === 'hair' || (cat === 'skin' && part === 'head') || (cat === 'gear' && /^(face|faceEdge|dmask)$/.test(part));
+      if (cat === 'skin' && part === 'arms') if (o.fem) drawBust(bg, o);
+      if (cat === 'weapon') continue;
+      const limb = !head && /^(arms|sleeves|hands)$/.test(part), g = head ? hg : limb ? sg : bg;
+      if (cat === 'gear') { gearLayer(part, o, g, wg, spr.wade); continue; }
+      const c = WCAT[cat], it = c.items.find((i) => i.id === o[cat]); if (!it || it.rows[part] == null) continue;
+      for (const [f, n, under] of coRuns(cat + '.' + part, spr.wade)) { (under ? wg : g).drawImage(IMG[c.img], f * WS, it.rows[part] * WS, n * WS, WS, f * WS, 0, n * WS, WS); if (part === 'hands') ag.drawImage(IMG[c.img], f * WS, it.rows[part] * WS, n * WS, WS, f * WS, 0, n * WS, WS); }
     }
-    return meleeHand(deg);
+    wg.globalCompositeOperation = 'source-in'; wg.fillStyle = UNDERWATER; wg.fillRect(0, 0, W, WS);
+    // the head's outline, only where it stands out past the body
+    const H = hg.getImageData(0, 0, W, WS), h = H.data, B = bg.getImageData(0, 0, W, WS).data, op = new Uint8Array(W * WS), [r, gg, b] = WD.outline;
+    for (let i = 0; i < op.length; i++) op[i] = h[i * 4 + 3] > 0 ? 1 : 0;
+    for (let y = 0; y < WS; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, fx = x % WS; if (op[i] || B[i * 4 + 3]) continue;
+      if ((fx > 0 && op[i - 1]) || (fx < WS - 1 && op[i + 1]) || (y > 0 && op[i - W]) || (y < WS - 1 && op[i + W])) { h[i * 4] = r; h[i * 4 + 1] = gg; h[i * 4 + 2] = b; h[i * 4 + 3] = 255; }
+    }
+    hg.putImageData(H, 0, 0);
+    const A = ag.getImageData(0, 0, W, WS).data, at = [];
+    for (let f = 0; f < WN; f++) {
+      let n = 0, sx = 0, sy = 0;
+      for (let y = 0; y < WS; y++) for (let x = 9; x < WS; x++) if (A[(y * W + f * WS + x) * 4 + 3]) { n++; sx += x + 0.5; sy += y + 0.5; }
+      at.push(n ? [sx / n - 9, sy / n - 9] : [4, 3]);
+    }
+    // the arm in five steps from the shoulder to the fist, as it's painted in punch1 (left and right pixel)
+    const S = sg.getImageData(POSE.punch1 * WS, 0, WS, WS).data, tone = (x, y) => { const i = (y * WS + x) * 4; return S[i + 3] ? 'rgb(' + S[i] + ',' + S[i + 1] + ',' + S[i + 2] + ')' : null; }, arm = [[11, 8], [11, 7], [10, 6], [10, 5], [10, 4]].map(([x, y]) => { const p = tone(x, y), q = tone(x + 1, y); return [p || q || '#d8a070', q || p || '#d8a070']; });
+    return (spr.mel = { body: cv[0], wet: cv[1], head: cv[2], hand: cv[3], at, arm, F: new Map() });
   }
+  /** The body in pose f with its arms reaching right hand (rx, ry) and left hand (lx, ly) (whole px from the middle, the body unturned): [picture, the hands alone]. */
+  function meleeArms(Q, f, rx, ry, lx, ly) {
+    const key = [f, rx, ry, lx, ly].join(); let e = Q.F.get(key); if (e) return e;
+    if (Q.F.size > 160) Q.F.clear();
+    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 28; return c; }, c = mk(), h = mk(), g = c.getContext('2d', CPU2D), q = h.getContext('2d'), K = Q.arm;
+    g.drawImage(Q.body, f * WS, 0, WS, WS, 5, 5, WS, WS);
+    const arm = (sd, x1, y1) => {
+      const x0 = sd * 4, y0 = 1, d = Math.max(0.1, Math.hypot(x1 - x0, y1 - y0)), u = Math.min(1.3, Math.sqrt(Math.max(0, 17.6 - d * d / 4)) * 0.8);
+      let nx = -(y1 - y0) / d, ny = (x1 - x0) / d; if (nx * sd + ny * 0.4 < 0) { nx = -nx; ny = -ny; }   // the elbow bends outwards
+      const ex = (x0 + x1) / 2 + nx * u, ey = (y0 + y1) / 2 + ny * u, n = 16;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, [ax, ay, bx, by, v] = t < 0.5 ? [x0, y0, ex, ey, t * 2] : [ex, ey, x1, y1, t * 2 - 1], P = K[Math.min(4, Math.floor(t * 5))];
+        const X = 14 + Math.round(ax + (bx - ax) * v) - 1, Y = 14 + Math.round(ay + (by - ay) * v) - 1;
+        g.fillStyle = P[0]; g.fillRect(X, Y, 1, 2); g.fillStyle = P[1]; g.fillRect(X + 1, Y, 1, 2);
+      }
+      for (const G of [g, q]) { G.fillStyle = K[4][0]; G.fillRect(13 + x1, 13 + y1, 1, 2); G.fillStyle = K[4][1]; G.fillRect(14 + x1, 13 + y1, 1, 2); }
+    };
+    arm(-1, lx, ly); arm(1, rx, ry); skInk(g);
+    if (Q.wet) { g.globalCompositeOperation = 'destination-over'; g.drawImage(Q.wet, f * WS, 0, WS, WS, 5, 5, WS, WS); }
+    e = [c, h]; Q.F.set(key, e); return e;
+  }
+  /** Draws the look spr holding M at (x, y) facing a. f: the pose of the legs (and of all of it at rest), k: s into a swing or null, D: the deck when M is a skateboard. */
+  function meleeRig(rot, spr, f, x, y, a, sh, M, k, D) {
+    const Q = meleeKit(spr), free = RS > 1, px = (v) => (free ? Math.round(v * RS) / RS : Math.round(v)), rest = M.deck ? [6, 0] : Q.at[f];
+    // in the space of somebody at (X, Y) turned by A
+    const inside = (X, Y, A, fn) => { ctx.save(); ctx.translate(px(X - CX), px(Y - CY)); ctx.rotate(A); try { fn(); } finally { ctx.restore(); } };
+    const strip = (im, F) => ctx.drawImage(im, F * WS, 0, WS, WS, -9, -9, WS, WS);
+    const hold = (X, Y, hx_, hy_, g, len, out) => inside(X, Y, a, () => { ctx.translate(hx_, hy_); ctx.rotate(g * Math.PI / 180); if (M.deck) ctx.drawImage(skEdge(D), -14, -14 - 6 * out); else { ctx.scale(1, len); ctx.translate(0, M.parts ? -2 * (1 - out) : -1.5); meleeDrawBat(M); } });
+    if (k == null) {
+      rot(spr, f * WS, 0, WS, WS, x, y, a, sh, 16);
+      hold(x, y, rest[0], rest[1], MEL_REST, 1, 0);
+      inside(x, y, a, () => { strip(Q.hand, f); strip(Q.head, f); });
+      return;
+    }
+    const P = meleePose(M, k, rest), X = x + hx(a) * P.lean, Y = y + hy(a) * P.lean, c = Math.cos(P.tw), s = Math.sin(P.tw);
+    const into = (u, v) => [Math.round(u * c + v * s), Math.round(-u * s + v * c)], back = (u, v) => [u * c - v * s, u * s + v * c];   // unturned <-> the turned body, whole px there
+    const [rx, ry] = into(P.x, P.y), [gx, gy] = back(rx, ry), t = P.g * Math.PI / 180, W = Q.at[f];
+    // the left hand: under the right one on the grip, or out for balance
+    const two = [P.x - Math.sin(t) * 2.2, P.y + Math.cos(t) * 2.2], off = M.hands === 1 ? [-W[0] - 2 * P.up, W[1] - 2.5 * P.up] : [-W[0], W[1]], [lx, ly] = into(off[0] + (two[0] - off[0]) * P.two, off[1] + (two[1] - off[1]) * P.two);
+    const [im, hands] = meleeArms(Q, f, rx, ry, lx, ly);
+    rot(im, 0, 0, 28, 28, X, Y, a + P.tw, sh, 16);
+    // the smear: the ground the last part of the weapon has just covered, fading
+    const [ta, tb, tc] = M.t, tip = M.deck ? 14 : M.len + (M.parts ? 0 : 1.5);
+    if (k > ta && k < ta + tb + tc * 0.5) inside(X, Y, a, () => {
+      const at = (q) => { const p = meleePose(M, Math.max(ta, q), rest), r = p.g * Math.PI / 180, S = Math.sin(r), C = -Math.cos(r); return [p.x + S * tip * 0.5, p.y + C * tip * 0.5, p.x + S * tip, p.y + C * tip]; };
+      ctx.fillStyle = '#fff4dc'; const al = ctx.globalAlpha;
+      for (const n of [12, 8, 4]) { const P_ = []; for (let j = 0; j <= n; j++) P_.push(at(k - j * 0.003)); ctx.globalAlpha = al * 0.16; ctx.beginPath(); P_.forEach((p, j) => (j ? ctx.lineTo(p[2], p[3]) : ctx.moveTo(p[2], p[3]))); P_.reverse().forEach((p) => ctx.lineTo(p[0], p[1])); ctx.fill(); }
+    });
+    hold(X, Y, gx, gy, P.g, P.len, P.up);
+    inside(X, Y, a + P.tw, () => ctx.drawImage(hands, -14, -14));
+    inside(X, Y, a + P.tw * 0.45, () => strip(Q.head, f));         // the eyes stay on the target
+  }
+  /** While fn draws somebody, their sprite is drawn holding M (see meleeRig). legs: their pose under the swing. */
+  let MLR = null;
+  function meleeWith(M, k, legs, D, fn) { const o = MLR; MLR = { M, k, legs, D }; try { return fn(); } finally { MLR = o; } }
+  drawRot = ((f) => function (img, sx, sy, sw, sh, x, y, a, sh_, snap) {
+    const R = MLR;
+    if (!R || !img || !img.look || sw !== WS) return f.apply(this, arguments);
+    MLR = null;
+    try { meleeRig(f, img, R.k == null ? Math.round(sx / WS) : R.legs, x, y, a, sh_, R.M, R.k, R.D); } finally { MLR = R; }
+  })(drawRot);
+  /** Your legs under a swing: they keep walking. */
+  const meleeLegs = () => (player.moving ? POSE.walk0 + (Math.floor(player.step / WALK_PX) + 2) % WD.walkFrames : POSE.idle);
   /** How far into the swing now (s), or null when it isn't swinging. */
   const meleeK = () => (MEL.M && T - MEL.t0 >= 0 && T - MEL.t0 < meleeTotal(MEL.M) ? T - MEL.t0 : null);
   /** Start a swing: the wait before the next one, the drawn swing, the whoosh. */
@@ -50763,7 +50961,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const pt = player.punchT; player.punchT = 0;
     try { return f.apply(this, arguments); } finally { player.punchT = pt; }
   })(playerFrame);
-  // ---- the bat in your hands, drawn over you
+  // ---- the weapon in your hands
   function meleeShown() {
     const M = meleeOf();
     if (!M || state.mode !== 'play' || player.car || (SC === CITY && player.water === 2) || player.act || player.downT > 0) return null;
@@ -50771,44 +50969,31 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     try { if (typeof roofAnim === 'function' && roofAnim()) return null; } catch (e) { /* drawn */ }   // (tumbling off a roof)
     return M;
   }
-  /** One bat at deg (degrees) in hands at hand, alpha, or a ghost (one colour, the barrel only) for the smear. */
-  function meleeDrawBat(M, deg, hand, alpha, ghost) {
-    const free = RS > 1;
-    const X = free ? Math.round((player.x - CX) * RS) / RS : Math.round(player.x - CX), Y = free ? Math.round((player.y - CY) * RS) / RS : Math.round(player.y - CY);
+  /** One weapon, the hands at the origin, pointing up (meleeRig turns it). */
+  function meleeDrawBat(M) {
     const L = M.len, C = M.col;
-    ctx.save(); ctx.translate(X, Y); ctx.rotate(player.a); ctx.translate(hand[0], hand[1]); ctx.rotate(deg * Math.PI / 180);
-    ctx.globalAlpha *= alpha;
-    const seg = (s0, s1, w, col) => { ctx.fillStyle = col; ctx.fillRect(-w / 2, -s1, w, s1 - s0); };
+    const seg = (s0, s1, w, col, dx = 0) => { ctx.fillStyle = col; ctx.fillRect(dx - w / 2, -s1, w, s1 - s0); };
+    if (M.parts) {                                                 // HH-LOTUS: a sword, [from, to, width, colour, sideways, blade?, light] along its length
+      for (const [s0, s1, w, , dx] of M.parts) seg(s0 - 0.6, s1 + 0.6, w + 1.2, '#181428', dx);
+      for (const [s0, s1, w, col, dx, , hi] of M.parts) { seg(s0, s1, w, col, dx); if (hi) seg(s0, s1, w * 0.4, hi, dx - w * 0.3); }
+      return;
+    }
     // along the bat (s: px out from the hands): the knob, the taped grip, the taper, the barrel, its rounded end
     const P = [[-2.2, -1.4, 2.1, C.knob], [-1.4, 2.5, 1.1, C.grip], [2.5, 4.5, 1.6, C.barrel], [4.5, L - 1.3, 2.4, C.barrel], [L - 1.3, L - 0.6, 1.8, C.barrel]];
-    if (ghost) { for (const [s0, s1, w] of P.slice(2)) seg(s0, s1, w, ghost); ctx.restore(); return; }
     for (const [s0, s1, w] of P) seg(s0 - 0.6, s1 + 0.6, w + 1.2, '#181428');   // the outline
     for (const [s0, s1, w, col] of P) seg(s0, s1, w, col);
     ctx.fillStyle = C.hi; ctx.fillRect(-1.2, -(L - 1.3), 0.8, L - 5.8);          // light down one side of the barrel
     ctx.fillStyle = C.lo; ctx.fillRect(0.5, -(L - 1.3), 0.7, L - 5.8);           // shade down the other
-    ctx.restore();
-  }
-  function meleeDraw() {
-    const M = meleeShown();
-    if (!M) return;
-    const k = meleeK();
-    if (k == null || MEL.M !== M) { meleeDrawBat(M, MEL_REST, meleeHand(MEL_REST), 1); return; }
-    const [a, b, c] = M.t;
-    if (k > a && k < a + b + c * 0.6) for (let j = 3; j >= 1; j--) {   // the smear: where the barrel was 12, 24, 36 ms ago
-      const kk = Math.max(0, k - j * 0.012), dd = meleeAng(M, kk);
-      meleeDrawBat(M, dd, meleeHands(M, kk, dd), [0.4, 0.24, 0.12][j - 1], '#fff4dc');
-    }
-    const deg = meleeAng(M, k);
-    meleeDrawBat(M, deg, meleeHands(M, k, deg), 1);
   }
   drawPlayer = ((f) => function () {
-    const r = f.apply(this, arguments);
-    try { meleeDraw(); } catch (e) { /* no bat drawn this frame */ }
-    return r;
+    const M = meleeShown();
+    if (!M || M.deck) return f.apply(this, arguments);             // (HH-SKATE draws its own)
+    const k = meleeK();
+    return meleeWith(M, MEL.M === M ? k : null, meleeLegs(), null, () => f.apply(this, arguments));
   })(drawPlayer);
-  // the touch fire button says SWING with a melee weapon in hand (on foot)
+  // the touch fire button says SMACK with a melee weapon in hand (on foot)
   fireLabel = ((f) => function () {
-    try { if (player && !player.car && meleeOf() && !(typeof zgActive === 'function' && zgActive())) return 'Swing'; } catch (e) { /* as before */ }
+    try { if (player && !player.car && meleeOf() && !(typeof zgActive === 'function' && zgActive())) return 'Smack'; } catch (e) { /* as before */ }
     return f.apply(this, arguments);
   })(fireLabel);
   // ---- the item, its picture, and where to buy it: SUMMIT SPORTS (a bat bin by the ammo shelf, BROWSE BATS; ask
@@ -50873,7 +51058,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // hearts, the attack counts as the shooting kind for the police (one more star on the call) and karma. A named
   // person at 0 is dead (gone for good, YOU HAVE KILLED ..., as on the street); still breathing, they go to the
   // hospital for a couple of days. Not in your own home: nobody calls the police there, as before.
-  const MEL_IN_SCREAM = ['AAAH!', 'HELP!', 'OH GOD!', 'PUT THE BAT DOWN!', 'SOMEBODY STOP THEM!'];
+  const MEL_IN_SCREAM = ['AAAH!', 'HELP!', 'OH GOD!', 'PUT THAT DOWN!', 'SOMEBODY STOP THEM!'];
   function meleeDownInside(ins, n, a) {
     const hd = hdState(ins), dead = n.hdHp <= 0;
     n.knocked = true; n.hdOutT = 0; n.a0 = a; n.a = a; n.hdGun = false; n.hurtT = T;
@@ -50904,7 +51089,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const caller = near.find((q) => !hdIsStaff(q)) || near[0];
     hdCall(ins, caller, rnd(1.5, 3.5), pick(HD_PUNCH_CALL));
   }
-  window.HH_MELEE = { MELEE, MEL, meleeAng, meleeHands, meleeHitAt, meleeTargets, meleeBegin, meleeSwingCity, meleeK, meleeDraw, meleeDrawBin, meleeDownInside, BAT_BIN };
+  window.HH_MELEE = { MELEE, MEL, meleeAng, meleePose, meleeKit, meleeRig, meleeHitAt, meleeTargets, meleeBegin, meleeSwingCity, meleeK, meleeDrawBin, meleeDownInside, BAT_BIN };
   // ==== end HH-MELEE ====
   // ==== HH-SWIPESTEER: the floating steering slider (touch screens, in a car) ====
   // In a car the LEFT / RIGHT buttons give way to a slider. Touch anywhere in the steering area (bottom left) and the
@@ -51975,7 +52160,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } else if (top) { RZ.vx = RZ.vy = 0; }
     else { RZ.vx *= 1 - k * 0.15; RZ.vy *= 1 - k * 0.15; }
     const z = RZ.z, here = jumpLow(player.x, player.y), x0 = player.x, y0 = player.y;
-    const go = (nx, ny) => roofFits(nx, ny, z) && (jumpLow(nx, ny) <= Math.max(z, here) + (top ? skStep(nx, ny) : 0));   // (skStep: the skate park's slopes)
+    const go = (nx, ny) => roofFits(nx, ny, z) && (jumpLow(nx, ny) <= Math.max(z, here) + skStep(nx, ny, !top));   // (skStep: the skate park's slopes)
     const nx = clamp(player.x + RZ.vx * dt, WX0 + 5, WX1 - 5), ny = clamp(player.y + RZ.vy * dt, WY0 + 5, WY1 - 5);
     const up = RZ.vz < 0;                                          // on the way up, keep going at a low roof's edge
     if (!roofFits(nx, player.y, z)) { if (!up) RZ.vx = 0; } else if (go(nx, player.y)) player.x = nx;   // a building: slide along it
@@ -86041,21 +86226,13 @@ if (GDN.page) gdnDrawPage();
   const RG_BAT = Object.assign({}, MELEE.bat, { col: { barrel: '#b83038', hi: '#f07068', lo: '#701820', grip: '#282030', knob: '#181420' } }), RG_BIGBAT = Object.assign({}, RG_BAT, { len: 13 });
   const RG_STREET = { W: 0.5, dmg: [8, 12], reach: 19, v: 44, cd: [1.1, 1.8] };
   const rgSwingK = (o) => (o.bt.t < o.bt.W ? RG_BAT.t[0] * Math.min(1, o.bt.t / 0.26) : RG_BAT.t[0] + o.bt.t - o.bt.W);
-  function rgDrawBat(o, M) {
-    const deg = o.bt ? meleeAng(M, rgSwingK(o)) : MEL_REST, hand = o.bt ? meleeHands(M, rgSwingK(o), deg) : meleeHand(MEL_REST), P = [player.x, player.y, player.a];
-    player.x = o.x; player.y = o.y; player.a = o.a;                  // (meleeDrawBat draws at the player)
-    try {
-      if (o.bt && o.bt.t > o.bt.W && o.bt.t < o.bt.W + 0.12) for (let j = 3; j >= 1; j--) { const k = Math.max(RG_BAT.t[0], rgSwingK(o) - j * 0.012), a = meleeAng(M, k); meleeDrawBat(M, a, meleeHands(M, k, a), [0.4, 0.24, 0.12][j - 1], '#fff4dc'); }
-      meleeDrawBat(M, deg, hand, 1);
-    } finally { [player.x, player.y, player.a] = P; }
-  }
   fistPose = ((f) => function (p) { return p && p.bt ? (p.bt.t < p.bt.W ? POSE.punch0 : p.bt.t < p.bt.W + 0.17 ? POSE.punch1 : -1) : p && p.kind === 'redbat' && !p.pup ? -1 : f.apply(this, arguments); })(fistPose);
   drawPed = ((f) => function (p) {
     if (!p || !rgKind(p)) return f.apply(this, arguments);
     const big = p.rg && p.rg.boss, X = Math.round(p.x - CX), Y = Math.round(p.y - CY); ctx.save();
     try {
       if (big) { ctx.translate(X, Y); ctx.scale(1.16, 1.16); ctx.translate(-X, -Y); }
-      f.apply(this, arguments); if (p.kind === 'redbat' && p.state !== 'down' && !p.nobat) rgDrawBat(p, big ? RG_BIGBAT : RG_BAT);
+      if (p.kind === 'redbat' && p.state !== 'down' && !p.nobat) meleeWith(big ? RG_BIGBAT : RG_BAT, p.bt ? rgSwingK(p) : null, POSE.idle, null, () => f.apply(this, arguments)); else f.apply(this, arguments);
     } finally { ctx.restore(); }
   })(drawPed);
   /** The swing reaches you. */
@@ -88310,7 +88487,7 @@ if (GDN.page) gdnDrawPage();
     if (m >= 1101 && m <= 1125) { if (dress) out.push(['w:hair:yr_santa', 12], ['w:hair:yr_elf', 12], ['w:top:yr_sweater', 24], ['w:top:yr_santatop', 40], ['w:bottom:yr_santapants', 24]); if (id === 'grocery') out.push(['yr_cookies', 6], ['yr_cocoa', 4]); if (['mall_home', 'gallery', 'florist', 'florist_gifts'].includes(id)) out.push(['yr_globe', 14]); }
     return out;
   }
-  const YR_SALE = /^(clothes|mall_clothes|mall_shoes|mall_home|furn|oak_\w+|appl|sports\w*|records|hardware\w*|gallery|antique|petshop\w*|scuba\w*|tackle\w*|arcade|pharmacy|gardenshop\w*|florist\w*|gamestore|electronics|tv\w*)$/;
+  const YR_SALE = /^(clothes|mall_clothes|mall_shoes|mall_home|mall_lotus\w*|furn|oak_\w+|appl|sports\w*|records|hardware\w*|gallery|antique|petshop\w*|scuba\w*|tackle\w*|arcade|pharmacy|gardenshop\w*|florist\w*|gamestore|electronics|tv\w*)$/;
   const yrSaleOn = () => hoIs('bf') && clock >= 8;
   openStore = ((f) => function (id) {
     const S = STORES[id]; if (!S || !yrSaleOn() || !YR_SALE.test(id)) return f.apply(this, arguments); const was = S.items, tt = S.title; S.items = was.map((r) => { const q = r.slice(); if (Number.isFinite(q[1])) q[1] = Math.max(1, Math.round(q[1] * 0.7)); return q; }); S.title = tt.length < 18 ? tt + ' SALE' : tt;
@@ -95020,7 +95197,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   // cars, water, the camera and HH-JUMP all work as on foot. A jump is an ollie: the same arc and height as HH-JUMP. In the air the stick doesn't
   // steer, it picks the trick. A NEW TRICK IS ONE MORE ROW IN SK_TRICKS (dir: the stick, dur, spin(u) -> [roll, yaw] in turns) and a way to learn it.
   // DEX at Mill Pond Skate Park teaches them. STATUS > SKATE lists them once you know one. The ramps and rails stand in 3D and can be landed on
-  // (skHeight); riding up them comes later (user). Saved: hh save part 'skate' { moves, n }.
+  // (skHeight); you walk and ride up the ramps (RAMPS, below). Saved: hh save part 'skate' { moves, n }.
   // SPINS: flick the stick to your left or right just before the jump (SKB.fk) and you and the board come round half a turn (SKB.yaw, SKB.spin.d: 1
   // clockwise). Chest first is FRONTSIDE, back first BACKSIDE; it goes in front of the flip's name. You land the other way round (SKB.sw: drawn mirrored).
   // GRINDS: come down on a rail (SKD.RAILS) as your height passes the rail's and you lock on (skCatch, SKB.gr); above that you fly over. Along the rail
@@ -95028,7 +95205,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   // rail, a LIPSLIDE when the tail did. A spin never makes you fall on a rail; a flip that hasn't come round does. ====
   const SKD = window.HH_SKATEDATA, SK_DECK = {}; SKD.DECKS.forEach((d, i) => { d.i = i; SK_DECK[d.id] = d; });
   var SKB = { on: false, a: 0, v: 0, push: 0, kick: 0, pf: -9, pr: {}, flip: null, feed: false, air: false, roll: 0, off: 0, tw: 0, moves: [], n: {}, told: false, wasAir: false, land: -9, hint: 0,
-    yaw: 0, spin: null, sw: false, fk: null, gr: null, j0: null, low: 0, pop: false, spun: -9, gtold: false, top: 0, rh: 40, vis: 4 };
+    yaw: 0, spin: null, sw: false, fk: null, gr: null, j0: null, low: 0, offr: false, ramp: null, tilt: 0, pop: false, spun: -9, gtold: false, top: 0, rh: 40, vis: 4 };
   const SK_TOP = 96, SK_ACC = 120, SK_COAST = 62, SK_TURN = 7.5, SK_KICK = 1.15, SK_STROKE = 0.72;   // px a second; seconds from one push to the next, and how much of that is the push (the rest you glide)
   const SK_TRICKS = [
     { id: 'ollie', name: 'OLLIE', free: true, how: () => ctl('J OR X WHILE YOU RIDE', 'JUMP WHILE YOU RIDE', 'RT WHILE YOU RIDE'), about: 'EVERY OTHER MOVE STARTS HERE.' },
@@ -95050,7 +95227,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     return !!player && !!skHeld() && SC === CITY && state.mode === 'play' && !player.car && !flyUp() && !(player.downT > 0) && !player.act && !player.water && player.health > 0 &&
       !state.fill && !(roofActive() && !RZ.jump) && !GUNS[player.weapon];
   }
-  function skOn() { if (!skOk() || SKB.on) return; Object.assign(SKB, { on: true, a: player.a, v: 30, push: 0, kick: 0, flip: null, roll: 0, tw: 0, wasAir: false, clip: 0, fell: null, yaw: 0, spin: null, sw: false, fk: null, gr: null, pop: false, spun: -9, low: 0 }); BLOCK.on = false; SFX.play('sk_land', { x: player.x, y: player.y, vol: 0.6 }); if (SKB.hint < 2) { SKB.hint++; HH_PROMPT(ctl('JUMP TO OLLIE. E GETS OFF THE BOARD.', 'JUMP TO OLLIE. USE GETS OFF THE BOARD.', 'JUMP TO OLLIE. A GETS OFF THE BOARD.'), 4); } }
+  function skOn() { if (!skOk() || SKB.on) return; Object.assign(SKB, { on: true, a: player.a, v: 30, push: 0, kick: 0, flip: null, roll: 0, tw: 0, wasAir: false, clip: 0, fell: null, yaw: 0, spin: null, sw: false, fk: null, gr: null, pop: false, spun: -9, low: 0, offr: false, tilt: 0 }); BLOCK.on = false; SFX.play('sk_land', { x: player.x, y: player.y, vol: 0.6 }); if (SKB.hint < 2) { SKB.hint++; HH_PROMPT(ctl('JUMP TO OLLIE. E GETS OFF THE BOARD.', 'JUMP TO OLLIE. USE GETS OFF THE BOARD.', 'JUMP TO OLLIE. A GETS OFF THE BOARD.'), 4); } }
   function skOff(quiet) { if (!SKB.on) return; SKB.on = false; SKB.flip = SKB.spin = SKB.gr = SKB.fk = null; SKB.yaw = 0; SKB.sw = false; SKB.v = 0; SKB.feed = false; if (!quiet && player) SFX.play('sk_pop', { x: player.x, y: player.y, vol: 0.5 }); }
   const skAir = () => SKB.on && roofActive() && RZ.fall && !(JMP.rest > 0);
   function skSfx(n) { return !SKB.on ? n : n === 'jump' ? 'sk_pop' : 'sk_land'; }   // (called by HH-JUMP)
@@ -95064,7 +95241,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     const h = 1 / 60, g = skGrindOk(), J = SKB.j0 || [player.x, player.y]; let x = player.x, y = player.y, z = RZ.z, v = RZ.vz;
     for (let t = h; t < 1.6; t += h) {
       v = Math.min(RZ.VMAX, v + JMP.G * h); const nx = x + RZ.vx * h, ny = y + RZ.vy * h, nz = z - v * h;
-      if (jumpLow(nx, ny) <= Math.max(z, jumpLow(x, y)) && roofFits(nx, ny, z)) { x = nx; y = ny; }
+      if (jumpLow(nx, ny) <= Math.max(z, jumpLow(x, y)) + skStep(nx, ny, true) && roofFits(nx, ny, z)) { x = nx; y = ny; }
       if (v > 0) { const q = g && skRailAt(x, y, 11); if (q && z >= q.q.z && nz <= q.q.z) {
           const w0 = q.h ? J[1] - q.q.y0 : J[0] - q.q.x0, at = Math.abs(q.w) <= 5, toward = Math.abs(q.w) < Math.abs(w0) - 1 || q.w * w0 < 0;
           if (at || (toward && Math.abs(q.h ? RZ.vy : RZ.vx) < SKB.v * 0.5)) return { t, rail: true, w: q.w, h: q.h };   // (nearly there: updatePlayer eases you over)
@@ -95133,6 +95310,29 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     SKB.land = T; SKB.flip = null; if (SKB.pop) SKB.n.ollie = (SKB.n.ollie || 0) + 1; SKB.pop = false; const k = SKB.done; SKB.done = null;
     if (sp) skCount('spin'); if (k) skCount(k.id); if (sp || k) skCall(side + (k ? k.name : 'SPIN'));
   }
+  // RAMPS (3.9.1, user): walk or roll onto a ramp's low edge and you're up on it: HH-JUMP's standing on top of things (JMP.rest), which follows the
+  // slope. Off the low edge you're simply back on the ground. Over a kicker's high end the board takes off, and a jump on the way up goes higher.
+  function skMount(dt) {
+    SKB.ramp = null; if (SC !== CITY || roofActive() || player.water || !jumpCan()) return;
+    if (player.x < SKX0 - 12 || player.y < SKY0 - 12 || player.x > SKX1 + 12 || player.y > SKY1 + 12) return;
+    const [ix, iy] = roofInput(), m = Math.hypot(ix, iy); if (!m) return; const n = Math.ceil((SKB.feed ? SKB.v : 90) * dt) + 1;
+    for (let t = 1; t <= n; t++) {
+      const x = player.x + ix / m * t, y = player.y + iy / m * t, h = jumpLow(x, y); if (!(h > 0)) continue;
+      const r = skRamp(x, y); if (!r || h > SK_EDGE) return;
+      roofFall(0, 0, 0); RZ.jump = true; SKB.ramp = r; JMP.z0 = 0; JMP.rest = 1e-3; JMP.zr = JMP.top = JMP.off = 0; JMP.lh = -1; JMP.ease = false; return;
+    }
+  }
+  const SK_UP = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+  updatePlayer = ((f) => function (dt) {
+    let r0 = null, z0 = 0; try { if (player && !player.car) { skMount(dt); if (roofActive() && RZ.jump && JMP.rest > 0) { r0 = skRamp(player.x, player.y) || SKB.ramp; z0 = RZ.z; } } } catch (e) { r0 = null; }
+    const r = f.apply(this, arguments); SKB.tilt = 0; if (!r0 || !RZ.fall || !player) return r;
+    const u = SK_UP[r0.s], up = SKB.on && SKB.feed && u ? Math.max(0, Math.sin(SKB.a) * u[0] - Math.cos(SKB.a) * u[1]) : 0;   // how straight up the slope you're going
+    if (JMP.rest > 0) { if (SKB.on) { const d = RZ.z - z0; SKB.v = clamp(SKB.v - d * 1.5, d > 0 ? Math.min(SKB.v, 30) : 0, SK_TOP * 1.2); SKB.tilt = d > 0.25 ? 2 : d < -0.25 ? -2 : 0; } }
+    else if (RZ.vz < 0) RZ.vz -= SKB.v * up * 0.3;                      // popped on the way up
+    else if (up > 0.3 && r0.k === 'wedge') { RZ.vz = -SKB.v * up * 0.5; SKB.j0 = [player.x, player.y]; SFX.play('sk_pop', { x: player.x, y: player.y, vol: 0.6 }); }   // off the kicker
+    else if (RZ.z < 3.5 && !(jumpLow(player.x, player.y) > 0)) { roofClear(); player.water = depthAt(player.x, player.y); }   // off the low edge
+    return r;
+  })(updatePlayer);
   updatePlayer = ((f) => function (dt) {
     if (!SKB.on) return f.apply(this, arguments);
     if (!skOk()) { skOff(true); return f.apply(this, arguments); }
@@ -95143,14 +95343,14 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (!SKB.air && Math.abs(turn) > 0.7 && Math.abs(turn) < 2.5) { const f = SKB.fk; if (SKB.gr || !f || T - f.l > 0.12) SKB.fk = { t: T, l: T, s: Math.sign(turn), a: SKB.a }; else f.l = T; }   // a flick to one side
     const pop = !SKB.air && pressed.has('jump') && jumpCan();
     if (pop) {                // about to pop
-      const f = SKB.fk; SKB.fk = null; SKB.gr = null; SKB.pop = true; SKB.spin = null; SKB.j0 = [player.x, player.y];
+      const f = SKB.fk; SKB.fk = null; SKB.gr = null; SKB.pop = true; SKB.offr = false; SKB.spin = null; SKB.j0 = [player.x, player.y];
       if (f && T - f.t < 0.32) { SKB.spin = { d: f.s }; SKB.yaw += angDiff(f.a, SKB.a); SKB.a = f.a; }   // (on the way you were going before the flick)
     }
     skTrickTick(ix, iy, dt);
     const P = SKB.air ? skAhead() : null; if (P && P.rail && Math.abs(P.w) > 1 && Math.abs(P.h ? RZ.vy : RZ.vx) < SKB.v * 0.5) { const k = P.h ? 'y' : 'x', to = player[k] - P.w * Math.min(1, dt / Math.max(dt, P.t)); if (jumpLow(P.h ? player.x : to, P.h ? to : player.y) <= Math.max(RZ.z, jumpLow(player.x, player.y))) player[k] = to; }   // coming down just beside a rail you're heading for: a little help
     if (P && (SKB.spin || SKB.yaw)) { const to = SKB.spin ? SKB.spin.d * (P.rail ? Math.PI / 2 : Math.PI) : 0; SKB.yaw += (to - SKB.yaw) * Math.min(1, dt / Math.max(dt, P.t - 0.03)); }
     if (SKB.air && RZ.vz > 0 && skGrindOk()) { const R = skRailAt(player.x, player.y); if (R && RZ.z >= R.q.z && RZ.z - (RZ.vz + JMP.G * dt) * dt <= R.q.z && Math.abs(R.w) > 2.5) player[R.h ? 'y' : 'x'] -= R.w - Math.sign(R.w) * 2.5; }   // near enough: onto it
-    SKB.low += ((SKB.gr || (SKB.air && !SKB.pop) ? 1 : 0) - SKB.low) * Math.min(1, dt * 14); if (!SKB.air && !SKB.gr) SKB.low = 0;
+    SKB.low += ((SKB.gr || (SKB.air && SKB.offr) ? 1 : 0) - SKB.low) * Math.min(1, dt * 14); if (!SKB.air && !SKB.gr) { SKB.low = 0; SKB.offr = false; }
     if (SKB.gr) { const g = SKB.gr; g.t += dt; SKB.yaw += (g.yt - SKB.yaw) * Math.min(1, dt * 16); SKB.v = Math.max(44, SKB.v - 16 * dt); SKB.push = 0; }
     for (const k of ['fire', 'swap', 'block']) pressed.delete(k);
     if (!SKB.air && !SKB.gr && !pop) {
@@ -95169,7 +95369,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     const air = skAir();
     if (SKB.on && SKB.gr) {
       const g = SKB.gr, R = !air && skRailAt(player.x, player.y);
-      if (!R || R.q !== g.q) { SKB.gr = null; SKB.pop = false; }                // off the end: the board comes straight on the way down
+      if (!R || R.q !== g.q) { SKB.gr = null; SKB.pop = false; SKB.offr = true; }                // off the end: the board comes straight on the way down
       else { player[R.h ? 'y' : 'x'] -= R.w * Math.min(1, dt * 18); if ((g.snd -= dt) <= 0) { g.snd = 0.1; SFX.play('sk_grind', { x: player.x, y: player.y }); } }
     } else if (SKB.on && !air && !SKB.air && go) {
       const w = Math.hypot(player.x - x0, player.y - y0), want = SKB.v * dt;
@@ -95187,7 +95387,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   blockOk = ((f) => function () { return !SKB.on && f.apply(this, arguments); })(blockOk);
   fireLabel = ((f) => function () { return SKB.on ? 'Trick' : f.apply(this, arguments); })(fireLabel);
   resetWorld = ((f) => function () { skOff(true); return f.apply(this, arguments); })(resetWorld);
-  addActionSource(() => (SKB.on || !skOk() || roofActive() || state.talk ? [] : [{ id: 'skon', label: 'GET ON BOARD', x: player.x, y: player.y, r: 9, pri: 2.5, bare: true, run: skOn }]));
+  addActionSource(() => (SKB.on || !skOk() || (roofActive() && !(JMP.rest > 0)) || state.talk ? [] : [{ id: 'skon', label: 'GET ON BOARD', x: player.x, y: player.y, z: zrPz(), r: 9, pri: 2.5, bare: true, run: skOn }]));
   gatherActions = ((f) => function () {
     if (!SKB.on) return f.apply(this, arguments);
     return state.mode !== 'play' || state.trans || state.map || state.paused || state.talk || state.profile ? [] : [{ id: 'skoff', label: 'GET OFF BOARD', x: player.x, y: player.y, r: 9, pri: 9, bare: true, d: 0, run: () => { if (!skAir()) skOff(); } }];
@@ -95201,7 +95401,11 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   jumpObsAt = ((f) => function (x, y) { return SC === CITY && skIn(x, y) ? skHeight(x, y) : f.apply(this, arguments); })(jumpObsAt);
   // (a rail is thinner than the gaps between the points jumpLow looks at)
   jumpLow = ((f) => function (x, y) { let h = f.apply(this, arguments); if (SC === CITY && skIn(x, y)) for (const q of SKD.RAILS) if (q.z > h && x > q.x0 - 4 && x < q.x1 + 4 && y > q.y0 - 4 && y < q.y1 + 4) h = q.z; return h; })(jumpLow);
-  function skStep(x, y) { return SC === CITY && skIn(x, y) ? 2.2 : 0; }   // (called by HH-JUMP: up and down a slope you stand on)
+  /** The ramp (not a ledge) under any part of you at (x, y), or null. */
+  function skRamp(x, y) { if (SC === CITY && x > SKX0 - 4 && y > SKY0 - 4 && x < SKX1 + 4 && y < SKY1 + 4) for (const r of SKD.RAMPS) if (r.k !== 'ledge' && x > r.x - 4 && y > r.y - 4 && x < r.x + r.w + 4 && y < r.y + r.h + 4) for (const p of RZ_PTS) { const X = Math.floor(x + p[0]) - r.x, Y = Math.floor(y + p[1]) - r.y; if (X >= 0 && Y >= 0 && X < r.w && Y < r.h) return r; } return null; }
+  const SK_EDGE = 2.2;                                                  // a side of a ramp this low can be stepped onto
+  /** (called by HH-JUMP) How much higher than your feet the ground at (x, y) may be: the ramp you're on, all of it; in the air, a little. */
+  function skStep(x, y, air) { const r = skRamp(x, y); return !r ? (air || SC !== CITY || !skIn(x, y) ? 0 : SK_EDGE) : air ? 4 : r === skRamp(player.x, player.y) || r === SKB.ramp ? 99 : SK_EDGE; }
   /** The picture of ramp r: slice z, or all of it from above (z < 0). */
   const SK_PLY = '#c89a60', SK_CON = '#a4a8b8';
   function skRampPaint(r, z, F) {
@@ -95354,8 +95558,8 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
       return { d: D.i, r, p: F ? 0 : u > 0.55 ? 3 : u > 0.25 ? 2 : u > 0.05 ? 1 : u < -0.6 ? -1 : 0, m: 'a', q: 0, pose: 'sk_up', side: -2, up: 1.5 + (F ? Math.sin(k * Math.PI) * 4 : 0), tw: 1.15 + 0.42 * Math.min(1, Math.abs(SKB.yaw) / Math.PI), y: SKB.yaw, b: sp[1] * TAU, w: +SKB.sw, g: 0, l: 0 };
     }
     if (SKB.gr) { const g = SKB.gr.k.grind; return { d: D.i, r: 0, p: g === 2 ? 3 : g === 3 ? -3 : 0, m: 'r', q: 0, pose: SKB.gr.t < 0.12 ? 'sk_up' : 'sk_out', side: -2, up: SKB.gr.t < 0.12 ? -1 : 0, tw: 1.15, y: SKB.yaw, b: 0, w: +SKB.sw, g, l: g === 2 ? -4 : g === 3 ? 4 : 0 }; }
-    const land = T - SKB.land < 0.16, w = +SKB.sw, P = SKB.push / SK_STROKE; if (P > 0 && P < 1 && SKB.v > 4) { const e = clamp(Math.min(P / 0.2, (1 - P) / 0.2), 0, 1), c = e * e * (3 - 2 * e); return { d: D.i, r: 0, p: 0, m: 'p', q: Math.min(11, Math.floor(P * 12)), pose: c < 0.6 ? 'sk_out' : P < 0.45 ? 'sk_p0' : 'sk_p1', side: -2 * (1 - c), up: 0, tw: 1.15 - 0.95 * c, y: 0, b: 0, w, g: 0, l: 0 }; }
-    return { d: D.i, r: 0, p: 0, m: 'r', q: 0, pose: land ? 'sk_up' : 'sk_out', side: -2 - SKB.tw * (w ? -1 : 1), up: land ? -1 : 0, tw: 1.15 + 0.42 * clamp(1 - (T - SKB.spun) / 0.2, 0, 1), y: 0, b: 0, w, g: 0, l: 0 };
+    const land = T - SKB.land < 0.16, w = +SKB.sw, P = SKB.push / SK_STROKE; if (P > 0 && P < 1 && SKB.v > 4) { const e = clamp(Math.min(P / 0.2, (1 - P) / 0.2), 0, 1), c = e * e * (3 - 2 * e); return { d: D.i, r: 0, p: SKB.tilt, m: 'p', q: Math.min(11, Math.floor(P * 12)), pose: c < 0.6 ? 'sk_out' : P < 0.45 ? 'sk_p0' : 'sk_p1', side: -2 * (1 - c), up: 0, tw: 1.15 - 0.95 * c, y: 0, b: 0, w, g: 0, l: 0 }; }
+    return { d: D.i, r: 0, p: SKB.tilt, m: 'r', q: 0, pose: land ? 'sk_up' : 'sk_out', side: -2 - SKB.tw * (w ? -1 : 1), up: land ? -1 : 0, tw: 1.15 + 0.42 * clamp(1 - (T - SKB.spun) / 0.2, 0, 1), y: 0, b: 0, w, g: 0, l: 0 };
   }
   /** Draws fn mirrored left to right about world x (riding switch: the same pictures, facing the other side). */
   function skMirror(x, fn) { const X = Math.round((x - CX) * RS) / RS; ctx.save(); ctx.translate(2 * X, 0); ctx.scale(-1, 1); try { return fn(); } finally { ctx.restore(); } }
@@ -95375,6 +95579,11 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   }
   const skAt = (x, y, a, fn) => { const o = [player.x, player.y, player.a]; player.x = x; player.y = y; player.a = a; try { return fn(); } finally { [player.x, player.y, player.a] = o; } };
   playerFrame = ((f) => function () { if (SKB.on && state.mode === 'play' && !(player.downT > 0)) { const S = skShape(); if (S) return POSE[S.pose]; } return f.apply(this, arguments); })(playerFrame);
+  // SMACK (3.9.1, user): on foot with the board in your hand, the punch button swings it like a baseball bat (HH-MELEE does the hitting: same damage,
+  // reach and trouble). Held by the tail, wheels trailing; between swings it's under your arm.
+  var SK_SMACK = Object.assign({}, MELEE.bat, { deck: true });
+  function skSmack() { return SK_SMACK && SKB && !SKB.on && skHeld() ? SK_SMACK : null; }
+  const skSwingK = () => (MEL.M === SK_SMACK && skCarried() ? meleeK() : null);
   /** The board is carried where the camera, the metal detector and so on would be. */
   const skCarried = () => skHeld() && !SKB.on && !player.car && !player.act && !(player.downT > 0) && state.mode === 'play' && !player.water && !(PCAM.on && !PCAM.by) && !DV.on && !(GON.drv && state.inside);
   drawPlayer = ((f) => function () {
@@ -95385,6 +95594,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
       const [ux, uy] = jumpUp(), dn = SKB.low * Math.max(0, RZ.z - JMP.zs) * JMP.LIFT;   // on a rail: down on the rail itself, not lifted off it
       return skRider(S, skKit(PLAYER_SPR), player.x - ux * dn, player.y - uy * dn, SKB.a, (x, y, a) => { SKB.at = [x, y, a]; SKB.mx = S.w ? player.x - ux * dn : null; skAt(x, y, a, () => f.apply(me, A)); });
     }
+    const sw = skSwingK(); if (sw != null) return meleeWith(SK_SMACK, sw, meleeLegs(), skHeld(), () => f.apply(this, arguments));
     if (!blink && skCarried()) { const c = Math.cos(player.a), s = Math.sin(player.a), b = player.moving ? Math.sin(player.step / WALK_FRAME_PX * Math.PI / 2) * 1.2 : 0; drawRot(skEdge(skHeld()), 0, 0, 28, 28, player.x + c * 6 + s * b, player.y + s * 6 - c * b, player.a, [1, 2], 16); }
     return f.apply(this, arguments);
   })(drawPlayer);
@@ -95395,13 +95605,14 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     ctx.save(); ctx.globalAlpha = 0.34 - clamp(RZ.z / 60, 0, 0.14); try { drawRot(silhouette(skBoard(D, 0, 0)), 0, 0, 28, 28, player.x + ux * z * 0.8 + 1, player.y + uy * z * 0.8 + 2 + 3 * SKB.low, SKB.a + SKB.yaw, null, 16); } finally { ctx.restore(); }
   })(roofShadow);
   // with friends: the same picture from the few numbers that make it
-  mpMe = ((f) => function () { const s = f.apply(this, arguments); try { if (!s.c && !s.d) { if (SKB.on) { const S = skShape(); if (S) { s.a = Math.round(SKB.a * 100) / 100; s.sk = [1, S.d, S.r, S.p, S.m, S.q, S.pose, Math.round(S.side * 10) / 10, Math.round(S.up * 10) / 10, Math.round(S.tw * 100) / 100, Math.round(S.y * 100) / 100, Math.round(S.b * 100) / 100, S.w, S.g, S.l]; } } else if (skCarried()) s.sk = [0, skHeld().i]; } } catch (e) { /* on foot */ } return s; })(mpMe);
+  mpMe = ((f) => function () { const s = f.apply(this, arguments); try { if (!s.c && !s.d) { if (SKB.on) { const S = skShape(); if (S) { s.a = Math.round(SKB.a * 100) / 100; s.sk = [1, S.d, S.r, S.p, S.m, S.q, S.pose, Math.round(S.side * 10) / 10, Math.round(S.up * 10) / 10, Math.round(S.tw * 100) / 100, Math.round(S.y * 100) / 100, Math.round(S.b * 100) / 100, S.w, S.g, S.l]; } } else if (skCarried()) { const k = skSwingK(); s.sk = k == null ? [0, skHeld().i] : [0, skHeld().i, Math.round(k * 100) / 100]; } } } catch (e) { /* on foot */ } return s; })(mpMe);
   mpState = ((f) => function (s) {
     const o = f.apply(this, arguments), k = s && s.sk; if (!o || !Array.isArray(k)) return o; const N = (v, a, b) => mpNum(v, a, b, 0), d = N(k[1], 0, SKD.DECKS.length - 1) | 0;
-    o.sk = k[0] ? { on: 1, d, r: N(k[2], 0, 15) | 0, p: N(k[3], -3, 3) | 0, m: ['r', 'a', 'p'].includes(k[4]) ? k[4] : 'r', q: N(k[5], 0, 11) | 0, pose: /^sk_(out|up|p0|p1)$/.test(k[6]) ? k[6] : 'sk_out', side: N(k[7], -5, 5), up: N(k[8], -3, 8), tw: N(k[9], -2, 2), y: N(k[10], -7, 7), b: N(k[11], -7, 7), w: k[12] ? 1 : 0, g: N(k[13], 0, 5) | 0, l: N(k[14], -5, 5) } : { on: 0, d }; return o;
+    o.sk = k[0] ? { on: 1, d, r: N(k[2], 0, 15) | 0, p: N(k[3], -3, 3) | 0, m: ['r', 'a', 'p'].includes(k[4]) ? k[4] : 'r', q: N(k[5], 0, 11) | 0, pose: /^sk_(out|up|p0|p1)$/.test(k[6]) ? k[6] : 'sk_out', side: N(k[7], -5, 5), up: N(k[8], -3, 8), tw: N(k[9], -2, 2), y: N(k[10], -7, 7), b: N(k[11], -7, 7), w: k[12] ? 1 : 0, g: N(k[13], 0, 5) | 0, l: N(k[14], -5, 5) } : { on: 0, d, k: k.length > 2 ? N(k[2], 0, 0.41) : null }; return o;
   })(mpState);
   mpDraw = ((f) => function (p) {
     const S = p.cur && !p.cur.d && !p.car && p.cur.sk; if (!S) return f.apply(this, arguments); const A = arguments;
+    if (!S.on && S.k != null) return meleeWith(SK_SMACK, S.k, POSE.idle, SKD.DECKS[S.d], () => f.apply(this, A));
     if (!S.on) { drawRot(skEdge(SKD.DECKS[S.d]), 0, 0, 28, 28, p.x + Math.cos(p.a) * 6, p.y + Math.sin(p.a) * 6, p.a, [1, 2], 16); return f.apply(this, arguments); }
     mpSprites(p); const o = [p.x, p.y, p.a, p.cur.f]; return skRider(S, skKit(p.spr), p.x, p.y, p.a, (x, y, a) => { p.x = x; p.y = y; p.a = a; p.cur.f = POSE[S.pose]; try { f.apply(this, A); } finally { [p.x, p.y, p.a, p.cur.f] = o; } });
   })(mpDraw);
@@ -95482,8 +95693,149 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     load: (o) => { o = o && typeof o === 'object' ? o : {}; skOff(true); SKB.moves = SK_TRICKS.filter((k) => !k.free && Array.isArray(o.moves) && o.moves.includes(k.id)).map((k) => k.id); SKB.n = {}; for (const k of SK_TRICKS) if (o.n && o.n[k.id] > 0 && Number.isFinite(o.n[k.id])) SKB.n[k.id] = Math.min(1e6, Math.floor(o.n[k.id])); SKB.hint = o.hint > 0 ? Math.min(9, o.hint | 0) : 0; SKB.told = SKB.gtold = false; SKB.top = 0; SKB.shut = -1; skTab(); },
   });
   dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['SKATEBOARD + ALL MOVES', () => { svResume(); if (!hasItem('sk_flame')) addItem('sk_flame'); for (const k of ['kickflip', 'heelflip', 'shuvit', 'grinds']) skLearn(k, true); }]); return L; })(dbgRows);
-  window.HH_SKATE = { SK: SKB, TRICKS: SK_TRICKS, on: skOn, off: skOff, ok: skOk, height: skHeight, board: skBoard, legs: skLegs, shape: skShape, npc: () => SK_NPC, learn: skLearn, ahead: skAhead, railAt: skRailAt, fall: skFall, helmet: skHelmet, talk: () => skTalk(SK_NPC) };
+  window.HH_SKATE = { SK: SKB, TRICKS: SK_TRICKS, on: skOn, off: skOff, ok: skOk, height: skHeight, board: skBoard, legs: skLegs, shape: skShape, npc: () => SK_NPC, learn: skLearn, ahead: skAhead, railAt: skRailAt, ramp: skRamp, smack: skSmack, swing: (k) => meleePose(SK_SMACK, k, [6, 0]), fall: skFall, helmet: skHelmet, talk: () => skTalk(SK_NPC) };
   // ==== end HH-SKATE ====
+  // ==== HH-LOTUS (3.9.1, user: "an asian gift shop store to the mall location"): LOTUS + LANTERN in the UPTOWN MALL ====
+  // The room, its show pieces, Mina (post 14) and the map pin: the HH-MALL data script. The clothes' rows and the furniture's sizes and prices:
+  // the HH-LOTUS data script. Here: how it all looks, the masks (face slot, HIDES FACE), the swords and the stores.
+  //  - Swords are melee weapons (HH-MELEE: MELEE entry, ITEMS { weapon, melee, sword }), drawn from M.parts by meleeDrawBat, and wall decor too
+  //    (decor: 'wall'): EQUIP one, or stand by a free wall spot in a home you own and hang it up.
+  //  - Masks have their own front from above (LL_MASKS: the top row is the way you face), painted over the tinted head.
+  const LL_ROUND = (n, f) => { const o = [], c = (n - 1) / 2; for (let y = 0; y < n; y++) { let r = ''; for (let x = 0; x < n; x++) { const d = Math.hypot(x - c, y - c); r += d > n / 2 ? '.' : f(d, x - c, y - c); } o.push(r); } return o; };
+  Object.assign(CN_HATS, {
+    ll_cone: [{ k: '#d0a860', l: '#ecd090', d: '#a07c40', t: '#7c5828' }, LL_ROUND(10, (d, x, y) => (d < 1 ? 't' : d > 4.2 ? 'd' : Math.round(d) % 2 ? 'k' : x + y < 0 ? 'l' : 'k'))],
+    ll_ronin: [{ k: '#a07844', l: '#c49c60', d: '#6c4c28', r: '#a82838' }, LL_ROUND(8, (d, x, y) => (d < 1 ? 'd' : Math.abs(d - 2) < 0.4 ? 'r' : (Math.round(x + 9.5) + Math.round(y + 9.5)) % 2 ? 'k' : x + y < 0 ? 'l' : 'd'))],
+    ll_gat: [{ k: '#24202a', l: '#5c5468', d: '#3c3646', g: '#e0b850' }, LL_ROUND(10, (d, x, y) => (d < 1.8 ? (x + y < -1 ? 'l' : 'd') : d < 2.7 ? 'k' : d > 4.3 ? 'k' : 'd'))],
+    ll_silkcap: [{ r: '#a42434', l: '#d8505c', d: '#6c1420', g: '#f0c850' }, ['.dddd.', 'drlrrd', 'dllrrd', 'drrgrd', 'drrrrd', 'ddrrdd', '.dddd.']],
+    ll_kabuto: [{ k: '#2c2834', l: '#5c5468', d: '#18141e', g: '#f0c040', G: '#b88820', r: '#a42434' }, ['g......g', 'gg....gg', '.gGggGg.', '.dklgkd.', 'dkklkkkd', 'rkklkkkr', 'dkklkkkd', 'rrkkkkrr', '.rrrrrr.']],
+  });
+  Object.assign(CN_WEAR.top, {
+    ll_kimono: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#f0ece0' : !s && v > 0.3 && v < 1.4 ? '#e8b850' : !s && Math.abs(u) < 0.6 ? '#f0ece0' : (x * 3 + y * 5) % 11 === 0 ? '#88a8e0' : s ? '#2c4888' : '#243c78')],
+    ll_crane: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#a82838' : !s && v > 0.3 && v < 1.4 ? '#2c2834' : !s && Math.abs(u) < 0.6 ? '#fcf8f0' : (x * 5 + y * 3) % 9 < 2 ? '#ffffff' : (x * 5 + y * 3) % 9 === 4 ? '#f0c050' : '#c83444')],
+    ll_haori: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#d8a840' : !s && Math.abs(u) < 0.6 ? '#f0ece0' : !s && Math.abs(Math.abs(u) - 1.4) < 0.5 ? '#48404f' : '#26222e')],
+    ll_tang: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#fcf4e4' : !s && Math.abs(u) < 0.6 ? (y % 2 ? '#f8d850' : '#8c1820') : (x * 3 + y * 7) % 10 === 0 ? '#f0b840' : s ? '#a41c28' : '#b82430')],
+    ll_qipao: ['tee_white', (u, v, x, y, s) => (s ? '#f0c850' : !s && Math.abs(u - v) < 0.6 && v < 0.6 ? '#f0c850' : (x * 5 + y * 3) % 11 === 0 ? '#c8f0d8' : '#28906c')],
+    ll_hanbok: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#d84868' : s ? ((y + x) % 3 === 0 ? '#f8d868' : '#f8f0e0') : u > 0 && u < 1.6 && v > -1 ? '#d84868' : Math.abs(u) < 0.6 ? '#ffffff' : '#f4e4b8')],
+    ll_gi: ['long_blue', (u, v, x, y, s) => (!s && v > 0.3 && v < 1.4 ? '#26222e' : !s && Math.abs(u) < 0.6 ? '#d0ccc4' : s === 2 ? '#dcd8d0' : '#f8f6f0')],
+    ll_aodai: ['long_blue', (u, v, x, y, s) => (s === 2 ? '#e8f4fc' : (x * 3 + y * 5) % 9 === 0 ? '#f8f8ff' : !s && v < -1.2 ? '#e8f4fc' : s ? '#4c9cc8' : '#58acd8')],
+  });
+  Object.assign(CN_WEAR.bottom, { ll_hakama: ['slacks', (u, v, x) => (x % 3 === 0 ? '#1c2038' : '#343c60')], ll_gipants: ['sweats', (u, v, x, y) => (y % 5 === 0 ? '#d8d4cc' : '#f4f2ec')], ll_silkpants: ['slacks', (u, v, x, y) => ((x + y) % 5 === 0 ? '#fcf4e0' : '#e8dcc0')], ll_silkskirt: ['skirt', (u, v, x, y) => (x % 3 === 0 ? '#b83058' : '#d84c74')] });
+  Object.assign(CN_WEAR.shoes, { ll_geta: ['sandals', (u, v, x, y, s) => (s ? '#a82838' : '#c89860')], ll_tabi: ['boots', (u, v, x, y, s) => ((x + y) % 4 === 0 ? '#4c4658' : '#26222e')], ll_slippers: ['dress', (u, v, x, y, s) => (s ? '#f0c850' : (x + y) % 3 === 0 ? '#f8a0b8' : '#c02c48'), 1] });
+  for (const [id] of GAME_DATA.lotus.wear.hair) HATS.add(id);
+  Object.assign(SWIM_SLEEVE, { ll_qipao: 3 });
+  for (const [id, c, d] of [['ll_kimono', '#243c78', '#e8b850'], ['ll_crane', '#c83444', '#2c2834'], ['ll_haori', '#26222e', '#d8a840'], ['ll_tang', '#b82430', '#f0b840'], ['ll_qipao', '#28906c', '#c8f0d8'], ['ll_hanbok', '#f4e4b8', '#d84868'], ['ll_gi', '#f8f6f0', '#26222e'], ['ll_aodai', '#58acd8', '#e8f4fc']]) SWIM_BACK[id] = (F) => { F(0, 0, c, 8, 6); if (/tang|qipao|aodai/.test(id)) for (const [x, y] of [[1, 1], [5, 0], [3, 3], [6, 4]]) F(x, y, d); else F(0, 3, d, 8, 2); };
+  const llBlot = (c, n = 9) => (x, y) => ((x * 3 + y * 5) % n === 0 ? c : null);
+  Object.assign(PF_TOPS, {
+    ll_kimono: ['jacket', '#2c4888', { lapel: '#f0ece0', under: '#f8f4ec', open: 3, trim: '#f0ece0', pat: llBlot('#88a8e0', 13) }], ll_crane: ['jacket', '#c83444', { lapel: '#2c2834', under: '#fcf8f0', open: 3, trim: '#f0c050', pat: llBlot('#fcf8f0', 11) }], ll_haori: ['jacket', '#2c2834', { lapel: '#4c4456', under: '#f0ece0', open: 5, trim: '#d8a840' }],
+    ll_tang: ['zip', '#b82430', { collar: '#8c1820', zip: '#f8d850', pat: llBlot('#e0a030', 13) }], ll_qipao: ['zip', '#28906c', { collar: '#f0c850', zip: '#28906c', pat: llBlot('#a8e8c8', 11) }], ll_hanbok: ['jacket', '#f0dca8', { lapel: '#ffffff', under: '#ffffff', open: 2, trim: '#d84868' }], ll_gi: ['jacket', '#f0eee8', { lapel: '#d4d0c8', under: '#f8f8f4', open: 4, trim: '#d4d0c8' }], ll_aodai: ['zip', '#58acd8', { collar: '#e8f4fc', zip: '#58acd8', pat: llBlot('#f8f8ff', 13) }],
+  });
+  Object.assign(PF_HATS, {
+    ll_cone: Object.assign(pfHat((P, F) => { const R = pfRamp('#d0a860'); P.fill(P.poly([[24, -2], [26, -2], [47, 14], [46, 17], [3, 17], [2, 14]]), (x, y) => (y % 4 === 3 ? R[1] : x > 32 ? R[1] : x < 20 ? R[3] : R[2]), R[0]); P.box(17, 18, 16, 1, F.skin[1]); }), { low: 1, cut: 15 }),
+    ll_ronin: Object.assign(pfHat((P, F) => PF_HAT.brim(P, F, '#a07844', { w: 19, y: 13, droop: 1, band: '#a82838', weave: true })), { cut: 14 }),
+    ll_gat: Object.assign(pfHat((P, F) => { PF_HAT.brim(P, F, '#2c2832', { w: 22, y: 13, cw: 8, band: '#4c4456', top: -1, th: 1.8 }); }), { cut: 14 }),
+    ll_silkcap: pfHat((P, F) => { const R = pfRamp('#a42434'); P.fill(pfDome(P, 4, 15, F.dim[0] + 1.4), (x, y) => ((x * 3 + y * 5) % 13 === 0 ? '#f0c850' : x > 31 ? R[1] : x < 20 ? R[3] : R[2]), R[0]); P.box(14, 13, 21, 3, '#28202c'); P.box(23, 1, 4, 3, '#f0c850'); P.box(23, 12, 4, 4, '#58b890'); }),
+    ll_kabuto: Object.assign(pfHat((P, F) => { const w = F.dim[0] + 2; for (const s of [-1, 1]) P.fill(P.poly([[24.5 + s * 14, 16], [24.5 + s * 20, 27], [24.5 + s * 13, 28], [24.5 + s * 10, 16]]), (x, y) => (y % 4 < 2 ? '#a42434' : '#6c1420'), '#281018'); PF_HAT.helmet(P, F, '#38323f'); for (const s of [-1, 1]) P.fill(P.poly([[24.5 + s * 2, 12], [24.5 + s * 9, 6], [24.5 + s * 14, -2], [24.5 + s * 13, 8], [24.5 + s * 4, 15]]), '#f0c040', '#8c6418'); P.box(22, 10, 6, 5, '#f0c040'); P.box(24, 11, 2, 3, '#a42434'); P.box(12, 16, 26, 2, '#d8a840'); }), { low: 1 }),
+  });
+
+  // ---- the masks: [name, price, tint, the front from above, icon 14 x 13, about]
+  const LL_PAL = { k: '#181428', w: '#fcf4ec', W: '#d0c4bc', r: '#d02c38', R: '#f06058', d: '#801820', g: '#f0c040', G: '#b08020', b: '#28407c', s: '#38323f', S: '#645c70', p: '#f0a0a8' };
+  const LL_MASKS = {
+    ll_fox: ['KITSUNE MASK', 60, '#f8f0e6', ['...k...', '..wpw..', '.rwwwr.', 'wwrwrww', 'kw...wk'], ['.kk......kk...', '.kpk....kpk...', '.kwpkkkkpwk...', '.kwwwrrwwwk...', 'kwwwwrrwwwwk..', 'krkkwwwwkkrk..', 'kwwkwwwwkwwk..', 'krrwwwwwwrrk..', '.kwwwwwwwwk...', '..kwwkkwwk....', '...kwrrwk.....', '....kkkk......', '..............'], 'A SLY, SMILING FOX.'],
+    ll_oni: ['ONI MASK', 75, '#c42c34', ['g.....g', 'g.www.g', '.rRrRr.', 'rrkrkrr', 'dr...rd'], ['.g........g...', 'kgk......kgk..', 'kggkkkkkkggk..', '.kgrrrrrrgk...', 'krrkrrrrkrrk..', 'krkkkrrkkkrk..', 'krrggrrggrrk..', 'krrrrddrrrrk..', 'krwwwwwwwwrk..', 'krwkkkkkkwrk..', '.krwrrrrwrk...', '..krrrrrrk....', '...kkkkkk.....'], 'HORNS, FANGS, BAD MOOD.'],
+    ll_tengu: ['TENGU MASK', 80, '#d83a34', ['...R...', '...r...', '...R...', '.krrrk.', 'rrwrwrr', 'kd...dk'], ['...kkkkkk.....', '..ksssssSk....', '.krrrrrrrrk...', 'kkkkrrrrkkkk..', 'krwgkrrkgwrk..', 'krrrrRRrrrrk..', 'krrrrRRrrrrk..', 'krrrkRRkrrrk..', '.krrkRRkrrk...', '.kwwkRRkwwk...', '..kwwkkwwk....', '...kwwwwk.....', '....kkkk......'], 'THE NOSE ARRIVES FIRST.'],
+    ll_opera: ['OPERA MASK', 65, '#f4ece8', ['..wrw..', '.kwrwk.', 'wrbrbrw', 'wr...rw'], ['...kkkkkk.....', '..kwwrrwwk....', '.kwbwrrwbwk...', 'kwbbwrrwbbwk..', 'krkkbwwbkkrk..', 'krrwkwwkwrrk..', 'krrwwwwwwrrk..', 'krrwwRRwwrrk..', '.krwwwwwwrk...', '.kwwwrrwwwk...', '..kwwwwwwk....', '...kwwwwk.....', '....kkkk......'], 'MADE FOR THE BACK ROW.'],
+    ll_menpo: ['SAMURAI MASK', 95, '#3a3442', ['..gGg..', '.gsSsg.', 'ssrrrss', 'sg...gs'], ['..............', '.kkk....kkk...', 'ksSk....kSsk..', 'kssskkkkkssk..', 'ksgsssSssgsk..', 'ksssssSssssk..', 'kwwwwwwwwwwk..', 'ksrrrrrrrrsk..', 'kswkwkkwkwsk..', '.kssrrrrssk...', '.krggggggrk...', '..krrrrrrk....', '...kkkkkk.....'], 'MUSTACHE INCLUDED.'],
+  };
+  const LL_TINT = {};
+  for (const [id, [name, , tint, art, icon, about]] of Object.entries(LL_MASKS)) {
+    LL_TINT[tint] = art; ITEMS[id] = { name, icon: 'icon_' + id, face: 'mask', hidesFace: true, tint, stack: 1, about };
+    const c = document.createElement('canvas'); c.width = 12; c.height = icon.length; const g = c.getContext('2d');
+    icon.forEach((r, y) => { for (let x = 0; x < 12; x++) if (LL_PAL[r[x]]) { g.fillStyle = LL_PAL[r[x]]; g.fillRect(x, y, 1, 1); } }); IMG['icon_' + id] = IMG['it_' + id] = c;
+  }
+  gearStrip = ((f) => function (img, row, tint) {
+    const cv = f.apply(this, arguments), art = LL_TINT[tint]; if (!art || cv.llFront) return cv;
+    const front = document.createElement('canvas'); front.width = cv.width; front.height = cv.height; cv.llFront = front;
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, WS).data, g = front.getContext('2d');
+    for (let q = 0; q < WN; q++) {
+      if (/^(down|lie)/.test(WD.poses[q])) continue; let x0 = 99, x1 = -1, y0 = 99;
+      for (let x = 0; x < WS; x++) for (let y = 0; y < WS; y++) if (d[(y * cv.width + q * WS + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+      if (x1 < 0) continue; const w = art[0].length, X = clamp(Math.round((x0 + x1 + 1 - w) / 2), 0, WS - w), Y = Math.max(0, y0 + 3 - art.length);
+      art.forEach((r, y) => { for (let x = 0; x < w; x++) if (LL_PAL[r[x]]) { g.fillStyle = LL_PAL[r[x]]; g.fillRect(q * WS + X + x, Y + y, 1, 1); } });
+    }
+    return cv;
+  })(gearStrip);
+  gearEdge = ((f) => function (strip) { return strip.llFront || f.apply(this, arguments); })(gearEdge);
+  const llEyes = (P, c, y = 22) => { for (const s of [-1, 1]) P.fill(P.poly([[24.5 + s * 3, y + 2], [24.5 + s * 5, y - 1], [24.5 + s * 10, y - 2], [24.5 + s * 8, y + 2]]), c, null); };
+  const llHair = (P, F) => { if (outfit.hair === 'bald') return; const R = F.hairR; P.fill(pfCap(P, F, 5, (x) => 14, 25, 1.3), (x, y) => (x > 31 ? R[1] : (x + (y >> 2)) % 4 === 0 ? R[1] : y < 9 && x < 22 ? R[3] : R[2]), R[0]); };   // their hair behind the mask
+  Object.assign(PF_EXTRA, {
+    ll_fox(P, F) { llHair(P, F); const R = pfRamp('#f0e8e0'); for (const s of [-1, 1]) { P.fill(P.poly([[24.5 + s * 4, 12], [24.5 + s * 11, 0], [24.5 + s * 13, 15]]), R[2], R[0]); P.fill(P.poly([[24.5 + s * 7, 11], [24.5 + s * 10.6, 4], [24.5 + s * 11.6, 13]]), '#d83848', null); } P.fill(P.or(P.mask((x, y) => y > 10 && y < 26 && Math.abs(x - 24.5) <= pfHalf(F, 20) + 1), P.poly([[13, 25], [36, 25], [28, 37], [21, 37]])), (x) => (x > 31 ? R[1] : R[3]), R[0]); llEyes(P, '#181428'); llEyes(P, '#d83848', 19); P.box(23, 33, 4, 2, '#181428'); P.box(23, 13, 1, 4, '#d83848'); P.box(26, 13, 1, 4, '#d83848'); for (const s of [0, 1]) { P.box(s ? 31 : 15, 27, 4, 1, '#d83848'); P.box(s ? 30 : 16, 29, 4, 1, '#d83848'); } },
+    ll_oni(P, F) { llHair(P, F); const R = pfRamp('#c42c34'); P.fill(P.mask((x, y) => y > 9 && y < 38 && Math.abs(x - 24.5) <= Math.min(pfHalf(F, clamp(y, 16, 36)) + 1.4, 3 + (y - 9) * 2.4)), (x, y) => (x > 31 ? R[1] : x < 19 ? R[3] : R[2]), R[0]); for (const s of [-1, 1]) P.fill(P.poly([[24.5 + s * 4, 12], [24.5 + s * 8, 12], [24.5 + s * 10, 0]]), '#f0d080', '#8c6418'); llEyes(P, '#f8d840'); for (const x of [18, 29]) P.box(x, 22, 2, 2, '#181428'); P.line(15, 17, 22, 21, '#481018'); P.line(34, 17, 27, 21, '#481018'); P.box(22, 26, 5, 2, R[1]); P.box(17, 30, 16, 5, '#301018'); for (let x = 18; x < 32; x += 3) P.box(x, 30, 2, 2, '#f8f0e0'); P.box(17, 32, 2, 4, '#f8f0e0'); P.box(31, 32, 2, 4, '#f8f0e0'); },
+    ll_tengu(P, F) { llHair(P, F); const R = pfRamp('#d83a34'); P.fill(P.mask((x, y) => y > 9 && y < 38 && Math.abs(x - 24.5) <= Math.min(pfHalf(F, clamp(y, 16, 36)) + 1.2, 3 + (y - 9) * 2.4)), (x) => (x > 31 ? R[1] : x < 19 ? R[3] : R[2]), R[0]); llEyes(P, '#f8d840'); for (const x of [18, 29]) P.box(x, 22, 2, 2, '#181428'); P.box(14, 17, 8, 2, '#f8f4ec'); P.box(28, 17, 8, 2, '#f8f4ec'); P.box(17, 33, 16, 3, '#f8f4ec'); P.box(20, 34, 10, 1, '#481018'); P.fill(P.poly([[22, 24], [27, 24], [40, 31], [38, 34], [22, 30]]), (x, y) => (y < 28 ? R[3] : R[2]), R[0]); P.box(21, 7, 8, 4, '#28202c'); },
+    ll_opera(P, F) { llHair(P, F); const R = pfRamp('#f4ece8'); P.fill(P.or(pfFaceMask(P, F), P.mask((x, y) => y > 9 && y < 20 && Math.abs(x - 24.5) <= Math.min(pfHalf(F, 16) + 0.6, 3 + (y - 9) * 2.4))), (x) => (x > 32 ? R[1] : R[3]), R[0]); for (const s of [-1, 1]) { P.fill(P.poly([[24.5 + s * 2, 25], [24.5 + s * 4, 15], [24.5 + s * 11, 14], [24.5 + s * 10, 27]]), '#28407c', null); P.fill(P.poly([[24.5 + s * 6, 27], [24.5 + s * 11, 26], [24.5 + s * 8, 34]]), '#e06070', null); } llEyes(P, '#fcfaf4'); for (const x of [18, 29]) P.box(x, 22, 3, 2, '#181428'); P.box(23, 10, 4, 14, '#d02838'); P.box(24, 11, 1, 11, '#f0c040'); P.box(22, 31, 6, 2, '#d02838'); },
+    ll_menpo(P, F) { llHair(P, F); const R = pfRamp('#3a3442'); P.fill(P.mask((x, y) => y > 24 && y < 40 && Math.abs(x - 24.5) <= Math.min(pfHalf(F, clamp(y, 24, 36)) + 1.4, 3 + (40 - y) * 2.6)), (x, y) => (x > 31 ? R[1] : y < 27 ? R[3] : R[2]), R[0]); for (const x of [17, 28]) { P.box(x, 21, 5, 2, '#f8f4ec'); P.box(x + 2, 21, 2, 2, '#281c30'); P.box(x - 1, 18, 7, 1, '#382820'); } P.fill(P.poly([[23, 23], [26, 23], [28, 28], [21, 28]]), R[3], R[0]); P.box(15, 29, 9, 2, '#e8e0d4'); P.box(26, 29, 9, 2, '#e8e0d4'); P.box(19, 32, 12, 2, '#a42434'); for (let x = 20; x < 30; x += 3) P.box(x, 32, 1, 1, '#f0c850'); P.box(18, 36, 13, 1, '#d8a840'); },
+  });
+
+  // ---- the swords. MELEE parts: [from, to, width, colour, sideways, blade?, light], px along it from the hands
+  const LL_SWORDS = { // name, price, the MELEE numbers, about, [grip, guard, scabbard cord], blade shape for the icon
+    ll_bokken: ['WOODEN TRAINING SWORD', 60, { dmg: [28, 36], reach: 19, cd: 0.4, hits: 2, push: 4, len: 14, sound: 'bat_swing', impact: 'bat_hit' }, 'SOLID OAK.', [[-3.4, 3, 1.5, '#8a5a30', 0, 0], [3, 3.8, 1.9, '#5c3a1c', 0, 0], [3.8, 9, 1.4, '#c89860', 0.1, 1, '#ecc890'], [9, 13.4, 1.3, '#c89860', 0.5, 1, '#ecc890']]],
+    ll_waki: ['WAKIZASHI SHORT SWORD', 220, { hands: 1, dmg: [36, 46], reach: 17, cd: 0.32, hits: 1, push: 3, len: 12 }, 'SHORT AND QUICK.', [[-3, -2.2, 1.6, '#e0b050', 0, 0], [-2.2, 2, 1.3, '#a82838', 0, 0], [2, 2.8, 3.2, '#f0c850', 0, 0], [2.8, 8, 1.3, '#c8d4e4', 0, 1, '#ffffff'], [8, 11.6, 1.2, '#c8d4e4', 0.4, 1, '#ffffff']]],
+    ll_dao: ['DAO BROADSWORD', 320, { hands: 1, dmg: [42, 54], reach: 19, cd: 0.44, hits: 3, push: 5, len: 14 }, 'WIDE AND HEAVY.', [[-4.4, -2.6, 2, '#d02838', 0.6, 0], [-2.6, 1.8, 1.4, '#5c3018', 0, 0], [1.8, 2.8, 3.4, '#e0b050', 0, 0], [2.8, 7, 1.8, '#c8d4e4', 0, 1, '#ffffff'], [7, 11.8, 2.6, '#c8d4e4', 0.4, 1, '#ffffff'], [11.8, 13.6, 1.5, '#c8d4e4', 1, 1, '#ffffff']]],
+    ll_jian: ['JIAN STRAIGHT SWORD', 380, { hands: 1, dmg: [40, 50], reach: 21, cd: 0.38, hits: 2, push: 3, len: 16 }, 'STRAIGHT AND LIGHT.', [[-4.6, -3, 1.4, '#38a078', 0, 0], [-3, 1.8, 1.2, '#2c6848', 0, 0], [1.8, 2.8, 3.8, '#e0b050', 0, 0], [2.8, 14, 1.5, '#d0dcec', 0, 1, '#ffffff'], [14, 15.6, 0.8, '#d0dcec', 0, 1, '#ffffff']]],
+    ll_katana: ['KATANA', 480, { dmg: [48, 60], reach: 22, cd: 0.42, hits: 3, push: 4, len: 17 }, 'FOLDED STEEL.', [[-4, -3.2, 1.6, '#f0c850', 0, 0], [-3.2, 2, 1.4, '#28304c', 0, 0], [2, 2.8, 3.4, '#f0c850', 0, 0], [2.8, 9, 1.4, '#c8d4e4', 0, 1, '#ffffff'], [9, 14, 1.4, '#c8d4e4', 0.4, 1, '#ffffff'], [14, 16.6, 1.1, '#c8d4e4', 0.9, 1, '#ffffff']]],
+  };
+  for (const [id, [name, price, m, about, parts]] of Object.entries(LL_SWORDS)) {
+    MELEE[id] = Object.assign({ arc: 1.1, t: [0.055, 0.085, 0.08, Math.max(0.1, m.cd - 0.22)], sound: 'sword_swing', impact: 'sword_hit', parts, col: {} }, m); MELEE_ORDER.push(id);
+    ITEMS[id] = { name, icon: 'icon_' + id, weapon: id, melee: true, sword: true, decor: 'wall', stack: 1, about, info: ['MELEE WEAPON'], pawn: Math.round(price * 0.4) };
+    // the icon: the same parts laid out flat, a pixel and a bit to each px of the sword
+    IMG['icon_' + id] = IMG['it_' + id] = suIcon(20, 7, (F) => { for (const [a, b, w, c, dx, bl, hi] of parts) { const x0 = Math.round((a + 4.6) * 0.92), x1 = Math.max(x0 + 1, Math.round((b + 4.6) * 0.92)), n = bl ? (w > 2 ? 3 : 2) : w > 3 ? 5 : w > 1.8 ? 3 : 2, y0 = (w > 3 && !bl ? 1 : w > 2 ? 2 : 3) - Math.round(dx * 1.4); F(x0, y0, c, x1 - x0, n); if (hi) F(x0, y0, hi, x1 - x0, 1); if (!bl && w < 1.6) for (let x = x0 + 1; x < x1; x += 2) F(x, y0, mtTone(c, 1.5), 1, 1); } });
+  }
+
+  // ---- things for the wall: name, price, about, [w, h], picture
+  const LL_WALL = {
+    ll_scroll: ['MOUNTAIN SCROLL', 48, 'INK, MIST AND ONE TINY HOUSE.', [11, 14], (F, O) => { O([[0, 0, 11, 2], [0, 12, 11, 2]], '#7c3424'); F(1, 2, '#f4ecd4', 9, 10); F(3, 5, '#8c94a0', 2, 4); F(2, 7, '#8c94a0', 4, 2); F(6, 3, '#58606c', 2, 6); F(5, 5, '#58606c', 4, 4); F(1, 9, '#c8ccc8', 9, 1); F(3, 10, '#a83830', 1, 1); }],
+    ll_wave: ['GREAT WAVE PRINT', 65, 'YOU CAN ALMOST HEAR IT.', [15, 11], (F, O) => { O([[0, 0, 15, 11]], '#5c3820'); F(1, 1, '#f0e4c4', 13, 9); F(1, 6, '#28508c', 13, 4); F(1, 3, '#28508c', 4, 4); F(3, 2, '#28508c', 4, 2); F(4, 2, '#ffffff', 4, 1); F(7, 3, '#ffffff', 1, 2); F(5, 4, '#ffffff', 2, 1); F(2, 5, '#88b8e0', 3, 1); F(9, 5, '#f4f4f8', 3, 1); F(8, 6, '#6c84a8', 5, 1); F(3, 8, '#88b8e0', 8, 1); }],
+    ll_fan: ['PAPER WALL FAN', 26, 'TOO BIG TO WAVE. JUST RIGHT TO HANG.', [15, 9], (F) => { for (let y = 0; y < 8; y++) { const w = y < 1 ? 5 : y < 3 ? 7 : 7 - Math.floor((y - 1) * 0.95); for (let x = 7 - w; x <= 7 + w; x++) F(x, y, (x + (y >> 2)) % 3 === 0 ? '#d8c8a4' : y < 2 ? '#c83448' : '#f8ecd4'); } F(4, 3, '#e87890', 2, 1); F(9, 3, '#e87890', 2, 1); F(7, 2, '#e87890', 1, 2); F(6, 7, '#7c3424', 3, 2); }],
+    ll_blossom: ['CHERRY BLOSSOM SCROLL', 52, 'SPRING, ALL YEAR ROUND.', [11, 14], (F, O) => { O([[0, 0, 11, 2], [0, 12, 11, 2]], '#28304c'); F(1, 2, '#f8f0e4', 9, 10); for (const [x, y] of [[2, 10], [3, 9], [4, 8], [5, 7], [5, 6], [6, 5], [7, 4], [4, 6], [3, 5], [7, 7], [8, 7]]) F(x, y, '#5c3828'); for (const [x, y] of [[2, 4], [7, 3], [8, 5], [4, 4], [8, 8], [5, 5], [3, 7]]) F(x, y, '#f088a8', 2, 1); F(3, 3, '#f8c0d0'); F(8, 2, '#f8c0d0'); F(6, 10, '#f8c0d0'); }],
+    ll_knot: ['RED LUCKY KNOT', 18, 'ONE CORD, NO ENDS, PLENTY OF LUCK.', [9, 14], (F, O) => { F(4, 0, '#d02838', 1, 3); O([[2, 2, 5, 6], [0, 4, 9, 2], [1, 3, 7, 4]], '#d02838'); F(4, 4, '#f0c850', 1, 2); F(3, 3, '#8c1820'); F(5, 3, '#8c1820'); F(3, 6, '#8c1820'); F(5, 6, '#8c1820'); F(4, 8, '#f0c850', 1, 2); F(3, 10, '#d02838', 1, 4); F(5, 10, '#d02838', 1, 4); F(4, 10, '#f06068', 1, 3); }],
+  };
+  for (const [id, [name, , about, [w, h], pic]] of Object.entries(LL_WALL)) { ITEMS[id] = { name, icon: 'it_' + id, about, decor: 'wall', stack: 3 }; IMG['it_' + id] = IMG['icon_' + id] = tvIcon(w, h, pic); }
+
+  // ---- furniture from above, 16 px a square
+  Object.assign(TV_FURN, {
+    ll_rug_tatami(R, O, W, H) { R(0, 0, W, H, FURN_OUT); for (const [x, y, w, h] of [[1, 1, 30, 14], [32, 1, 15, 30], [1, 16, 30, 15]]) { R(x, y, w, h, '#28503c'); const up = h > w; R(x + (up ? 2 : 0), y + (up ? 0 : 2), w - (up ? 4 : 0), h - (up ? 0 : 4), '#c0c078'); for (let k = 0; k < (up ? h : w); k += 2) up ? R(x + 2, y + k, w - 4, 1, '#acac64') : R(x + k, y + 2, 1, h - 4, '#acac64'); } },
+    ll_rug_dragon(R, O, W, H) { R(0, 0, W, H, '#501018'); R(1, 1, W - 2, H - 2, '#f0c050'); R(2, 2, W - 4, H - 4, '#a42430'); for (let x = 4; x < W - 4; x += 4) { R(x, 3, 2, 1, '#f0c050'); R(x, H - 4, 2, 1, '#f0c050'); } let px = 0, py = 0; for (let i = 0; i <= 60; i++) { px = 8 + i * 0.5; py = 16 + Math.sin(i / 60 * Math.PI * 3.4) * 6; R(Math.round(px), Math.round(py), 3, 3, '#e8b040'); if (i % 4 === 0) R(Math.round(px), Math.round(py) - 1, 2, 1, '#48a878'); if (i % 3 === 0) R(Math.round(px) + 1, Math.round(py) + 1, 1, 1, '#a86c18'); } R(37, Math.round(py) - 2, 6, 6, '#f0c050'); R(42, Math.round(py), 3, 2, '#f0c050'); R(40, Math.round(py) - 1, 1, 1, '#181428'); R(36, Math.round(py) - 4, 2, 3, '#fff0b0'); R(39, Math.round(py) - 4, 1, 2, '#fff0b0'); for (const [x, y] of [[15, 25], [26, 7], [33, 25]]) { R(x, y, 4, 1, '#f0c050'); R(x + 1, y + 1, 1, 1, '#f0c050'); R(x + 3, y + 1, 1, 1, '#f0c050'); } R(40, 7, 3, 3, '#f8f4e8'); R(41, 8, 1, 1, '#d83040'); },
+    ll_rug_lotus(R, O, W, H) { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const u = x - 15.5, v = y - 15.5, r = Math.hypot(u, v), p = Math.abs(((Math.atan2(v, u) / Math.PI * 4 + 8) % 1) - 0.5) * 2; if (r > 15.8) continue; R(x, y, 1, 1, r > 15 ? FURN_OUT : r > 13.4 ? '#f0c050' : r < 2.6 ? '#f0c050' : r < 4 + (1 - p) * 8.6 ? (r > 2.6 + (1 - p) * 8.6 ? '#fcd8e0' : r < 6 ? '#e06c90' : '#f0a0b8') : '#28705c'); } },
+    ll_screen(R, O) { const Y = (x) => 3 + Math.round(6 * (1 - Math.abs((x % 24) - 12) / 12)); for (let x = 0; x < 48; x++) R(x, Y(x) + 5, 1, 2, 'rgba(30,20,40,0.28)'); for (let x = 0; x < 48; x++) R(x, Y(x) - 1, 1, 6, FURN_OUT); for (let x = 1; x < 47; x++) { R(x, Y(x), 1, 4, '#8c2430'); R(x, Y(x) + 1, 1, 2, x % 6 === 3 ? '#e87890' : '#f4ead0'); } for (const x of [0, 12, 24, 36, 46]) { R(x, Y(x) - 1, 2, 6, FURN_OUT); R(x, Y(x), 2, 4, '#e0b050'); } },
+    ll_teatable(R, O) { O([[2, 2, 28, 28]], '#7c3424'); O([[4, 4, 24, 24]], '#98482e'); R(5, 5, 22, 1, '#c87850'); for (let y = 9; y < 27; y += 5) R(5, y, 22, 1, '#7c3424'); for (const [x, y] of [[2, 2], [27, 2], [2, 27], [27, 27]]) R(x, y, 3, 3, '#e0b050'); O([[12, 12, 8, 8]], '#38705c'); R(14, 14, 4, 4, '#4c9078'); R(15, 15, 2, 2, '#d8f0e0'); O([[7, 9, 4, 4]], '#f4f0e4'); R(8, 10, 2, 2, '#98a848'); O([[21, 19, 4, 4]], '#f4f0e4'); R(22, 20, 2, 2, '#98a848'); },
+    ll_cushion(R, O) { O([[1, 1, 14, 14]], '#28407c'); R(3, 3, 10, 1, '#5878c0'); for (const [x, y] of [[4, 5], [10, 5], [7, 11], [4, 10], [11, 10]]) R(x, y, 1, 1, '#a8c0f0'); R(7, 7, 2, 2, '#f0c850'); for (const [x, y] of [[0, 0], [14, 0], [0, 14], [14, 14]]) R(x, y, 2, 2, '#f0c850'); },
+    ll_futon(R, O) { O([[0, 0, 32, 47]], '#9a6838'); R(1, 1, 30, 1, '#c89860'); O([[2, 2, 28, 43]], '#f8f4e8'); O([[4, 4, 11, 8], [17, 4, 11, 8]], '#ffffff'); R(5, 10, 9, 1, '#d8d4cc'); R(18, 10, 9, 1, '#d8d4cc'); O([[2, 15, 28, 30]], '#28407c'); R(3, 16, 26, 3, '#f0ece0'); for (let y = 21; y < 43; y += 5) for (let x = 5 + ((y / 5) & 1) * 4; x < 28; x += 8) { R(x, y, 3, 1, '#a8c0f0'); R(x + 1, y - 1, 1, 3, '#a8c0f0'); } },
+    ll_chest(R, O) { O([[0, 1, 32, 14]], '#28202c'); R(1, 2, 30, 1, '#5c5064'); O([[2, 3, 28, 9]], '#8c1c28'); R(3, 4, 26, 1, '#c84450'); for (const [x, y] of [[6, 7], [8, 6], [10, 7], [22, 8], [24, 7], [26, 8]]) R(x, y, 2, 1, '#f0c050'); R(14, 5, 4, 4, '#f0c050'); R(15, 6, 2, 2, '#8c1c28'); for (const [x, y] of [[0, 1], [29, 1], [0, 12], [29, 12]]) R(x, y, 3, 3, '#e0b050'); O([[13, 11, 6, 4]], '#e0b050'); },
+    ll_floorlantern(R, O) { O([[2, 2, 12, 12]], '#5c3820'); R(3, 3, 10, 10, '#fff0c0'); R(5, 5, 6, 6, '#fffce8'); R(7, 3, 1, 10, '#a87840'); R(3, 7, 10, 1, '#a87840'); for (const [x, y] of [[1, 1], [13, 1], [1, 13], [13, 13]]) R(x, y, 2, 2, '#3c2414'); },
+    ll_gong(R, O) { O([[4, 7, 8, 5]], '#b88028'); R(5, 8, 6, 1, '#f8e090'); R(7, 11, 2, 2, '#e8b850'); O([[0, 5, 16, 4]], '#8c2c24'); R(1, 6, 14, 1, '#c85c48'); O([[0, 2, 3, 11], [13, 2, 3, 11]], '#6c201c'); R(1, 3, 1, 9, '#a84838'); R(14, 3, 1, 9, '#a84838'); },
+    ll_koi(R, O, W, H) { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = Math.hypot(x - 15.5, y - 15.5); if (r > 15.6) continue; R(x, y, 1, 1, r > 14.6 ? FURN_OUT : r > 12 ? ((x + y) % 7 < 2 ? '#28508c' : x + y < 30 ? '#f8f8f4' : '#d0d4dc') : r > 11 ? '#1c4058' : (x * 3 + y * 5) % 17 === 0 ? '#a8e0f0' : '#3c90b8'); } for (const [x, y, a, b] of [[9, 11, '#f07030', '#ffffff'], [17, 19, '#ffffff', '#e04830']]) { R(x, y, 6, 2, a); R(x + 1, y - 1, 4, 1, a); R(x + 2, y, 2, 1, b); R(x - 2, y - 1, 2, 1, a); R(x - 2, y + 2, 2, 1, a); } R(19, 9, 5, 4, '#48984c'); R(21, 9, 1, 2, '#3c90b8'); R(8, 19, 4, 3, '#48984c'); R(20, 8, 3, 2, '#f8b0d0'); R(21, 8, 1, 1, '#ffffff'); },
+    ll_zen(R, O) { O([[0, 1, 32, 14]], '#5c3820'); R(2, 3, 28, 10, '#ece0c4'); for (let y = 4; y < 13; y += 2) R(2, y, 28, 1, '#cfc0a0'); for (const [x, y, w] of [[7, 5, 5], [21, 8, 4]]) { R(x - 2, y - 1, w + 4, 6, '#ece0c4'); O([[x, y, w, 4]], '#787c84'); } O([[13, 4, 1, 1]], '#a87848'); R(14, 10, 5, 1, '#a87848'); R(18, 9, 1, 3, '#a87848'); R(26, 5, 2, 2, '#5c9048'); },
+    ll_redlantern(R, O) { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const u = x - 7.5, v = y - 7.5, r = Math.hypot(u, v), a = ((Math.atan2(v, u) / Math.PI * 4 + 8) % 1); if (r > 7.6) continue; R(x, y, 1, 1, r > 6.6 ? FURN_OUT : r < 1.2 ? '#fff0b0' : r < 2.8 ? '#e0b050' : a < 0.26 ? '#8c1820' : u + v < -3 ? '#f06058' : '#d02c38'); } },
+    ll_bonsai(R, O) { O([[0, 2, 16, 12]], '#28587c'); R(1, 3, 14, 1, '#5c94b8'); R(2, 4, 12, 8, '#4c3424'); R(3, 9, 3, 2, '#5c8848'); R(7, 6, 2, 5, '#a07048'); R(9, 7, 3, 1, '#a07048'); O([[2, 1, 8, 6], [8, 3, 7, 6], [5, 8, 6, 5]], '#38783c'); for (const [x, y] of [[4, 2], [6, 4], [10, 4], [12, 6], [7, 9], [3, 4]]) R(x, y, 2, 1, '#78b858'); for (const [x, y] of [[8, 5], [13, 7], [9, 11]]) R(x, y, 1, 1, '#205028'); },
+    ll_bamboo(R, O) { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = Math.hypot(x - 7.5, y - 7.5); if (r < 5.6) R(x, y, 1, 1, r > 4.6 ? FURN_OUT : r > 3.4 ? (x + y < 14 ? '#ffffff' : '#c8ccd8') : r > 2.8 ? '#d02838' : '#8c9088'); } for (const [x, y, w, h] of [[1, 5, 5, 1], [10, 4, 5, 1], [5, 0, 1, 5], [10, 10, 4, 1], [3, 11, 4, 1], [9, 11, 1, 4], [2, 6, 3, 1], [11, 5, 3, 1], [6, 1, 1, 3]]) R(x, y, w, h, (x + y) % 2 ? '#38883c' : '#70b850'); for (const [x, y] of [[5, 5], [9, 5], [7, 8], [5, 9], [9, 9]]) { R(x, y, 2, 2, '#58a040'); R(x, y, 1, 1, '#b8e880'); } },
+    ll_cat(R) { const P = { k: FURN_OUT, g: '#f0b830', l: '#f8d868', o: '#b87818', r: '#d02838', p: '#e88088', w: '#fff8e0' }; '..kk....kk......|.kglk..kglk.kkk.|.kpgkkkkgpkkglgk|.kglllllllgkglgk|.kglllllllgkglgk|.kgllllllggkgggk|.kggllllgggkgok.|..krrrrrrrrkgok.|.kgorrwwrrogkk..|kggllllllggok...|kgglllllgggok...|kgggllggggook...|kgggggggggook...|.kggggggggok....|..kooooookk.....|...kkkkkk.......'.split('|').forEach((q, y) => { for (let x = 0; x < 16; x++) if (P[q[x]]) R(x, y, 1, 1, P[q[x]]); }); },
+    ll_vase(R, O) { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const u = x - 7.5, v = y - 7.5, r = Math.hypot(u, v), a = Math.floor((Math.atan2(v, u) / Math.PI + 1) * 8 + 0.5) % 2; if (r > 7) continue; R(x, y, 1, 1, r > 6 ? FURN_OUT : r > 5 ? '#28508c' : r > 3.4 ? (a ? '#3868b0' : u + v < 0 ? '#ffffff' : '#d8dce8') : r > 2.6 ? '#28407c' : r > 1.7 ? '#f8f8fc' : '#181428'); } },
+    ll_teaset(R, O) { O([[0, 2, 16, 12]], '#7c4828'); R(1, 3, 14, 1, '#a86c40'); O([[2, 4, 7, 7]], '#38705c'); R(4, 6, 3, 3, '#58a888'); R(5, 7, 1, 1, '#e0f0e8'); R(9, 6, 2, 1, '#38705c'); O([[11, 4, 4, 4]], '#f4f0e4'); R(12, 5, 2, 2, '#98a848'); O([[10, 9, 4, 4]], '#f4f0e4'); R(11, 10, 2, 2, '#98a848'); },
+    ll_incense(R, O) { O([[0, 6, 3, 4], [13, 6, 3, 4]], '#987838'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const u = x - 7.5, v = y - 7.5, r = Math.hypot(u, v); if (r > 6.4) continue; R(x, y, 1, 1, r > 5.4 ? FURN_OUT : r > 3.9 ? (u + v < -1 ? '#e8c870' : '#a88040') : r > 3.2 ? '#5c4420' : '#c8c0b4'); } for (const [x, y] of [[6, 6], [9, 6], [7, 9]]) { R(x, y, 1, 1, '#f8a040'); R(x, y + 1, 1, 1, '#a83830'); } },
+  });
+  FURN.ll_gong.use = { label: 'RING THE GONG', run: () => { SFX.play('ll_gong', { vol: 0.6 }); say(player, pick(['GONNNNG.', 'DINNER IS SERVED. BY WHOM? NOBODY KNOWS.', 'THE NEIGHBORS LOVE THIS.', 'I FELT THAT IN MY TEETH.']), 2.4); } };
+  FURN.ll_zen.use = { label: 'RAKE THE SAND', run: () => { SFX.play('menu_move', { vol: 0.5 }); say(player, pick(['STRAIGHT LINES. STRAIGHT THOUGHTS.', 'ONE GRAIN IS OUT OF PLACE. THERE.', 'I AM VERY CALM RIGHT NOW.']), 2.4); } };
+  FURN.ll_koi.use = { label: 'FEED THE KOI', run: () => { SFX.play('cn_pop', { vol: 0.2 }); say(player, pick(['EASY! THERE\'S ENOUGH FOR BOTH OF YOU.', 'THE ORANGE ONE IS THE BOSS.', 'BLOOP.']), 2.4); } };
+
+  // ---- the stores: everything at the counter, and each corner of the shop its own kind of thing
+  const LL_WEARS = [['top', 'll_kimono', 95], ['top', 'll_crane', 140], ['top', 'll_haori', 110], ['top', 'll_tang', 90], ['top', 'll_qipao', 105], ['top', 'll_hanbok', 120], ['top', 'll_gi', 55], ['top', 'll_aodai', 98], ['bottom', 'll_hakama', 70], ['bottom', 'll_gipants', 35], ['bottom', 'll_silkpants', 60], ['bottom', 'll_silkskirt', 65], ['shoes', 'll_geta', 40], ['shoes', 'll_tabi', 60], ['shoes', 'll_slippers', 45], ['hair', 'll_cone', 25], ['hair', 'll_ronin', 40], ['hair', 'll_gat', 65], ['hair', 'll_silkcap', 38], ['hair', 'll_kabuto', 180]].map(([c, id, p]) => ['w:' + c + ':' + id, p]);
+  const LL_DECOR = [...Object.values(FURN).filter((f) => f.tv === 'lotus').map((f) => ['f:' + f.id, f.price]), ...Object.entries(LL_WALL).map(([id, q]) => [id, q[1]])];
+  const LL_ARMS = [...Object.entries(LL_MASKS), ...Object.entries(LL_SWORDS)].map(([id, q]) => [id, q[1]]);
+  STORES.mall_lotus = { title: 'LOTUS + LANTERN', items: [...LL_DECOR, ...LL_WEARS, ...LL_ARMS] };
+  STORES.mall_lotus_wear = { title: 'LOTUS + LANTERN: CLOTHES', items: LL_WEARS };
+  STORES.mall_lotus_decor = { title: 'LOTUS + LANTERN: HOME', items: LL_DECOR };
+  Object.assign(BROWSE_KIND, { MASK: (i) => i.face === 'mask', SWORD: (i) => i.sword });
+  window.HH_LOTUS = { MASKS: LL_MASKS, SWORDS: LL_SWORDS, WALL: LL_WALL };   // (for tests)
+  // ==== end HH-LOTUS ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
