@@ -5694,6 +5694,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (decoPointer('down', gx, gy, e)) return;                   // HH-DECO: the house button, decor mode, a long press on furniture
     if (STATUS.open) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'status', x: gx, y: gy, top: STATUS.top || 0, moved: false, slop: 6 * VW / r.width, tabs: gy < 19, off0: STATUS.tabOff || 0 }; return; }   // tabs, tasks (drag scrolls)
     if (talkLock > 0 && !state.talk) return;                    // a conversation just closed: this tap was meant for it
+    if (inRect(STATUS.btn, gx, gy) && statusBtnUp()) { openStatus(); return; }   // HH-STATUSBTN
     if (inRect(STATUS.bar, gx, gy) && canOpenStatus()) { openStatus(); return; }   // tap the stats row: the status screen
     if (INV.open) { canvas.setPointerCapture(e.pointerId); invPointer('down', gx, gy); return; }
     if (ATM.open) { narrowTap(tapAtm, gx, gy); return; }
@@ -12481,7 +12482,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     if (it.id === 'casino') casinoFloor('under');                 // dealers and the other players at the tables
     drawDrops();
-    drawWornPack('shadow'); drawPlayer(); drawWornPack(); drawLoveHands(); drawWashDrops();   // HH-PACKBACK
+    drawWornPack('shadow'); bbHopDraw(() => { drawPlayer(); drawWornPack(); }); drawLoveHands(); drawWashDrops();   // HH-PACKBACK (bbHopDraw: HH-HOOPSIN)
     // tables (it.tables, from interiors.find_tables) are drawn again over the people, so whoever stands or sits
     // at one is behind its top; collision is unchanged (the mask still blocks them)
     if (it.tables) for (const r of it.tables) ctx.drawImage(IMG[it.img], r[0], r[1], r[2], r[3], r[0] - CX, r[1] - CY, r[2], r[3]);
@@ -13096,7 +13097,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function drawFuelGauge() {
     const c = player.car || (state.fill && state.fill.c) || (gonDriving() && GON.drv.c);
     if (!c || NO_FUEL.has(c.kind)) return;
-    const x = 4, y = 29, ic = IMG.icon_fuel;
+    const x = 36, y = 29, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
     drawPanel(x, y, 46, 13);
     ctx.drawImage(ic, x + 3, y + 2);
     const bx = x + 14, bw = 28, f = clamp(c.fuel, 0, 1);
@@ -13379,13 +13380,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the inventory screen
   const INV = { open: false, drag: null, tip: null, snap: null, last: null, store: null, menu: null, cur: null, carry: null };   // store: 'fridge' (a second grid)
-  const PANEL_EQ = [4, 4, 30, 24], PANEL_PACK = [4, 31, 30, 24];
-  const PANEL_FACE = [4, 58, 30, 24], PANEL_BODY = [4, 85, 30, 24];    // HH-GEAR: masks + hats, body armor
+  const PANEL_EQ = [4, 18, 30, 24], PANEL_PACK = [4, 45, 30, 24];       // (3.7.3, user: 14 px lower, under the STATUS button)
+  const PANEL_FACE = [4, 72, 30, 24], PANEL_BODY = [4, 99, 30, 24];    // HH-GEAR: masks + hats, body armor
   // ===================================================================
   // status screen: tap the stats row (or V). Needs, mood, level / XP and the three attributes
   // (strength, intelligence, charisma: what they do is in HH-STATS below, saved in localStorage hh_stats)
   // ===================================================================
-  const STATUS = { open: false, bar: [34, 0, 130, 15], t: 0 };
+  const STATUS = { open: false, bar: [34, 0, 130, 15], btn: [4, 0, 30, 17], t: 0 };   // btn: the STATUS button's tap area (HH-STATUSBTN), up to the screen's top edge
   let STATS = { xp: 0, str: 10, int: 10, cha: 10 };
   try { STATS = Object.assign(STATS, JSON.parse(localStorage.getItem('hh_stats') || '{}')); } catch (e) { /* private mode */ }
   function saveStats() { try { localStorage.setItem('hh_stats', JSON.stringify(STATS)); } catch (e) { /* private mode */ } }
@@ -13705,6 +13706,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function canOpenStatus() {
     return state.mode === 'play' && !state.map && !state.paused && !state.trans && !state.talk && !state.profile &&
       !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open;   // HH-BACK: DL, TVSHOP
+  }
+  // ==== HH-STATUSBTN (3.7.3, user): a STATUS button at the top left, above the bag box. The stats row still opens it too. ====
+  const statusBtnUp = () => canOpenStatus() && !overlayUp() && !(DECO && DECO.open);
+  function drawStatusButton() {
+    drawPanel(4, 4, 30, 12);
+    drawTextFit('gold', 'STATUS', 6, 7, 26, 0.5);
   }
   function openStatus() { STATUS.open = true; STATUS.t = 0; SFX.play('map_open'); }
   function closeStatus() { STATUS.open = false; STATUS.msg = null; SFX.play('map_close'); }
@@ -15101,7 +15108,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Is the phone icon up? In a conversation it makes room for the talk box (user); the wide touch view keeps it higher up, clear of the box. */
   const phoneBtnUp = () => WIDE || !state.talk;
   function drawPhoneButton() {
-    PHONE_BTN[1] = WIDE ? 46 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the fuel gauge, clear of the stick
+    PHONE_BTN[1] = WIDE ? 46 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the bag box, clear of the stick
     PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
@@ -21262,6 +21269,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       for (let t = 0; t < 60 && x === undefined; t++) {
         const qx = rnd(16, it.w - 16), qy = rnd(16, it.h - 28);
         if (!canStand(qx, qy, 5) || dist(qx, qy, player.x, player.y) < 20) continue;
+        if (BB_COURTS.some((c) => c.room === it.id && bbIn(c, qx, qy, 24))) continue;   // (off the basketball court)
         if (qx > it.exit.x0 - 10 && qx < it.exit.x1 + 10 && qy > it.exit.y0 - 24) continue;
         x = qx; y = qy; a = rnd(0, TAU);
       }
@@ -22270,6 +22278,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const ins = state.inside, d = ins.door;
     if (ins.it.id === 'myhome' || (prMine && prMine(d.id))) return false;   // HH-PROPERTY: you own it, at any hour
     if (ins.intruder) return true;                                 // broke in
+    if (BB.g && !BB.g.fin && BB.g.mine && BB.g.C.room === ins.it.id) return false;   // (HH-HOOPSIN: finishing your game)
     if (HOURS[d.id] && !isOpen(d.id)) return true;                 // still in after closing time
     for (const L of ins.it.locked || []) {                         // in a room you forced
       const r = L.open && L._gap && L._gap.room;
@@ -22371,7 +22380,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       use(); pause(); return out;
     }
     const G = BB.g;
-    if (G && !G.fin && (G.mine || G.practice) && !c && city) {
+    if (G && !G.fin && (G.mine || G.practice) && !c && (city || bbAt(G.C))) {
       const f = fireLabel().toUpperCase(), u = useLabel().toUpperCase();
       add('LS', 'WASD', 'MOVE', 0); add('X', 'SPACE', f === 'SHOOT' ? 'HOLD TO SHOOT' : f === 'CALL' ? 'CALL FOR IT' : f, 0);
       if (u !== 'USE') add('A', 'E', u === 'CALL' ? 'CALL FOR IT' : u, 0); else use();
@@ -24966,15 +24975,17 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     presentWorld();                                                 // all above moves with the world; the HUD below stays put
     // weapon panel (HH-DECOHUD: hidden in decor mode, like the phone)
     const decoUp = !!(DECO && DECO.open);
-    if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, 4, 4), player.car || gonDriving())) {
+    const by = PANEL_EQ[1];                                         // the bag box's top
+    if (!decoUp) drawStatusButton();                               // HH-STATUSBTN
+    if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, 4, by), player.car || gonDriving())) {
       const kmh = Math.abs(Math.round((player.car ? player.car.speed : GON.drv.v) * 1.1));
-      drawText('white', String(kmh), 19 - textW('white', String(kmh)) / 2, 6);
-      drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, 16);
+      drawText('white', String(kmh), 19 - textW('white', String(kmh)) / 2, by + 2);
+      drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, by + 12);
     } else {
       const gun = GUNS[player.weapon], held = ITEMS[inv().equip], ic = gun ? IMG['icon_' + player.weapon] : held ? IMG[held.icon] : IMG.icon_fist;
-      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? 6 : held && held.cam ? Math.max(4, 17 - ic.height) : held ? Math.round(4 + (24 - ic.height) / 2) : 4 + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
-      if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, 17); }
-      else if (held && held.cam && !INV.open) { const s = String(Math.max(0, CAMS[held.cam].cap - PHOTOS.L.length)); drawText('white', s, 19 - textW('white', s) / 2, 18); }   // HH-CAMERA: photos left
+      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? by + 2 : held && held.cam ? by + Math.max(0, 13 - ic.height) : held ? Math.round(by + (24 - ic.height) / 2) : by + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
+      if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, by + 13); }
+      else if (held && held.cam && !INV.open) { const s = String(Math.max(0, CAMS[held.cam].cap - PHOTOS.L.length)); drawText('white', s, 19 - textW('white', s) / 2, by + 14); }   // HH-CAMERA: photos left
     }
     drawFuelGauge();
     // HH-HUDSIZE (1.9.2, user): the stats row (left) and the money / stars / clock block (right) are drawn smaller, each
@@ -29354,7 +29365,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const TASK_LIST = [
     // the basics: at home
     ['status', 'OPEN YOUR STATUS SCREEN', 'YOU DID IT! YOUR MOOD, LEVEL, THE DATE AND THESE TASKS LIVE HERE.'],
-    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP THE BOX AT THE TOP LEFT', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
+    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP THE BOX UNDER THE STATUS BUTTON', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
     ['fridge', 'OPEN THE FRIDGE AT HOME', 'WALK UP TO THE FRIDGE IN YOUR KITCHEN AND USE OPEN FRIDGE. FOOD KEEPS THERE.'],
     ['drawer', 'USE YOUR BEDROOM DRAWER', 'PUT SOMETHING IN THE DRAWER IN YOUR BEDROOM. ITEMS THERE ARE SAVED AND SAFE.', false, () => drawerItems().length > 0],
     ['eat', 'EAT OR DRINK SOMETHING', 'OPEN YOUR BAG, PICK SOME FOOD AND CHOOSE EAT. IT FILLS HUNGER.'],
@@ -29508,7 +29519,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['scubaspot', 'SPOT 5 KINDS OF SEA LIFE', 'SEA FISH, TURTLES, SHARKS AND MORE. GET CLOSE TO ADD THEM TO YOUR DIVE LOG. SEE STATUS, WILDLIFE.'],
     ['scubadeep', 'DIVE TO -200', 'THE SEA GETS DEEPER FARTHER OUT. A WRECK DIVER SUIT CAN GO THIS DEEP.'],
     // HH-HOOPS: pickup basketball
-    ['hoopsplay', 'PLAY A PICKUP BASKETBALL GAME', 'RUNS AT QUARRY COURTS AND THE REC CENTER COURTS. WALK UP AND SAY I GOT NEXT.'],
+    ['hoopsplay', 'PLAY A PICKUP BASKETBALL GAME', 'RUNS AT QUARRY COURTS AND THE REC CENTER, INSIDE AND OUT. WALK UP AND SAY I GOT NEXT.'],
     ['hoopswin', 'WIN A PICKUP GAME', 'WINNERS STAY ON. FIND THE OPEN MAN, LET GO AT THE TOP OF YOUR JUMP.'],
     ['hoops3', 'HIT A THREE POINTER', 'SHOOT FROM BEYOND THE ARC AND LET GO IN THE GREEN.'],
     ['hoopstour', 'WIN THE SATURDAY CLASSIC', 'SIGN UP AT QUARRY COURTS, THEN BE THERE SATURDAY 11 AM TO 1 PM.'],
@@ -30205,8 +30216,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS, BULLETS AND LONG FALLS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
-    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX AT THE TOP LEFT TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
-      ctl('THE BOX AT THE TOP LEFT', 'THAT BOX', 'THE BOX AT THE TOP LEFT') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
+    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE STATUS BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
+      ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM, AND A DRAWER AT HOME HOLDS 10 MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
     { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return hudMap('R', [VW - 3 - w - 2, 2, w + 4, 12]); }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
@@ -30215,9 +30226,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.'] },
-    { t: 'MAP AND STATUS', b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
+    { t: 'MAP AND STATUS', hi: () => [4, 4, 30, 12], b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
       'AN ARROW THEN LEADS YOU TO THE MARK.',
-      ctl('V OPENS STATUS (OR CLICK YOUR NEEDS):', 'TAP YOUR NEEDS AT THE TOP FOR STATUS:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
+      ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
@@ -44437,6 +44448,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.7.3', date: 'DEC 26 2026', items: [
+      'NEW STATUS BUTTON AT THE TOP LEFT.',
+      'FEWER WILD ANIMALS IN THE CITY AND NEAR BUILDINGS.',
+      'PLAY BASKETBALL INSIDE THE REC CENTER.',
+      'PICKUP GAMES ONLY RUN WHILE YOU\'RE BY THE COURT.',
+      'OLD NEWSPAPERS CLEAR WHEN THE NEXT ONE COMES.',
+      'FIXED BASKETBALL GAMES FREEZING WHEN THE BALL WENT OUT.',
+    ] },
     { v: '3.7.2', date: 'DEC 26 2026', items: [
       'ONE WORKOUT PER DAY ON EACH GYM MACHINE.',
       'THE TOUCH STICK NO LONGER GETS STUCK.',
@@ -46045,7 +46064,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   (() => {
     const ok = () => CAMF.ctrl && SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans && !(DECO && DECO.open);   // HH-CAMCTRL: off: no swipe turning
     const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
-    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
+    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
       (menu.box && menuIn(menu.box, x, y)) || (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     canvas.addEventListener('pointerdown', (e) => {
@@ -50759,6 +50778,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (state.talk) return W(R(state.talk.rects));
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
+    if (statusBtnUp()) L.push(STATUS.btn);                         // HH-STATUSBTN
     if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
     if (phone() && !DV.on && phoneBtnUp()) L.push(PHONE_BTN);
     L.push(PANEL_EQ);
@@ -50802,7 +50822,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const TOPTAP = { ids: new Map() };
   /** Page px on the stats row's top line for a touch at (cx, cy) off the picture above it, or null. */
   function topTapAt(cx, cy) {
-    const bar = STATUS.bar, b = canvas.getBoundingClientRect();
+    const b = canvas.getBoundingClientRect();
+    let bar = STATUS.bar;
+    if (b.width && (cx - b.left) / b.width * VW < STATUS.btn[0] + STATUS.btn[2]) bar = STATUS.btn;   // HH-STATUSBTN: above the button
     if (!bar || !b.width || !b.height) return null;
     const T = tapfitTargets();
     if (!T || T.L.indexOf(bar) < 0) return null;                 // another screen is up: the HUD isn't taking taps
@@ -53717,11 +53739,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return hpPix(s, { k: HP.INK, w: HP.BOARD, r: HP.SQ });
   }
   /** The shadows on the court (after the ground pieces): cast by height in 3D, close under them flat. */
-  function hpGround() {
-    if (!hpHere()) return;
-    const on3 = V3D.on, at = (z) => on3 ? [Math.round(z * 0.25), Math.round(z * 0.35)] : [2, 3];
+  function hpGround(L) {                                           // (L: an indoor court's own hoops)
+    if (!L && !hpHere()) return;
+    const on3 = !L && V3D.on, at = (z) => on3 ? [Math.round(z * 0.25), Math.round(z * 0.35)] : [2, 3];
     ctx.fillStyle = on3 ? 'rgba(16,12,40,0.3)' : 'rgba(16,12,40,0.2)';
-    for (const h of HP.LIST) {
+    for (const h of L || HP.LIST) {
       if (!hpSeen(h, 30)) continue;
       const px = new Set(), add = (x, y) => px.add(x + ',' + y);
       for (let z = HP.B0; z <= HP.B1; z++) { const [dx, dy] = at(z); for (let y = 0; y < HP.LEN; y++) add(h.bd + dx, h.by + y + dy); }
@@ -53732,9 +53754,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   /** Flat view: each hoop seen from above, drawn over everything on the street. */
-  function hpFlat() {
-    if (!hpHere() || V3D.on) return;
-    for (const h of HP.LIST) {
+  function hpFlat(L) {
+    if (!L && (!hpHere() || V3D.on)) return;
+    for (const h of L || HP.LIST) {
       if (!hpSeen(h, 20)) continue;
       const F = (x, y, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(x - CX, y - CY, w, hh); };
       F(h.ax0, h.py, h.ax1 - h.ax0 + 1, 2, HP.POLED);                          // the arm
@@ -55451,6 +55473,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function cwVisit() {
     const ins = state.inside;
     if (!ins || SC === CITY || !ins.door || !HOURS[ins.door.id] || ins.intruder || ins.it.id === 'myhome') return null;
+    if (BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice) && BB.g.C.room === ins.it.id) return null;   // (HH-HOOPSIN: they let you finish your game)
     try { if (ownOwns(ins.door.id) || (prMine && prMine(ins.door.id))) return null; } catch (e) { /* no owners */ }
     return ins;
   }
@@ -58464,18 +58487,18 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       hpcGrass(g, ox, oy, F.gap[0], F.y1 - 2, F.gap[1], F.y1 + 2);
       hpcFill(g, ox, oy, F.gap[0], F.y1 - 2, F.gap[1], F.y1, HCT.SURR);
       hpcFill(g, ox, oy, F.gap[0] - 1, F.y1 - 2, F.gap[0] - 1, F.y1, HCT.FK); hpcFill(g, ox, oy, F.gap[1] + 1, F.y1 - 2, F.gap[1] + 1, F.y1, HCT.FK);
-    } else {
+    } else if (!C.room) {
       hpcFill(g, ox, oy, C.x0, C.y1 + 1, C.x1 + 2, C.y1 + 1, HCT.SHADE);                 // a lip of shadow under the slab
       hpcFill(g, ox, oy, C.x1 + 2, C.y0 + 1, C.x1 + 2, C.y1 + 1, HCT.SHADE);
     }
     hpcFill(g, ox, oy, C.x0 - 1, C.y0, C.x1 + 1, C.y1, HCT.LINE);
-    hpcFill(g, ox, oy, C.x0, C.y0 + 1, C.x1, C.y1 - 1, HCT.FLOOR);
+    hpcFill(g, ox, oy, C.x0, C.y0 + 1, C.x1, C.y1 - 1, C.floor || HCT.FLOOR);
     const px = (x, y, c) => { if (x >= C.x0 && x <= C.x1 && y > C.y0 && y < C.y1) hpcFill(g, ox, oy, x, y, x, y, c); };
     for (const d of [1, -1]) {
       const bx = d > 0 ? C.x0 : C.x1, rx = bx + d * 5, ftx = rx + d * HCT.FT;
       for (let x = Math.min(bx, ftx); x <= Math.max(bx, ftx); x++) for (let y = Math.round(cy - HCT.LANE); y <= Math.round(cy + HCT.LANE); y++) {
         const edge = x === ftx || y === Math.round(cy - HCT.LANE) || y === Math.round(cy + HCT.LANE);
-        px(x, y, edge ? HCT.LINE : HCT.KEY);
+        px(x, y, edge ? HCT.LINE : C.key || HCT.KEY);
       }
       for (let x = C.x0; x <= C.x1; x++) for (let y = C.y0 + 1; y < C.y1; y++) {
         const r3 = Math.hypot(x - rx, y - cy), rf = Math.hypot(x - ftx, y - cy);
@@ -58616,6 +58639,38 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     C.bench = { x: C.cx, y: C.y1 + 9 };                                // where the next team waits (below the court)
     return C;
   });
+  // ---- HH-HOOPSIN (3.7.3, user): the court inside the College Park Rec Center is a real one too (it was only painted on the floor). It's one more
+  // entry in BB_COURTS with `room`: the interior it's in. Same size, rules, teams, standings and games with friends; its floor and lines are
+  // painted onto the room's picture (bbRoomPaint), it has its own two hoops (C.hp), the people of a run are drawn by bbRoomDraw (they're not
+  // in `peds`, which are the street's) and you hop with JUMP (BB.hop; a jump in the city is HH-JUMP's). bbAt(C): are you where court C is?
+  BB_COURTS.push(((C) => {
+    C.cx = (C.x0 + C.x1 + 1) / 2; C.by = C.cy - 5; C.bench = { x: C.cx, y: C.y1 + 9 };
+    C.hoops = [{ i: 0, x: C.x0 + 5, y: C.cy, face: C.x0 + 2, dir: 1 }, { i: 1, x: C.x1 - 4, y: C.cy, face: C.x1 - 1, dir: -1 }];
+    C.hp = [1, -1].map((d) => {
+      const bx = d > 0 ? C.x0 - 1 : C.x1 + 1, h = { d, by: C.by, bx, c: C, bd: d > 0 ? C.x0 + 1 : C.x1 - 1, px: d > 0 ? bx - 3 : bx + 2, py: C.by + 4, rx: d > 0 ? C.x0 + 2 : C.x1 - 7, ry: C.by + 2 };
+      h.ax0 = Math.min(h.px, h.bd); h.ax1 = Math.max(h.px + 1, h.bd); h.x0 = Math.min(h.px, h.rx) - 1; h.x1 = Math.max(h.px + 1, h.rx + 5) + 1; h.y0 = C.by - 1; h.y1 = C.by + HP.LEN; return h;
+    });
+    return C;
+  })({ id: 'recin', name: 'REC CENTER INDOOR COURT', room: 'rec', x0: 30, x1: 174, y0: 40, y1: 126, cy: 83, gate: [104, 175], floor: '#d8a878', key: '#3a6c9c' }));
+  const bbAt = (C) => (C.room ? !!state.inside && state.inside.it.id === C.room : SC === CITY && !state.inside), bbWhere = (C) => C.room || 'city';   // (bbWhere: as friends' p.cur.s has it)
+  /** Where people of court C come from and go to: down the street, or the room's door. */
+  const bbGate = (C) => (C.gate ? { x: C.gate[0] + rnd(-5, 5), y: C.gate[1] } : { x: C.cx + rnd(-30, 30), y: C.y1 + 70 });
+  (function bbRoomFit() {                                          // the old painted hoops stood in the way, and visitors on the court
+    const C = BB_COURTS.find((c) => c.room), it = C && INTERIORS[C.room]; if (!it) return;
+    for (let y = 70; y <= 97; y++) for (const [a, b] of [[7, 14], [187, 194]]) for (let x = a; x <= b; x++) it.mask[y * it.w + x] = 0;
+    it.npcs.forEach((n) => { if (n.x < 200) { n.x = n.x < C.cx ? 24 : 182; n.y = 152; n.a = 0; } });
+  })();
+  /** The room's picture with the real court on it. */
+  function bbRoomPaint() {
+    const C = BB_COURT.recin, im = IMG['int_' + C.room]; if (!im || im.bbCourt || !im.width) return;
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const g = cv.getContext('2d', CPU2D); g.drawImage(im, 0, 0);
+    for (const x of [5, 186]) g.drawImage(im, x, 40, 13, 28, x, 69, 13, 28);                      // the painted hoops out
+    g.fillStyle = '#c89060'; g.fillRect(13, 14, 180, 138);                                      // and the old lines
+    for (let x = 20; x < 193; x += 6) { g.fillStyle = 'rgba(120,72,40,0.13)'; g.fillRect(x, 14, 1, 138); }
+    hpcCourt(g, 0, 0, C);
+    for (let y = C.y0 + 5, n = 0; y < C.y1; y += 4, n++) { g.fillStyle = 'rgba(120,72,40,0.12)'; g.fillRect(C.x0, y, C.x1 - C.x0 + 1, 1); for (let x = C.x0 + (n * 17) % 23; x < C.x1; x += 23) g.fillRect(x, y - 3, 1, 3); }   // its boards
+    cv.bbCourt = true; IMG['int_' + C.room] = cv;
+  }
   const BB_COURT = Object.fromEntries(BB_COURTS.map((c) => [c.id, c]));
   const BBP = { BR: 1.2, RR: 2.5, TUBE: 0.4, RIM: HP.RIM, B0: HP.B0, B1: HP.B1, LEN: HP.LEN, G: 140, THREE: HCT.THREE, FT: HCT.FT,
     LUCK: 0.36, HALF: 150, OT: 60, SHOT: 24, OREB: 14, HAND: 6, BONUS: 5 };
@@ -58623,6 +58678,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function bbRuns(cid, dow) {
     if (cid === 'quarry') return dow === 6 ? [[13.5, 21.5]] : dow === 0 ? [[10, 14], [16, 21.5]] : [[16, 21.5]];
     if (cid === 'recw') return [[7, 10.5], [17, 22]];
+    if (cid === 'recin') return [[8, 11], [15, 19]];              // (while the east court is free, and the rec center open)
     return [[11, 15], [19, 23]];
   }
   /** The run on now at court cid ({ from, to, key }), or null. */
@@ -58633,7 +58689,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   /** Which three teams come to a run: home teams first, a visitor now and then (seeded per run). */
   function bbLineup(cid, key) {
-    const R = bbRng(hashStr('run' + key)), home = BB_TEAMS.filter((t) => t[4] === cid).map((t) => t[0]), away = BB_TEAMS.filter((t) => t[4] !== cid).map((t) => t[0]);
+    const at = cid === 'recin' ? 'rece' : cid, R = bbRng(hashStr('run' + key)), home = BB_TEAMS.filter((t) => t[4] === at).map((t) => t[0]), away = BB_TEAMS.filter((t) => t[4] !== at).map((t) => t[0]);
     const out = home.slice().sort(() => R() - 0.5);
     while (out.length > 2) out.pop();
     out.push(R() < 0.6 && home.length > 2 ? home.find((t) => !out.includes(t)) : away[(R() * away.length) | 0]);
@@ -58787,14 +58843,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const o = { skin: pk(WCAT.skin.items).id, hair, top: pk(r.top), bottom: pk(r.bottom), shoes: pk(r.shoes), weapon: '' };
     return (BB_LOOK[P.id] = { o, spr: composeOutfit(o) });
   }
-  function bbSpawn(P, x, y, a = 0) {
+  function bbSpawn(P, x, y, a = 0, room = null) {
     const p = { kind: 'civilian', x, y, a, path: [[x, y], [x + 1, y]], idx: 0, dir: 1, speed: 20, state: 'bb', timer: 0, step: 0, cop: false,
       threat: null, bb: P.id, look: bbLook(P), hp: 100, moving: false };
-    peds.push(p);
+    if (room) p.room = room; else peds.push(p);
     return p;
   }
   /** Is this regular still ours to move (not hurt, scared off or fighting)? */
-  const bbOk = (p) => !!p && p.state === 'bb' && peds.includes(p) && !(p.dizzyT > 0);
+  const bbOk = (p) => !!p && p.state === 'bb' && (p.room || peds.includes(p)) && !(p.dizzyT > 0);
   function bbDespawn(p) { if (p && p.state === 'bb') peds = peds.filter((q) => q !== p); }
   /** Walk entity e toward (tx, ty) at speed sp; true once there. */
   function bbWalk(e, tx, ty, sp, dt, face) {
@@ -58809,7 +58865,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- the scene at a court: who's on, who has next, the game
   function bbSceneFor(C, run) {
     const L = run ? bbLineup(C.id, run.key) : [];
-    const sc = { C, run, on: L.slice(0, 2), queue: L.slice(2), peds: {}, leaving: [], wait: 0, tour: null };
+    const sc = { C, run, on: L.slice(0, 2), queue: L.slice(2), peds: {}, leaving: [], wait: 0, tour: null, born: T };
     return sc;
   }
   /** The person's entity at this scene (spawned if need be, at x, y). */
@@ -58818,7 +58874,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (/^p\d$/.test(id)) return mpPalN(+id[1]) || { x, y, a: 0 };
     let p = sc.peds[id];
     if (p && !bbOk(p)) { delete sc.peds[id]; p = null; }
-    if (!p) { p = bbSpawn(BB_PPL[id], x, y, 0); sc.peds[id] = p; }
+    if (!p) { p = bbSpawn(BB_PPL[id], x, y, 0, sc.C.room); sc.peds[id] = p; }
     return p;
   }
   function bbSceneEnd(sc, quiet) {
@@ -58837,7 +58893,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const p = sc.peds[id];
       if (!p) continue;
       delete sc.peds[id];
-      if (bbOk(p)) { p.bbLeave = { x: sc.C.cx + rnd(-30, 30), y: sc.C.y1 + 70 }; sc.leaving.push(p); }
+      if (bbOk(p)) { p.bbLeave = bbGate(sc.C); sc.leaving.push(p); }
     }
   }
   // ---- the game
@@ -58854,7 +58910,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ids.forEach((id, k) => {
         const P = bbPerson(id), dir = t.side === 1 ? -1 : 1;
         const hx0 = C.cx - (i === 0 ? 1 : -1) * (8 + k * 10), hy0 = C.cy + (k - 1) * 14;
-        const e = bbEnt(sc, id, id === 'you' ? player.x : (sc.peds[id] ? sc.peds[id].x : C.bench.x + (k - 1) * 9), id === 'you' ? player.y : (sc.peds[id] ? sc.peds[id].y : C.bench.y + 30));
+        const e = bbEnt(sc, id, id === 'you' ? player.x : (sc.peds[id] ? sc.peds[id].x : (C.room ? C.gate[0] : C.bench.x) + (k - 1) * (C.room ? 5 : 9)), id === 'you' ? player.y : (sc.peds[id] ? sc.peds[id].y : C.room ? C.gate[1] : C.bench.y + 30));
         const A = { id, P, team: i, e, you: id === 'you', hu: /^p\d$/.test(id), z: 0, vz: 0, k, tx: hx0, ty: hy0, cool: rnd(1, 3), dec: rnd(0.2, 0.6), spot: k, spotT: rnd(2, 5), sh: null, vx: 0, vy: 0, px: e.x, py: e.y, callT: 0 };
         G.lines[id] = bbLine();
         t.A.push(A); G.ents.push(A);
@@ -59208,7 +59264,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     G.stT += dt;
     for (const A of G.ents) {                                       // speeds (for leading passes), jumps
       A.vx = (A.e.x - A.px) / Math.max(dt, 1e-3); A.vy = (A.e.y - A.py) / Math.max(dt, 1e-3); A.px = A.e.x; A.py = A.e.y;
-      if (A.you) A.z = RZ.jump ? Math.max(0, RZ.z - (JMP.z0 || 0)) : 0;
+      if (A.you) A.z = RZ.jump ? Math.max(0, RZ.z - (JMP.z0 || 0)) : BB.hop ? BB.hop.z : 0;
       else if (A.hu) { /* where their own jump has them (HH-MPCITY 8) */ }
       else if (A.vz || A.z > 0) { A.vz -= 230 * dt; A.z += A.vz * dt; if (A.z <= 0) { A.z = 0; A.vz = 0; } }
       A.cool -= dt; A.callT -= dt;
@@ -59659,15 +59715,43 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function bbStartRun(sc) {
     if (sc.deadKey && sc.run && sc.deadKey === sc.run.key) return;
     const C = sc.C;
+    if (C.room) [...sc.on, ...sc.queue].forEach((tid, j) => bbRosterOf(tid).forEach((id, k) => { if (id !== 'you') { if (T - sc.born < 1) bbEnt(sc, id, C.cx - 32 + (j * 3 + k) * 8, C.bench.y); else bbEnt(sc, id, C.gate[0] + (k - 1) * 5, C.gate[1] - j * 5); } }));   // (there already as you walk in, else in by the door)
     sc.queue.forEach((tid, j) => bbRosterOf(tid).forEach((id, k) => { if (id !== 'you') bbEnt(sc, id, C.cx - 24 + (j * 3 + k) * 8, C.bench.y + (onScreen(C.cx, C.bench.y, 20) ? 30 : 0)); }));
     if (sc.on.length === 2) bbNewGame(sc, sc.on[0], sc.on[1]);
+  }
+  // HH-HOOPSBY (3.7.3, user): a game you're not in only runs while somebody stands by its court: you, or a friend, on foot within BB_BY of it
+  // (a little more before it stops). Otherwise G.wait: no ticks, no ball, everyone waits on the sideline; come back and it picks up again
+  // with a throw-in (or the tip). Your own games have their own rule for walking off (bbFrame).
+  const BB_BY = 30, BB_BYE = 42;
+  function bbByCourt(C, m) {
+    if (bbAt(C) && !player.car && state.mode === 'play' && bbIn(C, player.x, player.y, m)) return true;
+    for (const p of MP.role ? MP.pals.values() : []) if (p.cur && p.cur.s === bbWhere(C) && !p.car && bbIn(C, p.x, p.y, m)) return true;
+    return false;
+  }
+  /** Is game G standing still? Stops and restarts it as people come and go. */
+  function bbWaits(G) {
+    if (G.mine || G.practice || G.mir || G.fin) return false;
+    const by = bbByCourt(G.C, G.wait || !G.seen ? BB_BY : BB_BYE), B = G.ball;
+    if (by) {
+      G.seen = true;
+      if (G.wait) {
+        const i = G.waitT; G.wait = false; G.stT = 0;
+        if (G.st === 'setup') { G.tossed = false; for (const A of G.ents) A.tipJ = false; } else bbInbound(G, i, G.C.cx, G.C.y1);
+      }
+    } else if (!G.wait && !G.buzz && ['setup', 'tip', 'live', 'inbound', 'ft'].includes(G.st)) {
+      G.wait = true; G.waitT = G.ft ? G.ft.A.team : B.lastTeam === 1 ? 1 : 0;
+      if (G.st === 'tip') G.st = 'setup';
+      G.ft = null; G.inb = null; G.clockOn = false; B.st = 'dead'; B.h = null; B.vx = B.vy = B.vz = 0; B.wasShot = B.made = false;
+      for (const A of G.ents) { A.sh = null; A.z = 0; A.vz = 0; }
+    }
+    return !!G.wait;
   }
   function bbScene(dt) {
     BB.catchT = (BB.catchT || 0) - dt;
     if (BB.catchT <= 0) { BB.catchT = 2; if (!(BB.g && BB.g.tour)) bbCatchUp(); }
-    const away = SC !== CITY || state.inside;
+    const away = !BB_COURTS.some(bbAt);
     let C = null, cd = 1e9;
-    if (!away) for (const c of BB_COURTS) { const d = dist(player.x, player.y, c.cx, c.cy); if (d < cd) { cd = d; C = c; } }
+    if (!away) for (const c of BB_COURTS) if (bbAt(c)) { const d = dist(player.x, player.y, c.cx, c.cy); if (d < cd) { cd = d; C = c; } }
     let sc = BB.scene;
     const keep = BB.g && BB.g.mine && !BB.g.fin;
     if (sc && (away || sc.C !== C || cd > 520) && !keep) { bbSceneEnd(sc); sc = null; }
@@ -59684,11 +59768,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       sc.dead = false;
       bbStartRun(sc);
     }
+    if (!run && !sc.tour && BB.g && BB.g.wait) { if (BB.g.seen) bbAbandon(BB.g); else { BB.g.fin = true; BB.g = null; } }   // (the run's over: a waiting game isn't picked up again)
     if (!run && sc.run && !BB.g) { for (const t of [...sc.on, ...sc.queue]) bbSendOff(sc, t); sc.on = []; sc.queue = []; sc.run = null; BB.next = false; }
     // a free court in a run: the winners wait for challengers
     if (run && !BB.g && sc.on.length === 1 && sc.queue.length) { const nx = sc.queue.shift(); sc.on.push(nx); if (nx === 'mine') BB.next = false; bbNewGame(sc, sc.on[0], nx); }
     // everyone not in the game waits by the court
-    const inGame = new Set(BB.g ? BB.g.ents.map((A) => A.e) : []), C2 = sc.C;
+    const inGame = new Set(BB.g && !BB.g.wait ? BB.g.ents.map((A) => A.e) : []), C2 = sc.C;
     const idle = [];
     for (const tid of [...sc.on, ...sc.queue]) for (const id of bbRosterOf(tid)) { const p = sc.peds[id]; if (p && !inGame.has(p) && !idle.includes(p)) idle.push(p); }
     for (const p of Object.values(sc.peds)) if (!inGame.has(p) && !idle.includes(p)) idle.push(p);
@@ -59704,7 +59789,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     sc.leaving = sc.leaving.filter((p) => !p.bbGone);
   }
   /** Your crew turns up (they walk in from the gate to wait with you). */
-  function bbCrew(sc) { const C = sc.C; BB_TEAM.mine.ppl.forEach((id, k) => bbEnt(sc, id, C.cx + (k ? 10 : -10), C.bench.y + 34)); }
+  function bbCrew(sc) { const C = sc.C; BB_TEAM.mine.ppl.forEach((id, k) => bbEnt(sc, id, C.room ? C.gate[0] + (k ? 6 : -6) : C.cx + (k ? 10 : -10), C.room ? C.gate[1] : C.bench.y + 34)); }
   const bbHour = (h) => { const H = Math.floor(h), m = Math.round((h - H) * 60), hh = ((H + 11) % 12) + 1; return hh + (m ? ':' + String(m).padStart(2, '0') : '') + (H % 24 < 12 ? ' AM' : ' PM'); };
   /** The next run at court cid after now: 'TODAY 4 PM' / 'TUESDAY 7 AM'. */
   function bbNextRun(cid) {
@@ -59718,7 +59803,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- the actions at a court
   addActionSource((px, py) => {
     const sc = BB.scene, out = [];
-    if (!sc || SC !== CITY || state.inside || player.car || state.mode !== 'play') return out;
+    if (!sc || !bbAt(sc.C) || player.car || state.mode !== 'play') return out;
     const C = sc.C;
     if (!bbIn(C, px, py, 30)) return out;
     const G = BB.g, S = BB.save;
@@ -59802,7 +59887,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function bbDrawBall() {
     const G = BB.g;
-    if (!G || V3D.on) return;
+    if (!G || (V3D.on && !G.C.room)) return;
     const B = G.ball;
     if (B.st === 'dead' && !B.h) return;
     const X = B.x - CX, Y = B.y - CY, r = bbBallR(B.z);
@@ -59870,6 +59955,26 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     return r;
   })(drawChunks);
+  // indoors (HH-HOOPSIN): under you the hoops' shadows, the ball's and the people; over you the ball, the hoops and the markers
+  const bbRoomC = () => { const C = state.inside && BB_COURT.recin; return C && state.inside.it.id === C.room ? C : null; };
+  /** fn (you, drawn) up in a hop on the indoor court. */
+  function bbHopDraw(fn) {
+    const z = BB.hop && bbRoomC() ? BB.hop.z : 0; if (!(z > 0)) return fn();
+    const X = player.x - CX, Y = player.y - CY, q = 1 + JMP.BIG * clamp(z / 3, 0, 1), [ux, uy] = jumpUp();
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000000'; ctx.fillRect(Math.round(X - 2), Math.round(Y + 1), 5, 3); ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(X + ux * z * 0.5, Y + uy * z * 0.5); ctx.scale(q, q); ctx.translate(-X, -Y); try { fn(); } finally { ctx.restore(); }
+  }
+  drawDrops = ((f) => function () {
+    const r = f.apply(this, arguments), C = bbRoomC(); if (!C) return r;
+    try { hpGround(C.hp); const sc = BB.scene; if (sc && sc.C === C) { if (BB.g) bbDrawShadow(); for (const p of [...Object.values(sc.peds), ...sc.leaving]) drawPed(p); } } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
+    return r;
+  })(drawDrops);
+  drawShowers = ((f) => function () {
+    const C = bbRoomC();
+    if (C) try { const G = BB.g && BB.g.C === C ? BB.g : null, under = G && bbUnderRim(); if (under) bbDrawBall(); hpFlat(C.hp); if (G) { if (!under) bbDrawBall(); bbDrawMarks(); } } catch (e) { if (window.HH_DEBUG_HOOPS) console.error(e); }
+    return f.apply(this, arguments);
+  })(drawShowers);
+  renderInterior = ((f) => function () { if (bbRoomC()) try { bbRoomPaint(); } catch (e) { /* the old floor stays */ } return f.apply(this, arguments); })(renderInterior);
   V3D.extra.push((C3, ops) => {                                    // 3D VIEW: the ball at its height, in with the hoops
     const G = BB.g;
     if (!G || SC !== CITY || state.inside) return;
@@ -59948,7 +60053,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (l4) drawText('pager', l4, x + Math.round((w - textW('pager', l4)) / 2), y + 38);
   }
   function bbHud() {
-    if (state.mode !== 'play' || SC !== CITY || state.inside || INV.open || STORE.open) return;
+    if (state.mode !== 'play' || (BB.scene ? !bbAt(BB.scene.C) : SC !== CITY || state.inside) || INV.open || STORE.open) return;
     const G = BB.g;
     if (G && !G.practice) {
       const seen = G.mine;                                         // (2.7, user: only in your own game)
@@ -60076,9 +60181,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         bbBoardInput();
         const st = BB_HELDK.filter((k) => keys.has(k)); for (const k of st) keys.delete(k);
         st.joy = joy.active; joy.active = false; bbStash = st;
-      } else if (G && !G.fin && (G.mine || G.practice) && state.mode === 'play' && !overlayUp() && !state.trans && SC === CITY && !state.inside && !player.car) {
+      } else if (G && !G.fin && (G.mine || G.practice) && state.mode === 'play' && !overlayUp() && !state.trans && bbAt(G.C) && !player.car) {
         const hold = G.ball.h && G.ball.h.you;
         BB.inp = { fire: pressed.has('fire'), act: pressed.has('act') && (G.mine || hold) };
+        if (G.C.room && !BB.hop && pressed.has('jump') && jumpCan()) { BB.hop = { z: 0.01, v: JMP.V0 }; SFX.play('jump', { x: player.x, y: player.y }); }
         pressed.delete('fire');
         if (BB.inp.act) pressed.delete('act');
       }
@@ -60096,12 +60202,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   })(update);
   function bbFrame(dt, px, py) {
     if (BB.sayT > 0) BB.sayT -= dt;
+    if (BB.hop) { const q = BB.hop; q.z += q.v * dt; q.v -= JMP.G * dt; if (q.z <= 0 || !state.inside) { BB.hop = null; if (state.inside) SFX.play('jump_land', { x: player.x, y: player.y }); } }
     bbScene(dt);
     const G = BB.g;
     if (!G || G.fin) return;
     if (G.mine || G.practice) {
       for (const p of peds) if (p.pan && (p.pan.phase === 'approach' || p.pan.phase === 'ask') && !(state.talk && state.talk.who === p)) p.pan.phase = 'leave';   // (2.7, user) anyone asking for change moves on
-      const gone = player.car ? 'YOU LEFT IN A CAR: FORFEIT' : state.inside || SC !== CITY ? 'YOU LEFT: FORFEIT' : state.mode !== 'play' || player.health <= 0 ? 'FORFEIT' : null;
+      const gone = player.car ? 'YOU LEFT IN A CAR: FORFEIT' : !bbAt(G.C) ? 'YOU LEFT: FORFEIT' : state.mode !== 'play' || player.health <= 0 ? 'FORFEIT' : null;
       if (gone) { bbForfeit(G, gone); return; }
       if (!bbIn(G.C, player.x, player.y, G.practice ? 10 : 24) && G.st !== 'over') {
         G.awayT = (G.awayT || 0) + dt;
@@ -60111,6 +60218,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     if ((overlayUp() || state.paused || state.mode !== 'play') && !(MP.role && MP.pals.size && state.mode === 'play')) return;   // (with friends about the game goes on)
     if (G.mine && G.ball.h && G.ball.h.you && !G.ball.h.sh) { player.x = px + (player.x - px) * 0.88; player.y = py + (player.y - py) * 0.88; }   // dribbling: a touch slower
+    if (bbWaits(G)) return;                                          // (HH-HOOPSBY)
     bbTick(G, dt);
     if (G.practice && G.ball.st === 'loose') {                       // shooting around: the ball rolls back to you
       G.looseT = (G.looseT || 0) + dt;
@@ -60130,7 +60238,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return f.apply(this, arguments);
   })(fireLabel);
   gatherActions = ((f) => function () {                            // in your game USE passes: no action rows to pick from
-    try { const G = BB.g; if (G && G.mine && !G.fin && !player.car && SC === CITY && !state.inside) return []; } catch (e) { /* as before */ }
+    try { const G = BB.g; if (G && G.mine && !G.fin && !player.car && bbAt(G.C)) return []; } catch (e) { /* as before */ }
     return f.apply(this, arguments);
   })(gatherActions);
   useLabel = ((f) => function () {                                 // the touch USE button: PASS with the ball, CALL for it on offence
@@ -62247,7 +62355,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ==== end HH-NIGHTCALLER ====
   // ==== HH-NEWS (2.7, user): THE HARBOR HERALD, a two-page morning paper about what really happened in town ====
   // Every day at 6 AM a paper is printed and left outside the home you're staying at (NW.home: the last of your homes you
-  // were in). PICK UP NEWSPAPER opens it; the copy goes in your bag (if there's room) and READ opens it again.
+  // were in). One you don't pick up is gone when the next comes (3.7.3, user). PICK UP NEWSPAPER opens it; the copy goes in your bag (if there's room) and READ opens it again.
   //  - The news desk (NW.q) keeps a record for each thing that happened until it has been printed. Records come from hooks on
   //    the game's own functions (crimes, injuries, deaths, arrests, chases, robberies, business and home sales, sport...).
   //    What happens in one go is one story: everything of a kind in one crime spree (NW.spree) shares a record.
@@ -62278,6 +62386,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       NW.spree++;                                                  // a crime from before the reload is its own story
     }
   } catch (e) { /* a broken record starts empty */ }
+  NW.out = NW.out.slice(-1);                                       // (3.7.3: one paper on the step; older saves had up to three)
   for (const ed of [NW.cur, ...NW.out.map((o) => o.ed)]) if (ed) for (const s of [ed.lead, ...(ed.cols || []).flat()]) {   // papers printed before 2.7.1 said YOU
     if (s && s.pol === 'SUSPECT ARRESTED: YOU.') s.pol = 'POLICE HAVE IDENTIFIED AND ARRESTED THE SUSPECT.';
     else if (s && s.pol === 'POLICE KNOW WHO DID IT: YOU.') s.pol = 'POLICE HAVE IDENTIFIED THE SUSPECT.';
@@ -62633,8 +62742,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const d = nwHomeDoor();
     if (!d) return null;
     const o = { ed: nwPrint(nwDay()), door: d.id, at: null };
-    NW.out.push(o);
-    NW.out = NW.out.slice(-3);                                      // three on the step at most: the oldest blows away
+    NW.out = [o];                                                   // (3.7.3, user) yesterday's, if you left it there, goes as today's comes
     if (NW.home !== d.id) NW.home = d.id;
     try { window.HH_PROMPT('THE MORNING PAPER IS OUTSIDE YOUR HOME.', 4); } catch (e) { /* no prompt */ }
     nwSave();
@@ -73601,7 +73709,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const WFOOD = { g: 'apple carrot lettuce corn berries strawberry zucchini cucumber green_beans bell_pepper tomato banana heirloom_apples watermelon pumpkin cereal bread', s: 'bread bar_nuts corn cereal pretzel berries chips fries donut muffin croissant cider_donut banana strawberry',
     m: 'jerky hot_dog burger wings sandwich cheese tuna_bites cat_treats jerky_strips dog_treats sushi_salmon sushi_tuna fish_bluegill fish_perch fish_crappie fish_carp fish_catfish fish_trout fish_bass fish_pike fish_mackerel fish_flounder fish_seabass fish_cod fish_snapper fish_striper fish_tuna' };
   for (const k of Object.keys(WFOOD)) WFOOD[k] = new Set(WFOOD[k].split(' '));
-  const WILD = { list: [], food: [], id: 1, spawnT: 0, townT: 20, hostT: 25, peace: 0, scareT: 0, flash: 0, venom: 0, venomT: 0, stealT: 20, sendT: 0, top: 0, vis: 1, rh: 19, sight: new Map(), at: -1e9, on: true, area: null };
+  const WILD = { list: [], food: [], id: 1, spawnT: 0, townT: 20, cityT: 10, hostT: 25, peace: 0, scareT: 0, flash: 0, venom: 0, venomT: 0, stealT: 20, sendT: 0, top: 0, vis: 1, rh: 19, sight: new Map(), at: -1e9, on: true, area: null };
   let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, paid: 0, day: {} };   // (ph / sea = the day each land / ocean kind was photographed)
   const wHas = (k, id) => id === 'wildfeed' || (WK[k].eat === '*' ? !!(ITEMS[id] && ((ITEMS[id].food && !ITEMS[id].drink && id !== 'gift_basket') || WFOOD.m.has(id))) : WFOOD[WK[k].eat].has(id));
   /** The food in your bag this kind would eat: WILDLIFE FEED first, then the least filling. */
@@ -73654,7 +73762,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const wWater = (x, y) => { for (const r of [16, 30, 46]) for (let k = 0; k < 8; k++) { const X = x + Math.cos(k * TAU / 8) * r, Y = y + Math.sin(k * TAU / 8) * r; if (cellAt(X, Y) === 3) return [X, Y]; } return null; };
   // (3.4, user) Buildings and homes are no place for wild animals other than birds: within WB_FAR px of one, only a single stray turns
   // up, WB_WAIT s apart, and the others don't wander up to it. While you're by one yourself, WB_CAP of them (and WB_BIRDS birds) are all there are round you. (BLD is what bldWarm has ready round the screen: it's only read here.)
-  const WB_FAR = 110, WB_WAIT = [60, 120], WB_CAP = 3, WB_BIRDS = 5;
+  // (3.7.3, user: still fewer) One of them by a building, wider round it and minutes apart; and in the cities, parks and greens included, WC_CAP
+  // at most, one at a time, WC_WAIT s apart, none of them hostile. Birds are as many as they were (WC_BIRDS: they don't fill the room that's left).
+  const WB_FAR = 150, WB_WAIT = [180, 360], WB_CAP = 1, WB_BIRDS = 5, WC_WAIT = [60, 120], WC_CAP = 2, WC_BIRDS = 5;
+  const wCity = (x, y) => { const R = META.cityRect; return x > 12400 || (x > R[0] - 120 && x < R[2] + 120 && y > R[1] - 120 && y < R[3] + 120); };   // (past x 12400: THE CONCRETE DISTRICT)
   /** Is there a building within d px of (x, y)? Rocks, dumpsters and garden beds are too small to count. */
   function wildBuilt(x, y, d = WB_FAR) {
     if (wDoorNear(x, y, d)) return true;
@@ -73666,7 +73777,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return false;
   }
   function wildSpawn() {
-    const f = focus(), n = WILD.list.filter((a) => a.st !== 'dead').length, fast = player.car && Math.abs(player.car.speed || 0) > 60, by = wildBuilt(f.x, f.y, 150), nb = by ? WILD.list.filter((a) => WK[a.k].fly).length : 0, full = (K) => by && (K.fly ? nb >= WB_BIRDS : n - nb >= WB_CAP);
+    const f = focus(), n = WILD.list.filter((a) => a.st !== 'dead').length, fast = player.car && Math.abs(player.car.speed || 0) > 60, by = wildBuilt(f.x, f.y, 150), nb = WILD.list.filter((a) => a.st !== 'dead' && WK[a.k].fly).length, full = (K) => by && (K.fly ? nb >= WB_BIRDS : n - nb >= WB_CAP);
     for (let k = 0; k < 6; k++) {
       const an = rnd(0, TAU), d = rnd(135, fast ? 300 : 235), x = f.x + Math.cos(an) * d, y = f.y + Math.sin(an) * d, area = !onScreen(x, y, 20) && wildArea(x, y), A = area && WLIV[area];
       if (!A || n >= A.cap || !canStand(x, y, 5) || (MP.role && [...MP.pals.values()].some((p) => { const q = mpPt(p); return q && dist(q.x, q.y, x, y) < 150; }))) continue;
@@ -73674,10 +73785,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         if (K.host && (WILD.hostT > 0 || fast || WILD.list.some((a) => WK[a.k].host) || wDoorNear(x, y, 120))) return 0;
         return (nt ? q[2] : q[1]) / (1 + same * 1.2) * (K.fly && rain ? 0.4 : 1); });
       let r = Math.random() * W.reduce((a, b) => a + b, 0), i = W.findIndex((w) => w > 0 && (r -= w) <= 0); if (i < 0) continue;
-      const kind = A.w[i][0], K = WK[kind], town = !K.fly && wildBuilt(x, y), [lo, hi] = !town && K.flock || [1, 1], sea = K.sea && wWater(x, y);
+      const kind = A.w[i][0], K = WK[kind], city = wCity(x, y) || wCity(f.x, f.y), town = !K.fly && wildBuilt(x, y), [lo, hi] = !town && (K.fly || !city) && K.flock || [1, 1], sea = K.sea && wWater(x, y);
+      if (city && (K.fly ? nb >= WC_BIRDS : K.host || WILD.cityT > 0 || n - nb >= WC_CAP)) continue;
       if (town) { if (WILD.townT > 0 || K.host || WILD.list.some((a) => !WK[a.k].fly && a.town)) continue; WILD.townT = rnd(...WB_WAIT); }
       if ((K.sea && !sea) || (K.fly && birdSpook({ x, y }, K.shy * 1.3))) continue;
-      for (let m = lo + Math.floor(Math.random() * (hi - lo + 1)), g = WILD.id; m > 0; m--) { if (by && WILD.list.filter((a) => a.st !== 'dead' && !WK[a.k].fly === !K.fly).length >= (K.fly ? WB_BIRDS : WB_CAP)) break; const X = x + rnd(-1, 1) * 12 * m, Y = y + rnd(-1, 1) * 12 * m; if (!canStand(X, Y, 4) || onScreen(X, Y, 14)) continue; const a = wildAdd(kind, X, Y); a.g = g; a.town = town; if (sea) { a.sx = sea[0]; a.sy = sea[1]; } }
+      for (let m = lo + Math.floor(Math.random() * (hi - lo + 1)), g = WILD.id; m > 0; m--) { if (city && K.fly && WILD.list.filter((a) => a.st !== 'dead' && WK[a.k].fly).length >= WC_BIRDS) break; if (by && WILD.list.filter((a) => a.st !== 'dead' && !WK[a.k].fly === !K.fly).length >= (K.fly ? WB_BIRDS : WB_CAP)) break; const X = x + rnd(-1, 1) * 12 * m, Y = y + rnd(-1, 1) * 12 * m; if (!canStand(X, Y, 4) || onScreen(X, Y, 14)) continue; const a = wildAdd(kind, X, Y); a.g = g; a.town = town; if (sea) { a.sx = sea[0]; a.sy = sea[1]; } if (city && !K.fly) WILD.cityT = rnd(...WC_WAIT); }
       if (K.host) WILD.hostT = rnd(70, 130);
       return;
     }
@@ -73858,7 +73970,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const q of WILD.food) q.t += dt;
     WILD.food = WILD.food.filter((q) => q.t < 25);
     if (wMir()) { if (mpNow() - WILD.at < 1500) { for (const a of WILD.list) { const d = mpEase(a, dt) || 0; a.step += d; if (a.st === 'dead' && !a.dT) a.dT = T; } } else if (WILD.list.length && mpNow() - WILD.at > 4000) WILD.list = []; return; }
-    WILD.hostT -= dt; WILD.townT -= dt; WILD.peace -= dt; WILD.stealT -= dt;
+    WILD.hostT -= dt; WILD.townT -= dt; WILD.cityT -= dt; WILD.peace -= dt; WILD.stealT -= dt;
     const f = focus(), L = wildFolk(dt);
     if ((WILD.spawnT -= dt) <= 0) {
       WILD.spawnT = 0.5; if (state.mode === 'play' && !DV.on) wildSpawn();
@@ -77096,7 +77208,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // is the friend themself; bbHu(A): any player.
   const BBN = { m: null, src: 0, at: 0, t: 0, it: 0, ev: [], pos: new Map(), bad: new Set(), left: 0, n: 0 };
   const bbPrio = () => { const G = BB.g; return !G || G.mir || G.fin ? 0 : G.mine ? 2 : 1; };
-  const bbCourtAt = (id) => { const C = BB_COURT[id]; return !!C && SC === CITY && !state.inside && !player.car && state.mode === 'play' && bbIn(C, player.x, player.y, 30) && !(BB.g && BB.g.mine && !BB.g.fin); };
+  const bbCourtAt = (id) => { const C = BB_COURT[id]; return !!C && bbAt(C) && !player.car && state.mode === 'play' && bbIn(C, player.x, player.y, 30) && !(BB.g && BB.g.mine && !BB.g.fin); };
   const bbMpName = (i) => String(i === MP.me ? mpName() : (mpPalN(i) || {}).name || 'FRIEND');
   function bbPal(id) { const n = bbMpName(+id[1]); return Object.assign({}, BB_YOU, { id, name: n, short: n.split(' ')[0].slice(0, 8), team: 'mpa' }); }
   const bbHoopsAct = (max, vs) => ({
@@ -77117,7 +77229,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (BB.g) { BB.g.fin = true; BB.g = null; }
     if (sc && sc.C !== C) { bbSceneEnd(sc); sc = null; } if (!sc) sc = BB.scene = bbSceneFor(C, null);
     const use = new Set(o.tm.flat()); sc.mir = false; BBN.m = null;
-    for (const [id, p] of Object.entries(sc.peds)) if (!use.has(id)) { delete sc.peds[id]; if (bbOk(p)) { p.bbLeave = { x: C.cx + rnd(-30, 30), y: C.y1 + 70 }; sc.leaving.push(p); } }
+    for (const [id, p] of Object.entries(sc.peds)) if (!use.has(id)) { delete sc.peds[id]; if (bbOk(p)) { p.bbLeave = bbGate(C); sc.leaving.push(p); } }
     const tn = (t) => 'TEAM ' + bbMpName(+t.find((q) => /^p\d$/.test(q))[1]), ab = (t) => bbMpName(+t.find((q) => /^p\d$/.test(q))[1]).replace(/ /g, '').slice(0, 3), reg = (t) => t.filter((q) => !/^p\d$/.test(q));
     bbMpTeam('mpa', vs && who.length > 1 ? tn(o.tm[0]) : BB_MINE[1], vs && who.length > 1 ? ab(o.tm[0]) : BB_MINE[2], '#f868c0', reg(o.tm[0]));
     const O = BB_TEAM[o.op], v2 = o.tm[1].some((q) => /^p\d$/.test(q)); bbMpTeam('mpb', v2 ? tn(o.tm[1]) : O.name, v2 ? ab(o.tm[1]) : O.ab, v2 ? '#38c8c0' : O.col, reg(o.tm[1]));
@@ -77128,7 +77240,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   addActionSource((px, py) => {
     if (MPLB.mine || !MP.role || MP.st !== 'on' || (BB.g && BB.g.mine && !BB.g.fin) || (BBN.m && BB.scene && BB.scene.mir && BBN.m.p === 2)) return [];
     for (const I of MPLB.inv.values()) if (I.me || (/^hoops/.test(I.k) && bbCourtAt(I.o.c))) return [];
-    const C = BB_COURTS.find((c) => bbCourtAt(c.id)); if (!C || ![...MP.pals.values()].some((p) => p.cur && p.cur.s === 'city' && !p.car && dist(p.x, p.y, C.cx, C.cy) < 220)) return [];
+    const C = BB_COURTS.find((c) => bbCourtAt(c.id)); if (!C || ![...MP.pals.values()].some((p) => p.cur && p.cur.s === bbWhere(C) && !p.car && dist(p.x, p.y, C.cx, C.cy) < 220)) return [];
     const row = (id, label, k) => ({ id, label, x: px, y: py, r: 99, pri: 4, run: () => mpOpenUp(k, { c: C.id }) });
     return [row('bb:mpt', 'TEAM UP WITH FRIENDS', 'hoopst'), row('bb:mpv', 'PLAY AGAINST FRIENDS', 'hoops')];
   });
@@ -77136,7 +77248,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // -- the game that runs it: what goes out, what friends did
   const BB_ST = ['setup', 'tip', 'live', 'inbound', 'ft', 'half', 'over'], BB_BST = ['held', 'dead', 'air', 'pass', 'shot', 'loose'];
   const bbLineOut = (L) => [L.pts, L.ast, L.stl, L.blk, L.reb, L.threes];
-  function bbOut(sc) {
+  function bbOutSend(sc) {                                        // (3.7.3: was named bbOut too, and took the place of HH-HOOPS' out of bounds: any ball out stopped the game)
     const G = BB.g, R = mpR1, pid = (id) => (id === 'you' ? 'p' + MP.me : id), ix = (A) => (A ? G.ents.indexOf(A) : -1), m = { t: 'bb', c: sc.C.id, p: bbPrio() }, on = new Set();
     if (G && !G.fin) {
       const B = G.ball; for (const A of G.ents) on.add(A.e);
@@ -77151,7 +77263,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function bbOutTick(dt) {
     const sc = BB.scene; if (!sc || sc.mir || !MP.role || MP.st !== 'on' || (BBN.t -= dt) > 0) return;
-    const near = [...MP.pals.values()].some((p) => p.cur && p.cur.s === 'city' && dist(p.x, p.y, sc.C.cx, sc.C.cy) < 560); BBN.t = !near ? 1 : BB.g && !BB.g.fin ? 0.1 : Object.keys(sc.peds).length ? 0.25 : 1; if (near) bbOut(sc);
+    const near = [...MP.pals.values()].some((p) => p.cur && p.cur.s === bbWhere(sc.C) && dist(p.x, p.y, sc.C.cx, sc.C.cy) < 560); BBN.t = !near ? 1 : BB.g && !BB.g.fin ? 0.1 : Object.keys(sc.peds).length ? 0.25 : 1; if (near) bbOutSend(sc);
   }
   /** Where a player on the court is, sent fast; and what they just did. */
   function bbInOut(dt, A) {
@@ -77186,7 +77298,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (G.mir) { bbMirTick(G, dt); return; }
     if (G.mp) for (const A of G.ents) if (A.hu) {
       const i = +A.id[1], p = mpPalN(i), q = BBN.pos.get(i), B = G.ball; A.swipeT = (A.swipeT || 0) - dt;
-      const out = !p || !p.cur || p.cur.s !== 'city' || p.car || p.cur.d; A.gone = out || !bbIn(G.C, p.x, p.y, 40) ? (A.gone || 0) + dt : 0; if (A.gone > (!p || p.car ? 1.5 : G.st === 'setup' ? 14 : 7)) { bbSub(G, A); continue; }
+      const out = !p || !p.cur || p.cur.s !== bbWhere(G.C) || p.car || p.cur.d; A.gone = out || !bbIn(G.C, p.x, p.y, 40) ? (A.gone || 0) + dt : 0; if (A.gone > (!p || p.car ? 1.5 : G.st === 'setup' ? 14 : 7)) { bbSub(G, A); continue; }
       A.z = q && mpNow() - q.at < 700 ? q.z : 0;
       if (A.sh) { A.sh.t += dt; if (B.h !== A) A.sh = null; else if (A.sh.t > 1.4) bbRelease(G, A, 0.1); }
       else if (B.h === A && B.st === 'held' && G.st === 'live' && !bbIn(G.C, A.e.x, A.e.y, 1.5)) bbTurnover(G, A, 'STEPPED OUT OF BOUNDS');
@@ -77217,7 +77329,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!G.mp) return f.apply(this, arguments); if (G.recorded) return; G.recorded = true;
     const [a, b] = G.T, w = a.score > b.score ? a : b; G.over = { w: w.tid, l: w === a ? b.tid : a.tid }; const A = bbYou(G); bbMpDone(G, w === G.T[A.team], G.lines.you);
   })(bbFinish);
-  function bbMpOff(G, why) { G.fin = true; BB.meter = null; if (BB.g === G) BB.g = null; const sc = G.sc; if (sc) { for (const id of Object.keys(sc.peds)) { const p = sc.peds[id]; delete sc.peds[id]; if (bbOk(p)) { p.bbLeave = { x: sc.C.cx + rnd(-30, 30), y: sc.C.y1 + 70 }; sc.leaving.push(p); } } sc.on = []; sc.queue = []; sc.run = null; } BBN.t = 0; if (why) { bbShout0(why, 'red', 2.6); mpAll({ t: 'bo' }); } }
+  function bbMpOff(G, why) { G.fin = true; BB.meter = null; if (BB.g === G) BB.g = null; const sc = G.sc; if (sc) { for (const id of Object.keys(sc.peds)) { const p = sc.peds[id]; delete sc.peds[id]; if (bbOk(p)) { p.bbLeave = bbGate(sc.C); sc.leaving.push(p); } } sc.on = []; sc.queue = []; sc.run = null; } BBN.t = 0; if (why) { bbShout0(why, 'red', 2.6); mpAll({ t: 'bo' }); } }
   bbForfeit = ((f) => function (G) { if (G.mir) { BBN.left = G.id; mpTo(BBN.src, { t: 'bq' }); G.mine = false; BB.meter = null; bbShout0('YOU LEFT THE GAME', 'red', 2.6); return; } if (G.mp) { bbMpOff(G, 'YOU LEFT: GAME CALLED OFF'); return; } return f.apply(this, arguments); })(bbForfeit);
   bbCalledOff = ((f) => function (G) { if (G.mp) { bbMpOff(G, 'GAME CALLED OFF'); if (BB.scene) { BB.scene.dead = true; BB.scene.run = bbRunNow(BB.scene.C.id); } return; } return f.apply(this, arguments); })(bbCalledOff);
   bbAfterGame = ((f) => function (G) { if (G.mp) { bbMpOff(G); return; } return f.apply(this, arguments); })(bbAfterGame);
@@ -77236,7 +77348,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const C = Object.prototype.hasOwnProperty.call(BB_COURT, m.c) && BB_COURT[m.c], sc = BB.scene; if (!C) return; const p = mpNum(m.p, 0, 2, 0) | 0, now = mpNow();
     if (sc && !sc.mir && sc.C === C) { const q = bbPrio(); if (q > p || (q === p && MP.me < fr)) return; }
     const O = BBN.m; if (O && BBN.src !== fr && O.c === m.c && now - BBN.at < 900 && (O.p > p || (O.p === p && BBN.src < fr))) return;
-    if (O && BBN.src !== fr && O.c !== m.c && now - BBN.at < 900) { const d = (c) => dist(player.x, player.y, c.cx, c.cy); if (d(BB_COURT[O.c]) < d(C)) return; }
+    if (O && BBN.src !== fr && O.c !== m.c && now - BBN.at < 900) { const d = (c) => (bbAt(c) ? dist(player.x, player.y, c.cx, c.cy) : 1e9); if (d(BB_COURT[O.c]) < d(C)) return; }
     const N = (v, l = 4e4) => mpNum(v, -l, l), id = (q) => typeof q === 'string' && (/^p[0-5]$/.test(q) || Object.prototype.hasOwnProperty.call(BB_PPL, q)), arr = (v, n) => (Array.isArray(v) ? v : []).slice(0, n).filter(Array.isArray);
     const o = { c: m.c, p, k: arr(m.k, 14).filter((a) => id(a[0]) && a[0][0] !== 'p').map((a) => [a[0], N(a[1]), N(a[2]), N(a[3], 1000), !!a[4]]) };
     if (Array.isArray(m.g) && Array.isArray(m.b)) {
@@ -77251,8 +77363,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     BBN.dm = BBN.src === fr ? clamp((now - BBN.at) / 1000, 0.05, 0.5) : 0.1; BBN.m = o; BBN.src = fr; BBN.at = now; BBN.nw = true;
   };
   function bbMirOn() {
-    const m = BBN.m; if (!m || !MP.role || mpNow() - BBN.at > 2600 || SC !== CITY || state.inside) return null;
-    let C = null, cd = 380; for (const c of BB_COURTS) { const d = dist(player.x, player.y, c.cx, c.cy); if (d < cd) { cd = d; C = c; } } return C && C.id === m.c ? C : null;
+    const m = BBN.m; if (!m || !MP.role || mpNow() - BBN.at > 2600) return null;
+    let C = null, cd = 380; for (const c of BB_COURTS) if (bbAt(c)) { const d = dist(player.x, player.y, c.cx, c.cy); if (d < cd) { cd = d; C = c; } } return C && C.id === m.c ? C : null;
   }
   bbScene = ((f) => function (dt) {
     const C = bbMirOn(), sc = BB.scene;
@@ -77314,7 +77426,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const B = G.ball, b = B.n, now = mpNow(), age = Math.min(0.35, (now - BBN.at) / 1000), you = bbYou(G); G.stT += dt;
     for (const A of G.ents) {
       if (!A.e) continue; A.vx = (A.e.x - A.px) / Math.max(dt, 1e-3); A.vy = (A.e.y - A.py) / Math.max(dt, 1e-3); A.px = A.e.x; A.py = A.e.y; A.cool -= dt; A.callT -= dt;
-      if (A.you) { A.z = RZ.jump ? Math.max(0, RZ.z - (JMP.z0 || 0)) : 0; if (A.sh && B.h !== A) { A.sh = null; BB.meter = null; } continue; }
+      if (A.you) { A.z = RZ.jump ? Math.max(0, RZ.z - (JMP.z0 || 0)) : BB.hop ? BB.hop.z : 0; if (A.sh && B.h !== A) { A.sh = null; BB.meter = null; } continue; }
       if (A.hu) { const q = BBN.pos.get(+A.id[1]); A.z = q && now - q.at < 700 ? q.z : 0; } else { if (A.e.n) bbMirMove(A.e, dt); A.z += (A.nz - A.z) * (1 - Math.exp(-dt * 16)); if (A.e.bb && !bbOk(A.e)) bbMirBad(G.sc, A.id); }
       A.sh = A.sn ? { t: A.sn + (now - A.sat) / 1000, rel: 0.32 } : null;
     }
@@ -78562,7 +78674,7 @@ if (GDN.page) gdnDrawPage();
   decoPointer = ((f) => function (kind, gx, gy, e) {
     if (gdnOn()) return gdnPointer(kind, gx, gy, e);
     if (kind === 'down' && !DECO.open && SC === CITY && state.mode === 'play' && !player.car && !state.talk && !state.trans && !overlayUp() && dist(player.x, player.y, GDN.X + 72, GDN.Y + 56) < 170) {   // a ripe plant near you: a tap picks it
-      const hud = [DECO.btn, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
+      const hud = [DECO.btn, STATUS.btn, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
       if (!hud) { const [wx, wy] = gdnWorld(gx, gy), i = gdnAt(wx, wy), q = i >= 0 && gdnXY(i); if (q && gdnRipe(GDN.cells[i]) && dist(player.x, player.y, q[0] + 8, q[1] + 8) < 44) { gdnPick(i); return true; } }
     }
     return f.apply(this, arguments);
