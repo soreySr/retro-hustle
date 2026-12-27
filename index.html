@@ -44422,6 +44422,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.7.1', date: 'DEC 26 2026', items: [
+      'THE LONG BRIDGE NOW OPENS SOONER.',
+    ] },
     { v: '3.7', date: 'DEC 26 2026', items: [
       'A SMALL TOWN UP NORTH.',
       'FIVE NEW ISLANDS IN A BIGGER OCEAN.',
@@ -79599,7 +79602,7 @@ if (GDN.page) gdnDrawPage();
     const f = L.map((s) => chAn(s.replace('{i}', n ? n.interest : '').replace('{j}', n && n.job ? chJob(n) : '').replace('{p}', (v && v.p) || '').replace('{a}', (v && v.a) || '').replace('{h}', (v && v.h) || '').replace('{d}', gameDate().dowName))).filter((s) => !CH.ut.includes(s));
     return f.length ? pick(f) : null;
   }
-  const chFireAt = (q) => (q && DOOR_BY[q.id] && nwDoorName(DOOR_BY[q.id])) || 'THAT EMPTY BUILDING';
+  const chFireAt = (q) => (q && DOOR_BY[q.id] && fbName(q.id)) || 'THAT EMPTY BUILDING';
   /** What n writes about now: [weight, maker] rows, drawn until one has something new to say. */
   function chWrite(n, plain) {
     const L = [[3, () => chPick(n, CH_LOVE[n.interest] ? [CH_LOVE[n.interest]] : CH_LIKE) || chPick(n, CH_LIKE)], [1.4, () => chPick(n, CH_VOICE[n.personality] || CH_VOICE.sunny)]];
@@ -82996,16 +82999,17 @@ if (GDN.page) gdnDrawPage();
   // ==== HH-FIREBUG (3.1.3, user; SPOILERS): somebody in town sets buildings on fire. Starts three days after the NIGHT CALLER case ends. ====
   // Never mention it plainly in the guide, the tasks or WHAT'S NEW, and never announce a fire on screen: coming across it is the point.
   //  - Who: fbAssign picks someone per save (FBS.who); if they die before you ever talked to them about it, the role passes on in silence.
-  //  - The first FB_FIRST days after that case, then every FB_GAP days (3.4.1, user: was 3), about 7 PM a building near you, just out of view, is burning (fbStart). Everything about a fire follows the game clock
+  //  - The first FB_FIRST days after that case, then EVERY evening until it's solved (3.7.1, user), some time between FB_WIN (4 and 8 PM): a building near you, just out of view, is burning (fbStart).
+  //    Any building in town can be the one, homes too, but never yours (fbOk). An evening you slept through, or spent far away, had its fire all the same (fbLate). Everything about a fire follows the game clock
   //    (fbAge, in seconds): FB_T.truck the engine sets off, FB_T.hose at the latest there's water on it, FB_T.dur later it's out.
   //  - Crew (fbCrew*): p.fbq.role 'crew'. Onlookers: role 'watch', in front of it but never close.
   //  - Burnt: FBS.burnt holds { id, h }. fbShutId(id) is what doors, opening hours, arrows, OPEN / CLOSED signs and people's plans ask. It reopens after
   //    FB_SHUT hours, out of your sight. People who live there sleep at the hostel, hotel or B+B meanwhile (homeLoc).
   //  - From the 3rd fire on (FB_SPY; 3.2, user: was the 4th) they stand by and watch (role 'spy') and run when you come near: faster than you, and nothing stops them.
-  //  - After 4 fires (FB_MEET; 3.2, user: was 5) they're found BEFORE the 5th burns, with a burning stick (FBS.meet.k 6): walk up from behind, CONFRONT, talk (FB_Q). Two good answers
+  //  - After 4 fires (FB_MEET; 3.2, user: was 5) they're found BEFORE the 5th burns, with a burning stick (FBS.meet.k 6), and set it off at 8 PM if you never come: walk up from behind, CONFRONT, talk (FB_Q). Two good answers
   //    and no bad one: they turn themselves in. Otherwise they throw it and get away. Seen too early: the same, and another chance next time.
-  //  - After that talk (FBS.st 7) nobody sees them until the next evening a few days on: a flamethrower (FBS.meet.k 7), the same kind of talk, or a fight
-  //    (fbDuel). Lose, and they're at the same building every evening from 7 PM.
+  //  - After that talk (FBS.st 7) nobody sees them until the next evening: a flamethrower (FBS.meet.k 7), the same kind of talk, or a fight
+  //    (fbDuel). Lose, and they're at the same building every evening from 4 PM (and something else burns).
   //  - During both meetings nobody else is around (fbZone): no one appears near, and anyone walking up turns round (fbTurn).
   //  - Ends (fbClosed): 'dead', 'jail' (gave up) or 'beat' (knocked out), each with its own headline.
   // Friends (HH-MPCITY): the host's game runs it; 'fb' messages carry what burns and who holds what. Saved in hh_fb. Debug: window.HH_FIREBUG, FIRE rows.
@@ -83212,7 +83216,7 @@ if (GDN.page) gdnDrawPage();
 
   /** The building behind door d: { x0, y0, x1, y1, up (its front faces down the map) } of the part that is its own, or null. */
   function fbRect(d) {
-    const up = d.out[1] > (d.y0 + d.y1) / 2, cx = Math.round((d.x0 + d.x1) / 2), R = 130; let sy = null;
+    const up = d.out[1] > (d.y0 + d.y1) / 2, cx = Math.round((d.x0 + d.x1) / 2), R = 170; let sy = null;
     for (let t = 0; t < 16 && sy === null; t++) { const y = Math.round(up ? d.y0 - t : d.y1 + t); if (bldLevel(cx, y) > 0) sy = y; }
     if (sy === null) return null;
     const seen = new Set(), q = [[cx, sy]], K = (x, y) => x * 8192 + y; seen.add(K(cx, sy));
@@ -83365,7 +83369,7 @@ if (GDN.page) gdnDrawPage();
     n = 0; for (const s of FBX.scorch) if (s.t < s.burn && n++ % 3 === 0) add(s.x, s.y, 20, 18, 0.35);
   }
   // ---- the mystery itself
-  const FB_GAP = 2, FB_FIRST = 3, FB_SHUT = 168, FB_SPY = 3, FB_MEET = 4, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
+  const FB_WIN = [16, 20], FB_FIRST = 3, FB_SHUT = 168, FB_SPY = 3, FB_MEET = 4, FB_HP = 170, FB_REWARD = 2500, FB_FAR = 560;
   const FB_T = { crowd: 14, truck: 85, hose: 190, dur: 150, pack: 26 };        // seconds on the game clock (a game hour is 60)
   const FBT = { fires: [], thrower: null }, FBO = new Map();                    // FBO: id -> what's drawn for a building { key, B, k }
   const FBR = { chk: 0, ent: 0, car: null, men: [], watch: [], who: null, toss: null, end: null, act: null, said: 0, wT: 0, sendT: 0, far: false, cool: 0, awayT: 0, loop: null, told: false, sent: '' };
@@ -83377,11 +83381,13 @@ if (GDN.page) gdnDrawPage();
       if (NPC_BY[s.who]) FBS.who = s.who;
       for (const k of ['n', 'st', 'last', 'tries', 'met', 'doneH']) FBS[k] = num(s[k]) || 0;
       FBS.due = num(s.due); if (['dead', 'jail', 'beat'].includes(s.done)) FBS.done = s.done;
-      if (Array.isArray(s.burnt)) FBS.burnt = s.burnt.filter((q) => q && DOOR_BY[q.id] && num(q.h) !== null).slice(-6);
+      if (Array.isArray(s.burnt)) FBS.burnt = s.burnt.filter((q) => q && DOOR_BY[q.id] && num(q.h) !== null).slice(-10);
       if (s.on && DOOR_BY[s.on.id] && num(s.on.h) !== null) FBS.on = { id: s.on.id, h: s.on.h, hz: num(s.on.hz), slow: !!s.on.slow, n: num(s.on.n) || 1 };
-      if (s.meet && DOOR_BY[s.meet.id] && num(s.meet.h) !== null) FBS.meet = { id: s.meet.id, h: s.meet.h, k: s.meet.k === 7 ? 7 : 6, again: !!s.meet.again };
+      if (s.meet && DOOR_BY[s.meet.id] && num(s.meet.h) !== null) FBS.meet = { id: s.meet.id, h: s.meet.h, k: s.meet.k === 7 ? 7 : 6, again: !!s.meet.again, late: !!s.meet.late };
     }
   } catch (e) { FBS = fbFresh(); }
+  /** When the fire of day d starts; on an evening they can be found (ask), early enough to leave you time before 8 PM. */
+  const fbWhen = (d, ask) => d * 24 + rnd(FB_WIN[0], ask ? FB_WIN[0] + 1 : FB_WIN[1] - 0.1), fbEnd = (h) => Math.floor(h / 24) * 24 + FB_WIN[1], fbAsk = () => !(FBS.meet && FBS.meet.again) && (FBS.st === 7 || FBS.n >= FB_MEET);
   const fbSave = () => { if (VISIT) return; try { localStorage.setItem('hh_fb', JSON.stringify(FBS)); } catch (e) { /* private mode */ } };
   function fbShutId(id) { return !!FBS && FBS.burnt.length > 0 && FBS.burnt.some((q) => q.id === id); }
   function fbDoorSays(id) { const S = FBO.get(id); return S && S.k > 0.02 ? 'IT\'S ON FIRE! NO WAY IN.' : 'BURNED OUT. NOBODY CAN GO IN.'; }
@@ -83398,31 +83404,33 @@ if (GDN.page) gdnDrawPage();
   }
 
   // ---- which building
-  const FB_NOT = new Set([...Object.values(D.NORTH.bld).flat().map((b) => b.id), 'fire', 'hospital', 'police', 'myhome', 'condo', 'apts', 'garage', 'stadium', 'transit', 'power', 'lookout', 'mine', 'mall', 'gas', 'fuel', 'fuel2', 'karts', 'splat', 'boxing', 'fclub', 'redhide', 'cards', 'op_trap1', 'op_trap2', 'op_ware1', 'op_ware2', 'casino', 'office',
-    'library', 'post', 'cityhall', 'court', 'church', 'science', 'warehouse', 'mill', 'museum', 'uni', 'rec', 'ranger', 'camp', 'barn', 'stables', 'farmhouse', 'house', 'cottage', 'cabin', 'hostel', 'hotel', 'bnb']);   // only shops, businesses and empty buildings burn (3.2, user)
+  // Every building in town, homes too (3.7.1, user). Left out: yours (fbYours), the three the game can't do without for a week (you wake up in the hospital, are let go at the police station,
+  // and the engine comes from the fire station), the airport (no building of its own on the map), and hidden places. The islands, up north and the other city are too far for them.
+  const FB_NOT = new Set(['myhome', 'hospital', 'police', 'fire', 'tv_air', 'fclub', 'redhide']), FB_AWAY = /^(nt|is|cd)_/;
   const FB_BOX = new Map();
   function fbBox(id) { let B = FB_BOX.get(id); if (!B) { B = fbRect(DOOR_BY[id]); if (B) FB_BOX.set(id, B); } return B || null; }
   const fbMid = (B) => [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2];
   const fbHidden = (B, f) => { const m = 26, R = TURN.on ? 175 : 0, w = VW / 2 + m, h = VH / 2 + m; return R ? dist(clamp(f.x, B.x0, B.x1), clamp(f.y, B.y0, B.y1), f.x, f.y) > R : B.x0 > f.x + w || B.x1 < f.x - w || B.y0 > f.y + h || B.y1 < f.y - h; };
   function fbHere() { if (SC !== CITY && state.inside && state.inside.door) { const o = state.inside.door.out; return { x: o[0], y: o[1], d: state.inside.door.id }; } return { x: player.x, y: player.y, d: null }; }
-  const fbYours = (id) => !!(prMine && prMine(id));                  // a building you bought is never theirs to burn (3.2, user)
-  const fbVacant = (id) => !!(prShut && prShut(DOOR_BY[id]));        // for sale, nobody in it: fair game
+  // Never theirs to burn (3.7.1, user): your homes, and every business of yours: a building you bought (prMine), a shop you bought from its owner (ownOwns), a gang's place you took over or have a share in (OPSV).
+  const fbYours = (id) => !!(prMine && prMine(id)) || ownOwns(id) || !!OPSV.own[id] || hostHomes().some((d) => d.id === id);
+  const fbVacant = (id) => !!(prShut && prShut(DOOR_BY[id])) || hbuyIsEmpty(DOOR_BY[id]);        // for sale, nobody in it
   function fbOk(d) {
-    if (!d || !d.out || FB_NOT.has(d.interior) || HOMES[d.id] || fbShutId(d.id) || HBUY_OWNED[d.id] || fbYours(d.id)) return false;
+    if (!d || !d.out || FB_NOT.has(d.interior) || FB_AWAY.test(d.id) || fbShutId(d.id) || fbYours(d.id)) return false;
     return !(LOVE.date && LOVE.date.place === d.id);
   }
-  /** Any shop, business or empty building near you that you can't see right now, at random (3.2, user). With fewer than three close by, the nearest ones further out count too. */
+  /** Any building near you that you can't see right now, at random. With fewer than three close by, the nearest ones further out count too; for a fire (not a meeting) any distance will do, so there always is one. */
   function fbPick(meet) {
-    const f = fbHere(), L = [];
+    const f = fbHere(), M = FBS.meet && DOOR_BY[FBS.meet.id], L = [];
     for (const d of DOORS) {
-      const q = d.out && dist(d.out[0], d.out[1], f.x, f.y); if (!d.out || q > (meet ? 420 : 520) || d.id === f.d || !fbOk(d)) continue;
-      L.push({ d, q });
+      if (!d.out || d.id === f.d || !fbOk(d) || (M && dist(d.out[0], d.out[1], M.out[0], M.out[1]) < 260)) continue;
+      const q = dist(d.out[0], d.out[1], f.x, f.y); if (!meet || q <= 420) L.push({ d, q });
     }
     L.sort((a, b) => a.q - b.q);
     const out = [];
     for (const o of L) {
-      if (out.length >= 3 && o.q > 340) break;
-      const B = fbBox(o.d.id); if (!B || B.big || B.x1 - B.x0 > 210 || B.y1 - B.y0 > 170 || !fbHidden(B, f)) continue;
+      if (o.q > 440 && (out.length >= 3 || (o.q > 520 && out.length && out[0].q <= 520))) break;
+      const B = fbBox(o.d.id); if (B ? B.big || B.x1 - B.x0 > 280 || B.y1 - B.y0 > 180 || !fbHidden(B, f) : o.q < 900) continue;   // (no box: that part of the world isn't there while you're this far off)
       if (meet && !fbStand(o.d.id)) continue;
       out.push(o);
     }
@@ -83443,19 +83451,22 @@ if (GDN.page) gdnDrawPage();
   const fbAge = (o) => Math.max(0, (nowH() - o.h) * 60);
   function fbLeft(o) { const a = fbAge(o), z = o.hz === null ? FB_T.hose : Math.min(o.hz, FB_T.hose); return a < z ? (o.slow ? clamp(0.12 + a / 5, 0, 1) : 1) : clamp(1 - (a - z) / FB_T.dur, 0, 1); }
   const FB_ORD = ['', 'FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH'];
-  const fbName = (id) => nwDoorName(DOOR_BY[id]) || 'A HOUSE';
+  /** What people call it: its name, the street address of a home, or THE HOUSE IN MIDTOWN. */
+  const fbName = (id) => { const d = DOOR_BY[id], n = nwDoorName(d) || (PLACES[id] && PLACES[id].name) || d.name || 'HOUSE'; return ['HOUSE', 'COTTAGE', 'PINEWOOD CABIN'].includes(n) ? 'THE ' + n + ' IN ' + nwArea(d.out[0], d.out[1]) : n; };
   function fbStart(id, o = {}) {
     const d = DOOR_BY[id]; if (!d || FBS.on || fbShutId(id) || fbYours(id)) return false;
-    fbCrewDrop(); FBS.n++; FBS.on = { id, h: nowH(), hz: null, slow: !!o.slow, n: FBS.n };
-    FBS.burnt.push({ id, h: nowH() }); FBS.due = (day + FB_GAP) * 24 + 19 + rnd(-0.2, 0.3); ITIN.clear();
+    const h = Math.min(nowH(), o.h ?? nowH()), D = Math.floor(h / 24);   // (o.h: it burned earlier, while you were asleep or away)
+    fbCrewDrop(); FBS.n++; FBS.on = { id, h, hz: null, slow: !!o.slow, n: FBS.n };
+    FBS.burnt.push({ id, h }); FBS.due = fbWhen(D + 1, fbAsk()); ITIN.clear();
     for (const p of peds) if (p.who && p.goal && p.goal.loc && p.goal.loc.door === id) p.goal = null;
     fbSave(); fbList();
-    const n = FBS.n, nm = fbName(id), wh = nwPlace(d.out[0], d.out[1], d).replace(/^AT /, '');
-    revNews({ id: 'fb' + n + '_' + day, d, pri: 78 + Math.min(8, n), x: d.out[0], y: d.out[1],
+    const n = FBS.n, nm = fbName(id), wh = nm.includes(' IN ') || (HOMES[id] && /^\d/.test(nm)) ? nm : nm + ' IN ' + nwArea(d.out[0], d.out[1]);
+    let e = null; try { e = newsAdd({ id: 'fb' + n + '_' + D, d, pri: 78 + Math.min(8, n), x: d.out[0], y: d.out[1],
       head: n === 1 ? 'FIRE GUTS ' + nm : n === 2 ? 'SECOND FIRE HITS TOWN' : n < 5 ? 'ANOTHER FIRE: ' + nm + ' BURNS' : (FB_ORD[n] || 'YET ANOTHER') + ' FIRE LEAVES TOWN IN FEAR',
-      text: 'A FIRE TORE THROUGH ' + wh + ' IN THE EVENING. FIREFIGHTERS FROM STATION 7 PUT IT OUT WHILE A CROWD WATCHED. NO ONE WAS HURT. ' + (fbVacant(id) ? 'THE BUILDING STOOD EMPTY. ' : 'IT STAYS CLOSED FOR A WEEK. ')
-        + (n === 1 ? 'THE CAUSE IS NOT KNOWN.' : n === 2 ? 'IT IS THE SECOND FIRE IN DAYS. INVESTIGATORS ARE LOOKING INTO IT.' : 'POLICE NOW BELIEVE SOMEONE IS SETTING THESE FIRES ON PURPOSE. EACH ONE STARTED AROUND SEVEN IN THE EVENING.'),
-      police: n > 2 ? 'NO SUSPECT HAS BEEN NAMED.' : null });
+      text: 'A FIRE TORE THROUGH ' + wh + ' LATE IN THE DAY. FIREFIGHTERS FROM STATION 7 PUT IT OUT WHILE A CROWD WATCHED. NO ONE WAS HURT. ' + (fbVacant(id) ? 'THE BUILDING STOOD EMPTY. ' : HOMES[id] ? 'THE PEOPLE WHO LIVE THERE WILL SLEEP ELSEWHERE FOR A WEEK. ' : 'IT STAYS CLOSED FOR A WEEK. ')
+        + (n === 1 ? 'THE CAUSE IS NOT KNOWN.' : n === 2 ? 'IT IS THE SECOND FIRE IN TWO DAYS. INVESTIGATORS ARE LOOKING INTO IT.' : 'POLICE NOW BELIEVE SOMEONE IS SETTING THESE FIRES ON PURPOSE. THERE IS ONE EVERY DAY NOW, ALWAYS BETWEEN FOUR AND EIGHT.'),
+      police: n > 2 ? 'NO SUSPECT HAS BEEN NAMED.' : null }); } catch (x) { /* no paper */ }
+    if (e) { e.day = D; e.h = h - D * 24; }
     return true;
   }
   /** What's drawn: the fire that's burning and every building that burned this week, each one's box worked out once you're near. */
@@ -83547,6 +83558,10 @@ if (GDN.page) gdnDrawPage();
       const P = c.emsJob ? c.emsJob.park : null, D = P ? dist(c.x, c.y, P[0], P[1]) : 1e9;
       if (P && w.t > 5 && D < 120) { c.emsJob.park = [c.x, c.y, c.a]; fbArrive(c); }
       else if (P && (w.t > 7 || a > FB_T.truck + 60) && !onScreen(c.x, c.y, 24) && !onScreen(P[0], P[1], 24)) fbPut(S);
+      else if (P && a > FB_T.truck + 30 && D > 260 && !onScreen(c.x, c.y, 40) && (c.fbHop = (c.fbHop || 0) - dt) <= 0) {   // lost in the side streets, with you standing where it should be (3.7.1): it turns up round the nearest corner
+        c.fbHop = 9; let b = null, bd = D - 60; for (let i = 0; i < 14; i++) { const s = randomLanePoint(150, 300, true); if (!s || onScreen(s.x, s.y, 40) || cars.some((q) => q !== c && dist(q.x, q.y, s.x, s.y) < 50)) continue; const q = dist(s.x, s.y, P[0], P[1]); if (q < bd) { bd = q; b = s; } }
+        if (b) { clearPose(c); c.x = b.x; c.y = b.y; c.a = b.a; c.speed = 30; c.vx = hx(b.a) * 30; c.vy = hy(b.a) * 30; driveTo(c, { park: P, spot: DOOR_BY[S.key].out }); c.cruise = 60; w.t = 0; }
+      }
       else if (P && w.t > 9) { clearPose(c); driveTo(c, { park: P, spot: DOOR_BY[S.key].out }); c.cruise = 60; c.ghostT = 2; w.t = 0; }
     }
     if (c && c.fbIn && S.park && c.emsJob) { const P = c.emsJob.park; c.x = P[0]; c.y = P[1]; c.a = P[2]; c.vx = c.vy = c.speed = 0; c.health = Math.max(c.health, c.maxHp * 0.5); }   // it stands where it stands
@@ -83759,7 +83774,7 @@ if (GDN.page) gdnDrawPage();
         ['THE POLICE ARE LOOKING FOR YOU.', 0, 'LET THEM LOOK. THEY WALK RIGHT PAST ME EVERY TIME.'],
         ['I COULD JUST TAKE THAT STICK FROM YOU.', -2, 'TRY IT. I ONLY HAVE TO LET GO.']],
       [['STOP WHILE EVERYONE IS STILL ALIVE. COME WITH ME.', 1, ''], ['TURN YOURSELF IN, OR I CALL THE COPS.', 0, ''], ['PAY ME AND I NEVER SAW YOU.', -2, '']]],
-    7: [[['LAST TIME YOU TOLD ME THINGS. I LISTENED.', 1, 'THEN YOU\'RE THE ONLY ONE WHO EVER DID. I THOUGHT ABOUT THAT. ALL WEEK.'],
+    7: [[['LAST TIME YOU TOLD ME THINGS. I LISTENED.', 1, 'THEN YOU\'RE THE ONLY ONE WHO EVER DID. I THOUGHT ABOUT THAT. ALL NIGHT.'],
         ['WHERE DID YOU GET THAT THING?', 0, 'BUILT IT. YOU\'D BE SURPRISED WHAT THE HARDWARE STORE SELLS.'],
         ['A BIGGER TOY DOESN\'T SCARE ME.', -2, 'IT ISN\'T A TOY. YOU\'LL SEE.']],
       [['THE WHOLE TOWN IS LOOKING NOW. DOES IT HELP?', 1, '...NO. THE NEXT MORNING THEY WALK PAST THE ASHES LIKE NOTHING HAPPENED.'],
@@ -83909,31 +83924,50 @@ if (GDN.page) gdnDrawPage();
   })(render);
 
   // ---- when
+  /** Evenings that went by without you (asleep, in jail, far off): something burned on each of them all the same. */
+  function fbLate() {
+    if (FBS.done || !K || !K.done || !fbWho() || FBR.end) return;
+    for (let i = 0; i < 8; i++) {
+      const M = FBS.meet, h = nowH(), p = FBR.who, wait = M && !M.again;
+      if (wait ? M.test || M.late || h < fbEnd(M.h) || (p && peds.includes(p)) : FBS.due === null || h < fbEnd(FBS.due) || FBR.toss) return;
+      if (FBS.on) { if (fbAge(FBS.on) < FB_T.hose + FB_T.dur) return; FBS.on = null; }
+      const at = wait ? fbEnd(M.h) - 0.05 : FBS.due, B = wait && fbBox(M.id); let id = null;
+      if (wait) { FBS.meet = null; if (!fbYours(M.id) && !fbShutId(M.id) && (!B || fbHidden(B, fbHere()))) id = M.id; }
+      id = id || fbPick(false); if (!id || !fbStart(id, { h: at })) { FBS.due = Math.max(FBS.due || 0, fbWhen(Math.floor(at / 24) + 1, fbAsk())); fbSave(); return; }
+    }
+  }
+  nwDeliver = ((f) => function () { try { if (!VISIT) fbLate(); } catch (e) { console.warn('fb', e); } return f.apply(this, arguments); })(nwDeliver);   // so it's in that morning's paper
   function fbDueTick() {
-    const h = nowH();
-    if (FBS.due === null) { let d = Math.floor((K.doneH || 0) / 24) + FB_FIRST; if (h > d * 24 + 21) d = clock > 21 ? day + 1 : day; FBS.due = d * 24 + 19 + rnd(-0.2, 0.3); fbSave(); }
-    if (h < FBS.due || FBS.on || FBS.meet || FBR.toss) return;
-    if (clock < 18.7) { FBS.due = day * 24 + 19 + rnd(-0.2, 0.3); return; }
-    if (clock >= 23) { FBS.due = (day + 1) * 24 + 19 + rnd(-0.2, 0.3); return; }
+    const h = nowH(), ask = fbAsk();
+    if (FBS.due === null) { let d = Math.floor((K.doneH || 0) / 24) + FB_FIRST; if (h > d * 24 + FB_WIN[1]) d = clock > FB_WIN[1] ? day + 1 : day; FBS.due = fbWhen(d, ask); fbSave(); }
+    if (FBS.n && FBS.due > 0) {                                      // (a game from before 3.7.1, when they waited a day in between)
+      const last = FBS.burnt.length ? Math.floor(FBS.burnt[FBS.burnt.length - 1].h / 24) : -1, d = Math.max(last + 1, clock < FB_WIN[1] ? day : day + 1);
+      if (Math.floor(FBS.due / 24) > d) { FBS.due = fbWhen(d, ask); fbSave(); }
+    }
+    fbLate();
+    if (h < FBS.due || h >= fbEnd(FBS.due) || FBS.on || (FBS.meet && !FBS.meet.again) || FBR.toss || FBR.end) return;
     if (state.mode !== 'play' || state.trans) return;
-    const k = FBS.st === 7 ? 7 : FBS.n >= FB_MEET ? 6 : 0;
-    if (k && (SC !== CITY || !revFree())) return;
+    const k = FBS.meet ? 0 : FBS.st === 7 ? 7 : FBS.n >= FB_MEET ? 6 : 0;
+    if (k && (SC !== CITY || !revFree())) return;                    // (nowhere to be found that evening: fbLate)
     const id = fbPick(!!k); if (!id) return;
     if (k) { FBS.meet = { id, h, k, again: false }; FBR.awayT = 0; fbSave(); } else fbStart(id);
   }
   function fbMeetTick(dt) {
-    const M = FBS.meet; if (!M) return; const p = FBR.who && peds.includes(FBR.who) ? FBR.who : null, night = clock >= 18.7 || clock < 4.5;
-    if (fbYours(M.id)) { if (p) fbGone(p); const id = SC === CITY && clock > 18.7 ? fbPick(true) : null; if (id) { M.id = id; fbSave(); } return; }   // you bought it since: another one
+    const M = FBS.meet; if (!M) return; const p = FBR.who && peds.includes(FBR.who) ? FBR.who : null, night = clock >= FB_WIN[0] || clock < 4.5;
+    if (fbYours(M.id)) { if (p) fbGone(p); const id = SC === CITY && clock > FB_WIN[0] ? fbPick(true) : null; if (id) { M.id = id; fbSave(); } else fbLate(); return; }   // you bought it since: another one
     if (FBR.who && !p) { if (FBR.who.who && FBR.who.who.ent === FBR.who) FBR.who.who.ent = null; FBR.who = null; }
     const busy = p && p.fbq && ['turn', 'talk', 'duel', 'hold'].includes(p.fbq.role); if (busy || FBR.end) return;
     const B = fbBox(M.id), f = fbHere(); if (!B) { if (dist(DOOR_BY[M.id].out[0], DOOR_BY[M.id].out[1], f.x, f.y) < 500) FBS.meet = null; return; }
     const d = dist(...fbMid(B), f.x, f.y);
-    if (M.k === 6 && !M.test && (nowH() - M.h > 4.5 || clock >= 23.6 || clock < 18)) {        // you never came: it burns like the others
-      if (p && onScreen(p.x, p.y, 10)) { if (d < 400) fbThrow(p); return; }
-      fbGone(p); FBS.meet = null; if (d < 520 && fbHidden(B, f)) fbStart(M.id); else { FBS.due = (day + (clock < 18 ? 0 : 1)) * 24 + 19; fbSave(); } return;
+    if (!M.again && !M.test && nowH() >= fbEnd(M.h)) {               // eight, and you never came: it burns like the others
+      if (p && onScreen(p.x, p.y, 10)) {
+        if (M.k === 6) { if (d < 400) fbThrow(p); } else if (!M.late) { M.late = true; const id = fbPick(false); if (id && !FBS.on) fbStart(id); fbSave(); }   // (right in front of you: they wait, and tonight's fire is another one)
+        return;
+      }
+      if (p) fbGone(p); if (M.late) { FBS.meet = null; fbSave(); } else fbLate(); return;
     }
-    if (M.k === 7 && !night && !M.test) { if (p && !onScreen(p.x, p.y, 10)) fbGone(p); if (!M.again) { if (!FBR.who) { FBS.meet = null; FBS.due = day * 24 + 19 + (clock > 18 ? 24 : 0); fbSave(); } } return; }
-    if (!M.again && !M.test && d > 520 && (FBR.awayT += dt) > 15 && !(p && onScreen(p.x, p.y, 20))) { FBR.awayT = 0; const id = SC === CITY && clock > 18.7 && clock < 22.8 ? fbPick(true) : null; if (id) { fbGone(p); M.id = id; fbSave(); } return; }
+    if (M.k === 7 && !night && !M.test) { if (p && !onScreen(p.x, p.y, 10)) fbGone(p); return; }
+    if (!M.again && !M.test && d > 520 && (FBR.awayT += dt) > 15 && !(p && onScreen(p.x, p.y, 20))) { FBR.awayT = 0; const id = SC === CITY && clock > FB_WIN[0] && clock < FB_WIN[1] - 0.3 ? fbPick(true) : null; if (id) { fbGone(p); M.id = id; fbSave(); } return; }
     if (d < 520) FBR.awayT = 0;
     if (p || SC !== CITY || d > 460 || FBR.cool > 0 || state.mode !== 'play' || state.wanted > 0 || state.trans) return;
     const s = fbStand(M.id); if (!s || onScreen(s[0], s[1], 24)) return;
@@ -83997,17 +84031,17 @@ if (GDN.page) gdnDrawPage();
   // {place} the last one that burned, {prev} the one before it, {k} how many so far, {area} where the arsonist lives
   const FB_TALK = [['DID YOU HEAR ABOUT THE FIRE AT {place}? YOU COULD SMELL IT ALL OVER TOWN.', 'I STILL SMELL SMOKE IN MY CLOTHES FROM THE FIRE AT {place}.', 'THE FIRE DEPARTMENT WAS OUT AT {place}. THEY SAY NOBODY GOT HURT, THANK GOODNESS.'],
     ['{k} FIRES NOW? THAT\'S NOT BAD LUCK. THAT\'S SOMEBODY.', 'THEY STILL DON\'T KNOW WHAT STARTED THE FIRE AT {place}. MAKES YOU THINK.', 'I BOUGHT A SMOKE ALARM. TWO, ACTUALLY.', 'FIRST {prev}, THEN {place}. WHAT\'S NEXT?'],
-    ['IT\'S ALWAYS AROUND SEVEN. HAVE YOU NOTICED? THE FIRES. ALWAYS AROUND SEVEN.', 'SOMEBODY SAYS THEY SAW A PERSON STANDING BY {place}, JUST WATCHING IT BURN. THEN THEY RAN.', 'THERE\'S A FIREBUG IN THIS TOWN. AND IT\'S ONE OF US.', 'I HEARD THE COPS FOUND A BURNT STICK BEHIND {place}.', 'I WALKED PAST {place}. ALL BLACK. IT USED TO BE JUST ANOTHER BUILDING.'],
+    ['EVERY SINGLE DAY NOW. HAVE YOU NOTICED? THE FIRES. ALWAYS BETWEEN FOUR AND EIGHT.', 'SOMEBODY SAYS THEY SAW A PERSON STANDING BY {place}, JUST WATCHING IT BURN. THEN THEY RAN.', 'THERE\'S A FIREBUG IN THIS TOWN. AND IT\'S ONE OF US.', 'I HEARD THE COPS FOUND A BURNT STICK BEHIND {place}.', 'I WALKED PAST {place}. ALL BLACK. IT USED TO BE JUST ANOTHER BUILDING.'],
     ['WHOEVER SETS THE FIRES STANDS THERE FIRST. JUST STANDS THERE, FACING THE WALL. MY COUSIN SAW IT.', 'SOMEONE SMELLED GASOLINE AROUND {area}. I DON\'T EVEN WANT TO THINK ABOUT IT.', 'THEY SAY THE FIREBUG ISN\'T DANGEROUS, JUST LONELY. I SAY LOCK YOUR DOORS.', '{k} FIRES. I SLEEP WITH MY SHOES BY THE DOOR NOW.', 'NOBODY TALKS ABOUT ANYTHING BUT THE FIRES ANYMORE. ME INCLUDED, I GUESS.', '{prev}, {place}... I KEEP LOOKING AT BUILDINGS AND WONDERING.']];
   const FB_HOW = ['', 'I\'VE BEEN BETTER. ', 'A LITTLE ON EDGE. ', 'OKAY, I GUESS. '];   // HOW'S IT GOING? answers start with one of these
   /** How likely someone is to bring it up when you ask: more with every building that burns (3.2, user). Once a day each. */
   const fbChance = () => [0, 0.2, 0.32, 0.45, 0.58, 0.7, 0.8][Math.min(6, FBS.n)];
-  const FB_SLY = ['THE FIRES? TERRIBLE. DID YOU SEE HOW HIGH IT WENT, THOUGH?', 'PEOPLE STAND CLOSER TOGETHER WHEN SOMETHING BURNS. EVER NOTICE THAT?', 'I DON\'T SLEEP MUCH. I LIKE TO WALK IN THE EVENING. AROUND SEVEN.'];
+  const FB_SLY = ['THE FIRES? TERRIBLE. DID YOU SEE HOW HIGH IT WENT, THOUGH?', 'PEOPLE STAND CLOSER TOGETHER WHEN SOMETHING BURNS. EVER NOTICE THAT?', 'I DON\'T SLEEP MUCH. I LIKE TO TAKE A WALK BEFORE DINNER. EVERY DAY, AFTER FOUR.'];
   function fbRumor(n) {
     if (FBS.done) { const w = fbWho(); return w && n !== w && nowH() - FBS.doneH < 120 && Math.random() < 0.5 ? pick(['IT WAS {n}. THE FIRES. {n}! I STILL CAN\'T BELIEVE IT.', 'NO MORE FIRES. I NEVER WOULD HAVE GUESSED {n}.']).split('{n}').join(w.name) : null; }
     if (!FBS.n || !FBS.burnt.length) return null; if (Math.random() > fbChance() || !daily(n, 'fbr')) return null;
     if (fbIs(n)) return Math.random() < 0.6 ? pick(FB_SLY) : null;
-    const top = Math.min(FB_TALK.length - 1, FBS.n < 2 ? 0 : FBS.n < 3 ? 1 : FBS.n < 4 ? 2 : 3), at = (i) => { const q = FBS.burnt[FBS.burnt.length - i]; return q ? nwDoorName(DOOR_BY[q.id]) || 'THAT PLACE' : null; }, w = fbWho();
+    const top = Math.min(FB_TALK.length - 1, FBS.n < 2 ? 0 : FBS.n < 3 ? 1 : FBS.n < 4 ? 2 : 3), at = (i) => { const q = FBS.burnt[FBS.burnt.length - i]; return q ? fbName(q.id) : null; }, w = fbWho();
     const L = FB_TALK[Math.max(0, top - (Math.random() < 0.25 ? 1 : 0))].filter((s) => at(2) || !s.includes('{prev}'));
     return pick(L).replace('{place}', at(1)).replace('{prev}', at(2)).replace('{k}', nwN(FBS.n)).replace('{area}', w ? kcArea(w) : 'TOWN');
   }
@@ -84033,7 +84067,7 @@ if (GDN.page) gdnDrawPage();
   }
   MPX_ON.fb = (m, fr) => {
     if (!VISIT || fr !== 0) return;
-    const ok = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(DOOR_BY, id), L = (Array.isArray(m.b) ? m.b : []).filter(ok).slice(0, 6), had = FBS.burnt.map((q) => q.id).join(); if (had !== L.join()) { FBS.burnt = L.map((id) => ({ id, h: nowH() })); ITIN.clear(); FBR.chk = 0; }
+    const ok = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(DOOR_BY, id), L = (Array.isArray(m.b) ? m.b : []).filter(ok).slice(0, 10), had = FBS.burnt.map((q) => q.id).join(); if (had !== L.join()) { FBS.burnt = L.map((id) => ({ id, h: nowH() })); ITIN.clear(); FBR.chk = 0; }
     FBR.fk = Array.isArray(m.f) && ok(m.f[0]) ? { id: m.f[0], k: mpNum(m.f[1], 0, 1, 0) } : { id: null, k: 0 };
     for (const q of (Array.isArray(m.g) ? m.g : []).slice(0, 8)) { const p = Array.isArray(q) && mpG(q[0]) && MPX.ents.get(q[0]); if (!p || !p.pup || mpIsCar(p)) continue; p.fbGear = ['torch', 'thrower', 'hose'].includes(q[1]) ? q[1] : null; p.fbFire = q[2] ? 1 : 0; p.fbMove = !!q[3]; p.fbT = Array.isArray(q[4]) && q[4].length === 3 ? [mpNum(q[4][0], -4e4, 4e4), mpNum(q[4][1], -4e4, 4e4), mpNum(q[4][2], 0, 200)] : null; }
   };
@@ -84051,7 +84085,7 @@ if (GDN.page) gdnDrawPage();
     const L = f.apply(this, arguments), go = (k) => () => { svResume(); if (!fbTest(k)) revSay('NO BUILDING FITS HERE. TRY MAIN STREET.'); };
     L.splice(L.length - 1, 0, ['FIRE: START ONE NEARBY', go(0)], ['FIRE: MEETING, STICK', go(6)], ['FIRE: MEETING, FLAMETHROWER', go(7)], ['FIRE: RESET', () => { svResume(); fbReset(); fbSave(); }]); return L;
   })(dbgRows);
-  window.HH_FIREBUG = { canStand, FBT, FBX, FBR, FBO, FB_T, FB_Q, get S() { return FBS; }, set S(v) { FBS = v; }, test: fbTest, start: fbStart, pick: fbPick, box: fbBox, stand: fbStand, reset: fbReset, assign: fbAssign, who: fbWho, can: () => NPCS.filter(fbCan).map((n) => n.id), confront: fbConfront, zone: fbZone, shut: fbShutId, rumor: fbRumor, statusOf, homeLoc, harm: (p, d, h) => harm(p, d, h, player.x, player.y, true), NPC_BY, peds: () => peds, cars: () => cars, K: () => K, list: fbList, isOpen, shopLocked, rows: () => gatherActions(),
+  window.HH_FIREBUG = { canStand, FBT, FBX, FBR, FBO, FB_T, FB_Q, get S() { return FBS; }, set S(v) { FBS = v; }, test: fbTest, start: fbStart, pick: fbPick, ok: fbOk, name: fbName, late: fbLate, box: fbBox, stand: fbStand, reset: fbReset, assign: fbAssign, who: fbWho, can: () => NPCS.filter(fbCan).map((n) => n.id), confront: fbConfront, zone: fbZone, shut: fbShutId, rumor: fbRumor, statusOf, homeLoc, harm: (p, d, h) => harm(p, d, h, player.x, player.y, true), NPC_BY, peds: () => peds, cars: () => cars, K: () => K, list: fbList, isOpen, shopLocked, rows: () => gatherActions(),
     texts: () => [...FB_TALK.flat(), ...FB_SLY, ...FB_LOOK, ...FB_LOOK2, ...FB_TAUNT, ...Object.values(FB_OPEN).flat(), ...Object.values(FB_YES).flat(), ...Object.values(FB_NO).flat(), ...Object.values(FB_Q).flat(2).map((q) => q[2])], labels: () => Object.values(FB_Q).flat(2).map((q) => q[0]) };
   // ==== end HH-FIREBUG ====
 
@@ -86366,10 +86400,11 @@ if (GDN.page) gdnDrawPage();
   const bkSave = () => { if (VISIT) return; try { localStorage.setItem('hh_bk', JSON.stringify(BKS)); } catch (e) { /* private mode */ } };
   const bkErr = (e) => { if (!BKR.told) { BKR.told = true; console.error('HH-BLACKOUT', e); } };
   /** The power is out. */
-  const bkOn = () => BKS.on !== null && !BKS.done;
+  let bkAway = () => false;   // (HH-CONCRETE sets it: The Concrete District has a power station of its own, so none of this happens there)
+  const bkOn = () => BKS.on !== null && !BKS.done && !bkAway();
   /** How dark it is because of it: 0 not at all, 1 the power is off. Flickers for a moment at both ends. */
   function bkDark() {
-    if (BKS.on === null) return 0;
+    if (BKS.on === null || bkAway()) return 0;
     const a = T - BKR.t0, b = T - BKR.t1;
     if (!BKS.done) return a >= 0 && a < 1.5 ? [0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1][Math.floor(a * 10)] : 1;
     return b >= 0 && b < 1.6 ? [1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0][Math.floor(b * 10)] : 0;
@@ -86379,7 +86414,7 @@ if (GDN.page) gdnDrawPage();
   // ---- the start
   function bkDuskAt() { for (let h = 15; h < 22; h += 0.1) if (skyAt(h).a >= BK_DUSK) return h; return 19; }
   function bkDueTick() {
-    if (BKS.on !== null || !RGS.done) return;
+    if (BKS.on !== null || !RGS.done || bkAway()) return;   // (over the bridge: it waits for an evening when you're in town)
     if (day < Math.floor((RGS.doneH || nowH() - 48) / 24) + BK_DAYS) return;
     const h = bkDuskAt(); if (clock < h || clock > h + 2.5) return;
     if (state.mode !== 'play' || state.trans || state.talk || state.paused || overlayUp() || cutBusy() || cutWant() || JAIL.on || DV.on || player.downT > 0 || (player.act && player.act.kind !== 'sit') || bxFighting() || pbPlaying() || ktDriving() || bwActive()) return;
@@ -94362,14 +94397,15 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     const s = 'THE ROAD EAST IS OPEN', w = textW('gold', s) + 10, bx = clamp(x - (w >> 1), 3, VW - w - 3), by = off && y > VH / 2 ? y - 34 : clamp(y + 12, MAP_TOP + 3, VH - mapBot() - 17); drawPanel(bx, by, w, 14); drawText('gold', s, bx + 5, by + 4);
   }
   updateMap = ((f) => function (dt) { const r = f.apply(this, arguments), M = state.map; if (M && CDW.side && M.zz === 80) { M.zz = 52; M.x = CDP.X0 + 3840; M.y = CDP.Y0 + 3250; } return r; })(updateMap);
-  // ---- the road opens the morning after the lights came back for good
+  // ---- the road opens the morning after THE RED GANG is solved (3.7.1, user; in 3.7 it was THE BLACKOUT, which now comes a day later)
+  bkAway = () => !!CDW.side;
   const CDU = { t: 0, sign: 0 };
   function cdUnlock(quiet) {
     if (CDS.open) return; CDS.open = day || 1; cdFresh(); if (quiet) return; CDS.told = 1; SFX.play('cn_ding', { vol: 0.6 });
     tvSay('THE LONG BRIDGE IS OPEN! THE ROAD EAST LEADS TO THE CONCRETE DISTRICT. LOOK FOR THE ARROW ON YOUR MAP.', 12); try { revNews && pager('THE ROAD EAST IS OPEN'); } catch (e) { /* no pager yet */ }
   }
   function cdUnlockTick(dt) {
-    if ((CDU.t -= dt) > 0 || CDS.open || state.mode !== 'play' || state.trans || state.talk) return; CDU.t = 1; if (BKS.done && Math.floor(nowH() / 24) > Math.floor((BKS.doneH || 0) / 24) && (clock >= 7 || nowH() - BKS.doneH > 30)) cdUnlock();
+    if ((CDU.t -= dt) > 0 || CDS.open || state.mode !== 'play' || state.trans || state.talk) return; CDU.t = 1; if (RGS.done && Math.floor(nowH() / 24) > Math.floor((RGS.doneH || 0) / 24) && (clock >= 7 || nowH() - (RGS.doneH || 0) > 30)) cdUnlock();
   }
   updateSpeech = ((f) => function (dt) { const r = f.apply(this, arguments); try { cdUnlockTick(dt); } catch (e) { cdOops('unlock', e); } return r; })(updateSpeech);
   addActionSource((px, py) => { if (SC !== CITY || CDW.side || player.car || player.act || state.talk || state.trans || Math.abs(px - CDP.B.x0 + 16) > 34 || Math.abs(py - CDP.B.y) > 60 || cdOpen()) return []; return [tvRow('cdsign', 'READ THE SIGN', CDP.B.x0 - 14, py, 40, () => tvSay(['ROAD CLOSED. BRIDGE WORK. NO DATE YET.', 'LONG BRIDGE. CLOSED UNTIL THE CITY SAYS OTHERWISE.', 'DETOUR: THERE ISN\'T ONE.'][CDU.sign++ % 3], 4), { pri: 3 })]; });
