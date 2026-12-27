@@ -29499,6 +29499,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['tvall', 'VISIT ALL FIVE CITIES', 'STATUS HAS A TRAVEL PAGE THAT KEEPS TRACK.'],
     ['tvworld', 'COMPLETE THE TRAVEL PAGE', 'EVERY LANDMARK AND EVERY SOUVENIR, IN ALL FIVE CITIES.'],
     ['wildphoto', 'PHOTOGRAPH A WILD ANIMAL', 'TAKE ITS PICTURE WITH A CAMERA. STAND STILL AND SHY ONES COME NEARER. THE HERALD PAYS FOR NEW ONES.'],
+    ['trophy', 'TAKE A HUNTING TROPHY', 'FOLLOW FRESH TRACKS IN THE WOODS. ANIMALS WITH A CUP OVER THEM CARRY ONE. HANG IT ON A WALL AT HOME.'],
     ['wildfeed', 'FEED A WILD ANIMAL', 'CARRY FOOD IT LIKES, OR WILDLIFE FEED FROM THE FEED STORE OR THE PET SHOP.'],
     ['wildpet', 'PET A WILD ANIMAL', 'FEED A FRIENDLY ONE FIRST. ONCE IT TRUSTS YOU IT FOLLOWS YOU FOR A WHILE.'],
     ['wildscare', 'SCARE OFF A HOSTILE ANIMAL', 'WHEN ONE WARNS YOU, BACK AWAY OR SHOUT AT IT. COYOTES SCARE MORE EASILY THAN BEARS.'],
@@ -44448,6 +44449,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.8.2', date: 'DEC 27 2026', items: [
+      'HUNTING: FOLLOW TRACKS AND BRING HOME TROPHIES.',
+      'SCROLL THE BOXING RANKINGS AND FIGHTER LIST.',
+    ] },
     { v: '3.8.1', date: 'DEC 26 2026', items: [
       'COMIC BOOK PUNCHES IN THE BOXING RING.',
     ] },
@@ -72215,10 +72220,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the menu: FIGHT and RANKINGS from Augie; the corner menu in a fight; the result after it
   const BX_TABS = ['FIGHT', 'RANKINGS'];
-  function bxOpen(tab = 0) { const O = BXS.order, L = O.filter((id) => id !== 'me'); let s = bxChamp() && BXS.ch ? L.indexOf(BXS.ch) : -1; if (s < 0) for (let i = L.length - 1; i >= 0 && s < 0; i--) if (!BXS.beat[L[i]] && !bxWhy(L[i])) s = i; Object.assign(BXUI, { open: true, mode: 'menu', tab, sel: Math.max(0, s), t: 0, msg: null, msgT: 0, top: -1, L }); SFX.play('menu_move'); }
+  function bxOpen(tab = 0) { BXUI.drag = null; const O = BXS.order, L = O.filter((id) => id !== 'me'); let s = bxChamp() && BXS.ch ? L.indexOf(BXS.ch) : -1; if (s < 0) for (let i = L.length - 1; i >= 0 && s < 0; i--) if (!BXS.beat[L[i]] && !bxWhy(L[i])) s = i; Object.assign(BXUI, { open: true, mode: 'menu', tab, sel: Math.max(0, s), t: 0, msg: null, msgT: 0, top: -1, L }); SFX.play('menu_move'); }
   function bxClose() { BXUI.open = false; BXUI.msg = null; SFX.play('map_close'); pressed.clear(); }
   function bxMsg(s) { BXUI.msg = s; BXUI.msgT = 2.6; SFX.play('deny'); }
-  function bxTab(d) { BXUI.tab = (BXUI.tab + d + 2) % 2; BXUI.top = -1; BXUI.msg = null; SFX.play('menu_move'); }
+  function bxTab(d) { BXUI.drag = null; BXUI.tab = (BXUI.tab + d + 2) % 2; BXUI.top = -1; BXUI.msg = null; SFX.play('menu_move'); }
   function bxUiUpdate(dt) {
     try {
       const C = BXUI, P = pressed; C.t += dt; if (C.msgT > 0 && (C.msgT -= dt) <= 0) C.msg = null; if (C.t < 0.2) return;
@@ -72234,6 +72239,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function bxFace(id, x, y, s = 2) { const im = bxSprite(id), f = POSE.guard, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, f * WS, 0, WS, WS, x, y, WS * s, WS * s); ctx.imageSmoothingEnabled = sm; }
   function bxBelt(x, y) { const F = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); }; F(0, 1, 15, 4, '#181428'); F(1, 2, 13, 2, '#7a2020'); F(4, 0, 7, 6, '#181428'); F(5, 1, 5, 4, '#f0c030'); F(6, 2, 3, 2, '#fff0a0'); }
   function bxUiDraw() {
+    BXUI.list = null;
     const C = BXUI, R = (C.rects = []), I = (C.items = []), mx = VW >> 1, mid = (f, s, y, cx = mx) => drawText(f, s, Math.round(cx - textW(f, s) / 2), y);
     const btn = (lab, x, y, w, f, green, force) => { const on = force || C.sel === I.length; I.push({ f }); ctx.fillStyle = on ? '#f8d038' : '#08080c'; ctx.fillRect(x - 1, y - 1, w + 2, 15); ctx.fillStyle = green ? '#1c5c2c' : '#3a3458'; ctx.fillRect(x, y, w, 13); ctx.fillStyle = green ? '#48c060' : '#5c5688'; ctx.fillRect(x, y, w, 1); const t = on ? 'gold' : 'white', s = ktFit(t, lab, w - 4); drawText(t, s, Math.round(x + (w - textW(t, s)) / 2), y + 3); R.push({ r: [x - 2, y - 2, w + 4, 17], f }); };
     ctx.fillStyle = C.mode === 'menu' ? 'rgba(8,6,20,0.65)' : 'rgba(8,6,20,0.5)'; ctx.fillRect(0, 0, VW, VH);
@@ -72248,10 +72254,15 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     (C.tab ? bxTabRanks : bxTabFight)(btn, mid);
     if (C.msg) { const s = C.msg, w = textW('red', s) + 12; ctx.fillStyle = '#181428'; ctx.fillRect(mx - (w >> 1), VH - 46, w, 13); ctx.fillStyle = '#f04848'; ctx.fillRect(mx - (w >> 1), VH - 46, w, 1); mid('red', s, VH - 43); }
   }
-  /** Little arrows that scroll a list by touch. */
-  function bxArrows(x, y0, y1, up, dn) { const ar = (y, d) => { ctx.fillStyle = '#c8c8e0'; for (let i = 0; i < 5; i++) ctx.fillRect(x - i, d < 0 ? y + i : y - i, i * 2 + 1, 1); }; if (up) { ar(y0, -1); BXUI.rects.push({ r: [x - 11, y0 - 5, 22, 28], f: up }); } if (dn) { ar(y1, 1); BXUI.rects.push({ r: [x - 11, y1 - 23, 22, 28], f: dn }); } }
+  /** (user) Both lists scroll: drag them, turn the mouse wheel, or pull the bar at the side. C.list says where the one on screen is. */
+  function bxList(x, y, w, rh, vis, n, bar) {
+    const C = BXUI, max = Math.max(0, n - vis), h = vis * rh; C.list = { x, y, w, h, rh, vis, max, bar }; if (!max) return;
+    const th = Math.max(10, Math.round(h * vis / n)), ty = y + Math.round((h - th) * C.top / max); C.list.th = th;
+    ctx.fillStyle = '#181428'; ctx.fillRect(bar, y, 4, h); ctx.fillStyle = C.drag ? '#f8d038' : '#8c86c0'; ctx.fillRect(bar + 1, ty, 2, th);
+  }
+  function bxScroll(top) { const C = BXUI, q = C.list; if (!q) return; const t = clamp(Math.round(top), 0, q.max); if (t !== C.top) { C.top = t; SFX.play('menu_move', { vol: 0.5 }); } }
   function bxTabFight(btn, mid) {
-    const C = BXUI, L = C.L, vis = Math.floor((VH - 52) / 11), pw = clamp(VW - 142, 96, 150), W = VW - pw - 20, n = L.length; if (C.top < 0) C.top = C.sel - (vis >> 1); C.top = clamp(C.top, Math.max(0, C.sel - vis + 1), Math.min(C.sel, Math.max(0, n - vis)));
+    const C = BXUI, L = C.L, vis = Math.floor((VH - 52) / 11), pw = clamp(VW - 142, 96, 150), W = VW - pw - 20, n = L.length; if (C.top < 0) { C.top = C.sel - (vis >> 1); C.at = -1; } if (C.at !== C.sel) { C.top = clamp(C.top, C.sel - vis + 1, C.sel); C.at = C.sel; } C.top = clamp(C.top, 0, Math.max(0, n - vis)); bxList(6, 37, W, 11, vis, n, W + 7);   // (it follows the choice when that moves; scrolled, it stays put)
     for (let k = 0; k < vis && C.top + k < n; k++) {
       const i = C.top + k, id = L[i], on = i === C.sel, y = 39 + k * 11, lock = bxWhy(id), r = bxRank(id), ch = BXS.ch === id && bxChamp(); if (on) { ctx.fillStyle = '#34305c'; ctx.fillRect(6, y - 2, W, 11); ctx.fillStyle = '#f8d038'; ctx.fillRect(6, y - 2, 1, 11); }
       if (r === 0) bxBelt(9, y); else drawText(on ? 'gold' : 'white', String(r), 10, y);
@@ -72268,13 +72279,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const mpBxPals = () => { try { return mpWith(); } catch (e) { return false; } };
   let bxAskPal = () => {};
   function bxTabRanks(btn, mid) {
-    const C = BXUI, O = BXS.order.slice(); if (!O.includes('me')) O.push('me'); const vis = Math.floor((VH - 74) / 10), n = O.length, top1 = Math.max(0, n - vis), at = O.indexOf('me'); if (C.top < 0) C.top = at > vis - 1 ? at - vis + 1 : 0; C.top = clamp(C.top, 0, top1);   // (the champion always stays on the first line)
-    const cw = [VW - 88, VW - 58, VW - 26]; ['WON', 'LOST', 'KO'].forEach((s, i) => drawText('pager', s, cw[i], 39));
+    const C = BXUI, O = BXS.order.slice(); if (!O.includes('me')) O.push('me'); const vis = Math.floor((VH - 74) / 10), n = O.length, top1 = Math.max(0, n - vis), at = O.indexOf('me'); if (C.top < 0) C.top = at > vis - 1 ? at - vis + 1 : 0; C.top = clamp(C.top, 0, top1); const rw = VW - (top1 ? 18 : 12); bxList(6, 48, rw, 10, vis, n, VW - 11);   // (the champion always stays on the first line)
+    const cw = [VW - 90, VW - 61, VW - 30]; ['WON', 'LOST', 'KO'].forEach((s, i) => drawText('pager', s, cw[i], 39));
     for (let k = 0; k < vis && C.top + k < n; k++) {
-      const id = O[k ? C.top + k : 0], me = id === 'me', y = 49 + k * 10, f = me ? 'gold' : 'white', r = bxRec(id), i = bxRank(id); if (me) { ctx.fillStyle = '#34305c'; ctx.fillRect(6, y - 1, VW - 12, 10); }
+      const id = O[k ? C.top + k : 0], me = id === 'me', y = 49 + k * 10, f = me ? 'gold' : 'white', r = bxRec(id), i = bxRank(id); if (me) { ctx.fillStyle = '#34305c'; ctx.fillRect(6, y - 1, rw, 10); }
       if (i === 0) bxBelt(9, y); else drawText(f, i < 0 ? '-' : String(i), 12, y); drawTextFit(f, bxName(id) + (i === 0 ? '  CHAMPION' : id === BXS.ch && bxChamp() ? '  CHALLENGER' : ''), 29, y, cw[0] - 34); r.forEach((v, j) => drawText(f, String(v), cw[j] + 2, y));
     }
-    const up = C.top > 0, dn = C.top + vis < n; if (up || dn) bxArrows(VW - 9, 40, VH - 26, up ? () => { C.top = Math.max(0, C.top - 3); SFX.play('menu_move'); } : null, dn ? () => { C.top += 3; SFX.play('menu_move'); } : null);
     ctx.fillStyle = '#24203c'; ctx.fillRect(6, VH - 23, VW - 12, 13); const s = 'YOU: ' + BXS.w + ' WON, ' + BXS.l + ' LOST', q = bxChamp() ? 'CHAMPION' : bxShot() ? 'TITLE CONTENDER' : bxRankS('me'); drawText('gold', s, 10, VH - 20); drawText('aqua', q, VW - 12 - textW('aqua', q), VH - 20);
   }
   function bxResDraw(btn, mid) {
@@ -72290,16 +72300,35 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   render = ((f) => function () { const r = f.apply(this, arguments); if (BXUI.open && !state.trans) { try { bxUiDraw(); } catch (e) { console.warn('boxing menu', e); BXUI.open = false; } } return r; })(render);
   fsOtherUp = ((f) => function () { return BXUI.open || f.apply(this, arguments); })(fsOtherUp);
   tapfitTargets = ((f) => function () { return BXUI.open ? { L: BXUI.rects.map((q) => q.r), o: 0 } : f.apply(this, arguments); })(tapfitTargets);
+  /** The scrolling: the wheel, a finger or the mouse holding the list or its bar. A tap that never moved picks the row under it. True: all done. */
+  function bxDrag(e) {
+    const C = BXUI, D = C.drag, q = C.list, cv = ctx.canvas; if (!cv) return true;
+    if (e.type === 'wheel') { if (!C.open || !q || !carbuyOverGame(e.target, cv)) return true; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); C.whl = (C.whl || 0) + e.deltaY * (e.deltaMode === 1 ? 24 : 1); const d = Math.trunc(C.whl / 40); if (d) { C.whl -= d * 40; bxScroll(C.top + clamp(d, -3, 3)); } return true; }
+    if (!D) return true; const mine = e.pointerId === undefined || e.pointerId === D.id;
+    if (e.type === 'pointercancel') { if (mine) C.drag = null; return true; }
+    if (e.type === 'pointermove') {
+      if (!mine) return true; if (e.pointerType === 'mouse' && !e.buttons) { C.drag = null; return true; } if (!q) return true; e.stopImmediatePropagation();
+      const b = cv.getBoundingClientRect(), y = (e.clientY - b.top) * VH / b.height, d = y - D.y; if (Math.abs(d) > 4) D.moved = true;
+      if (D.bar) bxScroll(D.top + d / Math.max(1, q.h - q.th) * q.max); else if (D.moved) bxScroll(D.top - d / q.rh); return true;
+    }
+    if ((e.type === 'pointerup' || (e.type === 'mouseup' && !window.PointerEvent)) && mine) { C.drag = null; if (!D.moved && !D.bar && D.f && C.open) D.f(); }
+    return false;
+  }
   /** Taps on the menu (and the rest of that tap) go to it while it's up. */
   function bxPointer(e) {
-    if (!BXUI.open && !BXUI.hold) return; const cv = ctx.canvas, t = e.target; if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    if (!BXUI.open) BXUI.drag = null; if (!BXUI.open && !BXUI.hold) return; if (e.type === 'pointermove' || e.type === 'wheel' || e.type === 'pointercancel' || BXUI.drag) { if (bxDrag(e)) return; } const cv = ctx.canvas, t = e.target; if (!cv || !t || !carbuyOverGame(t, cv)) return;
     const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent); if (!BXUI.open && down) { BXUI.hold = false; return; }
     e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
     if (!down) { if (e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend') setTimeout(() => { if (!BXUI.open) BXUI.hold = false; }, 60); return; }
     BXUI.hold = true; const b = cv.getBoundingClientRect(); if (!b.width || !b.height || BXUI.t < 0.2) return;
-    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height; for (const q of BXUI.rects.slice().reverse()) if (inRect(q.r, gx, gy)) { q.f(); return; }
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height, hit = BXUI.rects.slice().reverse().find((q) => inRect(q.r, gx, gy)), q = BXUI.list;
+    if (q && q.max && gy >= q.y && gy < q.y + q.h && gx >= q.x && gx < q.bar + 6) {   // a list: hold it to scroll
+      if (BXUI.drag) return; const D = BXUI.drag = { id: e.pointerId, y: gy, top: BXUI.top, moved: false, bar: gx >= q.bar - 3, f: hit && hit.f };
+      if (D.bar) { const ty = q.y + (q.h - q.th) * BXUI.top / q.max; if (gy < ty || gy > ty + q.th) { bxScroll((gy - q.y - q.th / 2) / Math.max(1, q.h - q.th) * q.max); D.top = BXUI.top; } } return;
+    }
+    if (hit) hit.f();
   }
-  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, bxPointer, { capture: true, passive: false });
+  for (const ty of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'wheel']) window.addEventListener(ty, bxPointer, { capture: true, passive: false });
 
   // ---- the picture of the hall, painted once, the first time you go in (from straight above, like every room)
   const BX_FONT = { L: ['#..', '#..', '#..', '#..', '###'], A: ['.#.', '#.#', '###', '#.#', '#.#'], S: ['.##', '#..', '.#.', '..#', '##.'], T: ['###', '.#.', '.#.', '.#.', '.#.'], B: ['##.', '#.#', '##.', '#.#', '##.'], E: ['###', '#..', '##.', '#..', '###'], O: ['###', '#.#', '#.#', '#.#', '###'], X: ['#.#', '#.#', '.#.', '#.#', '#.#'], I: ['###', '.#.', '.#.', '.#.', '###'], N: ['##.', '#.#', '#.#', '#.#', '#.#'], G: ['.##', '#..', '#.#', '#.#', '.##'] };
@@ -73601,6 +73630,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //    FLIP TURTLE OVER, TAKE pelt. The farm animals (`animals`) join in with FEED, PET and PHOTOGRAPH.
   //  - STATUS > WILDLIFE is the guide: WGO, the kinds in order. WILDS = the saved part (saveAdd 'wild', yours on a visit).
   //  - With friends: whoever leads the area (MPX.lead) runs them and sends 'wl'; what others do to them goes back as 'wi'; bites on 'wh'.
+  //  - HH-HUNT (3.8.2): some of them are game: they can be hunted, and carry trophies (WTRO).
   // Tests: window.HH_WILD. ====
   // ---- the art, from above, nose up, 1 art pixel = 1 game pixel. Ellipses in three tones lit from the right, a dark edge round it all,
   // then single pixels: E [cx, cy, rx, ry, [dark, mid, light]], P [x, y, colour, w, h]; X = drawn after the edge.
@@ -73682,6 +73712,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else im = WART[k === 'deer' && male ? 'buck' : k](pose === 'dead' ? 0 : pose);
     WIMG.set(key, im); return im;
   }
+  /** HH-HUNT: a dead one with its trophies taken (cut: 1 the small part, 2 the head). */
+  function wildCut(k, male, cut) {
+    const key = k + 'cut' + cut; let im = WIMG.get(key); if (im) return im;
+    const Q = WTRO[k], src = wildImg(k, 'dead', male && !(Q.plain && cut & 1)); im = document.createElement('canvas'); im.width = src.width; im.height = src.height; const g = im.getContext('2d'); g.drawImage(src, 0, 0);
+    if (cut & 1) for (const [x, y, c, w = 1, h = 1] of Q.off || []) if (c) { g.fillStyle = c; g.fillRect(x, y, w, h); } else g.clearRect(x, y, w, h);
+    if (cut & 2) { const [x0, x1, y1] = Q.cut, d = g.getImageData(x0, y1, x1 - x0 + 1, 1).data, on = []; g.clearRect(x0, 0, x1 - x0 + 1, y1); g.clearRect(x0 - 2, 0, x1 - x0 + 5, y1 - 2); for (let i = 0; i <= x1 - x0; i++) if (d[i * 4 + 3]) on.push(x0 + i); if (on.length) { const a = Math.max(on[0], Math.floor(im.width / 2) - 3), b = Math.min(on[on.length - 1], Math.floor(im.width / 2) + 3); g.fillStyle = '#181428'; g.fillRect(a, y1 - 1, b - a + 1, 1); g.fillStyle = '#7a1018'; g.fillRect(a + 1, y1, b - a - 1, 1); } }
+    WIMG.set(key, im); return im;
+  }
   // ---- the kinds. r: body size, walk / run px a second (you walk about 36), shy: how close before a shy one runs, bold: the share that comes
   // up to you, eat: g greens, s seeds and bread, m meat and fish, * anything; host: hostile { see, warn s, dmg, reach, hp, scare: odds SCARE OFF works, cool: s between bites, max: bites before it has had enough }
   const WK = {
@@ -73693,19 +73731,32 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     crab: { n: 'CRAB', r: 3, walk: 12, run: 44, shy: 30, bold: 0, eat: 'm', side: 1, flock: [1, 3], pay: 15, where: 'EVERY BEACH' },
     turtle: { n: 'SEA TURTLE', r: 6, walk: 5, run: 8, shy: 0, bold: 0.5, eat: 'g', pay: 30, where: 'QUIET BEACHES' },
     seal: { n: 'SEAL', r: 6, walk: 9, run: 30, shy: 24, bold: 0.65, eat: 'm', sea: 1, flock: [1, 2], pay: 25, where: 'BEACHES, NEAR THE WATER', snd: 'w_seal' },
-    deer: { n: 'DEER', r: 5, walk: 12, run: 80, shy: 56, bold: 0.12, eat: 'g', flock: [1, 3], pay: 20, where: 'PINEWOOD AND THE FARM COUNTRY' },
+    deer: { n: 'DEER', r: 5, walk: 12, run: 80, shy: 56, bold: 0.12, eat: 'g', flock: [1, 3], pay: 20, hunt: 70, where: 'PINEWOOD AND FARMLAND' },
     fox: { n: 'FOX', r: 4, walk: 18, run: 76, shy: 50, bold: 0.25, eat: 'm', pay: 30, where: 'FARM COUNTRY AND WOODS', snd: 'w_yip' },
     raccoon: { n: 'RACCOON', r: 4, walk: 15, run: 56, shy: 34, bold: 0.7, eat: '*', thief: 1, pay: 20, where: 'STREETS AND WOODS, AT NIGHT', snd: 'w_chitter' },
     skunk: { n: 'SKUNK', r: 4, walk: 11, run: 34, shy: 0, bold: 0.2, eat: '*', spray: 1, pay: 25, where: 'WOODS AND PARKS, AT NIGHT' },
-    boar: { n: 'WILD BOAR', r: 6, walk: 12, run: 104, shy: 0, bold: 0, eat: '*', pay: 35, where: 'THE WOODS OF PINEWOOD', snd: 'w_snort', host: { see: 52, warn: 1.3, dmg: [13, 18], reach: 13, hp: 80, scare: 0.4, cool: 1.6, charge: 1, max: 3 }, pelt: 'boar_tusk' },
-    coyote: { n: 'COYOTE', r: 4, walk: 18, run: 43, shy: 0, bold: 0, eat: 'm', flock: [2, 3], pay: 35, where: 'FARM COUNTRY, MOSTLY AT NIGHT', snd: 'w_yip', host: { see: 62, warn: 2, dmg: [5, 8], reach: 13, hp: 45, scare: 0.8, cool: 1.2 }, pelt: 'pelt_coyote' },
-    wolf: { n: 'WOLF', r: 5, walk: 18, run: 46, shy: 0, bold: 0, eat: 'm', flock: [2, 3], pay: 50, where: 'DEEP IN PINEWOOD, MOSTLY AT NIGHT', snd: 'w_growl', host: { see: 70, warn: 1.5, dmg: [9, 13], reach: 15, hp: 65, scare: 0.5, cool: 1.3 }, pelt: 'pelt_wolf' },
+    boar: { n: 'WILD BOAR', r: 6, walk: 12, run: 104, shy: 0, bold: 0, eat: '*', pay: 35, where: 'THE WOODS OF PINEWOOD', snd: 'w_snort', host: { see: 52, warn: 1.3, dmg: [13, 18], reach: 13, hp: 80, scare: 0.4, cool: 1.6, charge: 1, max: 3 } },
+    coyote: { n: 'COYOTE', r: 4, walk: 18, run: 43, shy: 0, bold: 0, eat: 'm', flock: [2, 3], pay: 35, where: 'FARMLAND, BY NIGHT', snd: 'w_yip', host: { see: 62, warn: 2, dmg: [5, 8], reach: 13, hp: 45, scare: 0.8, cool: 1.2 }, pelt: 'pelt_coyote' },
+    wolf: { n: 'WOLF', r: 5, walk: 18, run: 46, shy: 0, bold: 0, eat: 'm', flock: [2, 3], pay: 50, where: 'PINEWOOD, BY NIGHT', snd: 'w_growl', host: { see: 70, warn: 1.5, dmg: [9, 13], reach: 15, hp: 65, scare: 0.5, cool: 1.3 }, pelt: 'pelt_wolf' },
     bear: { n: 'BEAR', r: 9, walk: 11, run: 41, shy: 0, bold: 0, eat: '*', pay: 60, where: 'THE WOODS OF PINEWOOD', snd: 'w_growl', host: { see: 58, warn: 2.2, dmg: [18, 25], reach: 21, hp: 170, scare: 0.35, cool: 1.7, max: 3 }, pelt: 'pelt_bear' },
     snake: { n: 'RATTLESNAKE', r: 4, walk: 8, run: 18, shy: 0, bold: 0, eat: 'm', pay: 35, where: 'BY HILLS AND CLIFFS, BY DAY', snd: 'w_rattle', host: { see: 27, warn: 1.8, dmg: [6, 9], reach: 19, hp: 18, scare: 0, cool: 1.5, max: 2, still: 1, venom: 1 }, pelt: 'snake_skin' },
     // the farm and pond animals that were here before (the `animals` list)
     cow: { n: 'COW', farm: 1, eat: 'g', pay: 5, where: 'PASTURES' }, horse: { n: 'HORSE', farm: 1, eat: 'g', pay: 5, where: 'THE STABLES' },
     chicken: { n: 'CHICKEN', farm: 1, eat: 's', pay: 5, where: 'THE BARN' }, duck: { n: 'DUCK', farm: 1, eat: 's', pay: 5, where: 'PONDS AND LAKES' },
   };
+  // HH-HUNT: the ones that carry trophies. a: the small part [what, item] (bit 1), head: the mount with and without it (bit 2), cut: the head's box in
+  // the picture [x0, x1, y1], off: the small part's pixels [x, y, colour or null, w, h] once it's taken. Bucks have one, does don't.
+  const WTRO = {
+    deer: { a: ['ANTLERS', 'tr_antlers'], head: ['tr_buck', 'tr_deer'], cut: [2, 14, 8], plain: 1 },
+    goat: { a: ['HORNS', 'tr_horns'], head: ['tr_goat', 'tr_goat0'], cut: [2, 10, 7], off: [[4, 0, null, 1, 3], [8, 0, null, 1, 3], [3, 0, null, 1, 3], [9, 0, null, 1, 3]] },
+    boar: { a: ['TUSKS', 'tr_tusks'], head: ['tr_boar', 'tr_boar0'], cut: [3, 11, 8], off: [[5, 2, '#181428', 1, 2], [9, 2, '#181428', 1, 2]] },
+    bear: { a: ['CLAWS', 'tr_claws'], head: ['tr_bear', 'tr_bear'], cut: [6, 16, 10], off: [[4, 10, '#54392a'], [18, 8, '#54392a']] },
+    wolf: { head: ['tr_wolf', 'tr_wolf'], cut: [2, 12, 11] },
+    coyote: { head: ['tr_coyote', 'tr_coyote'], cut: [1, 9, 8] },
+  };
+  /** What this one still has to take: 1 the small part, 2 the head (0: nothing, or not game). */
+  const wTro = (a) => { const Q = WTRO[a.k]; return Q && (a.k !== 'deer' || a.male) ? (Q.a ? 3 : 2) & ~(a.cut | 0) : 0; };
+  const wGame = (a) => !!WK[a.k].host || (!!WK[a.k].hunt && !!WTRO[a.k] && (a.k !== 'deer' || a.male));
   const WGO = Object.keys(WK), WSIM = WGO.filter((k) => !WK[k].farm);
   // who lives where: [kind, weight by day, weight at night]; cap: how many animals round you
   const WLIV = {
@@ -73720,7 +73771,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     m: 'jerky hot_dog burger wings sandwich cheese tuna_bites cat_treats jerky_strips dog_treats sushi_salmon sushi_tuna fish_bluegill fish_perch fish_crappie fish_carp fish_catfish fish_trout fish_bass fish_pike fish_mackerel fish_flounder fish_seabass fish_cod fish_snapper fish_striper fish_tuna' };
   for (const k of Object.keys(WFOOD)) WFOOD[k] = new Set(WFOOD[k].split(' '));
   const WILD = { list: [], food: [], id: 1, spawnT: 0, townT: 20, cityT: 10, hostT: 25, peace: 0, scareT: 0, flash: 0, venom: 0, venomT: 0, stealT: 20, sendT: 0, top: 0, vis: 1, rh: 19, sight: new Map(), at: -1e9, on: true, area: null };
-  let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, paid: 0, day: {} };   // (ph / sea = the day each land / ocean kind was photographed)
+  let WILDS = { ph: {}, sea: {}, fed: {}, seen: {}, tro: {}, paid: 0, day: {} };   // (tro: trophies taken, HH-HUNT; ph / sea = the day each land / ocean kind was photographed)
   const wHas = (k, id) => id === 'wildfeed' || (WK[k].eat === '*' ? !!(ITEMS[id] && ((ITEMS[id].food && !ITEMS[id].drink && id !== 'gift_basket') || WFOOD.m.has(id))) : WFOOD[WK[k].eat].has(id));
   /** The food in your bag this kind would eat: WILDLIFE FEED first, then the least filling. */
   function wildFood(k) {
@@ -73761,7 +73812,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- turning up and going away
   function wildAdd(k, x, y) {
     const K = WK[k], a = { wild: 1, id: WILD.id++, k, x, y, a: rnd(0, TAU), st: 'idle', t: rnd(0.3, 3), hx: x, hy: y, tx: x, ty: y, step: 0, moving: false, z: 0, male: Math.random() < 0.4, bold: Math.random() < K.bold, cool: rnd(0, 4), snd: rnd(3, 14), pal: null, palT: 0, nerve: 0, off: rnd(0, 9) };
-    if (K.host) { a.hp = a.hpMax = K.host.hp; }
+    if (K.host) { a.hp = a.hpMax = K.host.hp; } else if (K.hunt) a.hp = a.hpMax = K.hunt;
     if (k === 'turtle' && Math.random() < 0.3) a.st = 'flip';
     WILD.list.push(a); return a;
   }
@@ -73833,6 +73884,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const K = WK[a.k], H = K.host, near = wNear(a, L), foot = wNear(a, L, true);
     a.moving = false; a.t -= dt; a.cool -= dt; if (a.calm > 0) a.calm -= dt;
     if (a.st === 'dead') return;
+    if (a.spk && T >= a.spk[0]) { const [, x, y] = a.spk; a.spk = null; wFlee(a, x, y, 3.6); }   // HH-HUNT: a heartbeat between the shot and the run
     if ((a.snd -= dt) <= 0) { a.snd = rnd(9, 24); if (a.k !== 'gull' && a.k !== 'snake' && near && near.d < 150 && !H) wVoice(a, 0.6); }
     if (K.fly && a.st !== 'flee') { const w = birdSpook(a, K.shy); if (w) { wFlee(a, w.x, w.y); for (const o of WILD.list) if (o !== a && o.g === a.g && o.st !== 'flee' && dist(o.x, o.y, a.x, a.y) < 60) wFlee(o, w.x, w.y); } }   // HH-BIRDS: before food or anything else
     if (K.fly && a.st !== 'flee' && a.z > 0) {                      // HH-BIRDFLY: glides down before it does anything else
@@ -73932,9 +73984,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function wildHurt(a, dmg, x, y) {
     const K = WK[a.k]; if (a.st === 'dead' || !a.id) return;
     if (MP.role && !MPX.lead) { mpAll({ t: 'wi', id: a.id, w: 'hurt', n: Math.round(dmg), x: Math.round(x), y: Math.round(y) }); return; }
-    if (!K.host) { a.bold = false; wFlee(a, x, y, 3.4); return; }
+    if (!wGame(a)) { a.bold = false; wFlee(a, x, y, 3.4); return; }
     a.hp -= dmg; a.calm = 0;
-    if (a.hp <= 0) { a.st = 'dead'; a.t = 0; a.dT = T; a.moving = false; a.da = a.a; WILD.hostT = Math.max(WILD.hostT, 90); for (const o of WILD.list) if (o !== a && o.g === a.g && Math.random() < 0.6) wLeave(o, { x, y }); return; }
+    if (a.hp <= 0) { a.st = 'dead'; a.t = 0; a.dT = T; a.moving = false; a.da = a.a; if (!K.host) { for (const o of WILD.list) if (o !== a && o.g === a.g) wFlee(o, x, y, 5); return; } WILD.hostT = Math.max(WILD.hostT, 90); for (const o of WILD.list) if (o !== a && o.g === a.g && Math.random() < 0.6) wLeave(o, { x, y }); return; }
+    if (!K.host) { a.bold = false; a.pal = null; wFlee(a, x, y, 5); return; }   // HH-HUNT: hurt, it runs, and its prints show where
     if (a.st !== 'bite' && a.st !== 'rest') { a.st = 'hunt'; a.t = K.host.still ? 1.2 : 8; }
   }
   const wLive = (a) => a.st !== 'dead' && a.z < 6;
@@ -73945,7 +73998,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (!wLive(a) || Math.abs(a.x - x0) > 60 || Math.abs(a.y - y0) > 60) continue;
       const dx = b.x - x0, dy = b.y - y0, u = clamp(((a.x - x0) * dx + (a.y - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1);
       if (dist(a.x, a.y, x0 + dx * u, y0 + dy * u) > WK[a.k].r + 2) continue;
-      b.life = 0; b.wild = 1; if (WK[a.k].host) { bleed(a.x, a.y, Math.atan2(b.vy, b.vx), 4); SFX.play('bullet_flesh', { x: a.x, y: a.y }); } wildHurt(a, b.dmg, x0, y0); break;
+      b.life = 0; b.wild = 1; if (wGame(a)) { bleed(a.x, a.y, Math.atan2(b.vy, b.vx), 4); SFX.play('bullet_flesh', { x: a.x, y: a.y }); } wildHurt(a, b.dmg, x0, y0); break;
     }
     return r;
   })(updateBullets);
@@ -73953,18 +74006,18 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** A shot or a blast: everything shy that hears it runs. */
   function wildNoise(x, y, r) {
     if (MP.role && !MPX.lead) { mpAll({ t: 'wi', id: 0, w: 'noise', n: r, x: Math.round(x), y: Math.round(y) }); return; }
-    for (const a of WILD.list) if (dist(a.x, a.y, x, y) < r) { if (!WK[a.k].host) wFlee(a, x, y, 3); else if (a.k === 'coyote' && a.st !== 'dead' && Math.random() < 0.5) wLeave(a, { x, y }); }
+    for (const a of WILD.list) if (dist(a.x, a.y, x, y) < r) { if (WK[a.k].hunt && a.st !== 'flee' && a.st !== 'dead') a.spk = a.spk || [T + rnd(0.35, 0.6), x, y]; else if (!WK[a.k].host) wFlee(a, x, y, 3); else if (a.k === 'coyote' && a.st !== 'dead' && Math.random() < 0.5) wLeave(a, { x, y }); }
   }
   explosion = ((f) => function (x, y) { const r = f.apply(this, arguments); if (SC === CITY) wildNoise(x, y, 260); return r; })(explosion);
   punch = ((f) => function () {
     const go = !(player.punchT > 0), M = meleeOf(), r = f.apply(this, arguments);
     if (!go || SC !== CITY || !WILD.list.length) return r;
     let L; if (M) L = meleeTargets(WILD.list, Object.assign({}, M, { reach: M.reach + 5 }), wLive); else { const X = player.x + hx(player.a) * 7, Y = player.y + hy(player.a) * 7; L = WILD.list.filter((a) => wLive(a) && dist(a.x, a.y, X, Y) < 7 + WK[a.k].r).slice(0, 1); }
-    for (const a of L) { if (WK[a.k].host) SFX.play(M ? M.impact : 'body_hit', { x: a.x, y: a.y }); wildHurt(a, M ? meleeDmg(M) : fistDmg(), player.x, player.y); }
+    for (const a of L) { if (wGame(a)) SFX.play(M ? M.impact : 'body_hit', { x: a.x, y: a.y }); wildHurt(a, M ? meleeDmg(M) : fistDmg(), player.x, player.y); }
     return r;
   })(punch);
   // lock-on: the hostile ones are targets too
-  LOCK.src.cands = ((f) => () => [...f(), ...WILD.list.filter((a) => WK[a.k].host && wLive(a) && dist(player.x, player.y, a.x, a.y) < LOCK_RANGE && onScreen(a.x, a.y, 6) && lineOfSight(player.x, player.y, a.x, a.y))])(LOCK.src.cands);
+  LOCK.src.cands = ((f) => () => [...f(), ...WILD.list.filter((a) => (WK[a.k].host || (wGame(a) && GUNS[player.weapon])) && wLive(a) && dist(player.x, player.y, a.x, a.y) < LOCK_RANGE && onScreen(a.x, a.y, 6) && lineOfSight(player.x, player.y, a.x, a.y))])(LOCK.src.cands);
   LOCK.src.keep = ((f) => (p) => (p.wild ? wLive(p) && WILD.list.includes(p) && dist(player.x, player.y, p.x, p.y) <= LOCK_KEEP && LOCK.unseen <= 2.5 : f(p)))(LOCK.src.keep);
   LOCK.src.hostile = ((f) => (p) => (p.wild ? ['warn', 'hunt', 'bite', 'rest'].includes(p.st) : f(p)))(LOCK.src.hostile);
 
@@ -74007,7 +74060,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function wildDraw1(a) {
     if (!onScreen(a.x, a.y, a.z > 1 ? 48 : 24)) return;
     if (a.z > 1) { birdDraw(a, wildImg(a.k, wPose(a), a.male)); return; }
-    const pose = wPose(a), im = wildImg(a.k, pose, a.male), wet = WK[a.k].sea && cellAt(a.x, a.y) === 3, dead = a.st === 'dead';
+    const pose = wPose(a), im = a.cut && WTRO[a.k] ? wildCut(a.k, a.male, a.cut) : wildImg(a.k, pose, a.male), wet = WK[a.k].sea && cellAt(a.x, a.y) === 3, dead = a.st === 'dead';
     let x = a.x, y = a.y; const lunge = a.st === 'bite' ? 3 : 0; x += hx(a.a) * lunge; y += hy(a.a) * lunge;
     if (dead) { ctx.globalAlpha = clamp((90 - (T - a.dT)) / 4, 0, 1); ctx.fillStyle = 'rgba(122,16,24,0.7)'; pxEllipse(ctx, Math.round(x - CX) + 2, Math.round(y - CY) + 1, WK[a.k].r + 1, WK[a.k].r * 0.7); }
     if (wet) ctx.globalAlpha = 0.75;
@@ -74015,6 +74068,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (a.st === 'eat' && ((T * 6) | 0) % 2) { ctx.fillStyle = '#e8c888'; ctx.fillRect(Math.round(x + hx(a.a) * (im.height / 2) - CX), Math.round(y + hy(a.a) * (im.height / 2) - CY), 1, 1); }
     const u = (T - (a.heart ?? -9)) / 1.3; if (u >= 0 && u < 1) petHeart(a.x, a.y, u);
     if (['warn', 'hunt', 'bite'].includes(a.st)) upright(Math.round(x - CX), Math.round(y - CY), () => { const X = Math.round(x - CX) - 1, Y = Math.round(y - CY) - (im.height >> 1) - 10, c = a.st === 'warn' ? '#f8d038' : ((T * 8) | 0) % 2 ? '#f84838' : '#ff9080'; ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 1, 4, 9); ctx.fillStyle = c; ctx.fillRect(X, Y, 2, 4); ctx.fillRect(X, Y + 5, 2, 2); });
+    else if (wTro(a)) upright(Math.round(x - CX), Math.round(y - CY), () => ctx.drawImage(WCUP, Math.round(x - CX) - 5, Math.round(y - CY) - (im.height >> 1) - 13 + (((T * 2 + a.off) | 0) % 2)));   // HH-HUNT: it carries a trophy
   }
   function birdShadows(onRoof) {
     if (SC !== CITY) return;
@@ -74038,7 +74092,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** The game that runs them: player i did w to a. */
   function wildDone(a, w, i, o) {
     if (w === 'food') { const q = { x: o.x, y: o.y, id: String(o.f), i, by: a ? a.id : 0, t: 0 }; if (ITEMS[q.id] && WILD.food.length < 12) WILD.food.push(q); if (a) { a.full = 0; if (a.st === 'flee' && !(a.calm > 0)) a.st = 'idle'; } return; }
-    if (!a || a.st === 'dead' && w !== 'loot') return;
+    if (!a || a.st === 'dead' && w !== 'loot' && w !== 'part') return;
+    if (w === 'part') { if (a.st === 'dead') a.cut = (a.cut | 0) | (o.n & 3); return; }
     if (w === 'pet') { a.heart = T; a.pal = i; a.palT = Math.max(a.palT, 30); a.st = 'near'; a.t = 5; }
     else if (w === 'scare') { const P = { x: o.x, y: o.y }; if (o.ok) { for (const q of WILD.list) if (q.g === a.g && WK[q.k].host && q.st !== 'dead') wLeave(q, P); } else { a.nerve += 0.8; } }
     else if (w === 'turn') { a.st = 'idle'; a.t = 1.5; a.heart = T; a.bold = true; }
@@ -74093,6 +74148,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const a of WILD.list) if (!WILDS.seen[a.k] && dist(a.x, a.y, player.x, player.y) < 80 && wildInView(a)) wSee(a.k);
     for (const a of animals) if (WK[a.kind] && !WILDS.seen[a.kind] && Math.abs(a.x - player.x) < 80 && Math.abs(a.y - player.y) < 80 && wildInView(a)) wSee(a.kind);
   }
+  function wildTake(a, bit) {
+    const Q = WTRO[a.k]; if (!(wTro(a) & bit)) return; const it = bit === 1 ? Q.a[1] : Q.head[(a.cut | 0) & 1];
+    if (!addItem(it, 1)) { say(player, 'MY BAG IS FULL.', 1.6); SFX.play('deny'); return; }
+    wDo(a, 'part', { n: bit }); a.cut = (a.cut | 0) | bit; player.a = angTo(player.x, player.y, a.x, a.y); SFX.play('w_snatch', { x: a.x, y: a.y }); floatText(ITEMS[it].name, player.x - 24, player.y - 24, 'gold');
+    const first = !Object.keys(WILDS.tro).length; WILDS.tro[a.k] = (WILDS.tro[a.k] | 0) | bit; wSee(a.k); taskDone('trophy'); if (wOnce('t' + a.k + bit)) xpReward(8); if (first) later(1.8, () => { if (state.mode === 'play' && !state.talk) say(player, 'THIS WOULD LOOK GOOD ON MY WALL AT HOME.', 3); });
+  }
   function wildScare(a) {
     if (WILD.scareT > 0) return; WILD.scareT = 2.6;
     const H = WK[a.k].host, ok = Math.random() < H.scare; say(player, pick(['HEY! GET OUT OF HERE!', 'GO ON! GET!', 'RAAAH!', 'BACK OFF!']), 1.6); scare(player.x, player.y, 30, null); shake = Math.max(shake, 0.12);
@@ -74114,6 +74175,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const pt = L.find((q) => q[0] < 22 && T - (q[1].petAt || -9) > 3 && (q[1].wild ? q[1].pal === (MP.role ? MP.me : -1) : q[2] !== 'duck')); if (pt) add('pet', 'PET ' + WK[pt[2]].n, pt, 24, 2, wildPet);
     const tu = L.find((q) => q[1].st === 'flip' && q[0] < 20); if (tu) add('turn', 'FLIP TURTLE OVER', tu, 22, 4, (a) => { wDo(a, 'turn'); a.heart = T; SFX.play('w_toss', { x: a.x, y: a.y }); say(player, 'THERE YOU GO, BUDDY.', 1.8); karma('pan5'); taskDone('wildturtle'); xpReward(5); });
     const cr = L.find((q) => q[2] === 'crab' && q[0] < 17 && q[1].st !== 'dead'); if (cr) add('crab', 'CATCH CRAB', cr, 19, 2.5, (a) => { if (Math.random() < 0.4) { hurtPlayer(2, 0.4); say(player, 'OW! IT PINCHED ME!', 1.8); wildHurt(a, 1, player.x, player.y); return; } if (!addItem('live_crab', 1)) { say(player, 'MY BAG IS FULL.', 1.6); SFX.play('deny'); return; } wDo(a, 'take'); a.gone = true; WILD.list = WILD.list.filter((q) => q !== a); wSee('crab'); floatText('GOT A CRAB', player.x - 24, player.y - 24, 'gold'); SFX.play('w_snatch', { x: player.x, y: player.y }); });
+    // HH-HUNT: what's still on it, the small part first; the pelt below takes the rest of it away
+    const tr = L.find((q) => q[1].st === 'dead' && q[0] < 24 && wTro(q[1])); if (tr) { const n = wTro(tr[1]), Q = WTRO[tr[2]]; if (n & 1) add('part1', 'TAKE ' + Q.a[0], tr, 26, 5, (a) => wildTake(a, 1)); if (n & 2) add('part2', 'TAKE HEAD', tr, 26, 4.5, (a) => wildTake(a, 2)); }
     const lt = L.find((q) => q[1].st === 'dead' && q[0] < 20 && WK[q[2]].pelt); if (lt) { const it = WK[lt[2]].pelt; add('loot', 'TAKE ' + ITEMS[it].name, lt, 24, 3, (a) => { if (!addItem(it, 1)) { say(player, 'MY BAG IS FULL.', 1.6); SFX.play('deny'); return; } wDo(a, 'loot'); WILD.list = WILD.list.filter((q) => q !== a); floatText(ITEMS[it].name, player.x - 24, player.y - 24, 'gold'); SFX.play('w_snatch', { x: player.x, y: player.y }); }); }
     return o;
   });
@@ -74127,6 +74190,26 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       it_boar_tusk: suIcon(12, 11, (F) => { F(0, 0, '#f8f4e4', 2, 5); F(1, 4, '#f8f4e4', 3, 4); F(3, 6, '#e8dcc0', 4, 4); F(6, 8, '#d0bc94', 5, 3); F(0, 0, '#ffffff', 1, 4); }), it_snake_skin: suIcon(13, 9, (F) => { F(0, 1, '#a88c50', 13, 6); F(0, 6, '#7c6438', 13, 2); F(1, 2, '#ccb070', 11, 1); for (const x of [1, 5, 9]) { F(x, 3, '#5c4424', 3, 2); F(x + 1, 2, '#5c4424', 1, 4); } }) });
     for (const id of ['wildfeed', 'live_crab', 'pelt_bear', 'pelt_wolf', 'pelt_coyote', 'boar_tusk', 'snake_skin']) IMG['icon_' + id] = IMG['it_' + id];
     STORES.feed.items.splice(1, 0, ['wildfeed', 4]); STORES.petshop.items.push(['wildfeed', 5]); STORES.petshop_treats.items.push(['wildfeed', 5]); }
+
+  // HH-HUNT: trophies, for the wall spots at home (HOLD one, then PLACE). Mounts as seen from above, like everything indoors: the board against the wall, the nose out into the room.
+  { const wood = [[5, 1, '#8a5a34', 7, 2]], bone = '#e8d4a8', dk = '#181428', eye = (y, a = 7, b = 9) => [[a, y, dk], [b, y, dk]];
+    const antl = [[5, 4, bone, 1, 1], [4, 5, bone, 1, 1], [3, 6, bone, 1, 1], [2, 7, bone, 1, 2], [1, 5, bone, 1, 2], [2, 4, bone, 1, 1], [4, 7, bone, 1, 2], [3, 9, bone, 1, 1]], both = (L) => [...L, ...L.map(([x, y, c, w, h]) => [17 - x - w, y, c, w, h])];
+    const M = (parts, over) => wPaint(17, 14, [...wood, ...parts], [[5, 1, '#b07a4c', 7, 1], ...over]), deer = [[8.5, 5, 2, 2.6, W_C.deer], [8.5, 8.4, 2, 2.8, W_C.deer], [5, 6, '#a87044', 2, 1], [10, 6, '#c08c5c', 2, 1]], dO = [...eye(8), [7, 11, dk, 3, 1], [8, 5, '#e0b888']];
+    const goat = [[8.5, 5, 2, 2.4, ['#c8c0b4', '#e4dcd0', '#f8f4ec']], [8.5, 8.2, 2, 2.8, ['#b8b0a4', '#d8d0c4', '#f0ece0']], [5, 7, '#c8c0b4', 1, 1], [11, 7, '#f0ece0', 1, 1]], gO = [...eye(8), [8, 11, '#e8a898']], gH = both([[5, 4, '#6c6058', 2, 1], [4, 5, '#6c6058', 1, 2], [3, 7, '#8c8074', 1, 3]]);
+    const boar = [[8.5, 5.4, 3.3, 3.2, W_C.boar], [8.5, 8.4, 2.4, 2.8, W_C.boar], [8.5, 11, 1.6, 1.4, ['#8a6458', '#a87c6c', '#c09484']], [4, 5, '#3c2c28', 1, 2], [12, 5, '#5a443a', 1, 2]], bO = [...eye(8), [8, 4, '#2c201e', 1, 3], [8, 12, '#5c3c34']];
+    const dog = (k) => { const q = WDOG[k], n = [q.nose, q.nose, '#ffffff']; return M([[8.5, 5.4, 3, 2.8, q.c], [8.5, 7.4, 2.6, 2.4, q.c], [8.5, 10, 1.3, 2.4, n], [5, 4, q.ear, 1, 2], [11, 4, q.ear, 1, 2]], [...eye(8), [8, 11, dk]]); };
+    const T0 = {
+      tr_buck: ['BUCK HEAD', 180, M([...deer, ...both(antl)], dO)], tr_deer: ['DEER HEAD', 90, M(deer, dO)], tr_antlers: ['DEER ANTLERS', 85, M([[7, 3, '#8a5a34', 3, 3], ...both([[6, 4, bone, 1, 1], ...antl])], [[8, 4, '#b07a4c']])],
+      tr_goat: ['GOAT HEAD', 170, M([...goat, ...gH], gO)], tr_goat0: ['HORNLESS GOAT HEAD', 80, M(goat, gO)], tr_horns: ['GOAT HORNS', 80, M([[7, 3, '#8a5a34', 3, 2], ...gH], [])],
+      tr_boar: ['BOAR HEAD', 190, M([...boar, [6, 10, '#f8f4e4', 1, 2], [10, 10, '#f8f4e4', 1, 2]], bO)], tr_tusks: ['BOAR TUSKS', 95, M([[7, 3, '#8a5a34', 3, 2], ...both([[5, 4, '#e8dcc0', 2, 2], [4, 5, '#f8f4e4', 2, 2], [3, 7, '#f8f4e4', 1, 3], [4, 7, '#f8f4e4', 1, 1]])], [])], tr_boar0: ['TUSKLESS BOAR HEAD', 100, M(boar, bO)],
+      tr_bear: ['BEAR HEAD', 320, M([[8.5, 6.6, 4.4, 4, W_C.bearh], [5, 4.4, 1.5, 1.5, W_C.bear], [12, 4.4, 1.5, 1.5, W_C.bear], [8.5, 10.4, 2, 2, ['#8a6a4c', '#a8845f', '#c09c74']]], [...eye(8, 6, 10), [8, 11, dk, 1, 2]])], tr_claws: ['BEAR CLAWS', 95, M([4, 6, 8, 10, 12].map((x, i) => [x, 3, '#c8b898', 1, 5 + (i % 4 ? 1 : 0)]), [4, 6, 8, 10, 12].map((x) => [x, 3, '#f0e4c8', 1, 2]))],
+      tr_wolf: ['WOLF HEAD', 210, dog('wolf')], tr_coyote: ['COYOTE HEAD', 120, dog('coyote')],
+    };
+    for (const [id, [name, pawn, im]] of Object.entries(T0)) { ITEMS[id] = { name, icon: 'it_' + id, about: 'A TROPHY FOR A WALL AT HOME', decor: 'wall', stack: 3, pawn }; IMG['it_' + id] = IMG['icon_' + id] = im; }
+    // room for more than four: these go after the old spots, whose numbers are in saves
+    INTERIORS.myhome.decor_spots.push([44, 6, 'wall'], [64, 6, 'wall'], [180, 6, 'wall'], [18, 69, 'wall'], [60, 69, 'wall']); }
+  const WCUP = suIcon(11, 11, (F) => { const o = '#181428', g = '#f8d038', d = '#c08818'; F(1, 0, o, 9, 5); F(0, 1, o, 11, 3); F(3, 5, o, 5, 2); F(4, 6, o, 3, 2); F(2, 8, o, 7, 3); F(3, 1, g, 5, 4); F(1, 1, d, 1, 2); F(2, 3, d, 1, 1); F(9, 1, d, 1, 2); F(8, 3, d, 1, 1); F(4, 5, g, 3, 1); F(5, 6, d, 1, 2); F(3, 9, g, 5, 1); F(7, 1, d, 1, 4); F(4, 1, '#fff4b0', 1, 3); });
+  const WCUP0 = (() => { const c = document.createElement('canvas'); c.width = c.height = 11; const g = c.getContext('2d'); g.drawImage(WCUP, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(58,54,96,0.78)'; g.fillRect(0, 0, 11, 11); return c; })();   // (none taken yet)
 
   // ---- STATUS > WILDLIFE: every kind, an empty box until you've seen it (3.7, user), a tick once it's photographed
   STATUS_TAB_NAME.wildlife = 'WILDLIFE'; STATUS_TABS.push('wildlife');
@@ -74166,8 +74249,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.fillStyle = seen ? sea ? '#2c6c98' : '#4a7c44' : '#4a4678'; ctx.fillRect(x0 + 2, y + 1, tx - 6, rh - 3);
       if (seen) ctx.drawImage(src, 0, 0, w, src.height, Math.round(x0 + tx / 2 - 1 - w * s / 2), Math.round(y + 9 - src.height * s / 2), Math.round(w * s), Math.round(src.height * s));
       drawText(seen ? 'white' : 'pager', seen ? sea ? DV_BIG[k] ? DV_BIG[k][0] : FS_FISH[k][0] : WK[k].n : '?????', x0 + tx, y + (seen ? 2 : 6));   // (3.3, user: where it lives stays hidden until you've found it)
-      const [f, l] = sea ? wildSeaKind(k) : wildKind(k); if (seen) drawText(f, l, xr - 20 - textW(f, l), y + 2);
-      let wh = sea ? wildSeaWhere(k) : WK[k].where; const ww = xr - x0 - tx - 22; while (textW('pager', wh) > ww && wh.includes(' ')) wh = wh.slice(0, wh.lastIndexOf(' ')); if (seen) drawText('pager', wh, x0 + tx, y + 11);
+      const tro = !sea && WTRO[k] ? 14 : 0, [f, l] = sea ? wildSeaKind(k) : wildKind(k); if (seen) drawText(f, l, xr - 20 - tro - textW(f, l), y + 2); if (seen && tro) ctx.drawImage(WILDS.tro[k] ? WCUP : WCUP0, xr - 30, y + 4);
+      let wh = sea ? wildSeaWhere(k) : WK[k].where; const ww = xr - x0 - tx - 22 - tro; while (textW('pager', wh) > ww && wh.includes(' ')) wh = wh.slice(0, wh.lastIndexOf(' ')); if (seen) drawText('pager', wh, x0 + tx, y + 11);
       wildCam(xr - 16, y + 4, !!got);
     }
     if (n > WILD.vis) { const th = WILD.vis * rh, bh = Math.max(6, Math.round(th * WILD.vis / n)), by = L0 + Math.round((th - bh) * WILD.top / (n - WILD.vis)); ctx.fillStyle = '#24203e'; ctx.fillRect(xr + 2, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr + 2, by, 2, bh); }
@@ -74178,10 +74261,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   statusDrag = ((f) => function (D, gy) { if (STATUS.tab === 'wildlife') { if (D.wtop === undefined) D.wtop = WILD.top; WILD.top = D.wtop; wildScroll(Math.round((D.y - gy) / WILD.rh)); return; } return f.apply(this, arguments); })(statusDrag);
 
   saveAdd('wild', {
-    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, sea: WILDS.sea, fed: WILDS.fed, seen: WILDS.seen, paid: WILDS.paid, day: WILDS.day })),
+    save: () => JSON.parse(JSON.stringify({ v: 1, ph: WILDS.ph, sea: WILDS.sea, fed: WILDS.fed, seen: WILDS.seen, tro: WILDS.tro, paid: WILDS.paid, day: WILDS.day })),
     load: (o) => {
-      const N = { ph: {}, sea: {}, fed: {}, seen: {}, paid: 0, day: {} };
-      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of DV_LOG) { const v = o.sea && +o.sea[k]; if (v > 0 && Number.isFinite(v)) N.sea[k] = Math.floor(v); } N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
+      const N = { ph: {}, sea: {}, fed: {}, seen: {}, tro: {}, paid: 0, day: {} };
+      if (o && typeof o === 'object') { for (const f of ['ph', 'fed', 'seen', 'tro']) for (const k of WGO) { const v = o[f] && +o[f][k]; if (v > 0 && Number.isFinite(v)) N[f][k] = Math.floor(v); } for (const k of DV_LOG) { const v = o.sea && +o.sea[k]; if (v > 0 && Number.isFinite(v)) N.sea[k] = Math.floor(v); } N.paid = Math.max(0, +o.paid || 0); if (o.day && Number.isFinite(o.day.d)) for (const [k, v] of Object.entries(o.day).slice(0, 80)) N.day[k] = +v || 0; }
       WILDS = N;
     },
   });
@@ -77041,10 +77124,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const old = new Map(WILD.list.map((a) => [a.id, a])), L = [];
     for (const q of m.l.slice(0, 40)) {
       const k = Array.isArray(q) && WGO[q[1] | 0], id = Array.isArray(q) ? mpNum(q[0], 1, 1e9, 0) | 0 : 0; if (!k || WK[k].farm || !id) continue;
-      let a = old.get(id); if (!a || a.k !== k) { a = { wild: 1, id, k, x: mpXY(q[2]), y: mpXY(q[3]), a: mpNum(q[4], -1000, 1000), step: 0, z: 0, off: id % 9, cool: 5, snd: 9, bold: false, palT: 0, nerve: 0 }; a.hx = a.x; a.hy = a.y; a.tx = a.x; a.ty = a.y; if (WK[k].host) a.hpMax = WK[k].host.hp; }
+      let a = old.get(id); if (!a || a.k !== k) { a = { wild: 1, id, k, x: mpXY(q[2]), y: mpXY(q[3]), a: mpNum(q[4], -1000, 1000), step: 0, z: 0, off: id % 9, cool: 5, snd: 9, bold: false, palT: 0, nerve: 0 }; a.hx = a.x; a.hy = a.y; a.tx = a.x; a.ty = a.y; if (WK[k].host) a.hpMax = WK[k].host.hp; else if (WK[k].hunt) a.hpMax = WK[k].hunt; }
       const st = WL_ST[q[5] | 0] || 'idle', f = q[6] | 0; if (['warn', 'bite'].includes(st) && a.st !== st) wVoice(a);
       if (st === 'warn' && a.st !== 'warn' && dist(a.x, a.y, player.x, player.y) < 90 && WK[k].host) wSee(a.k);
-      mpTell3(a, q, 2); a.st = st; a.t = 1; a.moving = !!(f & 1); a.male = !!(f & 2); a.full = f & 4 ? T + 1 : 0; a.z = mpNum(q[7], 0, 90); a.hp = mpNum(q[8], 0, 400); a.pal = mpNum(q[9], -1, MP_MAX, -1); if (a.pal < 0) a.pal = null; a.g = mpNum(q[10], 0, 1e9); if (f & 8) a.heart = a.heart && T - a.heart < 1.3 ? a.heart : T; if (st === 'dead') a.dT = a.dT || T;
+      mpTell3(a, q, 2); a.st = st; a.t = 1; a.moving = !!(f & 1); a.male = !!(f & 2); a.full = f & 4 ? T + 1 : 0; a.z = mpNum(q[7], 0, 90); a.hp = mpNum(q[8], 0, 400); a.pal = mpNum(q[9], -1, MP_MAX, -1); if (a.pal < 0) a.pal = null; a.g = mpNum(q[10], 0, 1e9); a.cut = (a.cut | 0) | (mpNum(q[11], 0, 3, 0) | 0); if (f & 8) a.heart = a.heart && T - a.heart < 1.3 ? a.heart : T; if (st === 'dead') a.dT = a.dT || T;
       L.push(a);
     }
     WILD.list = L; WILD.id = Math.max(WILD.id, ...L.map((a) => a.id + 1)); WILD.at = mpNow();
@@ -77053,13 +77136,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   MPX_ON.wi = (m, fr) => {
     if (!MPX.lead || SC !== CITY) return; const a = WILD.list.find((q) => q.id === m.id), x = mpXY(m.x || 0), y = mpXY(m.y || 0);
     if (m.w === 'hurt') { if (a) wildHurt(a, mpNum(m.n, 0, 260), x, y); } else if (m.w === 'noise') wildNoise(x, y, mpNum(m.n, 0, 260));
-    else if (['food', 'pet', 'scare', 'turn', 'take', 'loot'].includes(m.w)) wildDone(a, m.w, fr, { x, y, f: String(m.f || '').slice(0, 30), ok: m.ok ? 1 : 0 });
+    else if (['food', 'pet', 'scare', 'turn', 'take', 'loot', 'part'].includes(m.w)) wildDone(a, m.w, fr, { x, y, n: mpNum(m.n, 0, 3, 0) | 0, f: String(m.f || '').slice(0, 30), ok: m.ok ? 1 : 0 });
   };
   MPX_ON.wh = (m) => { if (WK[m.k] && ['bite', 'ram', 'venom', 'spray', 'steal'].includes(m.w)) wildHurtMe(m.w, m.k, mpNum(m.n, 0, 60), mpXY(m.x), mpXY(m.y), 0); };
   update = ((u) => function (dt) {
     if (MP.role && MP.st === 'on' && MPX.lead && SC === CITY && state.mode !== 'title' && (WILD.sendT -= dt) <= 0) {
       WILD.sendT = 0.2; const l = WILD.list.filter((a) => mpNearPals(a.x, a.y, 330)).slice(0, 40);
-      if (l.length || WILD.sentN) mpAll({ t: 'wl', l: l.map((a) => [a.id, WGO.indexOf(a.k), mpR1(a.x), mpR1(a.y), mpR2(a.a), Math.max(0, WL_ST.indexOf(a.st)), (a.moving ? 1 : 0) | (a.male ? 2 : 0) | (a.full > T ? 4 : 0) | (T - (a.heart ?? -9) < 0.4 ? 8 : 0), Math.round(a.z), Math.round(a.hp || 0), a.pal === null || a.pal === undefined ? -1 : a.pal, a.g || 0]), f: WILD.food.map((q) => [Math.round(q.x), Math.round(q.y), q.by || 0]) }); WILD.sentN = l.length;
+      if (l.length || WILD.sentN) mpAll({ t: 'wl', l: l.map((a) => [a.id, WGO.indexOf(a.k), mpR1(a.x), mpR1(a.y), mpR2(a.a), Math.max(0, WL_ST.indexOf(a.st)), (a.moving ? 1 : 0) | (a.male ? 2 : 0) | (a.full > T ? 4 : 0) | (T - (a.heart ?? -9) < 0.4 ? 8 : 0), Math.round(a.z), Math.round(a.hp || 0), a.pal === null || a.pal === undefined ? -1 : a.pal, a.g || 0, a.cut || 0]), f: WILD.food.map((q) => [Math.round(q.x), Math.round(q.y), q.by || 0]) }); WILD.sentN = l.length;
     }
     return u.apply(this, arguments);
   })(update);
@@ -85246,7 +85329,7 @@ if (GDN.page) gdnDrawPage();
   //  2. From then on people talk about it (sqtRumor: WHAT'S NEW?, HOW'S IT GOING?, HEARD ANY NEWS?): the paper and the reward, or a CLUE: one of
   //     SQT_SITES, never the same one twice (SQTS.clues). With SQT_NEED clues there are footprints out there; later talk points to today's fresh ones.
   //  3. Every spot somebody told you about has tracks (EXAMINE THE TRACKS). Most are old. Each day from 5 AM (sqtDaily) two are fresh: SQTS.tr. A fresh trail
-  //     runs over SQT_LEGS stretches, each one found by examining the end of the one before. One of the two leads to the Sasquatch, the other is lost on the way.
+  //     runs over SQT_LEGS stretches, all there to see from the start (examining a bend is only a hint). One of the two leads to the Sasquatch, the other stops on the way.
   //  4. The Sasquatch (SQTR.g) is one of the townspeople in a suit, another one each game (SQTS.who). A photo with a camera (HH-CAMERA) while the suit
   //     is on counts for good (SQTS.photo). CONFRONT: the head comes off and you talk. Asked to come clean, they refuse, unless they're a friend of yours or it
   //     is the SQT_GIVEUP-th time after running. Refused: with a photo you tell them so and they give in; without one they run, and tomorrow there are new tracks.
@@ -85272,7 +85355,7 @@ if (GDN.page) gdnDrawPage();
     leap: [-280, 2800, 'OUT WEST AT GULL LEAP, BETWEEN THE COAST ROAD AND THE CLIFFS'],
   };
   // paper: the hour the story went to the news desk; clues: sites people named; talk: hearsay since the last clue; day: the last sqtDaily;
-  // tr: today's fresh trails { s: site, p: its points, on: does it lead to them, leg: stretches found }; last: the site it was yesterday; tries: times they ran
+  // tr: today's fresh trails { s: site, p: its points, on: does it lead to them, leg: bends looked at }; last: the site it was yesterday; tries: times they ran
   const sqtFresh = () => ({ v: 1, due: null, paper: null, clues: [], miss: 0, talk: 0, day: null, tr: [], last: null, who: null, tries: 0, photo: 0, done: null, doneH: 0 });
   var SQTS = sqtFresh();
   const SQTR = { chk: 0, g: null, end: null, act: null, told: false, art: {}, looks: {}, pr: null, prK: '', sendT: 0, sent: '', n: 0, seen: null, spec: null, at: -1e9, think: false };
@@ -85378,11 +85461,11 @@ if (GDN.page) gdnDrawPage();
     }
     return null;
   }
-  const sqtNew = (s, on) => { const p = sqtRoute(SQT_SITES[s][0], SQT_SITES[s][1]); return p ? { s, p, on, leg: 0 } : null; };
+  const sqtNew = (s, on) => { const p = sqtRoute(SQT_SITES[s][0], SQT_SITES[s][1]); return p && !huSeen(p) && !onScreen(p[0][0], p[0][1], 70) ? { s, p, on, leg: 0 } : null; };   // (3.8.2, user: the whole trail shows at once, so it's laid out of view)
   /** Once a day: which tracks are fresh. Not while you're on a trail. */
   function sqtDaily() {
     if (SC !== CITY || !sqtHunt() || SQTR.g || SQTR.end || SQTS.day === sqtDay()) return;   // (the ground outside can only be read from outside)
-    if (SQTS.tr.some((q) => q.leg && q.p.some((a) => dist(a[0], a[1], player.x, player.y) < 420))) return;
+    if (SQTS.tr.some((q) => q.p.some((a) => dist(a[0], a[1], player.x, player.y) < 420))) return;
     SQTS.day = sqtDay(); const mix = (L) => L.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), T0 = [];
     for (const id of mix(SQTS.clues.filter((q) => q !== SQTS.last))) { const q = sqtNew(id, 1); if (q) { T0.push(q); break; } }
     for (const id of mix(SQTS.clues.filter((q) => !T0.length || q !== T0[0].s))) { const q = sqtNew(id, 0); if (q) { T0.push(q); break; } }
@@ -85395,17 +85478,19 @@ if (GDN.page) gdnDrawPage();
   /** What can be examined right now: { x, y, q (the fresh trail) or s (an old site) }. */
   function sqtSpots() {
     const L = []; if (!sqtHunt()) return L;
-    for (const q of SQTS.tr) if (q.leg < SQT_LEGS) L.push({ x: q.p[q.leg][0], y: q.p[q.leg][1], q });
-    for (const s of SQTS.clues) if (!SQTS.tr.some((q) => q.s === s)) L.push({ x: SQT_SITES[s][0], y: SQT_SITES[s][1], s });
+    for (const q of SQTS.tr) if (!q.lost) for (let i = q.leg; i < SQT_LEGS; i++) L.push({ x: q.p[i][0], y: q.p[i][1], q, i });
+    for (const s of SQTS.clues) if (!sqtShown().some((q) => q.s === s)) L.push({ x: SQT_SITES[s][0], y: SQT_SITES[s][1], s });
     return L;
   }
+  /** The trails there are to see: today's, and one that's over while you still look at it. */
+  const sqtShown = () => (SQTR.fade ? [...SQTS.tr.filter((q) => q.s !== SQTR.fade.s), SQTR.fade] : SQTS.tr);
   function sqtExamine(o) {
     SFX.play('md_dig', { x: o.x, y: o.y, vol: 0.4 }); player.a = angTo(player.x, player.y, o.x, o.y);
     if (o.s) { say(player, SQT_OLD[hashStr(o.s) % SQT_OLD.length], 4); return; }
-    const q = o.q;
-    if (q.lost || (!q.on && q.leg === SQT_LEGS - 1)) { q.lost = 1; say(player, SQT_COLD[hashStr(q.s) % SQT_COLD.length], 4); return; }
-    const d = sqtDir(q.p[q.leg], q.p[q.leg + 1]); q.leg++; sqtSave();
-    say(player, (q.leg === 1 ? 'THESE ARE FRESH! THE GROUND IS STILL DAMP. THEY LEAD ' : q.leg < SQT_LEGS ? 'STILL FRESH. NOW THEY TURN ' : 'THESE WERE MADE MINUTES AGO. IT\'S CLOSE. ') + d + '.', 4.4);
+    const q = o.q, i = o.i, first = !q.leg;
+    if (!q.on && i === SQT_LEGS - 1) { q.lost = 1; say(player, SQT_COLD[hashStr(q.s) % SQT_COLD.length], 4); return; }
+    const d = sqtDir(q.p[i], q.p[i + 1]); q.leg = i + 1; sqtSave();
+    say(player, (first && q.leg < SQT_LEGS ? 'THESE ARE FRESH! THE GROUND IS STILL DAMP. THEY LEAD ' : q.leg < SQT_LEGS ? 'STILL FRESH. NOW THEY TURN ' : 'THESE WERE MADE MINUTES AGO. IT\'S CLOSE. ') + d + '.', 4.4);
   }
   addActionSource((px, py) => {
     if (SC !== CITY || VISIT || player.car || player.act || player.layer || player.jump || state.talk || SQTR.g && SQTR.g.role !== 'walk') return [];
@@ -85419,7 +85504,7 @@ if (GDN.page) gdnDrawPage();
     F(0, 1, 1, 1); F(2, 0, 1, 1); F(4, 0, 1, 1); F(0, 2, 5, 2); F(1, 4, 3, 1); if (k) F(1, 5, 3, 3); else F(1, 6, 3, 1);
     return (SQTR.art[key] = c);
   }
-  /** Every print there is to see: [x, y, a, left foot, fresh], from { o: old sites, t: [[points, stretches found]] }. */
+  /** Every print there is to see: [x, y, a, left foot, fresh], from { o: old sites, t: [[points, stretches there are]] }. */
   function sqtPrints(sp) {
     const key = JSON.stringify(sp); if (SQTR.prK === key) return SQTR.pr;
     const L = [], line = (ax, ay, bx, by, k, gap) => {
@@ -85433,7 +85518,7 @@ if (GDN.page) gdnDrawPage();
     }
     SQTR.prK = key; return (SQTR.pr = L);
   }
-  const sqtSpec = () => (VISIT ? SQTR.spec : sqtHunt() ? { o: SQTS.clues.filter((s) => !SQTS.tr.some((q) => q.s === s)), t: SQTS.tr.map((q) => [q.p, q.leg]) } : null);
+  const sqtSpec = () => (VISIT ? SQTR.spec : sqtHunt() ? { o: SQTS.clues.filter((s) => !sqtShown().some((q) => q.s === s)), t: sqtShown().map((q) => [q.p, q.on ? SQT_LEGS : SQT_LEGS - 1]) } : null);
   function sqtDrawTracks() {
     const sp = sqtSpec(); if (!sp) return;
     for (const [x, y, a, l, k] of sqtPrints(sp)) {
@@ -85480,13 +85565,16 @@ if (GDN.page) gdnDrawPage();
   })(drawSmash);
   function sqtHold() { player.act = SQTR.act = { kind: 'cutup', t: 0, cut: true }; player.moving = false; CUT.ext = true; }
   function sqtFree() { CUT.ext = false; if (SQTR.act && player.act === SQTR.act) player.act = null; SQTR.act = null; }
-  const sqtLive = () => (sqtHunt() ? SQTS.tr.find((q) => q.on && q.leg >= SQT_LEGS) || null : null);
+  const sqtLive = () => (sqtHunt() ? SQTS.tr.find((q) => q.on) || null : null);
   function sqtSpawn(q) {
-    const [x, y] = q.p[SQT_LEGS], w = sqtWho(); if (!w || (w.ent && !w.ent.inside && dist(w.ent.x, w.ent.y, player.x, player.y) < 420)) return;   // (never in two places at once)
+    const [x, y] = q.p[SQT_LEGS], w = sqtWho(); if (!w) return;
+    // never in two places at once: somebody else wears the suit then, unless you know who it is (they're only kept out of sight)
+    if (w.ent && !w.ent.inside && dist(w.ent.x, w.ent.y, player.x, player.y) < 420) { if (!SQTS.tries && !SQTS.photo) { SQTS.who = null; sqtAssign(); return; } if (onScreen(w.ent.x, w.ent.y, 40)) return; }
+    q.out = 1;                                                     // (back from the map or a menu, it may stand there again in plain view)
     SQTR.g = { x, y, hx: x, hy: y, a: angTo(player.x, player.y, x, y), step: 0, mv: false, role: 'walk', t: 0, rest: 2, aim: null, nav: null, off: null, wind: 0 };
   }
   /** Gone for today: tomorrow there are new tracks. */
-  function sqtGone() { SQTR.g = null; SQTS.tr = SQTS.tr.filter((q) => !q.on); SQTS.day = sqtDay(); sqtSave(); }
+  function sqtGone() { SQTR.g = null; SQTR.fade = SQTS.tr.find((q) => q.on) || null; SQTS.tr = SQTS.tr.filter((q) => !q.on); SQTS.day = sqtDay(); sqtSave(); }
   function sqtBolt(g) {
     Object.assign(g, { role: 'bolt', t: 0, n: 0, aim: null, nav: null, lx: g.x, ly: g.y, lt: 0, off: null });
     SFX.play('w_growl', { x: g.x, y: g.y });
@@ -85620,7 +85708,8 @@ if (GDN.page) gdnDrawPage();
       SQTR.chk = 1;
       if (SQTS.due === null) { if (HNTS.done) { SQTS.due = Math.max(Math.floor((HNTS.doneH || nowH()) / 24) + 3 + Math.floor(Math.random() * 2), day + 1) * 24; sqtSave(); } }
       else if (SQTS.paper === null) { if (nowH() >= SQTS.due) sqtPaper(); } else { if (!SQTR.g) sqtAssign(); sqtDaily(); }
-      const q = !SQTR.g && !SQTR.end && SC === CITY && state.mode === 'play' && sqtLive(); if (q && dist(player.x, player.y, q.p[SQT_LEGS][0], q.p[SQT_LEGS][1]) < 300) sqtSpawn(q);
+      const q = !SQTR.g && !SQTR.end && SC === CITY && state.mode === 'play' && sqtLive(); if (q && dist(player.x, player.y, q.p[SQT_LEGS][0], q.p[SQT_LEGS][1]) < 300 && (q.out || !onScreen(q.p[SQT_LEGS][0], q.p[SQT_LEGS][1], 24))) sqtSpawn(q);   // (there for whoever follows the prints, looked at or not)
+      if (SQTR.fade && !huSeen(SQTR.fade.p) && !onScreen(SQTR.fade.p[0][0], SQTR.fade.p[0][1], 70)) SQTR.fade = null;
     }
     const g = SQTR.g;
     if (g) {
@@ -85647,7 +85736,7 @@ if (GDN.page) gdnDrawPage();
   };
 
   // ---- the debug menu
-  function sqtReset() { if (SQTR.end || (SQTR.g && SQTR.g.role === 'meet')) sqtFree(); Object.assign(SQTR, { g: null, end: null, think: false, chk: 0 }); SQTS = sqtFresh(); }
+  function sqtReset() { if (SQTR.end || (SQTR.g && SQTR.g.role === 'meet')) sqtFree(); Object.assign(SQTR, { g: null, end: null, fade: null, think: false, chk: 0 }); SQTS = sqtFresh(); }
   /** Jump to a step: 'paper' (the story is in the next paper), 'talk' (people talk about it), 'tracks' (three clues), 'near' (at the end of today's trail). */
   function sqtTest(k) {
     if (state.inside && (k === 'tracks' || k === 'near')) {   // (leaving takes a short fade: go on once we're outside)
@@ -85657,7 +85746,7 @@ if (GDN.page) gdnDrawPage();
     sqtReset(); SQTS.due = nowH(); sqtPaper(); if (k === 'paper') { sqtSave(); return true; }
     SQTS.paper -= 24; if (k !== 'talk') { SQTS.clues = Object.keys(SQT_SITES).map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, SQT_NEED).map((q) => q[1]); sqtDaily(); }
     if (k === 'near') {
-      const q = SQTS.tr.find((e) => e.on); if (!q) return false; q.leg = SQT_LEGS - 1; const [x, y] = q.p[q.leg]; if (player.car) return false; player.x = x; player.y = y; snapCamera();
+      const q = SQTS.tr.find((e) => e.on); if (!q) return false; q.leg = SQT_LEGS - 1; q.out = 1; const [x, y] = q.p[q.leg]; if (player.car) return false; player.x = x; player.y = y; snapCamera();
     }
     sqtSave(); return true;
   }
@@ -90558,7 +90647,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     iguana: (p) => { const k = p === 1 ? 1 : 0, G = ['#3c6c30', '#589048', '#80b860']; return wPaint(11, 23, [[5.5, 8.6, 2.3, 4, G], [5.5, 3.6, 1.6, 2.2, G], [2, 6 + k, '#3c6c30', 2, 1], [7, 7 - k, '#3c6c30', 2, 1], [2, 11 - k, '#3c6c30', 2, 1], [7, 10 + k, '#3c6c30', 2, 1], [5, 12, '#589048', 2, 3], [5 + k, 15, '#589048', 1, 3], [5 + k * 2, 18, '#3c6c30', 1, 3]], [[5, 5, '#c8d878', 1, 8], [4, 3, '#181428'], [6, 3, '#181428'], [5, 14, '#a07038', 1, 1], [5 + k, 17, '#a07038', 1, 1]]); },
   });
   Object.assign(WK, {
-    goat: { n: 'MOUNTAIN GOAT', r: 5, walk: 13, run: 62, shy: 34, bold: 0.45, eat: 'g', flock: [2, 3], pay: 30, where: 'EMBER ISLE AND MOSSWOOD ISLE' },
+    goat: { n: 'MOUNTAIN GOAT', r: 5, walk: 13, run: 62, shy: 34, bold: 0.45, eat: 'g', flock: [2, 3], pay: 30, hunt: 70, where: 'EMBER + MOSSWOOD ISLES' },
     parrot: { n: 'PARROT', r: 3, walk: 10, run: 72, shy: 32, bold: 0, eat: 's', fly: 1, flock: [2, 4], pay: 30, where: 'PARROT CAY', snd: 'w_chitter' },
     puffin: { n: 'PUFFIN', r: 3, walk: 9, run: 66, shy: 28, bold: 0, eat: 'm', fly: 1, flock: [3, 6], pay: 35, where: 'LANTERN ROCK' },
     iguana: { n: 'IGUANA', r: 4, walk: 7, run: 48, shy: 26, bold: 0.3, eat: 'g', pay: 30, where: 'PARROT CAY AND CASTAWAY KEY, BY DAY' },
@@ -90573,6 +90662,144 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (l === 'rock') return 'i_rock'; if (l === 'cay' || l === 'key') return a === 'beach' ? 'i_shore' : 'i_cay'; return a === 'beach' ? 'beach' : 'i_' + l;
   })(wildArea);
   // ==== end HH-NORTH ====
+  // ==== HH-HUNT (3.8.2, user): hunting. Tracks to follow, big game at the end of them, trophies to take and hang at home ====
+  //  - GAME: the kinds in WTRO (HH-WILD): bucks (never does), boars, coyotes, wolves, bears and mountain goats. Only they carry a trophy, and
+  //    a small cup floats over each one that still has something to take. STATUS > WILDLIFE has the same cup on their rows.
+  //  - TRACKS work like the SASQUATCH's (HH-SASQ), with a print and a gait for each kind (HUK). Walking in the wild, sets of them turn up out
+  //    of sight round you (huSpawn): old ones go nowhere; fresh ones run over HU_LEGS stretches, each found by examining the end of the
+  //    one before, and the animal is at the end. Some go cold on the way. Fresh ones turn old after HU_OLD hours. None of it is saved.
+  //  - Live game leaves prints as it walks or runs (HU.pr): fresh at first, then old, then gone. That's how to find one that got away.
+  //  - Friends: trails are only for whoever runs the area; the prints animals leave show for everybody.
+  // Tests: window.HH_HUNT. ====
+  const HU_LEGS = 3, HU_OLD = 10, HU_SETS = 3, HU_FAR = 900;
+  // art: 0 light, 1 full; step: px between prints; side: how far they stand off the line; what: how you tell them
+  const HUK = {
+    deer: { art: ['#.#', '#.#', '#.#', '...', '#.#'], step: 9, side: 1.5, n: 'DEER', what: 'TWO SLIM TOES, SPLIT DOWN THE MIDDLE.' },
+    goat: { art: ['##.##', '##.##', '##.##'], step: 8, side: 2.5, n: 'MOUNTAIN GOAT', what: 'TWO BLUNT, SQUARE TOES.' },
+    boar: { art: ['.#.#.', '##.##', '##.##', '.....', '#...#'], step: 8, side: 3, n: 'BOAR', what: 'SHORT WIDE HOOVES, TWO DOTS BEHIND.' },
+    coyote: { art: ['.#.#.', '#...#', '..#..', '.###.'], step: 10, side: 1, n: 'COYOTE', what: 'SMALL PAWS IN A STRAIGHT LINE.' },
+    wolf: { art: ['.#.#.', '.#.#.', '#...#', '..#..', '.###.', '.###.'], step: 13, side: 2, n: 'WOLF', what: 'BIG DOG PAWS, BUT NO PERSON BESIDE THEM.' },
+    bear: { art: ['#.#.#.#', '#.#.#.#', '.......', '.#####.', '#######', '.#####.', '..###..'], step: 14, side: 5, n: 'BEAR', what: 'FIVE TOES AND LONG CLAWS.' },
+  };
+  const HU_AREA = { forest: [['deer', 4, 3], ['boar', 2, 1.4], ['bear', 1.4, 1], ['wolf', 0.7, 2.2]], farm: [['deer', 3, 2.4], ['coyote', 1.2, 2.6]], rock: [['coyote', 1.4, 2], ['deer', 1, 1], ['bear', 0.6, 0.5]], i_ember: [['goat', 1, 1]], i_moss: [['deer', 2, 2], ['goat', 2, 1]] };
+  const HU_OLDS = ['THE EDGES HAVE CRUMBLED. IT\'S LONG GONE.', 'THERE ARE LEAVES IN THEM. NOTHING TO FOLLOW.', 'DAYS OLD, AT LEAST.'];
+  const HU = { sets: [], pr: [], id: 1, chk: 0, wait: 0, art: {}, tip: false, err: false };
+
+  function huFoot(k, fresh) {
+    const key = k + fresh; if (HU.art[key]) return HU.art[key];
+    const A = HUK[k].art, c = fbCv(A[0].length, A.length), g = c.getContext('2d'); g.fillStyle = fresh ? 'rgba(26,16,10,0.66)' : 'rgba(30,22,14,0.36)';
+    A.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') g.fillRect(x, y, 1, 1); });
+    return (HU.art[key] = c);
+  }
+  /** Open ground all the way: HU_LEGS stretches from (x, y), never doubling back. A few tries at a time (it's called again): null when none came of it. */
+  function huRoute(x, y) {
+    for (let k = 0; k < 3; k++) {
+      const P = [[x, y]]; let a = rnd(0, TAU);
+      while (P.length <= HU_LEGS) {
+        const [px, py] = P[P.length - 1]; let ok = null;
+        for (let i = 0; i < 7 && !ok; i++) {
+          const b = a + rnd(-1, 1) * (P.length > 1 ? 1.1 : Math.PI), r = rnd(150, 220), X = Math.round(px + hx(b) * r), Y = Math.round(py + hy(b) * r);
+          if (P.slice(0, -1).some((q) => dist(q[0], q[1], X, Y) < r) || wCity(X, Y) || !HU_AREA[wildArea(X, Y)] || wDoorNear(X, Y, 110) || !canStand(X, Y, 10) || !sqtClear(px, py, X, Y)) continue;
+          ok = [X, Y, b];
+        }
+        if (!ok) break; P.push([ok[0], ok[1]]); a = ok[2];
+      }
+      if (P.length > HU_LEGS) return P;
+    }
+    return null;
+  }
+  function huKind(x, y) {
+    const L = HU_AREA[wildArea(x, y)]; if (!L) return null; const w = wNight() ? 2 : 1;
+    let r = Math.random() * L.reduce((s, q) => s + q[w], 0); return (L.find((q) => (r -= q[w]) <= 0) || L[0])[0];
+  }
+  const huLive = (q) => q.fresh && !q.lost && !q.met;
+  /** The last point of a trail: the animal's own spot, or where a cold one gives out. */
+  const huLast = (q) => (!q.fresh ? 0 : q.cold || HU_LEGS);
+  /** Any of a trail in sight? The whole of it shows at once, so it is only ever laid out of view. */
+  function huSeen(p) {
+    for (let i = 1; i < p.length; i++) { const n = Math.ceil(dist(...p[i - 1], ...p[i]) / 30); for (let j = 0; j <= n; j++) if (onScreen(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * j / n, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * j / n, 24)) return true; }
+    return false;
+  }
+  /** A set of tracks somewhere out of sight round you. */
+  function huSpawn() {
+    const f = player, an = rnd(0, TAU), d = rnd(150, 330), x = Math.round(f.x + Math.cos(an) * d), y = Math.round(f.y + Math.sin(an) * d);
+    if (onScreen(x, y, 70) || HU.sets.some((q) => q.p.some((p) => dist(p[0], p[1], x, y) < 230)) || wCity(x, y) || wDoorNear(x, y, 130) || wildBuilt(x, y, 90) || sqtSpots().some((q) => dist(q.x, q.y, x, y) < 160)) return null;
+    const k = huKind(x, y); if (!k || !canStand(x, y, 8)) return null;
+    if (HU.wait <= 0 && !HU.sets.some(huLive)) { const p = huRoute(x, y); if (!p || huSeen(p)) return null; const q = { id: HU.id++, k, p, seen: 0, met: null, fresh: 1, cold: Math.random() < 0.2 ? 1 + Math.floor(Math.random() * 2) : 0, lost: 0, at: nowH() }; HU.sets.push(q); return q; }
+    const a = rnd(0, TAU), X = x + hx(a) * 60, Y = y + hy(a) * 60; if (!sqtClear(x, y, X, Y)) return null;
+    const q = { id: HU.id++, k, p: [[x, y], [X, Y]], seen: 0, met: null, fresh: 0, lost: 0, at: nowH() }; HU.sets.push(q); return q;
+  }
+  /** Every print of a set: [x, y, a, left foot]. */
+  function huPrints(q) {
+    const key = q.fresh + '|' + q.cold; if (q.prK === key) return q.pr;
+    const K = HUK[q.k], L = [], line = (ax, ay, bx, by, gap) => {
+      const d = dist(ax, ay, bx, by), a = angTo(ax, ay, bx, by), n = Math.floor(d / K.step);
+      for (let i = 0; i <= n; i++) { if (gap && fbN(ax + i * 7) < gap) continue; const w = Math.sin(i * 0.17) * Math.sin(i / Math.max(1, n) * Math.PI) * 9, s = (i % 2 ? K.side : -K.side) + w; L.push([ax + hx(a) * i * K.step + Math.cos(a) * s, ay + hy(a) * i * K.step + Math.sin(a) * s, a + (i % 2 ? 0.1 : -0.1), i % 2]); }
+    }, [A, B] = q.p, a = angTo(A[0], A[1], B[0], B[1]), gap = q.fresh ? 0 : 0.22;
+    if (!q.fresh) line(A[0] - hx(a) * 50, A[1] - hy(a) * 50, A[0] + hx(a) * 50, A[1] + hy(a) * 50, gap);
+    for (let i = 0; i < huLast(q); i++) line(q.p[i][0], q.p[i][1], q.p[i + 1][0], q.p[i + 1][1], gap);
+    q.prK = key; return (q.pr = L);
+  }
+  function huPrint(k, fresh, x, y, a, l) {
+    if (x < CX - 20 || x > CX + VW + 20 || y < CY - 20 || y > CY + VH + 20) return;
+    const im = huFoot(k, fresh); ctx.save(); ctx.translate(x - CX, y - CY); ctx.rotate(a); if (l) ctx.scale(-1, 1); ctx.drawImage(im, -im.width / 2, -im.height / 2); ctx.restore();
+  }
+  drawSmash = ((f) => function (w) {
+    const r = f.apply(this, arguments);
+    if (w === 'ground' && SC === CITY) { for (const q of HU.sets) for (const [x, y, a, l] of huPrints(q)) huPrint(q.k, q.fresh ? 1 : 0, x, y, a, l); for (const q of HU.pr) huPrint(q.k, T - q.t < 45 ? 1 : 0, q.x, q.y, q.a, q.l); }
+    return r;
+  })(drawSmash);
+
+  /** The spots of a trail worth a look (each bend of a fresh one), and the one in reach: its number, or -1. */
+  function huSpot(q, px, py) {
+    if (q.lost || (q.met && (q.met.st === 'dead' || !WILD.list.includes(q.met)))) return -1;
+    for (let i = 0, n = q.fresh && !q.cold ? HU_LEGS - 1 : huLast(q); i <= n; i++) if (!(q.fresh && q.seen & 1 << i) && dist(px, py, ...q.p[i]) < 40) return i;
+    return -1;
+  }
+  function huExamine(q, i) {
+    const K = HUK[q.k], [x, y] = q.p[i]; SFX.play('md_dig', { x, y, vol: 0.4 }); player.a = angTo(player.x, player.y, x, y);
+    if (!q.fresh) { say(player, 'OLD ' + K.n + ' TRACKS. ' + HU_OLDS[q.id % HU_OLDS.length], 4); return; }
+    if (q.cold && i === q.cold) { q.lost = 1; HU.wait = Math.max(HU.wait, 20); say(player, SQT_COLD[q.id % SQT_COLD.length], 4); return; }
+    const d = sqtDir(q.p[i], q.p[i + 1]), close = i === HU_LEGS - 1;
+    say(player, (close ? 'THESE WERE MADE MINUTES AGO. GO SLOWLY. IT\'S CLOSE, ' : !q.seen ? 'FRESH ' + K.n + ' TRACKS! ' + K.what + ' THEY LEAD ' : 'STILL FRESH. NOW THEY TURN ') + d + '.', 4.6);
+    q.seen |= 1 << i; if (close && !q.met) huMeet(q);
+  }
+  /** The animal at the end of the trail, busy with its own business. */
+  function huMeet(q) {
+    const [x, y] = q.p[HU_LEGS], a = wildAdd(q.k, x, y); a.male = true; a.bold = false; a.g = a.id; a.town = false; a.t = 4; q.met = a; HU.wait = rnd(45, 90);
+    if (WK[q.k].host) WILD.hostT = Math.max(WILD.hostT, 70); return a;
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || VISIT || player.car || player.act || player.layer || player.jump || state.talk || !HU.sets.length) return [];
+    const q = HU.sets.find((o) => huSpot(o, px, py) >= 0); if (!q) return [];
+    const i = huSpot(q, px, py), [x, y] = q.p[i]; return [{ id: 'hutracks', label: 'EXAMINE THE TRACKS', x, y, r: 30, pri: 5, mark: 7, run: () => huExamine(q, i) }];
+  });
+
+  function huTick(dt) {
+    if (state.mode === 'title') { HU.sets = []; HU.pr = []; return; }
+    if (SC !== CITY) return;
+    // the prints live ones leave
+    for (const a of WILD.list) {
+      const K = HUK[a.k]; if (!K || a.st === 'dead' || a.z > 0) continue;
+      if (a.hux === undefined) { a.hux = a.x; a.huy = a.y; continue; }
+      const d = dist(a.x, a.y, a.hux, a.huy); if (d < K.step) continue;
+      if (d < 40 && W_GRND.has(surfaceAt(a.x, a.y))) { const q = angTo(a.hux, a.huy, a.x, a.y), s = (a.hul = !a.hul) ? K.side : -K.side; HU.pr.push({ k: a.k, x: a.x + Math.cos(q) * s, y: a.y + Math.sin(q) * s, a: q, l: a.hul ? 1 : 0, t: T }); }
+      a.hux = a.x; a.huy = a.y;
+    }
+    while (HU.pr.length && (HU.pr.length > 300 || T - HU.pr[0].t > 120)) HU.pr.shift();
+    HU.wait -= dt; if ((HU.chk -= dt) > 0) return; HU.chk = 0.7;
+    if (VISIT || wMir()) { HU.sets = []; return; }
+    const h = nowH(), far = (q) => q.p.every((p) => dist(p[0], p[1], player.x, player.y) > (huLive(q) && q.seen ? HU_FAR : 520));
+    for (const q of HU.sets) if (q.fresh && (h - q.at > HU_OLD || h < q.at) && !q.seen && !q.met && !huSeen(q.p)) { q.fresh = 0; }
+    HU.sets = HU.sets.filter((q) => !far(q));
+    // it is there for whoever follows the prints, looked at or not, and is never seen turning up
+    for (const q of HU.sets) if (huLive(q) && !q.cold && state.mode === 'play' && dist(...q.p[HU_LEGS], player.x, player.y) < 280 && !onScreen(...q.p[HU_LEGS], 24)) huMeet(q);
+    if (state.mode !== 'play' || player.car || DV.on || HU.sets.length >= HU_SETS || state.wanted > 0 || !HU_AREA[wildArea(player.x, player.y)] || wCity(player.x, player.y)) return;
+    for (let i = 0; i < 4 && !huSpawn(); i++);
+  }
+  update = ((f) => function (dt) { const t0 = T, r = f.apply(this, arguments); if (T !== t0 && !state.paused) try { huTick(dt); } catch (e) { if (!HU.err) { HU.err = true; console.error('HH-HUNT', e); } } return r; })(update);
+  window.HH_HUNT = { HU, HUK, WTRO, spawn: huSpawn, examine: huExamine, route: huRoute, meet: huMeet, tick: huTick };
+  // ==== end HH-HUNT ====
   // ---- on a call, the northerners talk like they're on the phone (HH-PHONETALK)
   Object.assign(PHT_SAY, {
     'MORNING! SIT ANYWHERE THE SYRUP ISN\'T.': 'SUGAR PINE PANCAKES! HOLD ON, SYRUP ON THE RECEIVER.', 'MIND THE STEP, IT\'S STICKY.': 'GOT TO FLIP A STACK. BYE NOW.', 'BYE, SUGAR. I\'LL SAVE YOU THE CRISPY ONE.': 'BYE, SUGAR. COME UP, I\'LL SAVE YOU THE CRISPY ONE.', 'BACK FOR ANOTHER STACK? I KNEW IT.': 'CALLING ABOUT ANOTHER STACK? I KNEW IT.', 'THERE\'S MY BEST CUSTOMER! GRIDDLE\'S HOT.': 'IS THAT MY BEST CUSTOMER? GRIDDLE\'S HOT.',
