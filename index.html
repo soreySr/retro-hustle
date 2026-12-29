@@ -189,7 +189,7 @@ html body .pad .sys button, html body.touchui .pad .sys button { width: calc(var
   box-shadow: inset var(--p) var(--p) 0 #7884b0, inset calc(var(--p) * -1) calc(var(--p) * -1) 0 #383c60, 0 0 0 var(--p) #181428; }
 html body .pad .sys button.down, html body.touchui .pad .sys button.down { background: rgba(248,208,56,0.9); color: #181428; }
 @media (orientation: landscape) {                                    /* the same spots as the drawn ones, in game pixels */
-  body.touchui .pad .pad-l .sys { left: calc(var(--gp, 2.5px) * var(--sysx, 4)); top: calc(var(--gp, 2.5px) * 32); bottom: auto; transform: none; display: block; width: calc(var(--gp, 2.5px) * 30); height: calc(var(--gp, 2.5px) * 26); --p: var(--gp, 2.5px); }
+  body.touchui .pad .pad-l .sys { left: calc(var(--gp, 2.5px) * var(--sysx, 4)); top: calc(var(--gp, 2.5px) * var(--sysy, 32)); bottom: auto; transform: none; display: block; width: calc(var(--gp, 2.5px) * 30); height: calc(var(--gp, 2.5px) * 26); --p: var(--gp, 2.5px); }
   body.touchui .pad .sys button { position: absolute; left: 0; top: 0; }
   body.touchui .pad .sys #btn-pause { top: calc(var(--p) * 14); }
   body.touchui.hudsys .pad .pad-l .sys { display: none; }
@@ -41281,6 +41281,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const r = f.apply(this, arguments);
     if (state.map) return r;                                      // (the HUD is drawn only now and then under the map)
     const on = SYSB.drawn && !overlayUp() && !TVX.open; SYSB.drawn = false;
+    const y = ktDriving() ? 72 : 32; if (y !== SYSB.y) { SYSB.y = y; document.body.style.setProperty('--sysy', y); }   // (under the race's own numbers)
     if (on !== SYSB.on) { SYSB.on = on; document.body.classList.toggle('hudsys', on); }
     return r;
   })(syncPadVis);
@@ -45268,7 +45269,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'THE NEW WAIT BUTTON LETS THE HOURS PASS ANYWHERE SAFE.',
       'SETTINGS HAS VOLUMES FOR EFFECTS, MUSIC AND ENGINES.',
       'WHEN THE GAME RUNS SLOWLY, THE PIXEL SCALE GOES DOWN BY ITSELF AND TELLS YOU. AUTO SCALE IN SETTINGS TURNS THAT OFF.',
-      'ON TOUCH: TAP SOMEONE TO LOCK ON OR PICK THE LOCK BUTTON IN SETTINGS. MAP AND PAUSE ARE UNDER WAIT, AND ITEM AND BLOCK TRADED PLACES.',
+      'ON TOUCH: TAP SOMEONE TO LOCK ON, OR PICK THE LOCK BUTTON IN SETTINGS. MAP AND PAUSE ARE UNDER WAIT, AND ITEM AND BLOCK TRADED PLACES.',
       'BUY OR SELL SEVERAL OF A THING AT ONCE.',
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
