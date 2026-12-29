@@ -97236,7 +97236,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   // ---- the card
   const mornBox = () => { const W = Math.min(VW - 12, 236), H = VH - 12; return [Math.round((VW - W) / 2), 6, W, H]; };
   function mornOpen() {
-    const p = PQ.find((q) => q.key === 'morning'); if (p) p.len = Math.min(p.len, Math.max(p.t, PQ_IN) + PQ_OUT);   // the prompt has done its job
+    const i = PQ.findIndex((q) => q.key === 'morning'); if (i >= 0) PQ.splice(i, 1);   // the prompt has done its job (gone at once: prompts under a card slide in again after it)
     Object.assign(MORN, { open: true, top: 0, drag: null, rects: [], btn: null, rows: mornRows(mornBox()[2] - 22) });
     SFX.play('map_open'); taskDone('morning');
   }
