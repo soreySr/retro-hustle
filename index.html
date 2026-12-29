@@ -182,6 +182,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   body.touchui .pad .sys::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--p) * -4); bottom: calc(var(--p) * -4); z-index: -1; }
 }
 </style>
+<style>/* HH-SYSBTN (4.0, user): the page's own PAUSE / MAP buttons look like STATUS and WAIT, and step aside while the game draws them under WAIT */
+body.hudsys .pad .sys { display: none; }
+.pad .sys button, body.touchui .pad .sys button { width: calc(var(--p) * 30); height: calc(var(--p) * 12); font-size: calc(var(--p) * 5.4); color: #f8d048;
+  -webkit-clip-path: none; clip-path: none; background: rgba(20,22,44,0.72);
+  box-shadow: inset var(--p) var(--p) 0 #7884b0, inset calc(var(--p) * -1) calc(var(--p) * -1) 0 #383c60, 0 0 0 var(--p) #181428; }
+.pad .sys button.down, body.touchui .pad .sys button.down { background: rgba(248,208,56,0.9); color: #181428; }
+.pad .sys, body.touchui .sys { gap: calc(var(--p) * 4); }
+</style>
 <title>Retro Hustle</title><meta name="claude:search" content="Retro Hustle, a top-down open-world city game in 16-bit pixel art. Walk and drive around town, meet people, shop, work jobs, buy homes and businesses, decorate, fish, scuba dive, bowl, play casino games and pickup basketball. A retro life sim and crime sandbox for keyboard, touch or controller.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -267,12 +275,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%23f07888' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%235c1a28' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M5 0h12v1h-12zM3 1h2v1h-2zM17 1h2v1h-2zM2 2h1v1h-1zM19 2h1v1h-1zM1 3h1v1h-1zM20 3h1v1h-1zM1 4h1v1h-1zM20 4h1v1h-1zM0 5h1v1h-1zM21 5h1v1h-1zM0 6h1v1h-1zM21 6h1v1h-1zM0 7h1v1h-1zM21 7h1v1h-1zM0 8h1v1h-1zM21 8h1v1h-1zM0 9h1v1h-1zM21 9h1v1h-1zM0 10h1v1h-1zM21 10h1v1h-1zM0 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM21 12h1v1h-1zM0 13h1v1h-1zM21 13h1v1h-1zM0 14h1v1h-1zM21 14h1v1h-1zM0 15h1v1h-1zM21 15h1v1h-1zM0 16h1v1h-1zM21 16h1v1h-1zM1 17h1v1h-1zM20 17h1v1h-1zM1 18h1v1h-1zM20 18h1v1h-1zM2 19h1v1h-1zM19 19h1v1h-1zM3 20h2v1h-2zM17 20h2v1h-2zM5 21h12v1h-12z'/%3E%3Cpath fill='%23fff4b0' d='M5 1h12v1h-12zM3 2h2v1h-2zM17 2h2v1h-2zM2 3h1v1h-1zM2 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM2 18h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M19 3h1v1h-1zM19 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM20 7h1v1h-1zM20 8h1v1h-1zM20 9h1v1h-1zM20 10h1v1h-1zM20 11h1v1h-1zM20 12h1v1h-1zM20 13h1v1h-1zM20 14h1v1h-1zM20 15h1v1h-1zM20 16h1v1h-1zM19 17h1v1h-1zM19 18h1v1h-1zM3 19h2v1h-2zM17 19h2v1h-2zM5 20h12v1h-12z'/%3E%3C/svg%3E"); --clip: polygon(77.273% 0, 77.273% 4.545%, 86.364% 4.545%, 86.364% 9.091%, 90.909% 9.091%, 90.909% 13.636%, 95.455% 13.636%, 95.455% 22.727%, 100% 22.727%, 100% 77.273%, 95.455% 77.273%, 95.455% 86.364%, 90.909% 86.364%, 90.909% 90.909%, 86.364% 90.909%, 86.364% 95.455%, 77.273% 95.455%, 77.273% 100%, 22.727% 100%, 22.727% 95.455%, 13.636% 95.455%, 13.636% 90.909%, 9.091% 90.909%, 9.091% 86.364%, 4.545% 86.364%, 4.545% 77.273%, 0 77.273%, 0 22.727%, 4.545% 22.727%, 4.545% 13.636%, 9.091% 13.636%, 9.091% 9.091%, 13.636% 9.091%, 13.636% 4.545%, 22.727% 4.545%, 22.727% 0); }
   .btns #btn-act { width: calc(var(--p) * 20); height: calc(var(--p) * 20); right: calc(var(--p) * 27); bottom: 0; font-size: 10px; --bgc: var(--fill-use);
     --rim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h12v1h-12zM2 1h2v1h-2zM16 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM1 3h1v1h-1zM18 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM0 7h1v1h-1zM19 7h1v1h-1zM0 8h1v1h-1zM19 8h1v1h-1zM0 9h1v1h-1zM19 9h1v1h-1zM0 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM19 12h1v1h-1zM0 13h1v1h-1zM19 13h1v1h-1zM0 14h1v1h-1zM19 14h1v1h-1zM0 15h1v1h-1zM19 15h1v1h-1zM1 16h1v1h-1zM18 16h1v1h-1zM1 17h1v1h-1zM18 17h1v1h-1zM2 18h2v1h-2zM16 18h2v1h-2zM4 19h12v1h-12z'/%3E%3Cpath fill='%236cc89a' d='M4 1h12v1h-12zM2 2h2v1h-2zM16 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM2 16h1v1h-1z'/%3E%3Cpath fill='%231c4632' d='M17 2h1v1h-1zM17 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM18 7h1v1h-1zM18 8h1v1h-1zM18 9h1v1h-1zM18 10h1v1h-1zM18 11h1v1h-1zM18 12h1v1h-1zM18 13h1v1h-1zM18 14h1v1h-1zM18 15h1v1h-1zM17 16h1v1h-1zM2 17h2v1h-2zM16 17h2v1h-2zM4 18h12v1h-12z'/%3E%3C/svg%3E"); --rim-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23181428' d='M4 0h12v1h-12zM2 1h2v1h-2zM16 1h2v1h-2zM1 2h1v1h-1zM18 2h1v1h-1zM1 3h1v1h-1zM18 3h1v1h-1zM0 4h1v1h-1zM19 4h1v1h-1zM0 5h1v1h-1zM19 5h1v1h-1zM0 6h1v1h-1zM19 6h1v1h-1zM0 7h1v1h-1zM19 7h1v1h-1zM0 8h1v1h-1zM19 8h1v1h-1zM0 9h1v1h-1zM19 9h1v1h-1zM0 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM19 12h1v1h-1zM0 13h1v1h-1zM19 13h1v1h-1zM0 14h1v1h-1zM19 14h1v1h-1zM0 15h1v1h-1zM19 15h1v1h-1zM1 16h1v1h-1zM18 16h1v1h-1zM1 17h1v1h-1zM18 17h1v1h-1zM2 18h2v1h-2zM16 18h2v1h-2zM4 19h12v1h-12z'/%3E%3Cpath fill='%23fff4b0' d='M4 1h12v1h-12zM2 2h2v1h-2zM16 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM1 14h1v1h-1zM1 15h1v1h-1zM2 16h1v1h-1z'/%3E%3Cpath fill='%23b8901c' d='M17 2h1v1h-1zM17 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM18 6h1v1h-1zM18 7h1v1h-1zM18 8h1v1h-1zM18 9h1v1h-1zM18 10h1v1h-1zM18 11h1v1h-1zM18 12h1v1h-1zM18 13h1v1h-1zM18 14h1v1h-1zM18 15h1v1h-1zM17 16h1v1h-1zM2 17h2v1h-2zM16 17h2v1h-2zM4 18h12v1h-12z'/%3E%3C/svg%3E"); --clip: polygon(80% 0, 80% 5%, 90% 5%, 90% 10%, 95% 10%, 95% 20%, 100% 20%, 100% 80%, 95% 80%, 95% 90%, 90% 90%, 90% 95%, 80% 95%, 80% 100%, 20% 100%, 20% 95%, 10% 95%, 10% 90%, 5% 90%, 5% 80%, 0 80%, 0 20%, 5% 20%, 5% 10%, 10% 10%, 10% 5%, 20% 5%, 20% 0); }
-  .btns #btn-swap { right: calc(var(--p) * 2); bottom: calc(var(--p) * 28); }
+  .btns #btn-swap { right: calc(var(--p) * 50); bottom: calc(var(--p) * 1); }   /* (4.0, user: ITEM and BLOCK traded places) */
   .btns #btn-horn { right: calc(var(--p) * 26); bottom: calc(var(--p) * 25); }
   .btns #btn-lock { right: calc(var(--p) * 50); bottom: calc(var(--p) * 22); font-size: 8px; }
   .btns #btn-jump { right: calc(var(--p) * 26); bottom: calc(var(--p) * 25); font-size: 8px; }   /* HH-JUMP: on foot, where HORN is in a car */
   body.incar .btns #btn-jump { display: none; }
-  .btns #btn-block { right: calc(var(--p) * 50); bottom: calc(var(--p) * 1); font-size: 8px; display: none; }   /* HH-FISTS: under LOCK, when your hands are free */
+  .btns #btn-block { right: calc(var(--p) * 2); bottom: calc(var(--p) * 28); font-size: 8px; display: none; }   /* HH-FISTS: above FIRE, when your hands are free */
   body.canblock .btns #btn-block { display: block; }
   .pad button.down { background-color: var(--fill-down); background-image: var(--rim-down); color: #181428; text-shadow: none; padding-top: var(--p); }
   .pad #btn-lock.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' shape-rendering='crispEdges'%3E%3Cpath fill='%23f84838' d='M4 0h10v1h-10zM2 1h2v1h-2zM14 1h2v1h-2zM1 2h1v1h-1zM16 2h1v1h-1zM1 3h1v1h-1zM16 3h1v1h-1zM0 4h1v1h-1zM17 4h1v1h-1zM0 5h1v1h-1zM17 5h1v1h-1zM0 6h1v1h-1zM17 6h1v1h-1zM0 7h1v1h-1zM17 7h1v1h-1zM0 8h1v1h-1zM17 8h1v1h-1zM0 9h1v1h-1zM17 9h1v1h-1zM0 10h1v1h-1zM17 10h1v1h-1zM0 11h1v1h-1zM17 11h1v1h-1zM0 12h1v1h-1zM17 12h1v1h-1zM0 13h1v1h-1zM17 13h1v1h-1zM1 14h1v1h-1zM16 14h1v1h-1zM1 15h1v1h-1zM16 15h1v1h-1zM2 16h2v1h-2zM14 16h2v1h-2zM4 17h10v1h-10z'/%3E%3Cpath fill='%23ff8a70' d='M4 1h10v1h-10zM2 2h2v1h-2zM14 2h1v1h-1zM2 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM1 10h1v1h-1zM1 11h1v1h-1zM1 12h1v1h-1zM1 13h1v1h-1zM2 14h1v1h-1z'/%3E%3Cpath fill='%238c2018' d='M15 2h1v1h-1zM15 3h1v1h-1zM16 4h1v1h-1zM16 5h1v1h-1zM16 6h1v1h-1zM16 7h1v1h-1zM16 8h1v1h-1zM16 9h1v1h-1zM16 10h1v1h-1zM16 11h1v1h-1zM16 12h1v1h-1zM16 13h1v1h-1zM15 14h1v1h-1zM2 15h2v1h-2zM14 15h2v1h-2zM4 16h10v1h-10z'/%3E%3C/svg%3E"); color: #ff8a70; }
@@ -350,7 +358,7 @@ body.touchui.incar .btns { width: calc(var(--p) * 104); }
 .btns #btn-brake { right: calc(var(--p) * 27); }
 body.touchui.incar .btns #btn-fire { right: calc(var(--p) * 54); }
 body.touchui.incar .btns #btn-act { right: calc(var(--p) * 81); }
-body.touchui.incar .btns #btn-swap { right: calc(var(--p) * 19); }
+body.touchui.incar .btns #btn-swap { right: calc(var(--p) * 19); bottom: calc(var(--p) * 28); }
 body.touchui.incar .btns #btn-horn { right: calc(var(--p) * 43); }
 body.touchui.incar .btns #btn-lock { right: calc(var(--p) * 67); }
 </style>
@@ -5959,6 +5967,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (WAITP.open) { tapWait(gx, gy); return; }                  // HH-WAIT
     if (inRect(STATUS.btn, gx, gy) && statusBtnUp()) { openStatus(); return; }   // HH-STATUSBTN
     if (inRect(WAIT_BTN, gx, gy) && statusBtnUp()) { openWait(); return; }   // HH-WAIT
+    if (sysTap(gx, gy)) return;                                   // HH-SYSBTN
     if (inRect(STATUS.bar, gx, gy) && canOpenStatus()) { openStatus(); return; }   // tap the stats row: the status screen
     if (INV.open) { canvas.setPointerCapture(e.pointerId); invPointer('down', gx, gy); return; }
     if (ATM.open) { narrowTap(tapAtm, gx, gy); return; }
@@ -8512,7 +8521,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const z = ZLOCK.t;
     if (z && ZG.mode === 'play') drawLockMark(ZLOCK, Math.round(z.x), Math.round(z.y), z.hp / z.maxHp, 0.6);
   }
-  window.HH_LOCK = { LOCK, ZLOCK, CLOCK, lockSet, lockDrop, makeLock, carGun };   // (debug / tests)
+  window.HH_LOCK = { TLK: () => TLK, LOCK, ZLOCK, CLOCK, lockSet, lockDrop, makeLock, carGun };   // (debug / tests)
 
   function updateBullets(dt) {
     for (const b of bullets) {
@@ -13502,7 +13511,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function drawFuelGauge() {
     const c = player.car || (state.fill && state.fill.c) || (gonDriving() && GON.drv.c);
     if (!c || NO_FUEL.has(c.kind)) return;
-    const x = 36, y = 43, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
+    const x = MAP_BTN[0] + 32, y = 43, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
     drawPanel(x, y, 46, 13);
     ctx.drawImage(ic, x + 3, y + 2);
     const bx = x + 14, bw = 28, f = clamp(c.fuel, 0, 1);
@@ -13785,7 +13794,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the inventory screen
   const INV = { open: false, drag: null, tip: null, snap: null, last: null, store: null, menu: null, cur: null, carry: null };   // store: 'fridge' (a second grid)
-  const PANEL_EQ = [4, 32, 30, 24], PANEL_PACK = [4, 59, 30, 24];       // (under the STATUS and WAIT buttons, HH-WAIT)
+  const PANEL_EQ = [4, 32, 30, 24] /* moved by hudLay on touch (HH-SYSBTN) */, PANEL_PACK = [4, 59, 30, 24];       // (under the STATUS and WAIT buttons, HH-WAIT)
   const PANEL_FACE = [4, 86, 30, 24], PANEL_BODY = [4, 113, 30, 24];    // HH-GEAR: masks + hats, body armor
   // ===================================================================
   // status screen: tap the stats row (or V). Needs, mood, level / XP and the three attributes
@@ -14127,6 +14136,29 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function textMidK(f, s, cx, y, k) { ctx.save(); ctx.translate(cx - textW(f, s) * k / 2, y + 3.5 * (1 - k)); ctx.scale(k, k); drawText(f, s, 0, 0); ctx.restore(); }
   const btnTextK = () => clamp(24 / textW('gold', 'STATUS'), 0.5, 1);
   function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, btnTextK()); }
+  // ==== HH-SYSBTN (4.0, user): on touch, MAP and PAUSE sit under WAIT, drawn like STATUS and WAIT; the bag box and the phone go side by side
+  // under them (moved in, clear of a notch). Games that draw their own screen (arcade, karts, the ring) keep the page's PAUSE button at the
+  // bottom, in the same look: body.hudsys, set by syncPadVis, hides those while the drawn ones are up. ====
+  const MAP_BTN = [4, 31, 30, 14], PAUSE_BTN = [4, 45, 30, 14], SYSB = { drawn: false, on: false };
+  const sysTouch = () => WIDE && INPUT === 'touch' && !INV.open;  // (the open bag needs the whole column)
+  const sysBtnUp = () => SYSB.on && sysTouch() && state.mode === 'play' && !state.trans && !overlayUp();
+  const sysMenu = () => bxFighting();                              // (in the ring MAP is MENU)
+  function hudLay() {
+    const on = sysTouch(), nx = on ? notchLeft() : 4;
+    PANEL_EQ[0] = nx; PANEL_EQ[1] = on ? 60 : 32;
+    MAP_BTN[0] = PAUSE_BTN[0] = nx > 4 && NOTCH.px < 52 && /iPhone/.test(navigator.userAgent) ? 14 : 4;   // (a wide notch reaches up beside them; the small island doesn't)
+  }
+  function drawSysButtons() {
+    if (!sysTouch()) return;
+    for (const [b, s] of [[MAP_BTN, sysMenu() ? 'MENU' : 'MAP'], [PAUSE_BTN, 'PAUSE']]) { drawPanel(b[0], b[1] + 1, 30, 12); textMidK('gold', s, b[0] + 15, b[1] + 4, btnTextK()); }
+    SYSB.drawn = true;
+  }
+  function sysTap(gx, gy) {
+    const k = !sysBtnUp() ? null : inRect(MAP_BTN, gx, gy) ? 'map' : inRect(PAUSE_BTN, gx, gy) ? 'pause' : null;
+    if (k) pressed.add(k);
+    return !!k;
+  }
+  // ==== end HH-SYSBTN ====
   /** Why you can't wait here and now, or null. */
   function waitWhy() {
     if (MP.role) return 'NOT WITH FRIENDS AROUND.';
@@ -15574,7 +15606,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** HH-NOTCH: on a sideways phone the phone icon keeps clear of a notch or camera cut-out on the left edge. It reads the
    *  phone's own safe area (env(safe-area-inset-left), 0 where there is none) and sits just past it. Inside a page frame
    *  that gets no safe area but fills a long (2:1 or longer) screen turned notch-left, it allows 48 CSS px. Game px. */
-  const NOTCH = { x: 4, at: -1e9, probe: null };
+  const NOTCH = { x: 4, px: 0, at: -1e9, probe: null };
   function notchLeft() {
     const now = performance.now();
     if (now - NOTCH.at < 1000) return NOTCH.x;                    // look again once a second (and after a turn / resize)
@@ -15594,6 +15626,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       }
       const c = canvas.getBoundingClientRect();
       if (!c.height) return 4;                                    // not laid out yet: ask again next frame
+      NOTCH.px = inset;
       if (inset > 0) x = Math.max(4, Math.ceil(Math.max(0, inset - c.left) * VH / c.height) + 2);
     } catch (e) { x = 4; }
     NOTCH.x = x; NOTCH.at = now;
@@ -15605,8 +15638,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Is the phone icon up? In a conversation it makes room for the talk box (user); the wide touch view keeps it higher up, clear of the box. */
   const phoneBtnUp = () => WIDE || !state.talk;
   function drawPhoneButton() {
-    PHONE_BTN[1] = WIDE ? 60 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the bag box, clear of the stick
-    PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
+    PHONE_BTN[1] = WIDE ? 60 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: beside the bag box, clear of the stick
+    PHONE_BTN[0] = !WIDE ? 4 : INPUT === 'touch' ? notchLeft() + 34 : notchLeft();   // HH-NOTCH: clear of a notch on the left edge (HH-SYSBTN: beside the bag box)
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
     if (DV.on) return;                                          // (2.8.3, user: no phone under water)
@@ -25575,17 +25608,18 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     presentWorld();                                                 // all above moves with the world; the HUD below stays put
     // weapon panel (HH-DECOHUD: hidden in decor mode, like the phone)
     const decoUp = !!(DECO && DECO.open);
-    const by = PANEL_EQ[1];                                         // the bag box's top
-    if (!decoUp) { drawStatusButton(); drawWaitButton(); }                               // HH-STATUSBTN
-    if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, 4, by), player.car || gonDriving())) {
+    hudLay();                                                       // HH-SYSBTN
+    const bx = PANEL_EQ[0], by = PANEL_EQ[1];                                         // the bag box's top
+    if (!decoUp) { drawStatusButton(); drawWaitButton(); drawSysButtons(); }                               // HH-STATUSBTN
+    if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, bx, by), player.car || gonDriving())) {
       const kmh = Math.abs(Math.round((player.car ? player.car.speed : GON.drv.v) * 1.1));
-      drawText('white', String(kmh), 19 - textW('white', String(kmh)) / 2, by + 2);
-      drawText('white', 'MPH', 19 - textW('white', 'MPH') / 2, by + 12);
+      drawText('white', String(kmh), bx + 15 - textW('white', String(kmh)) / 2, by + 2);
+      drawText('white', 'MPH', bx + 15 - textW('white', 'MPH') / 2, by + 12);
     } else {
       const gun = GUNS[player.weapon], held = ITEMS[inv().equip], ic = gun ? IMG['icon_' + player.weapon] : held ? IMG[held.icon] : IMG.icon_fist;
-      if (!INV.open && (gun || held)) ctx.drawImage(ic, 4 + Math.round((30 - ic.width) / 2), gun ? by + 2 : held && held.cam ? by + Math.max(0, 13 - ic.height) : held ? Math.round(by + (24 - ic.height) / 2) : by + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
-      if (gun) { const s = String(player[gun.ammo]); drawText('white', s, 19 - textW('white', s) / 2, by + 13); }
-      else if (held && held.cam && !INV.open) { const s = String(Math.max(0, CAMS[held.cam].cap - PHOTOS.L.length)); drawText('white', s, 19 - textW('white', s) / 2, by + 14); }   // HH-CAMERA: photos left
+      if (!INV.open && (gun || held)) ctx.drawImage(ic, bx + Math.round((30 - ic.width) / 2), gun ? by + 2 : held && held.cam ? by + Math.max(0, 13 - ic.height) : held ? Math.round(by + (24 - ic.height) / 2) : by + Math.round((IMG.panel.height - ic.height) / 2));   // (the bare hand: centred in the box)
+      if (gun) { const s = String(player[gun.ammo]); drawText('white', s, bx + 15 - textW('white', s) / 2, by + 13); }
+      else if (held && held.cam && !INV.open) { const s = String(Math.max(0, CAMS[held.cam].cap - PHOTOS.L.length)); drawText('white', s, bx + 15 - textW('white', s) / 2, by + 14); }   // HH-CAMERA: photos left
     }
     drawFuelGauge();
     // HH-HUDSIZE (1.9.2, user): the stats row (left) and the money / stars / clock block (right) are drawn smaller, each
@@ -30284,7 +30318,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['vault', 'CRACK THE BANK VAULT', 'BLAST THE VAULT AT HARBOR SAVINGS BANK AND SEARCH IT. THE ALARM WILL GO.', true, () => DR.roomsDone.has('bank:VAULT')],
     ['casino', 'PLAY AT THE CASINO', 'THE HARBOR CASINO IS ON THE FRONT OF THE GRAND HOTEL. SIT AT A GAME.'],
     ['casinowin', 'WIN AT THE CASINO', 'WIN A HAND, A ROLL OR A SPIN. THE HOUSE USUALLY WINS, SO BET SMALL.'],
-    ['lock', 'LOCK ON TO A TARGET', () => ctl('PRESS T', 'TAP LOCK', 'PRESS R3') + ' NEAR SOMEONE TO KEEP YOUR AIM ON THEM.', true],
+    ['lock', 'LOCK ON TO A TARGET', () => ctl('PRESS T NEAR SOMEONE', TLK.tap ? 'TAP SOMEONE' : 'TAP LOCK NEAR SOMEONE', 'PRESS R3 NEAR SOMEONE') + ' TO KEEP YOUR AIM ON THEM.', true],
     // home life
     ['tv', 'BUY A TV', 'BYTEZONE IN UPTOWN MALL SELLS TVS. IT\'S DELIVERED TO YOUR HOME.', false, () => !!shopTv().tv],
     ['watch', 'WATCH SOME TV', 'AT HOME, USE TURN ON TV. SIT ON THE COUCH TO WATCH.'],
@@ -30822,7 +30856,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS, BULLETS AND LONG FALLS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
-    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE WAIT BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
+    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE PAUSE BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
       ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM. DRAWERS AT HOME AND THE TRUNK OF A CAR YOU KEEP HOLD MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
@@ -30832,19 +30866,19 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.'] },
-    { t: 'MAP AND STATUS', hi: () => [4, 4, 30, 12], b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
+    { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
       'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE PLACES LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
     { t: 'TROUBLE', hi: () => hudMap('R', [VW - 3 - 48 - 1, 13, 50, 10]), b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
-      ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'PUNCH HITS. WITH A GUN OUT IT TURNS TO FIRE, ALSO FROM A CAR. LOCK AIMS.', 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
+      ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'PUNCH HITS. WITH A GUN OUT IT TURNS TO FIRE, ALSO FROM A CAR. ' + (TLK.tap ? 'TAP SOMEONE TO LOCK ON, AGAIN TO LET GO.' : 'LOCK AIMS.'), 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
       'KEEP PUNCHING FOR COMBOS. ' + ctl('HOLD G', 'HOLD BLOCK', 'HOLD LT') + ' TO BLOCK PUNCHES.',
       'IF THEY CATCH YOU, YOU PAY A FINE: $200 PER STAR. EVERY CRIME ADDS BAD KARMA (ON STATUS).',
       'CAR, FACE OR SHIRT ICON: THE COPS KNOW IT.'] },
     { t: 'SAVING', b: () => ['IT SAVES BY ITSELF EVERY 5 MINUTES, AFTER A TASK OR JOB, IN YOUR HOMES AND WHEN YOU CLOSE IT.',
-      ctl('ESC OR P PAUSES.', 'PAUSE (ABOVE THE STICK) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
+      ctl('ESC OR P PAUSES.', 'PAUSE (UNDER MAP) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
       'MANAGE SAVE BACKS UP YOUR GAME TO A FILE YOU CAN LOAD LATER, OR STARTS OVER.'] },
     { t: 'YOUR TASKS', b: () => ['NOT SURE WHAT TO DO? OPEN STATUS AND PICK TASKS.',
       { f: 'green', s: 'GREEN TASKS', d: 'ARE GOOD THINGS TO TRY.' }, { f: 'red', s: 'RED TASKS', d: 'ARE TROUBLE.' },
@@ -39376,13 +39410,17 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // (a tap on its left or right half steps it down or up)]
     if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1), svScaleStep, SV_HELP.scale, true],   // HH-HIRES
       ['AUTO SCALE: ' + (RSA.on ? 'ON' : 'OFF'), () => rsaSet(!RSA.on), () => rsaSet(!RSA.on), SV_HELP.auto],   // HH-AUTOSCALE
-      ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep(), () => svCamCtrlStep(), SV_HELP.ctrl],   // HH-CAMCTRL
-      ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk'), () => svCamStep('walk'), SV_HELP.walk],
-        ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car'), () => svCamStep('car'), SV_HELP.car]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
+      ['CONTROLS', () => { SV.menu = 'controls'; SV.sel = 0; }],   // HH-TAPLOCK: lock-on and the cameras
       ['SOUND' + (muted ? ': OFF' : ''), () => { SV.menu = 'sound'; SV.sel = 0; }],   // HH-SOUNDSET
       ['BUTTON HINTS: ' + (HINTS.on ? 'ON' : 'OFF'), () => hintsSet(!HINTS.on), () => hintsSet(!HINTS.on)],   // HH-HINTS
       ['CHECK FOR UPDATES (' + CHANGELOG[0].v + ')', () => updCheck()],   // HH-UPDCHECK
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
+    if (SV.menu === 'controls') return [
+      ...(INPUT === 'touch' || navigator.maxTouchPoints > 0 ? [[TLK.tap ? 'LOCK-ON: TAP TO LOCK ON' : 'LOCK-ON: LOCK-ON BUTTON', () => svLockStep(), () => svLockStep(), SV_HELP.lock]] : []),   // HH-TAPLOCK
+      ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep(), () => svCamCtrlStep(), SV_HELP.ctrl],   // HH-CAMCTRL
+      ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk'), () => svCamStep('walk'), SV_HELP.walk],
+        ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car'), () => svCamStep('car'), SV_HELP.car]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
+      ['BACK', () => svToSettings('CONTROLS')]];
     if (SV.menu === 'sound') return [['SOUND: ' + (muted ? 'OFF' : 'ON'), () => { setMuted(!muted); SFX.play('menu_move'); }, () => { setMuted(!muted); SFX.play('menu_move'); }],   // HH-SOUNDSET
       ...[['fx', 'EFFECTS'], ['music', 'MUSIC'], ['eng', 'ENGINES']].map(([k, n]) => [n + ':  - ' + sndPct(k) + '% +', () => sndStep(k, sndPct(k) < 100 ? 1 : -1), (d) => sndStep(k, d), null, true]),
       ['BACK', () => svToSettings('SOUND')]];
@@ -39457,11 +39495,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
   /** HH-CAMCTRL: CAMERA CONTROL flips ON / OFF (a tap, ENTER, or left / right on the row). */
   function svCamCtrlStep() { setCamCtrl(!CAMF.ctrl); SV.help = false; SFX.play('menu_move'); }
+  function svLockStep() { setTapLock(!TLK.tap); SFX.play('menu_move'); }   // HH-TAPLOCK
+  const svHelpM = () => SV.menu === 'settings' || SV.menu === 'controls';   // the menus whose rows have ? help
   /** Back to SETTINGS, on the row that starts with `at`. */
   function svToSettings(at) { SV.menu = 'settings'; SV.sel = Math.max(0, svMenuRows().findIndex((r) => r[0].startsWith(at))); }
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
   const SV_HELP = { scale: 'HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
     auto: 'ON: THE PIXEL SCALE GOES DOWN BY ITSELF WHEN THE GAME RUNS SLOWLY. OFF: IT ALWAYS STAYS WHERE YOU SET IT.',   // HH-AUTOSCALE
+    lock: 'TAP TO LOCK ON: TAP SOMEONE TO AIM AT THEM, TAP THEM AGAIN TO LET GO. LOCK-ON BUTTON: A BUTTON DOES IT. HOLD IT TO LET GO.',   // HH-TAPLOCK
     ctrl: 'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
     walk: 'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
     car: 'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.' };
@@ -39481,12 +39522,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (pressed.has('down')) { SV.sel = (SV.sel + 1) % rows.length; SFX.play('menu_move'); }
     if (SV.menu === 'debug' && (pressed.has('left') || pressed.has('right'))) { const n = svMenuBox().n; if (n) { SV.sel = (SV.sel + (pressed.has('left') ? -n : n) + n * 3) % (n * 3); if (SV.sel >= rows.length) SV.sel = rows.length - 1; SFX.play('menu_move'); return; } }
     if (SV.help) {                                                // HH-SCALEHELP: the hint closes on any key first
-      if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
+      if (!svHelpM() || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
       return;
     }
-    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = rows[SV.sel][3] ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
+    if (svHelpM() && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = rows[SV.sel][3] ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
     if (rows[SV.sel][2] && (pressed.has('left') || pressed.has('right'))) { rows[SV.sel][2](pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
+    if (pressed.has('pause') && SV.menu === 'controls') { svToSettings('CONTROLS'); SFX.play('menu_move'); return; }   // HH-TAPLOCK
     if (pressed.has('pause') && SV.menu === 'sound') { svToSettings('SOUND'); SFX.play('menu_move'); return; }   // HH-SOUNDSET
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause') && SV.menu === 'update') { updBack(); SFX.play('menu_move'); return; }   // HH-UPDCHECK
@@ -39500,8 +39542,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? (rows.length > 8 ? 18 : 22) : SV.menu === 'manage' ? 38 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = (SV.menu === 'main' || SV.menu === 'settings') && rows.length > 7 ? (rows.length > 8 && SV.menu === 'settings' ? 12 : 13) : 15;
-    const W = 176, X = Math.round((VW - W) / 2);
+    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : svHelpM() || SV.menu === 'main' ? 18 : SV.menu === 'manage' ? 38 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = 15;
+    const W = 208, X = Math.round((VW - W) / 2);                    // (4.0, user: wider and taller rows, so the labels fit inside them)
     if (svPad()) {                                      // HH-DEBUGMENU: a keypad, 3 across and 4 down
       const kt = 36, kh = 19, kw = (W - 24) / 3, H = kt + 4 * kh + 17, Y = Math.max(2, Math.round((VH - H) / 2));
       return { X, Y, W, H, rows, top: kt, rh: kh, gh: 4 * kh, rect: (i) => [Math.round(X + 12 + i % 3 * kw), Y + kt + ((i / 3) | 0) * kh, Math.floor(kw) - 2, kh - 3] };
@@ -39510,7 +39552,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const n = Math.ceil(rows.length / 3), h = Math.min(15, Math.floor((VH - 4 - top - 35) / n)), w = 234, x = Math.round((VW - w) / 2), H = top + n * h + 35, Y = Math.max(2, Math.round((VH - H) / 2)), cw = (w - 12) / 3;
       return { X: x, Y, W: w, H, rows, top, rh: h, gh: n * h, n, rect: (i) => [x + 5 + ((i / n) | 0) * (cw + 1), Y + top + i % n * h, cw - 1, h - 2] };
     }
-    const H = Math.min(top + rows.length * rh + 3 + (SV.menu === 'main' ? 10 : 0) + 32, VH - 4);   // (HH-DEBUGMENU: 7 rows with SAVE AND RESTART still fit)
+    const H = Math.min(top + rows.length * rh + 3 + (SV.menu === 'main' ? 10 : 0) + 24, VH - 4);   // (HH-DEBUGMENU: 7 rows with SAVE AND RESTART still fit)
     const Y = Math.max(2, Math.round((VH - H) / 2) - 4);
     return { X, Y, W, H, rows, top, rh, rect: (i) => [X + 12, Y + top + i * rh, W - 24, rh - 2] };
   }
@@ -39519,7 +39561,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const B = svMenuBox(), { X, Y, W, H } = B;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
     drawPanel(X, Y, W, H);
-    const title = /^mp/.test(SV.menu) ? mpTitle() : SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'sound' ? 'SOUND' : SV.menu === 'update' ? 'UPDATES' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
+    const title = /^mp/.test(SV.menu) ? mpTitle() : SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'controls' ? 'CONTROLS' : SV.menu === 'sound' ? 'SOUND' : SV.menu === 'update' ? 'UPDATES' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
     drawText('gold', title, X + (W - textW('gold', title)) / 2, Y + 6);
     let iy = Y + 18;
     if (SV.menu === 'confirm') {
@@ -39549,12 +39591,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       const f = label.startsWith('YES, RESET') ? 'red' : on ? 'gold' : 'white';
       if (help) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
-        ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + (rh > 10 ? 2 : 1), 9, rh > 10 ? 9 : 8); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + (rh > 10 ? 2 : 1), 9, 1);
+        ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 1, ry + 1, 12, rh - 2);
         drawText('gold', '?', rx + 5, ry + (rh > 10 ? 3 : 2));
-        drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + (rh > 10 ? 3 : 2));
-      } else drawTextFit(f, label, rx + 2, ry + ((rh - 7) >> 1), rw - 4, 0.5, SV.menu === 'debug' ? 0.5 : 1);
+        drawTextFit(f, label, rx + 15, ry + (rh > 10 ? 3 : 2), rw - 19, 0.5);
+      } else drawTextFit(f, label, rx + 4, ry + ((rh - 7) >> 1), rw - 8, 0.5, SV.menu === 'debug' ? 0.5 : 1);
     });
-    if (SV.menu === 'settings' && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
+    if (svHelpM() && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
       const hr = B.rows[SV.hrow || 0][3] ? SV.hrow || 0 : 0, lines = svWrapText(B.rows[hr][3], W - 30, 'pager', 5);   // HH-CAMFOLLOW: that row's help
       const [rx, ry, rw, rh] = B.rect(hr), hx_ = rx, hy_ = ry + rh + 1, hw = rw, hh = lines.length * 9 + 7;
       ctx.fillStyle = '#100e24'; ctx.fillRect(hx_, hy_, hw, hh);
@@ -39569,7 +39611,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const f = m.f === 'red' ? 'red' : m.f === 'green' ? 'green' : m.f === 'gold' ? 'gold' : 'white';
       svWrapText(m.t, W - 10, f).forEach((s, i) => drawText(f, s, X + (W - textW(f, s)) / 2, my + i * 10));
     } else {
-      const hint = SV.menu === 'settings' ? ctl('H: HELP.  ESC: BACK', '', 'Y: HELP.  B: BACK') : svPad() ? ctl('TYPE THE CODE. ESC: BACK', '', 'D-PAD + A. B: BACK') : ctl('ARROWS + ENTER. ESC: BACK', '', 'D-PAD + A. B: BACK');   // (touch: no hint, the rows are buttons)
+      const hint = svHelpM() ? ctl('H: HELP.  ESC: BACK', '', 'Y: HELP.  B: BACK') : svPad() ? ctl('TYPE THE CODE. ESC: BACK', '', 'D-PAD + A. B: BACK') : ctl('ARROWS + ENTER. ESC: BACK', '', 'D-PAD + A. B: BACK');   // (touch: no hint, the rows are buttons)
       if (hint && !SV.help) drawText('pager', hint, X + (W - textW('pager', hint)) / 2, Y + H - 11);
     }
   }
@@ -39585,7 +39627,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (SV.halt || SV.overlay) return;
     const B = svMenuBox();
     if (SV.help) { SV.help = false; SFX.play('menu_move'); return; }  // HH-SCALEHELP: a tap anywhere closes the hint
-    if (SV.menu === 'settings') {
+    if (svHelpM()) {
       for (let i = 0; i < B.rows.length; i++) {                    // (HH-CAMFOLLOW: each row's ? box)
         if (!B.rows[i][3]) continue;
         const [x, y, , h] = B.rect(i);
@@ -41213,7 +41255,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function padRoom() {
     const sy = WIDE ? document.querySelector('.pad-l .sys') : null;           // HH-PILLS: game px from the bottom to the pills' top
     { const r = sy && sy.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-      PILL_ROOM = r && r.height && c.height ? Math.max(18, Math.ceil((c.bottom - r.top) * VH / c.height) + 1) : 18; }
+      PILL_ROOM = SYSB.on || document.body.classList.contains('menuup') ? 10 : r && r.height && c.height ? Math.max(18, Math.ceil((c.bottom - r.top) * VH / c.height) + 1) : 18; }
     const b = WIDE ? document.querySelector('.pad .btns') : null;
     if (!b) { PAD_TOP = VH; return; }
     const r = b.getBoundingClientRect(), c = canvas.getBoundingClientRect();
@@ -41228,6 +41270,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const m = (state.mode === 'play' && overlayUp()) || (state.mode === 'title' && CC.open);   // HH-CCPAD: and on the character creator
     if (m !== padMenu) { padMenu = m; document.body.classList.toggle('menuup', m); }
   }
+  // HH-SYSBTN: the page's PAUSE / MAP buttons step aside while the drawn ones are up
+  syncPadVis = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (state.map) return r;                                      // (the HUD is drawn only now and then under the map)
+    const on = SYSB.drawn && !overlayUp(); SYSB.drawn = false;
+    if (on !== SYSB.on) { SYSB.on = on; document.body.classList.toggle('hudsys', on); padRoom(); }
+    return r;
+  })(syncPadVis);
   let last = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
@@ -45212,6 +45262,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'THE NEW WAIT BUTTON LETS THE HOURS PASS ANYWHERE SAFE.',
       'SETTINGS HAS VOLUMES FOR EFFECTS, MUSIC AND ENGINES.',
       'WHEN THE GAME RUNS SLOWLY, THE PIXEL SCALE GOES DOWN BY ITSELF AND TELLS YOU. AUTO SCALE IN SETTINGS TURNS THAT OFF.',
+      'ON TOUCH: TAP SOMEONE TO LOCK ON OR PICK THE LOCK BUTTON IN SETTINGS. MAP AND PAUSE ARE UNDER WAIT, AND ITEM AND BLOCK TRADED PLACES.',
       'BUY OR SELL SEVERAL OF A THING AT ONCE.',
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
@@ -46863,7 +46914,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   (() => {
     const ok = () => CAMF.ctrl && SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans && !(DECO && DECO.open);   // HH-CAMCTRL: off: no swipe turning
     const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
-    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(WAIT_BTN, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
+    const onHud = CAMSW.onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(WAIT_BTN, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) || (SYSB.on && (inR(MAP_BTN, x, y) || inR(PAUSE_BTN, x, y))) ||
       (menu.box && menuIn(menu.box, x, y)) || (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     canvas.addEventListener('pointerdown', (e) => {
@@ -46896,6 +46947,53 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     };
     canvas.addEventListener('pointerup', end, true); canvas.addEventListener('pointercancel', end, true);
   })();
+  // ==== HH-TAPLOCK (4.0, user): SETTINGS > CONTROLS > LOCK-ON, touch only. TAP TO LOCK ON (the default): a quick tap on somebody (or on a car
+  // while you drive with a gun out) locks on, a tap on the one you're locked on to lets go, and the LOCK button is hidden. LOCK-ON BUTTON:
+  // the button, as before. A tap anywhere else changes nothing. Works on the street, in DEAD SHIFT and in paintball; the boxing ring always
+  // faces the other fighter, so a tap does nothing there. Saved as hh_settings.lockOn. T and R3 work either way. ====
+  const TLK = { tap: true, d: null };
+  function setTapLock(on) { TLK.tap = !!on; TLK.d = null; document.body.classList.toggle('taplock', TLK.tap); setSave('lockOn', TLK.tap ? 'tap' : 'button'); }
+  (() => {
+    try { TLK.tap = (JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).lockOn !== 'button'; } catch (e) { /* tap */ }
+    document.body.classList.toggle('taplock', TLK.tap);
+    const st = document.createElement('style'); st.textContent = 'body.taplock .btns #btn-lock { display: none !important; }'; document.head.appendChild(st);
+    /** The lock-on a tap at (x, y) works on now: { L, at(target) -> its spot on the screen, r: how near counts }, or null. */
+    const which = (x, y) => {
+      if (!TLK.tap || INPUT !== 'touch' || state.mode !== 'play' || state.paused || state.map || state.trans || bxFighting()) return null;
+      if (TVX.open) {
+        if (TVX.scr !== 'game' || CG.id || ZG.mode !== 'play' || ZG.paused || !ZLV) return null;
+        const t = tvLayout(); return { L: ZLOCK, r: 11, at: (z) => ({ x: t.x + z.x - ZLV[0], y: t.y + z.y - ZLV[1] + ZA.hud }) };
+      }
+      if (pbPlaying()) { const A = PB.g && PB.g.A; return !A || overlayUp() ? null : { L: PBL, r: 14, at: (q) => scrPt(A.x + q.x, A.y + q.y) }; }
+      if (overlayUp() || CAMSW.onHud(x, y)) return null;
+      if (player.car) return SC === CITY && GUNS[player.weapon] ? { L: CLOCK, r: 20, at: (c) => scrPt(c.x, c.y) } : null;
+      return lockReady() ? { L: LOCK, r: 15, at: (p) => scrPt(p.x, p.y) } : null;
+    };
+    const pick = (W, x, y) => {
+      let best = null, bd = W.r;
+      for (const p of new Set((W.L.t ? [W.L.t] : []).concat(W.L.src.cands()))) { const q = W.at(p), d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = p; } }
+      return best;
+    };
+    window.addEventListener('pointerdown', (e) => {               // (on the way down: they may walk on before the finger is up)
+      TLK.d = null;
+      const g = e.target;
+      if (e.pointerType === 'mouse' || !g || !(g === canvas || g === JF.zone || (g.closest && g.closest('#steer')))) return;
+      try {
+        const [x, y] = gameXY(e), W = which(x, y), p = W && pick(W, x, y);
+        if (p) TLK.d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), L: W.L, p };
+      } catch (er) { /* no target */ }
+    }, true);
+    window.addEventListener('pointerup', (e) => {
+      const d = TLK.d;
+      if (!d || d.id !== e.pointerId) return;
+      TLK.d = null;
+      if (performance.now() - d.t > 350 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;   // a hold or a swipe
+      if (d.L.t === d.p) lockDrop(d.L); else lockSet(d.L, d.p);
+      setTimeout(() => { CAMSW.lastT = 0; }, 0);                  // (not half of a double tap for north up)
+    }, true);
+    window.addEventListener('pointercancel', () => { TLK.d = null; }, true);
+  })();
+  // ==== end HH-TAPLOCK ====
   update = ((f) => function (dt) {
     const r = f.apply(this, arguments);
     if (!CAMF.ctrl && (CAMV.a || CAMV.back)) { CAMV.a = 0; CAMV.back = false; }   // HH-CAMCTRL: off: always north up
@@ -51666,6 +51764,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (WAITP.open) return W(R(WAITP.rects));                      // HH-WAIT
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
+    if (sysBtnUp()) L.push(MAP_BTN, PAUSE_BTN);                    // HH-SYSBTN
     if (statusBtnUp()) L.push(STATUS.btn, WAIT_BTN);                         // HH-STATUSBTN
     if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
     if (phone() && !DV.on && phoneBtnUp()) L.push(PHONE_BTN);
@@ -79697,7 +79796,7 @@ if (GDN.page) gdnDrawPage();
   decoPointer = ((f) => function (kind, gx, gy, e) {
     if (gdnOn()) return gdnPointer(kind, gx, gy, e);
     if (kind === 'down' && !DECO.open && SC === CITY && state.mode === 'play' && !player.car && !state.talk && !state.trans && !overlayUp() && dist(player.x, player.y, GDN.X + 72, GDN.Y + 56) < 170) {   // a ripe plant near you: a tap picks it
-      const hud = [DECO.btn, STATUS.btn, WAIT_BTN, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
+      const hud = [DECO.btn, STATUS.btn, WAIT_BTN, SYSB.on && MAP_BTN, SYSB.on && PAUSE_BTN, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
       if (!hud) { const [wx, wy] = gdnWorld(gx, gy), i = gdnAt(wx, wy), q = i >= 0 && gdnXY(i); if (q && gdnRipe(GDN.cells[i]) && dist(player.x, player.y, q[0] + 8, q[1] + 8) < 44) { gdnPick(i); return true; } }
     }
     return f.apply(this, arguments);
