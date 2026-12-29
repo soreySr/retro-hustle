@@ -6619,7 +6619,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       an.moving = speed > 0;
       if (speed > 0) {
         const nx = an.x + hx(an.a) * speed * dt, ny = an.y + hy(an.a) * speed * dt;
-        if (animalOk(an, nx, ny)) { an.x = nx; an.y = ny; an.step += speed * dt; }
+        if (animalOk(an, nx, ny) && crowdHit(an, nx, ny)) { [an.tx, an.ty] = zonePoint(an.zone); an.wait = speed === P.speed ? rnd(0.5, 2) : 0; an.moving = false; }   // HH-CROWD: somebody there: another way
+        else if (animalOk(an, nx, ny)) { an.x = nx; an.y = ny; an.step += speed * dt; }
         else { [an.tx, an.ty] = zonePoint(an.zone); an.a += Math.PI / 2; }
       }
       an.soundT -= dt;
@@ -7998,9 +7999,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     D.tx = tx; D.ty = ty;
     let gx = tx, gy = ty, round = false;
     if (D.path) {
-      const reached = (q, nx) => { const e = dist(o.x, o.y, q[0], q[1]); return e < 1.5 || (e < 4 && (!nx || lineClear(o.x, o.y, nx[0], nx[1], !!o.canSwim))); };
+      const reached = (q, nx) => { const e = dist(o.x, o.y, q[0], q[1]); return e < 1.5 || ((e < 4 || (e < 10 && nx && polite && crowdSwerved(o))) && (!nx || lineClear(o.x, o.y, nx[0], nx[1], !!o.canSwim))); };
       while (D.path.length && reached(D.path[0], D.path[1])) { D.path.shift(); D.aim = null; D.fails = Math.max(0, D.fails - 1); }
-      if (++D.k % 10 === 0 && !D.still && walkLineClear(o, o.x, o.y, tx, ty) && (!polite || !playerOnFoot() || clearOfYou(o.x, o.y, tx, ty))) D.path = null;   // a straight line has opened up
+      if (++D.k % 10 === 0 && !D.still && !(D.keep > T) && walkLineClear(o, o.x, o.y, tx, ty) && (!polite || !playerOnFoot() || clearOfYou(o.x, o.y, tx, ty))) D.path = null;   // a straight line has opened up
       if (polite && D.path) while (D.path.length > 1 && youOn(D.path[0][0], D.path[0][1])) { D.path.shift(); D.aim = null; }   // you're standing on it: on to the next
       if (D.path && D.path.length) [gx, gy] = D.path[0]; else D.path = null;
     }
@@ -8009,10 +8010,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const g = giveWay(o, gx, gy, dt, D);
       if (g === 'hold') { o.a = angTo(o.x, o.y, player.x, player.y); o.heldT = T; D.t = 0; D.still = 0; return false; }
       if (g) { [gx, gy] = g; D.t = 0; D.still = 0; round = true; }
+      const c = crowdWay(o, gx, gy, speed, dt, D.path && D.path.length > 1 ? 99 : dist(o.x, o.y, D.path ? gx : tx, D.path ? gy : ty), D);   // HH-CROWD: and round everybody else
+      if (c === 'hold') { o.a = angTo(o.x, o.y, gx, gy); if (crowdHold(o)) { D.t = 0; D.still = 0; } else if ((D.t += dt) > 1) { D.t = 0; D.fails++; } return false; }
+      if (c) { [gx, gy] = c; D.t = 0; D.still = 0; round = true; }
     }
     const dx = gx - o.x, dy = gy - o.y;
     if (Math.abs(dx) + Math.abs(dy) > 0.5) o.a = Math.atan2(dx, -dy);
     const ox = o.x, oy = o.y, moved = stepWalker(o, dx, dy, speed, dt);
+    if (polite && moved && crowdHit(o, o.x, o.y, crowdList(), 0.93, ox, oy)) { o.x = ox; o.y = oy; const C = crowdOf(o); C.t = Math.min(C.t, 0.05); C.wait += dt; crowdHold(o); return false; }   // HH-CROWD
     if (round) { D.aim = null; return moved; }                                               // stepping round you: no stall checks
     D.still = Math.hypot(o.x - ox, o.y - oy) < speed * dt * 0.25 ? (D.still || 0) + dt : 0;    // not really moving at all
     const aim = D.path ? D.path.length : 0, d = Math.hypot(gx - o.x, gy - o.y);
@@ -8039,7 +8044,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const x0 = Math.min(ax - R, near ? bx - 40 : ax - R), y0 = Math.min(ay - R, near ? by - 40 : ay - R);
     const x1 = Math.max(ax + R, near ? bx + 40 : ax + R), y1 = Math.max(ay + R, near ? by + 40 : ay + R);
     const W = Math.ceil((x1 - x0) / C), H = Math.ceil((y1 - y0) / C);
-    const ok = (x, y) => canStand(x, y, BODY_R, swim) && carFreeAt(x, y) && !(pathYou && dist(x, y, player.x, player.y) < pathYou);     // HH-WALKFIX: cars too
+    const ok = (x, y) => canStand(x, y, BODY_R, swim) && carFreeAt(x, y) && !(pathYou && dist(x, y, player.x, player.y) < pathYou) && (!crowdPath || crowdPathOk(x, y));     // HH-WALKFIX: cars too
     const sx = Math.round((ax - x0) / C), sy = Math.round((ay - y0) / C), tx = Math.round((bx - x0) / C), ty = Math.round((by - y0) / C);
     const prev = new Int32Array(W * H).fill(-1), q = [sy * W + sx];
     const W2 = 2 * W + 2, seen = new Uint8Array(W2 * (2 * H + 2));   // HH-SMOOTH: each spot (half cells) is checked once, not up to eight times
@@ -8069,7 +8074,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     let from = [ax, ay];
     for (let i = 0; i < out.length; i++) {
       const nxt = out[i + 1];
-      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim) || !carLineFree(from[0], from[1], nxt[0], nxt[1]) || (pathYou && !clearOfYou(from[0], from[1], nxt[0], nxt[1], pathYou))) { thin.push(out[i]); from = out[i]; }
+      if (!nxt || !lineClear(from[0], from[1], nxt[0], nxt[1], swim) || !carLineFree(from[0], from[1], nxt[0], nxt[1]) || (pathYou && !clearOfYou(from[0], from[1], nxt[0], nxt[1], pathYou)) || (crowdPath && !crowdLineOk(from[0], from[1], nxt[0], nxt[1]))) { thin.push(out[i]); from = out[i]; }
     }
     if (found) thin.push([bx, by]);
     return thin;
@@ -8129,7 +8134,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // walking the path (ping-pong)
     const tgt = p.path[p.idx];
     const dx = tgt[0] - p.x, dy = tgt[1] - p.y, d = Math.hypot(dx, dy);
-    if (d < 1.5 || (d < 26 && p.path.length > 2 && youOn(tgt[0], tgt[1]))) {     // there (or you're standing on it: HH-GIVEWAY)
+    if (d < 1.5 || (d < 10 && crowdSwerved(p)) || (d < 26 && ((p.path.length > 2 && youOn(tgt[0], tgt[1])) || (d < 16 && crowdOn(p, tgt[0], tgt[1]))))) {     // there (or you're standing on it: HH-GIVEWAY)
       p.idx += p.dir;
       if (p.idx >= p.path.length || p.idx < 0) { p.dir *= -1; p.idx += p.dir * 2; }
       if (Math.random() < 0.15) { p.state = 'idle'; p.timer = rnd(1, 3); }
@@ -21630,7 +21635,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const worst = Math.max(8, WALKNAV.costAt(cx, cy));
     for (let k = 0; k < 6; k++) {
       const x = cx + rnd(-rx, rx), y = cy + rnd(-ry, ry), c = WALKNAV.costAt(x, y);
-      if (c && c <= worst && !WALKNAV.roadAt(x, y) && canStand(x, y)) return [x, y];
+      if (c && c <= worst && !WALKNAV.roadAt(x, y) && canStand(x, y) && !crowdList().some((B) => dist(B.o.x, B.o.y, x, y) < 12 && Math.abs(B.vx) + Math.abs(B.vy) < 4)) return [x, y];
     }
     return null;
   }
@@ -21655,7 +21660,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const gw = Math.hypot(dx, dy) > 3 ? giveWay(p, G.tx, G.ty, dt, null) : null;                         // HH-GIVEWAY
       if (gw === 'hold') { p.a = angTo(p.x, p.y, player.x, player.y); p.heldT = T; G.t = Math.min(G.t, 0.5); return; }
       if (gw) { dx = (gw[0] - p.x) * 4; dy = (gw[1] - p.y) * 4; }
-      if (Math.hypot(dx, dy) > 3) { p.a = Math.atan2(dx, -dy); if (stepWalker(p, dx, dy, p.speed * 0.6, dt)) p.step += p.speed * 0.6 * dt; else G.t = 0; }
+      const far = Math.hypot(dx, dy), cw = far > 3 ? crowdWay(p, p.x + dx, p.y + dy, p.speed * 0.6, dt, far, null) : null;   // HH-CROWD
+      if (cw === 'hold') { crowdHold(p); G.t = Math.min(G.t, 0.5); return; }
+      if (cw) { dx = cw[0] - p.x; dy = cw[1] - p.y; }
+      if (far > 3) { const x = p.x, y = p.y; p.a = Math.atan2(dx, -dy); if (stepWalker(p, dx, dy, p.speed * 0.6, dt) && !crowdHit(p, p.x, p.y, crowdList(), 0.93, x, y)) p.step += p.speed * 0.6 * dt; else { p.x = x; p.y = y; G.t = 0; crowdHold(p); } }
       if (onScreen(p.x, p.y, -8) && G.loc.place) learn(n, 'place', G.loc.place);
       return;
     }
@@ -21666,7 +21674,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       }
       const q = G.pts[G.i], dx = q[0] - p.x, dy = q[1] - p.y, d = Math.hypot(dx, dy);
       const last = G.i >= G.pts.length - 1;                     // HH-GIVEWAY: a point you're standing on counts as reached (not a door or their car)
-      if (d < 4 || (d < 26 && youOn(q[0], q[1]) && (!last || (!G.loc.door && !G.then)))) {
+      if (d < 4 || (d < 26 && youOn(q[0], q[1]) && (!last || (!G.loc.door && !G.then))) || (!last && d < 10 && crowdSwerved(p)) || (d < 16 && !(last && G.then) && crowdOn(p, q[0], q[1]))) {
         G.i++;
         if (G.i < G.pts.length) return;
         arrive(p);
@@ -45467,6 +45475,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'PACKAGES AT YOUR DOOR FLOAT AND SPARKLE LIKE OTHER THINGS YOU CAN PICK UP.',
       'EVERYBODY HAS A VOICE OF THEIR OWN NOW, AND KEEPS TALKING UNTIL THE LINE IS DONE.',
       'JUMPING NO LONGER MAKES THE GAME STUTTER, ON FOOT OR ON A SKATEBOARD.',
+      'PEOPLE AND ANIMALS NO LONGER WALK THROUGH EACH OTHER: THEY GO AROUND, OR WAIT FOR THE WAY TO CLEAR.',
     ] },
     { v: '4.0', date: 'DEC 29 2026', items: [
       'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
@@ -51710,7 +51719,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   const dogBlocked = (x, y) => { if (!canStand(x, y, 2)) return true; for (const c of cars) if (!c.gone && Math.abs(c.x - x) < 40 && Math.abs(c.y - y) < 40 && carBox(c, x, y, 2)) return true; return false; };
   function moveDog(d, tx, ty, sp, dt) {
-    const a = angTo(d.x, d.y, tx, ty), vx = hx(a) * sp * dt, vy = hy(a) * sp * dt;
+    let a = angTo(d.x, d.y, tx, ty); const cq = crowdTurn(d, a, sp * dt, dogBlocked); if (cq === null) return false; a += cq;   // HH-CROWD
+    const vx = hx(a) * sp * dt, vy = hy(a) * sp * dt;
     d.a = a;
     if (!dogBlocked(d.x + vx, d.y + vy)) { d.x += vx; d.y += vy; }
     else if (!dogBlocked(d.x + vx, d.y)) d.x += vx;
@@ -51729,6 +51739,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       d.sniff -= dt;
       const dd = dist(d.x, d.y, tx, ty);
       if (dd > 40) { d.x = tx; d.y = ty; d.trail = [[o.x, o.y]]; d.moving = false; }   // lost the trail (a door, a teleport): catch up
+      else if (crowdHeel(d, o, dt)) { /* out from under its owner's feet: HH-CROWD */ }
       else if (dd > 2 && (d.sniff <= 0 || dd > 14)) { if (!moveDog(d, tx, ty, Math.min(o.state === 'flee' ? 55 : 34, dd * 3), dt)) d.moving = false; }
       else { d.moving = false; if (Math.random() < dt * 0.3) d.sniff = rnd(1, 2.5); }
       if (dogBlocked(d.x, d.y) && !dogBlocked(o.x, o.y)) { d.x = o.x; d.y = o.y; d.trail = [[o.x, o.y]]; }   // safety: never in a car
@@ -51739,6 +51750,201 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   updateBeach = ((f) => function (dt) { f.apply(this, arguments); walkSafety(); })(updateBeach);
   window.HH_WALK = { WALKNAV, insideCar, walkerCarHit, walkSafety, carBox };
   // ==== end HH-WALKFIX ====
+  // ==== HH-CROWD (4.1, user): people and animals on foot keep clear of one another ====
+  // HH-GIVEWAY only ever looked at the player, and everyone walks the same lines down the sidewalks, so people went straight
+  // through each other, through dogs and through cows. Now everybody on foot is something to walk round:
+  // - crowdWay (from seek and the loiterers): a few times a second a walker looks CRWD.T s ahead at who will be in the way, from how
+  //   they're both moving, and turns just enough to miss them. Both keep right, so two people meeting pass cleanly. No room: they stop.
+  // - Waiting never lasts: somebody just standing there is asked to step aside; a way round is searched for; and of two who are face to
+  //   face in a narrow place one (always the same one) backs off into the first gap. After WAIT s it counts as being stuck, so the usual
+  //   ways out (skip a point, go in at the door) take over.
+  // - crowdHit: no step may end closer to somebody than they'd touch (stepping apart always may). Dogs, livestock, wildlife and pets use it too.
+  // - crowdEase (once a frame): whoever is already on top of somebody (just arrived, a chase) is eased apart; out of sight, at once.
+  const CRWD = { MAN: 4.4, SEE: 36, T: 1.5, EVERY: 0.13, WAIT: 7, R: { cow: 9, horse: 9, deer: 6.5 }, OFF: [0.3, 0.6, 0.9, 1.2, 1.5, 1.9, 2.3] };
+  let crowdL = [], crowdT = -1, crowdS = null, crowdN = 0, crowdPath = null;   // crowdPath: bodies detourPath has to go round
+  const crowdM = new WeakMap();                                      // somebody -> what this block remembers about them
+  function crowdOf(o) { let C = crowdM.get(o); if (!C) crowdM.set(o, C = { o, id: ++crowdN, r: CRWD.MAN, x0: o.x, y0: o.y, at: -9, vx: 0, vy: 0, t: 0, mode: 0, off: 0, wait: 0, side: 0, near: [], moved: -9, hold: -9, ask: 0, back: -9, aside: -9, pass: -9, slim: -9, kin: null }); return C; }
+  /** Everybody on foot near you, once a frame, with how fast they're going. */
+  function crowdList() {
+    if (crowdT === T && crowdS === SC) return crowdL;
+    crowdT = T; crowdS = SC; crowdL = [];
+    const f = focus(), add = (o, r, kin) => {
+      if (Math.abs(o.x - f.x) > 520 || Math.abs(o.y - f.y) > 520) return;
+      const C = crowdOf(o), dt = T - C.at; C.r = r; C.kin = kin || null;
+      if (dt > 0 && dt < 0.3) { C.vx += ((o.x - C.x0) / dt - C.vx) * 0.4; C.vy += ((o.y - C.y0) / dt - C.vy) * 0.4; if (Math.abs(C.vx) + Math.abs(C.vy) > 160) C.vx = C.vy = 0; } else C.vx = C.vy = 0;
+      C.x0 = o.x; C.y0 = o.y; C.at = T; crowdL.push(C);
+    };
+    const pets = () => { for (const r of PETB.values()) if (r.mode !== 'sleep' && r.x != null) add(r, 3.5); };
+    if (SC !== CITY) { if (state.inside) { for (const n of state.inside.npcs) if (!n.knocked) add(n, CRWD.R[n.kind] || CRWD.MAN); pets(); } return crowdL; }
+    for (const p of peds) if (!p.gone && !p.inside && !p.layer && p.state !== 'bb') add(p, CRWD.MAN, p.yrm || null);
+    if (beachOn) for (const d of dogs) add(d, 3.5, d.owner);
+    for (const d of townDogs) add(d, 3.5, d.owner);
+    for (const a of animals) if (!(a.z > 0)) add(a, CRWD.R[a.kind] || 3.5);
+    for (const a of WILD.list) if (!(a.z > 0)) add(a, WK[a.k].r);
+    for (const g of HOK.G) for (const m of g.m) add(m, CRWD.MAN - 0.6, g);
+    pets();
+    return crowdL;
+  }
+  /** Those who belong together (a dog and its owner, a couple, a group of kids) don't dodge each other. */
+  const crowdKin = (A, B) => (A.kin !== null && (A.kin === B.o || A.kin === B.kin)) || B.kin === A.o;
+  /** How close A and B may come: shoulder to shoulder for somebody squeezing out of a jam. */
+  const crowdGap = (A, B) => (A.r + B.r) * ((A.slim > T || B.slim > T) && A.r < 5 && B.r < 5 ? 0.8 : 1);
+  /** Whoever o would walk into by going to (x, y), or null. Getting further from somebody (than from ox, oy) is always fine. */
+  function crowdHit(o, x, y, L = crowdList(), k = 0.93, ox = o.x, oy = o.y) {
+    const A = crowdOf(o); if (A.pass > T) return null;
+    for (const B of L) {
+      const dx = B.o.x - x, dy = B.o.y - y, R = crowdGap(A, B) * k;
+      if (dx > R || dx < -R || dy > R || dy < -R || B === A || B.pass > T) continue;
+      const d = dx * dx + dy * dy;
+      if (d < R * R && d < (B.o.x - ox) ** 2 + (B.o.y - oy) ** 2 - 1e-6 && !crowdKin(A, B)) return B;
+    }
+    return null;
+  }
+  /** Somebody who isn't going anywhere is on (x, y): a walker may count that point of the way as reached. */
+  function crowdOn(o, x, y) {
+    const A = crowdOf(o);
+    for (const B of crowdList()) if (B !== A && Math.abs(B.o.x - x) < 14 && Math.abs(B.o.y - y) < 14 && dist(B.o.x, B.o.y, x, y) < A.r + B.r + 1 && Math.abs(B.vx) + Math.abs(B.vy) < 4 && !crowdKin(A, B)) return true;
+    return false;
+  }
+  const crowdSwerved = (o) => { const C = crowdM.get(o); return !!C && T - C.moved < 1.2; };
+  /** Seconds until A, going at angle a (canvas angle) at sp px/s, touches somebody in its near list (up to H); sets crowdWho. */
+  let crowdWho = null;
+  function crowdTime(A, a, sp, H) {
+    const ux = Math.cos(a) * sp, uy = Math.sin(a) * sp; let best = H; crowdWho = null;
+    for (const B of A.near) {
+      const px = B.o.x - A.o.x, py = B.o.y - A.o.y, wx = ux - B.vx, wy = uy - B.vy, R = crowdGap(A, B), c = px * px + py * py - R * R, b = px * wx + py * wy;
+      if (b <= 0) continue;                                            // drawing apart
+      if (c <= 0) { if (px * ux + py * uy > 0) { best = 0; crowdWho = B; } continue; }
+      const w = wx * wx + wy * wy, q = b * b - w * c;
+      if (q <= 0) continue;
+      const t = (b - Math.sqrt(q)) / w;
+      if (t < best) { best = t; crowdWho = B; }
+    }
+    return best;
+  }
+  const crowdRoom = (o, a, road0, tight) => {                                 // room for a few steps that way? 0 no, 1 yes, 2 yes but into the road
+    for (const s of tight ? [2.5, 5] : [3, 6, 10]) { const x = o.x + Math.cos(a) * s, y = o.y + Math.sin(a) * s; if (!canStand(x, y, BODY_R, !!o.canSwim) || walkerCarHit(o, x, y)) return 0; }
+    return SC === CITY && !road0 && WALKNAV.roadAt(o.x + Math.cos(a) * 9, o.y + Math.sin(a) * 9) ? 2 : 1;
+  };
+  /** People who can be asked to step aside or eased along: up and about, with nothing special to do where they are. */
+  function crowdFree(p) {
+    if (p.pup || p.mp || p.ems || p.emsJob || p.love || p.sit || p.boarding || p.jump || p.mugger || p.pan || p.sr || p.yrm || p.fbT || p.fbGear || p.rg || p.dizzyT > 0 || (state.talk && state.talk.who === p)) return false;
+    if (p.ho || p.cn || p.xm) return p.state === 'walk';
+    return p.state === 'walk' || p.state === 'idle' || p.state === 'bidle' || p.state === 'bgo' || p.state === 'flee' || p.state === 'chase';
+  }
+  /** Waited long enough. Out of sight they just get by ('go'); somebody strolling up and down turns back ('hold' this once). */
+  function crowdStuck(o, C) {
+    if (!onScreen(o.x, o.y, 40)) { C.pass = T + 2.5; C.wait = 0; C.mode = 0; return 'go'; }
+    if (C.wait <= 2.6 || (o.nav && o.nav.keep > T) || !o.path || !o.dir || o.who || o.pan || o.ho || o.cn || o.xm) return null;
+    o.dir = -o.dir; o.idx = clamp(o.idx + o.dir, 0, o.path.length - 1); o.nav = null; C.wait = 0; C.back = -9; return 'hold';
+  }
+  /** o is walking for (gx, gy), `far` px from where it really wants to be: null = carry on, [x, y] = go this way, 'hold' = stand still. */
+  function crowdWay(o, gx, gy, sp, dt, far, D) {
+    const C = crowdOf(o), h = Math.atan2(gy - o.y, gx - o.x), L = crowdList(), way = (a) => { C.moved = T; return [o.x + Math.cos(a) * 12, o.y + Math.sin(a) * 12]; };
+    if (C.pass > T) return null;
+    if ((C.t -= dt) > 0) {
+      if (C.mode === 2) C.wait += dt;
+      return C.mode === 2 ? 'hold' : C.mode === 1 ? way(C.abs ?? h + C.off) : null;
+    }
+    C.t = CRWD.EVERY * (0.8 + Math.random() * 0.4); C.abs = undefined; C.near.length = 0;
+    for (const B of L) if (B !== C && Math.abs(B.o.x - o.x) < CRWD.SEE && Math.abs(B.o.y - o.y) < CRWD.SEE && !crowdKin(C, B)) C.near.push(B);
+    if (!C.near.length) { C.mode = 0; C.wait = 0; C.side = 0; return null; }
+    if (C.pt === undefined || Math.abs(o.x - C.px) + Math.abs(o.y - C.py) > 9 || T - C.pt > 9) { C.px = o.x; C.py = o.y; C.pt = T; }
+    else if (T - C.pt > 5) { C.pt = T; C.wait = 3; C.back = -9; C.mode = 0; C.slim = T + 4; const v = crowdStuck(o, C); if (v) return v === 'go' ? null : v; if (D) D.fails += 2; }   // shuffling about without getting anywhere
+    const road0 = SC === CITY && WALKNAV.roadAt(o.x, o.y);
+    if (C.back > T) {                                                  // letting somebody out of a narrow place: into a gap at the side, else back
+      const B = C.from, bx = B.o.x - o.x, by = B.o.y - o.y;
+      if (bx * Math.cos(h) + by * Math.sin(h) < -3 || Math.hypot(bx, by) > 44) C.back = -9;
+      else {
+        const to = Math.atan2(by, bx);
+        for (const q of [1.6, -1.6, 2.2, -2.2, 2.7, -2.7, Math.PI]) if (crowdRoom(o, to + q, road0) && crowdTime(C, to + q, sp, 0.5) >= 0.5) { C.mode = 1; C.abs = to + q; return way(C.abs); }
+        C.mode = 2; return 'hold';                                     // in the gap: stand there till they're by
+      }
+    }
+    const H = Math.min(CRWD.T, (far + 1) / sp), t0 = crowdTime(C, h, sp, H), who = crowdWho;
+    if (t0 >= H) { C.mode = 0; C.wait = Math.max(0, C.wait - 0.5); if (T - C.moved > 1) C.side = 0; return null; }
+    let best = null, bc = 1e9; const need = Math.min(H, C.wait > 0.3 ? 0.4 : 1);
+    for (const a of CRWD.OFF) {
+      if (a > bc || (a > 1.5 && C.wait < 0.6)) break;                  // (back the way they came only after a wait)
+      for (const s of [1, -1]) {
+        const c = a + (s < 0 ? 0.2 : 0) + (C.side && s !== C.side ? 0.7 : 0);
+        if (c >= bc || crowdTime(C, h + a * s, sp, need) < need) continue;
+        const r = crowdRoom(o, h + a * s, road0, C.wait > 0.3); if (!r || c + (r - 1) * 0.8 >= bc) continue;
+        bc = c + (r - 1) * 0.8; best = a * s;
+      }
+    }
+    if (best !== null) { C.mode = 1; C.off = best; C.side = best > 0 ? 1 : -1; C.wait = Math.max(0, C.wait - 0.25); return way(h + best); }
+    // no way past just now: wait, and see to it that somebody makes room
+    C.mode = 2; C.side = 0; C.wait += dt;
+    if (C.wait > 0.6) C.slim = T + 1.6;                                // tight: shoulders in, and past
+    if (C.wait > 2) { const v = crowdStuck(o, C); if (v) return v === 'go' ? null : v; }
+    if (who && C.wait > 0.7 && T > C.ask) {
+      const B = who, still = Math.abs(B.vx) + Math.abs(B.vy) < 4, q = B.o, held = T - B.hold < 0.4; C.ask = T + 0.6;
+      if (still && q.zone) for (const s of [1.5, -1.5, 0.8, -0.8, 0]) {   // livestock ambles off
+        const x = q.x + Math.cos(h + s) * 26, y = q.y + Math.sin(h + s) * 26; if (animalOk(q, x, y) && !crowdHit(q, x, y)) { q.tx = x; q.ty = y; q.wait = 0; break; }
+      }
+      if (still && !held && peds.includes(q) && crowdFree(q)) {        // just standing there: a step to one side, or on ahead where it's too narrow
+        for (const s of [1.5, -1.5, 0]) { const a = h + s; if (crowdRoom(q, a, SC === CITY && WALKNAV.roadAt(q.x, q.y)) === 1) { B.aside = T + (s ? 0.7 : 1.4); B.asideA = a; break; } }
+      } else if (held && C.wait > 1.2 && B.back < T && (!!o.who === !!q.who ? C.id < B.id : !o.who)) { C.back = T + 5; C.from = B; }   // face to face: the same one always backs off
+      if (D && still && C.wait > 1 && !(C.back > T)) {               // a longer way round them
+        crowdPath = C.near.filter((b) => Math.abs(b.vx) + Math.abs(b.vy) < 4 && dist(b.o.x, b.o.y, o.x, o.y) > C.r + b.r - 1).map((b) => [b.o.x, b.o.y, Math.min(C.r + b.r + 2.5, dist(b.o.x, b.o.y, o.x, o.y) - 0.5)]); C.ask = T + 1.5;
+        let path = null; try { path = detourPath(o.x, o.y, D.tx, D.ty, !!o.canSwim); } finally { crowdPath = null; }
+        if (path && path.length) { const e = path[path.length - 1]; if (dist(e[0], e[1], D.tx, D.ty) < 10) { D.path = path; D.aim = null; D.keep = T + 3; C.t = 0; C.mode = 0; } }
+      }
+    }
+    return 'hold';
+  }
+  /** A walker stands and waits: their legs stop, and it isn't being stuck until it has gone on too long. */
+  function crowdHold(o) { const C = crowdOf(o); C.hold = T; if (C.wait < CRWD.WAIT) { o.heldT = T; return true; } return false; }
+  const crowdPathOk = (x, y) => { for (const q of crowdPath) if (Math.abs(q[0] - x) < q[2] && Math.abs(q[1] - y) < q[2] && dist(q[0], q[1], x, y) < q[2]) return false; return true; };
+  const crowdLineOk = (ax, ay, bx, by) => { const L = dist(ax, ay, bx, by); for (let s = 0; s <= L; s += 3) if (!crowdPathOk(ax + (bx - ax) * s / (L || 1), ay + (by - ay) * s / (L || 1))) return false; return true; };
+  /** Somebody asked them to step aside: true while they do. */
+  function crowdAside(p, dt) {
+    const C = crowdM.get(p); if (!C || C.aside < T || !crowdFree(p)) return false;
+    const x = p.x, y = p.y, dx = Math.cos(C.asideA), dy = Math.sin(C.asideA); if (!p.beach) p.state = 'walk';
+    p.moving = stepWalker(p, dx, dy, 20, dt);
+    if (!p.moving || crowdHit(p, p.x, p.y, crowdList(), 0.93, x, y)) { p.x = x; p.y = y; C.aside = -9; return false; }
+    p.a = Math.atan2(dx, -dy); p.step = (p.step || 0) + 20 * dt; return true;
+  }
+  updatePed = ((f) => function (p, dt) { if (crowdAside(p, dt)) return; return f.apply(this, arguments); })(updatePed);
+  /** For dogs and pets: the turn from heading a that clears whoever is in the way (0: nobody is, null: no way, wait). */
+  function crowdTurn(o, a, step, bad) {
+    const L = crowdList(), to = (q) => [o.x + hx(a + q) * step, o.y + hy(a + q) * step];
+    if (!crowdHit(o, ...to(0), L)) return 0;
+    for (const q of [0.8, -0.8, 1.4, -1.4]) { const [x, y] = to(q); if (!crowdHit(o, x, y, L) && !bad(x, y)) return q; }
+    return null;
+  }
+  /** A dog gets out from under its owner's feet (they turned round, or stopped short). */
+  function crowdHeel(d, o, dt) {
+    const dx = d.x - o.x, dy = d.y - o.y, m = Math.hypot(dx, dy); if (m >= 7.5) return false;
+    const s = dx * Math.cos(o.a) + dy * Math.sin(o.a) >= 0 ? 1 : -1;
+    for (const k of [s, -s]) { const vx = Math.cos(o.a) * k * 32 * dt, vy = Math.sin(o.a) * k * 32 * dt; if (!dogBlocked(d.x + vx, d.y + vy) && !crowdHit(d, d.x + vx, d.y + vy)) { d.x += vx; d.y += vy; d.step += 32 * dt; d.moving = true; return true; } }
+    return false;
+  }
+  function crowdEase(dt) {
+    if (SC !== CITY || state.mode !== 'play') return;
+    const L = crowdList(), S = new Map();                              // sorted into cells, so a big crowd costs no more per head
+    for (const C of L) { const k = Math.floor(C.o.x / 24) * 8192 + Math.floor(C.o.y / 24), q = S.get(k); if (q) q.push(C); else S.set(k, [C]); }
+    const okAt = (C, x, y) => { const o = C.o; return o.owner ? !dogBlocked(x, y) : o.zone ? animalOk(o, x, y) : canStand(x, y, BODY_R, !!o.canSwim) && !walkerCarHit(o, x, y); };
+    const can = (C) => { const o = C.o; return o.owner || o.zone ? true : o.k !== undefined || o.mode !== undefined || C.kin ? false : !o.kid && crowdFree(o); };
+    const pair = (A, B) => {
+      const a = A.o, b = B.o; let dx = b.x - a.x, dy = b.y - a.y; const R = crowdGap(A, B) * 0.9; if (dx > R || dx < -R || dy > R || dy < -R) return;
+      let d = Math.hypot(dx, dy); if (d >= R || crowdKin(A, B) || ((A.pass > T || B.pass > T) && !onScreen(a.x, a.y, 24))) return;
+      const ma = can(A), mb = can(B); if (!ma && !mb) return;
+      if (d < 0.5) { const q = A.id * 2.4; dx = Math.cos(q); dy = Math.sin(q); d = 1; }
+      const far = !onScreen(a.x, a.y, 12), k = Math.min(R - d + 0.1, far ? 99 : 22 * dt) / (ma && mb ? 2 : 1) / d;
+      for (const [C, o, s] of [[A, a, ma ? -k : 0], [B, b, mb ? k : 0]]) if (s) for (const q of [0, 0.9, -0.9]) {
+        const x = o.x + (dx * Math.cos(q) - dy * Math.sin(q)) * s, y = o.y + (dx * Math.sin(q) + dy * Math.cos(q)) * s; if (okAt(C, x, y)) { o.x = x; o.y = y; break; }
+      }
+    };
+    for (const [k, q] of S) for (let i = 0; i < q.length; i++) {
+      for (let j = i + 1; j < q.length; j++) pair(q[i], q[j]);
+      for (const n of [1, 8191, 8192, 8193]) { const r = S.get(k + n); if (r) for (const B of r) pair(q[i], B); }
+    }
+  }
+  updateAnimals = ((f) => function (dt) { const r = f.apply(this, arguments); try { crowdEase(dt); } catch (e) { if (!CRWD.err) { CRWD.err = 1; console.error('HH-CROWD', e); } } return r; })(updateAnimals);
+  window.HH_CROWD = { CRWD, of: crowdOf, list: crowdList, hit: crowdHit };
+  // ==== end HH-CROWD ====
   // ==== HH-WALKAROUND (1.7.1): people on foot step round a car parked over their sidewalk, then back onto it ====
   // Sidewalk routes (WALKNAV, the town paths) don't know about cars. A car parked in a driveway long enough to reach
   // the sidewalk can sit right on a turning point of someone's route; they could never reach that point, so they
@@ -70751,6 +70957,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return r;
   }
   function petGo(r, dx, dy, sp, dt) {
+    const cq = crowdTurn(r, Math.atan2(dx, -dy), sp * dt, petBlocked); if (cq === null) return false;   // HH-CROWD
+    if (cq) { const c = Math.cos(cq), s = Math.sin(cq); [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
     const L = Math.hypot(dx, dy) || 1, vx = dx / L * sp * dt, vy = dy / L * sp * dt;
     r.a += clamp(angDiff(r.a, Math.atan2(dx, -dy)), -9 * dt, 9 * dt);
     if (!petBlocked(r.x + vx, r.y + vy)) { r.x += vx; r.y += vy; }
@@ -75610,7 +75818,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const K = WK[a.k], want = angTo(a.x, a.y, x, y) + (a.dg > T ? a.dgs : 0);   // (dg: stepping round something in the way)
     a.a += clamp(angDiff(a.a, K.side ? want + Math.PI / 2 : want), -turn * dt, turn * dt);
     const vx = hx(want) * sp * dt, vy = hy(want) * sp * dt; let ok = true;
-    if (wOk(a, a.x + vx, a.y + vy)) { a.x += vx; a.y += vy; } else if (Math.abs(vx) > 0.02 && wOk(a, a.x + vx, a.y)) a.x += vx; else if (Math.abs(vy) > 0.02 && wOk(a, a.x, a.y + vy)) a.y += vy; else ok = false;
+    if (!(a.z > 0) && crowdHit(a, a.x + vx, a.y + vy)) ok = false;   // HH-CROWD
+    else if (wOk(a, a.x + vx, a.y + vy)) { a.x += vx; a.y += vy; } else if (Math.abs(vx) > 0.02 && wOk(a, a.x + vx, a.y)) a.x += vx; else if (Math.abs(vy) > 0.02 && wOk(a, a.x, a.y + vy)) a.y += vy; else ok = false;
     if ((!ok || Math.hypot(a.x - (a.lx ?? 1e9), a.y - (a.ly ?? 1e9)) < sp * dt * 0.35) && !(a.dg > T)) { a.dg = T + rnd(0.4, 0.8); a.dgs = (Math.random() < 0.5 ? 1 : -1) * rnd(1, 1.7); }
     a.lx = a.x; a.ly = a.y;
     a.moving = true; a.step += sp * dt; return ok;
