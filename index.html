@@ -7817,7 +7817,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // cars, knockbacks) uses this one test, so a body is never put somewhere walking can't leave.
   const BODY_R = 3;
   function canStand(x, y, r = BODY_R, swim = false) {
-    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && px >= 2076 && px < 2324 && py >= 1116 && py < 1404); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE)
+    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && ((px >= 2076 && px < 2324 && py >= 1116 && py < 1404) || (px >= 924 && px < 1336 && py >= 4652 && py < 5030))); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE, and all that stands on the fairground, HH-CARNIVAL)
     const b = (px, py) => b0(px, py) && !onLampPost(px, py) && !onPostThru(px, py);                            // HH-LAMPWALK: lamp posts don't stop people
     return !b(x, y) && !b(x - r, y) && !b(x + r, y) && !b(x, y - r) && !b(x, y + r) &&
       !b(x - d, y - d) && !b(x + d, y - d) && !b(x - d, y + d) && !b(x + d, y + d);
@@ -45449,6 +45449,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.1', date: 'DEC 29 2026', items: [
+      'EVERYTHING AT THE CARNIVAL IS SOLID NOW, AND THE TABLES, STAGES, GAMES AND SNACK STANDS STAND UP IN 3D.',
     ] },
     { v: '4.0', date: 'DEC 29 2026', items: [
       'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
@@ -83245,6 +83246,8 @@ if (GDN.page) gdnDrawPage();
   //    own tickets and toys (part 'carnival', in MPV_EXT). The timetable is the host's; 'cnv' tells visitors.
   //  - The field is clear, with worn paths and a small lot, all the time (cnField); everything else is only there while CN.up (cnSet): solid
   //    cells (5, put back afterwards), the map mark, stalls (CN_STALLS, boxes through V3D.extra), rides (CN_RIDE) and acts drawn by cnAbove.
+  //  - What stands about is solid cells (cnSolids, with heights for jumping onto) and tvVox models (cnThings, cnLive for what moves); people on the
+  //    stages and benches are drawn over them (cnLift, cnRaised).
   //  - People: ordinary peds with p.cn = { role }, run by whoever leads the area. Visitors walk CN_NODES from one thing to the next (cnSpots).
   //  - Rides run on the world's clock (cnRideAt), so every friend sees the same turn of the same wheel.
   //  - The games: CGM[id] = { name, how, go(G), up(G, dt, hit, tap), draw(G, A), look }, one window (CNW). A new one: a row there and a stall
@@ -83280,15 +83283,28 @@ if (GDN.page) gdnDrawPage();
     [1206, 4856], [1264, 4856], [1318, 4856], [1206, 4774], [1264, 4774], [1318, 4774], [1160, 4968], [1210, 4970], [1262, 4970], [1316, 4972], [1160, 5010], [1262, 5012], [1320, 5012]];
   const CN_EXITS = [[1110, 5025], [1326, 5016], [1332, 4768], [1160, 5026]];
   let cnGraph = null;
-  /** The solid parts of this visit: rectangles and discs. */
+  const CN_UP = 5;                                                 // how high the acts' round stages and the benches are
+  const CN_POLES = [[1052, 4826], [1052, 4896], [1168, 4826], [1168, 4896], [1086, 4964], [1134, 4964], [932, 4840], [1322, 4826], [1322, 4934], [932, 4908]];   // the strings of lights hang between these
+  /** The solid parts of this visit: rectangles [x0, y0, x1, y1, h] and discs [x, y, r, h]. h: how high you stand on top of it (none: too high to jump on). */
   function cnSolids() {
-    const R = CN_STALLS.map((s) => [s.x, s.y, s.x + s.w, s.y + s.h]), D_ = [[CN_TENT.x, CN_TENT.y, CN_TENT.r]];
+    const R = CN_STALLS.map((s) => [s.x, s.y, s.x + s.w, s.y + s.h]), D_ = [[CN_TENT.x, CN_TENT.y, CN_TENT.r]], box = (x, y, a, b, c, d, h) => R.push([x + a, y + b, x + c, y + d, h]);
     for (const r of Object.values(CN_RIDE)) { if (r.solid) R.push(...r.solid); if (r.r) D_.push([r.x, r.y, r.r]); }
-    R.push([CN_GATE.x - 32, CN_GATE.y - 4, CN_GATE.x - 24, CN_GATE.y + 4], [CN_GATE.x + 24, CN_GATE.y - 4, CN_GATE.x + 32, CN_GATE.y + 4]); R.push([CN_STRIKE.x - 5, CN_STRIKE.y - 6, CN_STRIKE.x + 6, CN_STRIKE.y + 3], [CN_STRONG.x - 9, CN_STRONG.y - 4, CN_STRONG.x + 9, CN_STRONG.y + 5]); for (const [x, y] of CN_TABLES) R.push([x - 8, y - 4, x + 8, y + 4]);
-    const S = CN_SPEC, sp = cnShow().sp; if (sp === 'cannon') R.push([1178, 4804, 1204, 4822], [1290, 4802, 1320, 4824]); else if (sp === 'dunk') R.push([S.x - 24, S.y - 16, S.x + 20, S.y + 10]); else if (sp === 'frogs') R.push([S.x - 34, S.y - 12, S.x + 34, S.y + 10]); else R.push([S.x - 14, S.y - 14, S.x + 14, S.y - 6]);
+    for (const u of [-32, 24]) box(CN_GATE.x, CN_GATE.y, u, -4, u + 8, 4);
+    box(CN_STRIKE.x, CN_STRIKE.y, -6, -8, 6, 4); box(CN_STRONG.x, CN_STRONG.y, -9, -4, 9, 5, 8); box(CN_STRONG.x, CN_STRONG.y, 11, -10, 29, 0, 8);
+    for (const [x, y] of CN_TABLES) { box(x, y, -8, -10, 8, -5, 5); box(x, y, -8, -5, 8, 5, 8); box(x, y, -8, 5, 8, 10, 5); }
+    for (const [x, y] of CN_ACTS) D_.push([x, y, 12, CN_UP]);
+    for (const [x, y] of CN_POLES) box(x, y, -2, -2, 3, 3);
+    const S = CN_SPEC, sp = cnShow().sp; if (sp === 'cannon') R.push([1177, 4803, 1213, 4823], [1290, 4802, 1320, 4824]); else if (sp === 'dunk') box(S.x, S.y, -24, -16, 20, 10), box(S.x, S.y, 20, -8, 37, 1); else if (sp === 'frogs') box(S.x, S.y, -34, -12, 34, 10, 8); else box(S.x, S.y, -14, -14, 14, -6);
     return { R, D_ };
   }
   const cnHit = (S, x, y, m) => S.R.some((r) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m) || S.D_.some((d) => dist(x, y, d[0], d[1]) < d[2] + m);
+
+  /** Jumping: how high the carnival's thing at (x, y) is (40: a wall in the air too). */
+  jumpObsAt = ((f) => function (x, y) {
+    if (!CN.up || !CN.sol || SC !== CITY || x < CNB.x0 || x >= CNB.x1 || y < CNB.y0 || y >= CNB.y1 || cellAt(x, y) !== 5) return f.apply(this, arguments);
+    let h = 0; for (const r of CN.sol.R) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) h = Math.max(h, r[4] || 40); for (const d of CN.sol.D_) if (dist(x, y, d[0], d[1]) <= d[2]) h = Math.max(h, d[3] || 40);
+    return h || 40;
+  })(jumpObsAt);
 
   // ---- coming and going
   /** Puts the carnival up or takes it down here (the prompts are cnTick's). */
@@ -83296,14 +83312,14 @@ if (GDN.page) gdnDrawPage();
     if (on === CN.up) return;
     const M = CITY.mask, W = CITY.w; LOC.delete('carnival');
     if (!on) {
-      if (CNW.open) cnwClose(); cnOff(true); cnBackAll(true); CN.up = false; CN.want = null; CN.boxes = null;
+      if (CNW.open) cnwClose(); cnOff(true); cnBackAll(true); CN.up = false; CN.want = null; CN.boxes = CN.things = null;
       if (CN.old) { for (const [q, v] of CN.old) M[q] = v; CN.old = null; }
       for (const p of peds) if (p.cn) cnLet(p);
       for (const c of cars) if (c.cnCar && c !== player.car && !onScreen(c.x, c.y, 30)) c.gone = 1;
       CN.cars = false; const k = META.landmarks.indexOf(CN_MARK); if (k >= 0) META.landmarks.splice(k, 1);
       return;
     }
-    CN.up = true; WILD.list = WILD.list.filter((a) => onScreen(a.x, a.y, 20) || dist(a.x, a.y, CNB.cx, CNB.cy) > 290); CN.rid = {}; CN.rig = {}; cnGraph = null; CN.boxes = null; CN.pic = {}; cnSpotL = null; CN.cast = null; CN.staff = null; CN.actP = null; CN.fresh = true; for (const k of [...V3D_POSTS.keys()]) if (CN_STALLS.some((s) => k.endsWith(',' + (s.y + 22) + ',22') && (k.startsWith(s.x + ',') || k.startsWith((s.x + s.w - 2) + ',')))) V3D_POSTS.delete(k);
+    CN.up = true; WILD.list = WILD.list.filter((a) => onScreen(a.x, a.y, 20) || dist(a.x, a.y, CNB.cx, CNB.cy) > 290); CN.rid = {}; CN.rig = {}; cnGraph = null; CN.boxes = null; CN.things = null; CN.pic = {}; cnSpotL = null; CN.cast = null; CN.staff = null; CN.actP = null; CN.fresh = true; for (const k of [...V3D_POSTS.keys()]) if (CN_STALLS.some((s) => k.endsWith(',' + (s.y + 22) + ',22') && (k.startsWith(s.x + ',') || k.startsWith((s.x + s.w - 2) + ',')))) V3D_POSTS.delete(k);
     const S = cnSolids(); CN.sol = S; CN.old = [];
     const put = (x, y) => { const q = y * W + x; if (M[q] === 0) { CN.old.push([q, 0]); M[q] = 5; } };
     for (const r of S.R) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) put(x, y);
@@ -83383,7 +83399,7 @@ if (GDN.page) gdnDrawPage();
       }
       const id = g.getImageData(X0 - ox, Y0 - oy, w, h), a = id.data, lot = LOTS.find((L) => L.id === 'carnival');
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        const x = X0 + i, y = Y0 + j; if (cellAt(x, y) === 2 || ![3, 13].includes(CITY.surf[y * CITY.w + x]) || (lot && lot.pave.some((r) => lotIn(r, x, y)))) continue;
+        const x = X0 + i, y = Y0 + j; if (CITY.mask[y * CITY.w + x] === 2 || ![3, 13].includes(CITY.surf[y * CITY.w + x]) || (lot && lot.pave.some((r) => lotIn(r, x, y)))) continue;
         let k = 0; for (const r of CN_PATHS) { const d = Math.min(x - r[0], r[2] - x, y - r[1], r[3] - y); if (d > -5) k = Math.max(k, clamp((d + 5) / 11, 0, 1)); }
         for (const c of [CN_RIDE.horses, CN_RIDE.swing, CN_TENT]) { const d = c.r + 5 - dist(x, y, c.x, c.y); if (d > 0) k = Math.max(k, clamp(d / 8, 0, 0.8)); }
         if (!k) continue; const n = cnMix(x, y) % 100, q = (j * w + i) * 4; if (n < k * 88) { const c = n % 7 === 0 ? [136, 104, 72] : n % 5 === 0 ? [184, 152, 104] : [164, 130, 90]; a[q] = c[0]; a[q + 1] = c[1]; a[q + 2] = c[2]; }
@@ -83393,6 +83409,7 @@ if (GDN.page) gdnDrawPage();
   })(smashChunk);
   // the old signboard by the road, there all year
   const CN_BOARD = { x: 1072, y: 5012 };
+  for (let y = CN_BOARD.y - 3; y < CN_BOARD.y; y++) CITY.mask.fill(5, y * CITY.w + CN_BOARD.x - 9, y * CITY.w + CN_BOARD.x + 9);
   addActionSource((px, py) => (SC !== CITY || player.car || player.act || dist(px, py, CN_BOARD.x, CN_BOARD.y) > 20 ? [] : [{ id: 'cnboard', label: 'READ THE SIGN', x: CN_BOARD.x, y: CN_BOARD.y, r: 18, pri: 4, mark: 12, run: () => {
     const d = CNS.from !== null ? Math.ceil((CNS.from * 24 + CN_HOUR - nowH()) / 24) : 99;
     cnSay(CN.up ? 'THE ' + cnShow().name + '. ' + (cnDaysLeft() === 1 ? 'LAST DAY!' : cnDaysLeft() + ' DAYS LEFT.') + ' OPEN 10 AM TO MIDNIGHT.' : d <= 3 ? 'FRESH POSTER: THE CARNIVAL COMES IN ' + (d <= 1 ? 'A DAY!' : d + ' DAYS!') : 'OLD FAIRGROUND. THE POSTER IS FADED: "WE WILL BE BACK. SOMEDAY."', 7); SFX.play('menu_move'); } }]));
@@ -83457,7 +83474,7 @@ if (GDN.page) gdnDrawPage();
   }
   V3D.extra.push((C, ops) => {
     if (!cnNear()) return;
-    const L = cnBoxes(); if (!CN.up) { v3dBoxOps(C, ops, L.board || (L.board = L.find((b) => b.x === CN_BOARD.x - 9)), null, null); return; }
+    const L = cnBoxes(); if (CN.up) { for (const [V, x, y] of cnThings()) tvVoxOps(C, ops, V, x, y); cnLive(ops); } if (!CN.up) { v3dBoxOps(C, ops, L.board || (L.board = L.find((b) => b.x === CN_BOARD.x - 9)), null, null); return; }
     for (const b of L) v3dBoxOps(C, ops, b, null, null);
     const S = cnShow(), t = CN_TENT, W = cnWedge('tw' + CNS.n, 12, S.a, S.b, -0.12), A = cnWedge('ta' + CNS.n, 12, S.a, S.b, 0);   // the big top: a round wall, then a cone
     if (t.x + 90 > CX && t.x - 90 < CX + VW && t.y + 90 > CY && t.y - 100 < CY + VH) {
@@ -83465,6 +83482,76 @@ if (GDN.page) gdnDrawPage();
       for (let k = 0; k <= 22; k++) { const r = Math.round(t.r * (1 - k / 23) ** 1.15) + (k ? 0 : 1), h = 18 + k * 1.5; ops.push([h, 1, { x: t.x - r, y: t.y - r }, cnDisc(r, A), null]); }
     }
   });
+  // ---- what stands about, in with the buildings (as the city's other things, tvVox): cnThings = what stands still, made once a visit; cnLive = what moves on it.
+  // A new one: a row in cnThings, its place in cnSolids, its shadow in cnGround.
+  const cnWheelCut = (r, z) => (Math.abs(z - r) > r ? 0 : Math.round(Math.sqrt(r * r - (z - r) ** 2)));   // half the width of an upright disc, z px up
+  function cnThings() {
+    if (CN.things) return CN.things;
+    const S = cnShow(), L = [], add = (x, y, w, h, H, fn, o) => L.push([Object.assign(tvFull(w, h, H, fn), o), x, y]), wood = '#a87038';
+    const stripe = (F, x, y, w, h, n, k = 1) => { for (let i = 0; i < w; i += n) F(x + i, y, Math.min(n, w - i), h, tvMul((i / n) % 2 ? S.b : S.a, k)); };
+    for (const [n, [x, y]] of CN_TABLES.entries()) add(x - 8, y - 10, 16, 20, 11, (F, z) => {
+      if (z < 5) for (const v of [0, 16]) { if (z < 3) { F(1, v + 1, 2, 2, '#6a4426'); F(13, v + 1, 2, 2, '#6a4426'); } else tvSlab(F, 0, v, 16, 4, z === 4 ? '#c08850' : wood); }
+      if (z < 3) { F(2, 7, 2, 6, '#6a4426'); F(12, 7, 2, 6, '#6a4426'); } else if (z < 8) { stripe(F, 0, 5, 16, 10, 2, z === 7 ? 1 : 0.8); if (z === 7) F(0, 5, 16, 1, '#ffffff'); }
+      if (z > 7) { const u = [3, 10, 6][n], w = [11, 4, 12][n]; F(u, 8, 3, 3, z === 10 ? '#f8f0c0' : z % 2 ? '#d83030' : '#f8f4f0'); if (z < 10) F(w, 10, 2, 2, z === 9 ? '#f8f070' : '#78c8e8'); }   // popcorn and a drink
+    });
+    for (const [x, y] of CN_ACTS) add(x - 12, y - 12, 25, 25, CN_UP, (F, z, g) => { tvDrum(g, 12, 12, 12, z === 3 ? S.l : S.d); if (z === CN_UP - 1) { tvDisc(g, 12, 12, 12, S.l); g.drawImage(cnDisc(11, cnWedge('ac' + CNS.n, 8, S.a, S.b, 0)), 1, 1); } });
+    { const s = CN_STRIKE; add(s.x - 6, s.y - 8, 12, 12, 48, (F, z, g) => {               // the high striker: a pad to hit, a tower with marks, a bell
+      if (z < 4) tvSlab(F, 0, 0, 12, 12, z === 3 ? tvMul(S.d, 1.3) : S.d); else if (z < 6) tvDisc(g, 6, 8, 3, z === 5 ? '#d8dce8' : '#8890a0');
+      if (z > 3 && z < 44) { F(2, 0, 8, 3, (z / 6 | 0) % 2 ? S.a : S.b); F(5, 2, 2, 1, '#30343f'); if (z % 6 === 0) F(2, 2, 8, 1, S.l); } else if (z >= 44) tvDrum(g, 6, 2, z < 47 ? 3 : 1, '#f8d038', 2); }); }
+    { const s = CN_STRONG; add(s.x - 9, s.y - 4, 18, 9, 10, (F, z) => { if (z < 6) { F(2, 1, 2, 7, '#6a4426'); F(14, 1, 2, 7, '#6a4426'); } else if (z < 8) { tvSlab(F, 0, 0, 18, 9, z === 7 ? '#c89050' : wood); if (z === 7) F(8, 1, 2, 7, S.a); } else for (const u of [3, 12]) tvSlab(F, u, 3, 3, 3, S.a); });
+      add(s.x + 11, s.y - 10, 18, 10, 10, (F, z) => { for (const [u, r] of [[0, 3.5], [2, 4.5], [13, 4.5], [16, 3.5]]) { const q = cnWheelCut(r, z - (4.5 - r)); if (q) F(u, 5 - q, 2, q * 2, z > 6 ? '#6c7488' : u % 4 ? '#3c4250' : '#4a5060'); } if (z === 4 || z === 5) F(3, 4, 11, 2, z === 5 ? '#c8d0e0' : '#8890a0'); }); }
+    { const r = CN_RIDE.horses, top = cnDisc(30, cnWedge('cp' + CNS.n, 14, '#c89860', '#b08048', 0)); add(r.x - 31, r.y - 31, 63, 63, 4, (F, z, g) => { tvDrum(g, 31, 31, 31, z === 2 ? S.l : S.a); if (z === 3) { tvDisc(g, 31, 31, 31, S.l); g.drawImage(top, 1, 1); tvDisc(g, 31, 31, 9, S.d); } }); }
+    { const r = CN_RIDE.swing; add(r.x - 13, r.y - 13, 27, 27, 5, (F, z, g) => { tvDrum(g, 13, 13, 13, z === 3 ? S.l : S.d); if (z === 4) g.drawImage(cnDisc(12, cnWedge('sp' + CNS.n, 8, S.a, S.d, 0)), 1, 1); });
+      add(r.x - 39, r.y - 39, 79, 79, 9, (F, z) => { for (let i = 0; i < 240; i++) { const a = i * TAU / 240; if (Math.abs(a - Math.PI / 2) < 0.2) continue; const post = i % 8 === 4, x = Math.round(39 + Math.cos(a) * 37), y = Math.round(39 + Math.sin(a) * 37); if (post) F(x - 1, y - 1, 2, 2, z === 8 ? S.l : (i >> 3) % 2 ? S.a : S.b); else if (z === 3 || z === 6) F(x, y, 1, 1, z === 6 ? '#f0f0f8' : '#b0b4c4'); } }, { bare: true }); }   // a fence, open in front
+    { const r = CN_RIDE.wheel; add(r.x - 36, r.y - 10, 73, 19, 6, (F, z) => { if (z < 5) { tvSlab(F, 0, 0, 73, 16, z === 4 ? S.l : z % 2 ? '#6c7288' : '#7c8298'); F(1, 15, 71, 1, z === 4 ? S.l : S.a); } else { tvSlab(F, 0, 0, 73, 16, '#a0a6b8'); for (let x = 6; x < 72; x += 6) F(x, 1, 1, 14, '#7c8298'); F(28, 8, 17, 8, '#c8a050'); } if (z < 3) tvSlab(F, 28, 16, 17, 3, z === 2 ? '#e0c070' : '#a88040'); }); }   // the platform and its step
+    // on the stalls' shelves, either side of whoever is selling
+    for (const s of CN_STALLS) { const X = s.x, Y = s.y + 12, at = (u, w, h, H, fn) => add(X + u, Y, w, h, H, fn);
+      if (s.id === 'ducks') for (const u of [3, 33]) at(u, 16, 7, 6, (F, z) => { tvSlab(F, 0, 0, 16, 7, z === 5 ? '#e8f0f8' : z === 2 ? S.l : '#4078b8'); if (z === 5) F(1, 1, 14, 5, '#3888d0'); });
+      else if (s.id === 'bottles') for (const u of [3, 35]) at(u, 14, 6, 14, (F, z) => { if (z < 4) { tvSlab(F, 0, 0, 14, 6, z === 3 ? '#c08850' : wood); return; } const n = z < 9 ? 3 : 2, k = (z - 4) % 5; for (let i = 0; i < n; i++) { const x = (n === 3 ? 1 : 3) + i * 4; if (k < 3) { F(x, 1, 3, 3, k === 1 ? '#d84040' : '#e8f0f0'); F(x + 2, 1, 1, 3, k === 1 ? '#a02828' : '#b0bcc8'); } else F(x + 1, 2, 1, 1, '#ffffff'); } });
+      else if (s.id === 'race') at(3, 54, 4, 5, (F, z) => { for (let i = 0; i < 5; i++) if (i !== 2) { if (z < 3) tvSlab(F, 2 + i * 11, 0, 5, 4, S.d); else F(4 + i * 11, 1, 1, 1, '#c8d0e0'); } });
+      else if (s.id === 'moles') for (const u of [2, 28]) at(u, 16, 8, 6, (F, z) => { tvSlab(F, 0, 0, 16, 8, z === 4 ? S.l : z === 5 ? '#58a848' : S.d); if (z === 5) { F(2, 2, 5, 4, '#181428'); F(9, 2, 5, 4, '#181428'); } });
+      else if (s.id === 'food') { at(5, 12, 8, 11, (F, z) => { if (z < 4) { tvSlab(F, 0, 0, 12, 8, z === 3 ? S.l : '#c82830'); return; } if (z < 10) F(0, 7, 12, 1, '#a8d0e0'); for (const [x, y] of [[0, 0], [11, 0], [0, 7], [11, 7]]) F(x, y, 1, 1, '#c82830'); if (z === 10) { F(0, 0, 12, 1, '#c82830'); F(0, 7, 12, 1, '#c82830'); F(0, 0, 1, 8, '#c82830'); F(11, 0, 1, 8, '#c82830'); } if (z < 9) for (let y = 1; y < 8; y++) for (let x = 1; x < 11; x++) F(x, y, 1, 1, (x * 3 + y * 5 + z) % 4 ? '#f8f0c0' : '#f0c850'); });
+        at(33, 11, 9, 11, (F, z, g) => { if (z < 5) tvDrum(g, 5, 4, 5, z === 4 ? '#d8dce8' : '#98a0b4', 4); else tvDrum(g, 5, 4, [3, 4, 4, 3, 2, 1][z - 5], z % 2 ? '#f8a8d0' : '#f8c0e0', [2, 3, 3, 2, 1, 1][z - 5]); }); }
+      else if (s.id === 'food2') { at(4, 15, 8, 11, (F, z) => { if (z < 6) { tvSlab(F, 0, 0, 15, 8, z === 3 ? S.a : z === 5 ? '#c0c8d8' : '#707890'); if (z === 5) F(1, 1, 13, 6, '#a86828'); } else for (let k = 0; k < 4; k++) F(2 + k * 3, 3, z < 10 ? 2 : 1, z < 10 ? 2 : 1, z < 10 ? (z === 8 ? '#e8b060' : '#c88038') : '#f0e0c0'); });
+        at(35, 7, 7, 12, (F, z, g) => { if (z < 3) tvSlab(F, 0, 0, 7, 7, '#58607a'); else if (z < 10) tvDrum(g, 3, 3, 3, z < 8 ? '#f8e850' : '#c8e8f0'); else tvDrum(g, 3, 3, z === 10 ? 3 : 1, '#e8b820'); }); }
+      else for (const [k, u] of [2, 10, 31, 39].entries()) at(u, 7, 7, 11, (F, z, g) => { const c = CN_TOYC[k]; if (z < 5) { tvDrum(g, 3, 3, z ? 3 : 2, c); if (z > 1 && z < 4) F(2, 5, 3, 2, '#f8f0e0'); } else if (z < 9) { tvDrum(g, 3, 3, z === 8 ? 2 : 3, tvMul(c, 1.08)); if (z === 7) { F(2, 6, 1, 1, '#181428'); F(4, 6, 1, 1, '#181428'); } } else { F(0, 2, 2, 2, c); F(5, 2, 2, 2, c); } });
+    }
+    const { x, y } = CN_SPEC, sp = S.sp;
+    if (sp === 'cannon') {
+      add(1177, 4803, 36, 20, 21, (F, z) => {                     // a cart, two wheels and the barrel, muzzle up
+        const q = cnWheelCut(5, z); if (q) for (const v of [0, 17]) { F(9 - q, v, q * 2, 3, z === 5 ? S.l : '#8a5a30'); F(8 - q, v, 1, 3, '#5a3818'); }
+        if (z > 2 && z < 8) tvSlab(F, 1, 4, 24, 12, z === 7 ? tvMul(S.d, 1.25) : S.d);
+        for (let u = 2; u < 35; u++) { const c = 8 + (u - 2) * 0.24, r = u > 30 ? 5 : 4.4, d = z - c; if (Math.abs(d) >= r) continue; const w = Math.round(Math.sqrt(r * r - d * d)); F(u, 10 - w, 1, w * 2, u > 33 && Math.abs(d) < 3 ? '#181428' : u > 30 || u === 8 ? S.l : tvMul(S.a, 0.8 + (d + r) * 0.06)); if (u < 31 && d > 1) F(u, 10 - w, 1, 1, tvMul(S.a, 1.45)); }
+      });
+      add(1290, 4802, 30, 22, 11, (F, z) => { if (z < 9) { for (const [u, v] of [[0, 0], [28, 0], [0, 20], [28, 20]]) F(u, v, 2, 2, z % 4 < 2 ? S.a : S.b); return; } if (z === 9) { F(0, 0, 30, 1, S.d); F(0, 21, 30, 1, S.d); F(0, 0, 1, 22, S.d); F(29, 0, 1, 22, S.d); return; } F(0, 0, 30, 22, S.a); F(1, 1, 28, 20, '#e8f0f8'); for (let i = 1; i < 29; i += 4) F(i, 1, 1, 20, '#98a8c0'); for (let j = 1; j < 21; j += 4) F(1, j, 28, 1, '#98a8c0'); F(11, 7, 8, 8, S.a); F(13, 9, 4, 4, S.l); });
+    } else if (sp === 'dunk') {
+      add(x - 24, y - 16, 44, 26, 14, (F, z) => { const c = z < 2 ? S.d : z === 13 ? '#e8f4f8' : z > 9 ? '#a8c8d8' : '#5898c8'; F(0, 0, 44, 1, c); F(0, 25, 44, 1, tvMul(c, 0.8)); F(0, 0, 1, 26, c); F(43, 0, 1, 26, tvMul(c, 0.8)); if (z < 10) F(1, 1, 42, 24, z === 9 ? '#3888d0' : '#2868a8'); if (z % 13 === 0) for (const u of [14, 29]) F(u, 25, 1, 1, S.l); });
+      add(x + 20, y - 8, 17, 9, 17, (F, z) => { if (z === 11) F(0, 3, 9, 2, '#4a5060'); if (z < 7) { F(11, 3, 2, 2, '#4a5060'); if (z < 2) F(9, 1, 6, 6, '#30343f'); } else { const q = cnWheelCut(5, z - 7), m = cnWheelCut(3, z - 9), n = cnWheelCut(1, z - 11); if (q) F(12 - q, 3, q * 2, 2, '#f8f0dc'); if (m) F(12 - m, 4, m * 2, 1, '#c82830'); if (n) F(11, 4, 2, 1, '#f8d038'); } });   // the target on its arm
+    } else if (sp === 'frogs') add(x - 34, y - 12, 68, 22, 9, (F, z) => { if (z < 6) { for (const u of [2, 32, 62]) { F(u, 2, 4, 4, S.d); F(u, 16, 4, 4, S.d); } if (z > 2) stripe(F, 0, 21, 68, 1, 4); return; } tvSlab(F, 0, 0, 68, 22, z === 8 ? S.l : S.a); if (z > 6) { F(1, 1, 66, 20, '#58a848'); for (let k = 1; k < 4; k++) F(1, 1 + k * 5, 66, 1, '#f8f0dc'); F(60, 1, 2, 20, '#f8f0dc'); } });
+    else add(x - 14, y - 14, 28, 8, 32, (F, z) => {               // the knife thrower's board, with the wheel painted on it
+      if (z < 2) { F(1, 0, 4, 8, '#6a4426'); F(23, 0, 4, 8, '#6a4426'); return; } tvSlab(F, 0, 1, 28, 4, z === 31 ? '#c89050' : wood); for (const [r, c] of [[12, S.a], [9, S.b], [6, S.a], [3, S.l]]) { const q = cnWheelCut(r, z - 16 + r); if (q) F(14 - q, 4, q * 2, 1, c); }
+      for (const [u, v] of [[3, 24], [6, 9], [20, 26], [23, 13], [14, 29]]) if (z === v) F(u, 5, 1, 3, '#e8ecf4'); });
+    for (const [px, py] of CN_POLES) add(px - 2, py - 2, 5, 5, 27, (F, z) => { if (z < 3) tvSlab(F, 0, 0, 5, 5, z === 2 ? S.l : S.d); else F(1, 1, 2, 2, z > 24 ? S.l : (z / 4 | 0) % 2 ? '#e8e8f0' : S.a); });
+    return (CN.things = L);
+  }
+  /** What moves on them. */
+  function cnLive(ops) {
+    const S = cnShow(), open = cnOpen(), o = (h, x, y, w, hh, c) => { if (x > CX - 30 && x < CX + VW + 30 && y > CY - 30 && y < CY + VH + 30) { const k = 'b' + w + ',' + hh + c; ops.push([h, 1, { x: Math.round(x), y: Math.round(y) }, CN.pic[k] || (CN.pic[k] = cnBar(w, hh, c)), null]); } }, tall = (h, n, ...a) => { for (let k = 0; k < n; k++) o(h + k, ...a); };
+    for (const s of CN_STALLS) {
+      const X = s.x, Y = s.y + 12;
+      if (s.id === 'ducks') for (const [n, u] of [3, 33].entries()) for (let i = 0; i < 2; i++) { const v = open ? (T * 6 + i * 6 + n * 3) % 12 : i * 6 + 1, d = X + u + 1 + Math.min(10, v), y = Y + 2 + i; if (v > 10.5) continue; tall(6, 2, d, y, 4, 3, '#f8d038'); tall(8, 2, d + 2, y, 2, 2, '#f8e068'); o(8.5, d + 4, y + 1, 1, 1, '#f08028'); }
+      else if (s.id === 'race') for (let i = 0; i < 5; i++) { if (i === 2) continue; const q = open ? (T * (0.10 + i * 0.013) + i * 0.3) % 1 : 0.1, r = 1 + Math.round(q * 2), x = X + 7 + i * 11, y = Y + 1; if (x > CX - 20 && x < CX + VW + 20 && y > CY - 20 && y < CY + VH + 20) for (let k = 0; k <= r * 2; k++) { const R = Math.max(0, Math.round(Math.sqrt(Math.max(0, r * r - (k - r) ** 2 + 0.5)))); ops.push([5 + k, 1, { x: x - R, y: y - R }, cnDisc(R, k === r * 2 ? furnShade(CN_TOYC[i], 0.25) : CN_TOYC[i]), null]); } }
+      else if (s.id === 'moles') for (let i = 0; i < 4; i++) { if (!open || Math.sin(T * 2.3 + i * 2.4) <= 0.3) continue; const x = X + [4, 11, 30, 37][i], y = Y + 2; tall(6, 4, x, y, 5, 4, '#a07048'); o(8.5, x + 1, y + 3, 1, 1, '#181428'); o(8.5, x + 3, y + 3, 1, 1, '#181428'); o(10, x + 1, y, 3, 3, '#b88860'); }
+    }
+    const { x, y } = CN_SPEC;
+    if (S.sp === 'frogs') for (let k = 0; k < 4; k++) { const v = open ? ((T * 0.22 + k * 0.31) % 1) * 8 : 0, u = Math.floor(v) * 7, up = open && v % 1 > 0.75 ? 2 : 0, c = ['#205828', '#c88828', '#b83838', '#6a38a0'][k]; tall(9 + up, 2, x - 32 + u, y - 10 + k * 5, 5, 3, c); for (const e of [0, 2]) o(11 + up, x - 29 + u, y - 10 + k * 5 + e, 1, 1, '#f8f8f8'); }
+    else if (S.sp === 'dunk') {
+      for (let k = 0; k < 4; k++) o(10, x - 22 + ((k * 11 + T * 3) % 34), y - 12 + k * 5, 5, 1, '#88c8f0');
+      const dn = CN.dunk && T - CN.dunk < 3; if (!dn) { tall(12, 2, x - 12, y - 5, 22, 5, '#8a5a30'); } if (!open && !dn) return;
+      const h = dn ? 6 + Math.min(4, (T - CN.dunk) * 3) : 14; if (dn) o(10.5, x - 7, y - 8, 14, 11, '#c8e8f8');
+      if (!dn) { tall(h, 3, x - 5, y - 2, 3, 5, S.a); tall(h, 3, x + 1, y - 2, 3, 5, S.a); } tall(h, 7, x - 5, y - 6, 9, 6, S.a); o(h + 7, x - 5, y - 6, 9, 6, S.l); tall(h + 8, 4, x - 6, y - 6, 2, 5, '#f05038'); tall(h + 8, 4, x + 3, y - 6, 2, 5, '#f05038'); tall(h + 8, 5, x - 4, y - 7, 7, 7, '#f8f0e8'); o(h + 11, x - 1, y - 1, 2, 2, '#f03030');
+    }
+  }
   // ---- the rides, on the world's clock: 36 seconds going round, 12 to get on and off
   const CNR = { L: 48, R: 36 };
   function cnRideAt(k) {
@@ -83490,7 +83577,7 @@ if (GDN.page) gdnDrawPage();
   const cnBulb = (x, y, h, c, on = true) => { const [X, Y] = v3dAt(x, y, h); if (X < 0 || Y < 0 || X > VW || Y > VH) return; ctx.fillStyle = on ? c : furnShade(c, -0.45); ctx.fillRect(Math.round(X * 2) / 2, Math.round(Y * 2) / 2, 1.5, 1.5); if (on) CN.bulbs.push([X, Y, c]); };
   const cnFlag = (x, y, h) => { const S = cnShow(), f = Math.sin(T * 5 + x) * 1.2; v3dLine(x, y, h, x, y, h + 7, '#181428', 1); for (let k = 0; k < 4; k++) cnH(x + 1 + k * 1.5, y - 3 + f * k / 4, h + 6, 2, 3 - k * 0.6, S.l); };
   // strings of lights between poles
-  const CN_POLES = [[1052, 4826], [1052, 4896], [1168, 4826], [1168, 4896], [1086, 4964], [1134, 4964], [932, 4840], [1322, 4826], [1322, 4934], [932, 4908]], CN_WIRE = [[6, 0], [0, 2], [2, 7], [9, 1], [1, 3], [3, 8], [0, 1], [1, 4], [3, 5], [4, 5]];
+  const CN_WIRE = [[6, 0], [0, 2], [2, 7], [9, 1], [1, 3], [3, 8], [0, 1], [1, 4], [3, 5], [4, 5]];
   function cnAbove() {
     CN.bulbs = []; if (!CN.up || !cnNear()) return;
     const S = cnShow(), open = cnOpen(), Q = [], add = (h, fn) => Q.push([h, fn]), cols = [S.l, '#f86858', '#78e8f8', '#a0f078'], blink = (i) => open && (((T * 3) | 0) + i) % 3 !== 0;
@@ -83505,18 +83592,17 @@ if (GDN.page) gdnDrawPage();
         const [X, Y] = v3dAt(x, y, h), s = V3D.C.cam / (V3D.C.cam - h); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.scale(s, s); const F = (u, v, w, hh, cc) => { ctx.fillStyle = cc; ctx.fillRect(u, v, w, hh); }; F(-3, -7, 6, 14, '#181428'); F(-2, -9, 4, 4, '#181428'); F(-2, -6, 4, 12, c); F(-1.5, -8.5, 3, 4, c); F(-0.5, -8, 1, 6, S.a); F(-2, -1, 4, 4, S.l); F(-0.5, 6, 1, 3, S.a); ctx.restore();
         if (L) cnMan(L.spr, POSE.sit, x, y, h + 3, a); }); add(h + 12, () => { v3dLine(x, y, h + 4, x, y, 25, S.l, 0.75); v3dLine(x, y, 25, r.x, r.y, 27, '#c8d0e0', 0.75); }); }
       add(25.5, () => { for (let i = 0; i < 24; i++) { const a = i * TAU / 24, b = a + TAU / 24; v3dLine(r.x + Math.cos(a) * 31, r.y + Math.sin(a) * 31, 25, r.x + Math.cos(b) * 31, r.y + Math.sin(b) * 31, 25, i % 2 ? S.a : S.b, 2.5); cnBulb(r.x + Math.cos(a) * 31, r.y + Math.sin(a) * 31, 26, cols[i % 4], blink(i)); } });
+      for (let h = 4; h < 27; h += 1.5) add(h, () => v3dPut(cnDisc(6, (h / 1.5 | 0) % 6 < 3 ? S.a : S.b), r.x - 6, r.y - 6, h));
       for (let k = 0; k < 8; k++) { const R = 11 - k; add(27 + k * 1.4, () => v3dPut(cnDisc(R, cnWedge('ca' + CNS.n, 8, S.a, S.b, 0)), r.x - R, r.y - R, 27 + k * 1.4)); } }
     { const q = cnRideAt('swing'), r = q.r;                        // the swing ride: a tower, its hat, chairs on chains
       for (let i = 0; i < r.n; i++) { const [x, y, h, a] = cnSeat(q, i), th = q.a + i * TAU / r.n; add(h, () => { const L = CN.ride && CN.ride.k === 'swing' && CN.ride.seat === i ? { spr: PLAYER_SPR } : cnRider(q, i); cnH(x - 3, y - 3, h, 6, 6, '#181428'); cnH(x - 2, y - 2, h, 4, 4, CN_TOYC[i % 6]); if (L) cnMan(L.spr, POSE.sit, x, y, h + 1, a); }); add(h + 14, () => v3dLine(x, y, h + 2, r.x + Math.cos(th) * 15, r.y + Math.sin(th) * 15, 42, '#d8dce8', 0.5)); }
       for (let h = 2; h < 40; h += 3) add(h, () => v3dPut(cnDisc(4, h % 2 ? S.a : S.b), r.x - 4, r.y - 4, h));
       for (let k = 0; k < 4; k++) add(41 + k * 1.5, () => { const R = 17 - k * 4; v3dPut(cnDisc(R, cnWedge('sw' + CNS.n, 10, S.b, S.a, 0)), r.x - R, r.y - R, 41 + k * 1.5); }); add(43, () => { for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + q.a; cnBulb(r.x + Math.cos(a) * 17, r.y + Math.sin(a) * 17, 42, cols[i % 4], blink(i)); } }); }
     { const s = CN_STRIKE;                                         // the high striker's tower, its puck and bell
-      for (const u of [-3, 2]) add(20, () => v3dLine(s.x + u, s.y - 5, 0, s.x + u, s.y - 5, 44, u < 0 ? S.a : S.d, 1.5)); add(22, () => { for (let h = 4; h < 42; h += 5) v3dLine(s.x - 2, s.y - 5, h, s.x + 2, s.y - 5, h, S.b, 1); });
-      const at = CN.puck && T - CN.puck.t < 1.6 ? Math.max(0, Math.sin((T - CN.puck.t) / 1.6 * Math.PI)) * CN.puck.h : 0; add(at * 40 + 3, () => cnH(s.x - 2, s.y - 6, 3 + at * 38, 4, 2, '#f8d038')); add(45, () => { cnH(s.x - 4, s.y - 8, 45, 8, 6, '#181428'); cnH(s.x - 3, s.y - 7, 45, 6, 4, '#f8d038'); }); }
+      const at = CN.puck && T - CN.puck.t < 1.6 ? Math.max(0, Math.sin((T - CN.puck.t) / 1.6 * Math.PI)) * CN.puck.h : 0; add(at * 40 + 3, () => cnH(s.x - 2, s.y - 6, 3 + at * 38, 4, 2, '#f8d038')); }
     add(56, () => { for (const [x, y, h] of [[CN_TENT.x, CN_TENT.y, 50], [CN_GATE.x - 28, CN_GATE.y, 36], [CN_GATE.x + 28, CN_GATE.y, 36]]) cnFlag(x, y, h); });
-    add(24, () => { for (const [x, y] of CN_POLES) v3dLine(x, y, 0, x, y, 27, '#4a5060', 1); });
     add(28, () => { CN_WIRE.forEach(([a, b], w) => { const A = CN_POLES[a], B = CN_POLES[b], n = Math.max(6, Math.round(dist(...A, ...B) / 9)); let o = null; for (let i = 0; i <= n; i++) { const t = i / n, p = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, 27 - 4 * 5 * t * (1 - t)]; if (o) v3dLine(...o, ...p, '#303040', 0.5); o = p; if (i && i < n) cnBulb(p[0], p[1], p[2] - 1, cols[(i + w) % 4], open); } }); });
-    cnActsAbove(add, S);
+    cnRaised(add); cnActsAbove(add, S);
     Q.sort((a, b) => a[0] - b[0]); for (const q of Q) q[1]();
   }
   drawLayersAbove = ((f) => function () { const r = f.apply(this, arguments); try { cnAbove(); } catch (e) { cnOops(e); } return r; })(drawLayersAbove);
@@ -83533,48 +83619,32 @@ if (GDN.page) gdnDrawPage();
     ctx.globalAlpha = 0.28; D2(cnDisc(CN_TENT.r, '#100c28'), CN_TENT.x - CN_TENT.r + 9, CN_TENT.y - CN_TENT.r + 12); ctx.globalAlpha = 1;
     for (const s of CN_STALLS) {
       cnShade(s.x + 5, s.y + 6, s.w + 1, s.h + 3); cnR(s.x, s.y, s.w, s.h, '#181428'); cnR(s.x + 1, s.y + 1, s.w - 2, s.h - 2, '#5a4030'); for (let x = s.x + 1; x < s.x + s.w - 1; x += 6) cnR(x, s.y + 12, 1, 12, '#46302a');
-      const X = s.x, Y = s.y;
-      if (s.id === 'ducks') { cnR(X + 2, Y + 13, s.w - 4, 5, '#3070c8'); cnR(X + 2, Y + 13 + ((T * 2) | 0) % 2, s.w - 4, 1, '#68a8e8'); for (let i = 0; i < 5; i++) { const u = (((T * (open ? 9 : 0) + i * 10) % 48) + 48) % 48; cnR(X + 2 + u, Y + 13, 3, 3, '#f8d038'); cnR(X + 4 + u, Y + 12, 2, 2, '#f8d038'); cnR(X + 5 + u, Y + 13, 1, 1, '#f08028'); } }
-      else if (s.id === 'bottles') for (const u of [10, 40]) { cnR(X + u - 6, Y + 17, 13, 2, '#8a5a30'); for (let k = 0; k < 3; k++) cnR(X + u - 4 + k * 3, Y + 14, 2, 4, '#e8f0f0'); cnR(X + u - 2, Y + 12, 2, 3, '#ffffff'); cnR(X + u + 1, Y + 12, 2, 3, '#ffffff'); }
-      else if (s.id === 'race') for (let i = 0; i < 5; i++) { const q = open ? (T * (0.10 + i * 0.013) + i * 0.3) % 1 : 0.1, r = 2 + Math.round(q * 3); cnR(X + 7 + i * 11 - (r >> 1), Y + 18 - r, r, r, CN_TOYC[i]); cnR(X + 7 + i * 11, Y + 18, 1, 3, '#c8d0e0'); }
-      else if (s.id === 'moles') for (let i = 0; i < 5; i++) { const x = X + 5 + i * 8, y = Y + 15 + (i % 2) * 3; cnR(x - 1, y, 6, 3, '#181428'); if (open && Math.sin(T * 2.3 + i * 2.4) > 0.55) { cnR(x, y - 2, 4, 4, '#a07048'); cnR(x + 1, y - 1, 1, 1, '#181428'); cnR(x + 3, y - 1, 1, 1, '#181428'); } }
-      else if (s.id === 'food') { cnR(X + 6, Y + 13, 11, 8, '#c82830'); cnR(X + 7, Y + 14, 9, 6, '#f8f0c0'); for (let k = 0; k < 6; k++) cnR(X + 7 + (k * 5 + ((T * 6) | 0)) % 9, Y + 14 + k % 5, 1, 1, '#f8d870'); cnR(X + 33, Y + 14, 7, 7, '#f8a8d0'); cnR(X + 34, Y + 15, 3, 3, '#f8d0e8'); }
-      else if (s.id === 'food2') { cnR(X + 6, Y + 14, 14, 7, '#58607a'); for (let k = 0; k < 4; k++) cnR(X + 7 + k * 3, Y + 15, 2, 5, '#c88038'); cnR(X + 34, Y + 14, 4, 6, '#f8f070'); }
-      else for (let k = 0; k < 5; k++) { cnR(X + 4 + k * 9, Y + 13, 5, 5, CN_TOYC[k]); cnR(X + 4 + k * 9, Y + 12, 1, 1, CN_TOYC[k]); cnR(X + 8 + k * 9, Y + 12, 1, 1, CN_TOYC[k]); cnR(X + 5 + k * 9, Y + 15, 1, 1, '#181428'); cnR(X + 7 + k * 9, Y + 15, 1, 1, '#181428'); }
     }
-    { const r = CN_RIDE.horses; ctx.globalAlpha = 0.28; D2(cnDisc(31, '#100c28'), r.x - 27, r.y - 25); ctx.globalAlpha = 1; D2(cnDisc(31, '#181428'), r.x - 31, r.y - 31); D2(cnDisc(30, cnWedge('cp' + CNS.n, 14, '#c89860', '#b08048', 0)), r.x - 30, r.y - 30); D2(cnDisc(9, S.d), r.x - 9, r.y - 9); for (let i = 0; i < 10; i++) { const [x, y] = cnSeat(cnRideAt('horses'), i); cnShade(x - 2, y - 2, 6, 6); } }
-    { const r = CN_RIDE.swing, q = cnRideAt('swing'); D2(cnDisc(13, '#181428'), r.x - 13, r.y - 13); D2(cnDisc(12, cnWedge('sp' + CNS.n, 8, S.a, S.d, 0)), r.x - 12, r.y - 12); for (let i = 0; i < 10; i++) { const [x, y, h] = cnSeat(q, i); cnShade(x + h * 0.25 - 3, y + h * 0.35 - 3, 6, 6); } for (let i = 0; i < 30; i++) { const a = i * TAU / 30; if (Math.abs(a - Math.PI / 2) > 0.25) { cnR(r.x + Math.cos(a) * 38 - 1, r.y + Math.sin(a) * 38 - 1, 2, 3, i % 2 ? S.b : S.a); } } }
-    { const r = CN_RIDE.wheel; cnShade(r.x - 28, r.y - 6, 66, 22); cnR(r.x - 36, r.y - 10, 73, 19, '#181428'); cnR(r.x - 35, r.y - 9, 71, 17, '#8a90a4'); for (let x = -35; x < 36; x += 6) cnR(r.x + x, r.y - 9, 1, 17, '#6c7288'); cnR(r.x - 35, r.y + 5, 71, 3, S.a); cnR(r.x - 8, r.y - 2, 16, 11, '#c8a050'); }
-    { const s = CN_STRIKE; cnShade(s.x - 2, s.y - 3, 16, 8); cnR(s.x - 5, s.y - 8, 11, 11, '#181428'); cnR(s.x - 4, s.y - 7, 9, 4, S.d); cnR(s.x - 3, s.y - 2, 7, 4, '#8890a0'); cnR(s.x - 2, s.y - 1, 5, 2, '#d8dce8'); }
-    { const s = CN_STRONG; cnShade(s.x - 6, s.y - 1, 18, 9); cnR(s.x - 9, s.y - 4, 18, 9, '#181428'); cnR(s.x - 8, s.y - 3, 16, 7, '#a87038'); cnR(s.x - 8, s.y - 3, 16, 1, '#d09858'); cnR(s.x - 1, s.y - 2, 2, 5, S.a); cnR(s.x + 14, s.y - 6, 12, 2, '#4a5060'); cnR(s.x + 12, s.y - 9, 4, 8, '#30343f'); cnR(s.x + 24, s.y - 9, 4, 8, '#30343f'); }
-    for (const [x, y] of CN_TABLES) { cnShade(x - 5, y - 1, 16, 9); cnR(x - 8, y - 4, 16, 8, '#181428'); cnR(x - 7, y - 3, 14, 6, S.b); for (let k = 0; k < 14; k += 4) cnR(x - 7 + k, y - 3, 2, 6, S.a); for (const v of [-9, 7]) { cnR(x - 8, y + v, 16, 3, '#181428'); cnR(x - 7, y + v, 14, 2, '#a87038'); } }
-    CN_ACTS.forEach(([x, y]) => { const k = cnDisc(11, cnWedge('ac' + CNS.n, 8, S.a, S.b, -0.05)); D2(cnDisc(12, '#181428'), x - 12, y - 12); D2(k, x - 11, y - 11); });
-    cnSpecGround(S, open);
+    { const r = CN_RIDE.horses; ctx.globalAlpha = 0.28; D2(cnDisc(31, '#100c28'), r.x - 26, r.y - 24); ctx.globalAlpha = 1; }
+    { const r = CN_RIDE.swing, q = cnRideAt('swing'); cnShade(r.x - 8, r.y - 7, 24, 24); for (let i = 0; i < 10; i++) { const [x, y, h] = cnSeat(q, i); cnShade(x + h * 0.25 - 3, y + h * 0.35 - 3, 6, 6); } }
+    { const r = CN_RIDE.wheel; cnShade(r.x - 31, r.y - 5, 73, 19); }
+    cnShade(CN_STRIKE.x - 2, CN_STRIKE.y - 4, 13, 12); cnShade(CN_STRONG.x - 6, CN_STRONG.y - 1, 19, 10); cnShade(CN_STRONG.x + 14, CN_STRONG.y - 7, 18, 10);
+    for (const [x, y] of CN_TABLES) { cnShade(x - 5, y - 1, 17, 9); for (const v of [-7, 9]) cnShade(x - 5, y + v, 16, 4); }
+    ctx.globalAlpha = 0.28; for (const [x, y] of CN_ACTS) D2(cnDisc(12, '#100c28'), x - 9, y - 8); ctx.globalAlpha = 1; for (const [x, y] of CN_POLES) cnShade(x, y, 7, 4);
+    { const { x, y } = CN_SPEC; if (S.sp === 'cannon') { cnShade(1181, 4808, 34, 18); cnShade(1294, 4807, 30, 22); } else if (S.sp === 'dunk') { cnShade(x - 19, y - 11, 44, 26); cnShade(x + 25, y - 4, 16, 5); } else if (S.sp === 'frogs') cnShade(x - 29, y - 7, 68, 22); else cnShade(x - 10, y - 9, 30, 9); }
     // the small lot's cars throw no light; the last bits of paper and popcorn on the paths
     for (let i = 0; i < 26; i++) { const h = lotHash('lit' + i + ':' + CNS.n), r = CN_PATHS[h % CN_PATHS.length], x = r[0] + (h >> 4) % (r[2] - r[0]), y = r[1] + (h >> 12) % (r[3] - r[1]); if (!CN.sol || !cnHit(CN.sol, x, y, 1)) cnR(x, y, 1 + h % 2, 1, ['#f8f0dc', S.a, '#f8d870'][h % 3]); }
   }
-  function cnSpecGround(S, open) {
-    const { x, y } = CN_SPEC, sp = S.sp;
-    if (sp === 'cannon') {
-      cnShade(1180, 4810, 28, 16); cnR(1178, 4804, 26, 18, '#181428'); cnR(1179, 4805, 24, 16, S.d); cnR(1181, 4803, 5, 4, '#8a5a30'); cnR(1181, 4819, 5, 4, '#8a5a30');
-      cnR(1186, 4808, 26, 10, '#181428'); cnR(1187, 4809, 24, 8, S.a); cnR(1187, 4809, 24, 2, furnShade(S.a, 0.35)); cnR(1207, 4807, 4, 12, S.l); cnR(1211, 4810, 1, 6, '#181428');
-      cnShade(1294, 4806, 30, 22); cnR(1290, 4802, 30, 22, '#181428'); cnR(1291, 4803, 28, 20, '#e8f0f8'); for (let i = 0; i < 28; i += 4) cnR(1291 + i, 4803, 1, 20, '#98a8c0'); for (let j = 0; j < 20; j += 4) cnR(1291, 4803 + j, 28, 1, '#98a8c0'); cnR(1301, 4809, 8, 8, S.a); cnR(1303, 4811, 4, 4, S.l);
-    } else if (sp === 'dunk') {
-      cnShade(x - 18, y - 10, 42, 26); cnR(x - 24, y - 16, 44, 26, '#181428'); cnR(x - 23, y - 15, 42, 24, '#a8c8d8'); cnR(x - 21, y - 13, 38, 20, '#3080d0'); for (let k = 0; k < 4; k++) cnR(x - 20 + ((k * 11 + T * 3) % 34), y - 10 + k * 4, 5, 1, '#88c8f0'); cnR(x + 20, y - 4, 10, 2, '#4a5060'); cnR(x + 27, y - 8, 9, 9, '#181428'); cnR(x + 28, y - 7, 7, 7, '#f8f0dc'); cnR(x + 30, y - 5, 3, 3, '#c82830');
-      const dn = CN.dunk && T - CN.dunk < 3; if (dn) { cnR(x - 6, y - 7, 12, 10, '#c8e8f8'); cnR(x - 3, y - 5, 6, 5, '#f05038'); } else if (open) { cnR(x - 10, y - 5, 20, 5, '#8a5a30'); cnR(x - 4, y - 7, 8, 8, '#181428'); cnR(x - 3, y - 6, 6, 6, '#f8f0e8'); cnR(x - 5, y - 6, 2, 4, '#f05038'); cnR(x + 3, y - 6, 2, 4, '#f05038'); cnR(x - 1, y - 4, 2, 2, '#f03030'); cnR(x - 4, y, 8, 3, S.a); }
-    } else if (sp === 'frogs') {
-      cnShade(x - 29, y - 7, 70, 24); cnR(x - 34, y - 12, 68, 22, '#181428'); cnR(x - 33, y - 11, 66, 20, '#58a848'); for (let k = 1; k < 4; k++) cnR(x - 33, y - 11 + k * 5, 66, 1, '#f8f0dc'); cnR(x + 26, y - 11, 2, 20, '#f8f0dc'); for (let k = 0; k < 4; k++) { const u = open ? Math.floor(((T * 0.22 + k * 0.31) % 1) * 8) * 7 : 0; cnR(x - 31 + u, y - 10 + k * 5, 4, 3, ['#205828', '#c88828', '#b83838', '#6a38a0'][k]); cnR(x - 28 + u, y - 10 + k * 5, 1, 1, '#f8f8f8'); }
-    } else {
-      cnShade(x - 10, y - 9, 30, 10); cnR(x - 14, y - 14, 28, 8, '#181428'); cnR(x - 13, y - 13, 26, 6, '#a87038'); cnR(x - 8, y - 13, 16, 6, S.a); cnR(x - 3, y - 13, 6, 6, S.l); for (const u of [-12, -9, 9, 12]) cnR(x + u, y - 9, 1, 4, '#d8dce8');
-    }
-  }
   drawDrops = ((f) => function () { const r = f.apply(this, arguments); if (SC === CITY && state.mode !== 'title') try { cnGround(); } catch (e) { cnOops(e); } return r; })(drawDrops);
-  /** The acts: a person on each round mat (a ped, if one is there) with what they do drawn round them. */
+  const cnHigh = cnH, cnLineUp = (...a) => v3dLine(...a);
+  /** Someone up on a stage or sitting on a bench: how high (0: on the ground). They're drawn over it, by cnRaised. */
+  const cnLift = (p) => {
+    if (!CN.up || SC !== CITY || p.state === 'down' || p.x < CNB.x0 || p.x > CNB.x1 || p.y < CNB.y0 || p.y > CNB.y1) return 0;
+    if (p.sit) return CN_TABLES.some(([x, y]) => Math.abs(p.x - x) < 9 && Math.abs(Math.abs(p.y - y) - 8) < 3) ? CN_UP : 0;
+    return CN_ACTS.some(([x, y]) => dist(p.x, p.y, x, y) < 7) ? CN_UP : 0;
+  };
+  function cnRaised(add) { for (const p of peds) { const h = cnLift(p); if (!h) continue; const L = pedLook(p); if (L) add(h + 1, () => cnMan(L.spr, p.sit ? POSE.sit : POSE.idle, p.x, p.y, h, p.a)); if (p.cn && p.cn.hold) add(h + 6, () => cnHold(p, h)); } }
+  /** The acts: a person on each round stage (a ped, if one is there) with what they do drawn round them. */
   function cnActsAbove(add, S) {
     if (!cnOpen()) return;
     S.acts.forEach((k, i) => {
       const [x, y] = CN_ACTS[i], p = CN.actP && CN.actP[i]; if (!(p && peds.includes(p) && p.state === 'idle') && !peds.some((q) => q.pup && dist(q.x, q.y, x, y) < 5)) return;
-      const a = p ? p.a : Math.PI, fx = Math.sin(a), fy = -Math.cos(a);
+      const a = p ? p.a : Math.PI, fx = Math.sin(a), fy = -Math.cos(a), cnH = (X, Y, h, ...o) => cnHigh(X, Y, h + CN_UP, ...o), v3dLine = (x0, y0, h0, x1, y1, h1, ...o) => cnLineUp(x0, y0, h0 + CN_UP, x1, y1, h1 + CN_UP, ...o);   // (up on the stage)
       if (k === 'juggle') for (let b = 0; b < 5; b++) { const t = (T * 0.9 + b / 5) % 1; add(20, () => { const u = Math.cos(t * TAU) * 7, h = 12 + Math.max(0, Math.sin(t * TAU)) * 16; cnH(x + u * fy + fx * 4 - 1.5, y - u * fx + fy * 4 - 1.5, h, 3, 3, '#181428'); cnH(x + u * fy + fx * 4 - 1, y - u * fx + fy * 4 - 1, h, 2, 2, CN_TOYC[b]); }); }
       if (k === 'hoops') for (let b = 0; b < 3; b++) add(8 + b * 3, () => { const o = T * 7 + b * 2, X = x + Math.cos(o) * 1.6, Y = y + Math.sin(o) * 1.6; for (let j = 0; j < 14; j++) { const t = j * TAU / 14; cnH(X + Math.cos(t) * 8, Y + Math.sin(t) * 8, 6 + b * 4, 1.5, 1.5, CN_TOYC[b * 2]); } });
       if (k === 'fire') { const t = (T + i) % 4.2; if (t < 1.3) for (let j = 0; j < 16; j++) add(13, () => { const u = (j / 16 + T * 2.4) % 1, d = 6 + u * 24 * Math.min(1, t * 2), w = 1.5 + u * 6, s = Math.sin(j * 7 + T * 20) * u * 4; ctx.globalAlpha = 0.85 * (1 - u * 0.7); cnH(x + fx * d - fy * s - w / 2, y + fy * d + fx * s - w / 2, 12 + u * 4, w, w, u < 0.3 ? '#fff4b0' : u < 0.65 ? '#f8a028' : '#d84020'); ctx.globalAlpha = 1; }); else add(12, () => { v3dLine(x + fy * 5, y - fx * 5, 9, x + fy * 5 + fx * 5, y - fx * 5 + fy * 5, 14, '#6a4426', 1); cnH(x + fy * 5 + fx * 5 - 1, y - fx * 5 + fy * 5 - 1, 14, 3, 3, ((T * 10) | 0) % 2 ? '#f8a028' : '#fff4b0'); }); }
@@ -83584,14 +83654,19 @@ if (GDN.page) gdnDrawPage();
     for (const p of peds) if (p.cn && p.cn.role === 'stilts' && p.state !== 'down') { const L = pedLook(p); add(17, () => { const w = p.state === 'walk' ? Math.sin(p.step * 0.35) * 5 : 0, cx = Math.cos(p.a) * 2.5, cy = Math.sin(p.a) * 2.5, fx = Math.sin(p.a), fy = -Math.cos(p.a); for (const s of [-1, 1]) v3dLine(p.x + cx * s + fx * w * s, p.y + cy * s + fy * w * s, 0, p.x + cx * s, p.y + cy * s, 15, S.a, 1.5); if (L) cnMan(L.spr, p.state === 'walk' ? POSE.walk0 + (Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames : POSE.idle, p.x, p.y, 17, p.a); }); }
     if (CN.fly) add(90, () => { const f = CN.fly; cnMan(PLAYER_SPR, POSE.lie !== undefined ? POSE.swim0 : POSE.idle, player.x, player.y, f.h, Math.PI / 2 + (f.spin || 0)); });
   }
+  /** What a visitor carries, standing z px up. */
+  function cnHold(p, z) {
+      const k = p.cn.hold, R = z ? (x, y, w, h, c) => cnH(x, y, z + 6, w, h, c) : cnR; if (!k || p.x < CX - 10 || p.x > CX + VW + 10 || p.y < CY - 10 || p.y > CY + VH + 10) return;
+      const x = p.x + Math.cos(p.a) * 5 + Math.sin(p.a) * 2, y = p.y + Math.sin(p.a) * 5 - Math.cos(p.a) * 2;
+      if (k === 'balloon') { const c = CN_TOYC[p.cn.c % 6]; v3dLine(x, y, z + 6, x + 1, y - 1, z + 24, '#e8e8f0', 0.5); const [X, Y] = v3dAt(x + 1, y - 1, z + 25), q = CN.pic['bal' + c] || (CN.pic['bal' + c] = v3dMk(9, 11, (g) => { const D = (r, cc) => { for (let j = -6; j <= 6; j++) for (let i = -5; i <= 5; i++) if ((i / r) ** 2 + (j / (r + 1)) ** 2 <= 1.06) { g.fillStyle = cc; g.fillRect(4 + i, 5 + j, 1, 1); } }; D(4, '#181428'); D(3, c); g.fillStyle = furnShade(c, -0.2); g.fillRect(5, 7, 1, 1); g.fillRect(6, 5, 1, 2); g.fillStyle = '#ffffff'; g.fillRect(2, 3, 2, 1); g.fillRect(2, 4, 1, 1); })); ctx.drawImage(q, Math.round(X * RS) / RS - 4.5, Math.round(Y * RS) / RS - 5.5); }
+      else if (k === 'candy') { R(x - 2, y - 2, 4, 4, '#f8a8d0'); R(x - 2, y - 2, 2, 1, '#f8d8ec'); } else if (k === 'popcorn') { R(x - 1, y - 1, 3, 3, '#d83030'); R(x - 1, y - 2, 3, 1, '#f8f0c0'); }
+      else { R(x - 2, y - 2, 5, 5, '#181428'); R(x - 1, y - 1, 3, 3, CN_TOYC[p.cn.c % 6]); R(x - 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); R(x + 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); }
+  }
   drawPed = ((f) => function (p) {
+    if (cnLift(p)) return;
     if (p.cn && p.state !== 'down') {
       if (p.cn.role === 'stilts') { cnShade(p.x + 3, p.y + 4, 6, 5); return; }
-      f.apply(this, arguments); const k = p.cn.hold; if (!k || p.x < CX - 10 || p.x > CX + VW + 10 || p.y < CY - 10 || p.y > CY + VH + 10) return;
-      const x = p.x + Math.cos(p.a) * 5 + Math.sin(p.a) * 2, y = p.y + Math.sin(p.a) * 5 - Math.cos(p.a) * 2;
-      if (k === 'balloon') { const c = CN_TOYC[p.cn.c % 6]; v3dLine(x, y, 6, x + 1, y - 1, 24, '#e8e8f0', 0.5); const [X, Y] = v3dAt(x + 1, y - 1, 25), q = CN.pic['bal' + c] || (CN.pic['bal' + c] = v3dMk(9, 11, (g) => { const D = (r, cc) => { for (let j = -6; j <= 6; j++) for (let i = -5; i <= 5; i++) if ((i / r) ** 2 + (j / (r + 1)) ** 2 <= 1.06) { g.fillStyle = cc; g.fillRect(4 + i, 5 + j, 1, 1); } }; D(4, '#181428'); D(3, c); g.fillStyle = furnShade(c, -0.2); g.fillRect(5, 7, 1, 1); g.fillRect(6, 5, 1, 2); g.fillStyle = '#ffffff'; g.fillRect(2, 3, 2, 1); g.fillRect(2, 4, 1, 1); })); ctx.drawImage(q, Math.round(X * RS) / RS - 4.5, Math.round(Y * RS) / RS - 5.5); }
-      else if (k === 'candy') { cnR(x - 2, y - 2, 4, 4, '#f8a8d0'); cnR(x - 2, y - 2, 2, 1, '#f8d8ec'); } else if (k === 'popcorn') { cnR(x - 1, y - 1, 3, 3, '#d83030'); cnR(x - 1, y - 2, 3, 1, '#f8f0c0'); }
-      else { cnR(x - 2, y - 2, 5, 5, '#181428'); cnR(x - 1, y - 1, 3, 3, CN_TOYC[p.cn.c % 6]); cnR(x - 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); cnR(x + 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); }
+      f.apply(this, arguments); cnHold(p, 0);
       return;
     }
     return f.apply(this, arguments);
@@ -83606,7 +83681,7 @@ if (GDN.page) gdnDrawPage();
     add('strike', CN_STRIKE.x, CN_STRIKE.y + 13, 0, 7, 12, 1.6); add('strong', CN_STRONG.x, CN_STRONG.y + 11, 0, 8, 13, 1.2); add('watch', CN_STRIKE.x + 16, CN_STRIKE.y + 16, -0.8, 6, 12); add('watch', CN_STRONG.x + 18, CN_STRONG.y + 14, -0.9, 6, 12);
     for (const [x, y] of CN_ACTS) for (const u of [0.25, 0.9, 1.57, 2.24, 2.9]) { const X = x + Math.cos(u) * 25, Y = y + Math.sin(u) * 25; if (!cnHit(CN.sol, X, Y, 6)) add('watch', X, Y, angTo(X, Y, x, y), 8, 20, 0.9); }
     for (const [k, r] of Object.entries(CN_RIDE)) for (let i = 0; i < 4; i++) add('ride', r.q[0] - 20 + i * 13, r.q[1] + 5, 0, 60, 70, 1.3, { r: k });
-    for (const [x, y] of CN_TABLES) { add('sit', x - 4, y - 8, Math.PI, 14, 30, 0.8); add('sit', x + 4, y + 8, 0, 14, 30, 0.8); }
+    for (const [x, y] of CN_TABLES) { add('sit', x - 4, y - 8, Math.PI, 14, 30, 0.8, { gx: x - 4, gy: y - 17 }); add('sit', x + 4, y + 8, 0, 14, 30, 0.8, { gx: x + 4, gy: y + 17 }); }   // (g: where they get on and off the bench)
     for (let i = 0; i < 5; i++) add('watch', 1218 + i * 17, 4850 + (i % 2) * 5, angTo(1218 + i * 17, 4850, CN_SPEC.x, CN_SPEC.y), 8, 18, 1, { sp: 1 });
     add('tent', 1110, 4760, 0, 16, 26, 2.2); add('tent', 1104, 4766, 0, 16, 26, 1.5); add('hello', 1106, 4994, -0.9, 4, 7, 0.6); add('photo', 1080, 4806, 2.4, 5, 8, 0.7); add('photo', 1142, 4798, 1.2, 5, 8, 0.7);
     return (cnSpotL = L.filter((s) => s.k === 'sit' || !cnHit(CN.sol, s.x, s.y, 5)));
@@ -83626,14 +83701,14 @@ if (GDN.page) gdnDrawPage();
     sit: ['MY FEET HURT.', 'BEST NIGHT IN YEARS.'], tent: ['THE SHOW\'S STARTING!'], hello: ['TWO, PLEASE!', 'WE FINALLY MADE IT!'], photo: ['SAY CHEESE!', 'LOOK AT THOSE LIGHTS!'], bye: ['SEE YOU NEXT TIME!', 'WORTH EVERY PENNY.'],
   };
   const cnCry = (p, k, c = 0.3) => { if (Math.random() < c && onScreen(p.x, p.y, -6) && !speech.some((b) => b.who !== p && dist(b.who.x, b.who.y, p.x, p.y) < 40)) say(p, pick(CN_SAY[k]), 2.2); };
-  function cnFree(p) { const C = p.cn; if (C && C.spot) { if (C.spot.by === p) C.spot.by = null; C.spot = null; } p.sit = false; }
+  function cnFree(p) { const C = p.cn; if (C && C.spot) { if (p.sit && C.spot.gx) { p.x = C.spot.gx; p.y = C.spot.gy; } if (C.spot.by === p) C.spot.by = null; C.spot = null; } p.sit = false; }
   function cnGoTo(p, x, y) { const C = p.cn; C.path = cnPath(p.x, p.y, x, y); C.path.push([x, y]); C.st = 'go'; C.goT = 0; p.nav = null; p.state = 'walk'; }
   function cnNext(p) {
     const C = p.cn; cnFree(p);
     if (C.todo-- <= 0 || !cnOpen()) { const E = CN_EXITS.slice(0, 3).sort((a, b) => dist(p.x, p.y, ...a) - dist(p.x, p.y, ...b)); const e = Math.random() < 0.6 ? E[0] : E[1]; cnGoTo(p, ...e); C.st = 'leave'; cnCry(p, 'bye', 0.25); return; }
     const L = cnSpots().filter((s) => !s.by && s !== C.last && !(youOn(s.x, s.y)) && !(s.r && C.did === s.r) && !(s.k === 'tent' && C.show)); if (!L.length) { C.st = 'do'; C.t = 3; return; }
     let k = L.reduce((q, s) => q + s.w / (1 + dist(p.x, p.y, s.x, s.y) / 160), 0) * Math.random(), s = L[0]; for (const q of L) { k -= q.w / (1 + dist(p.x, p.y, q.x, q.y) / 160); if (k <= 0) { s = q; break; } }
-    s.by = p; C.spot = C.last = s; cnGoTo(p, s.x, s.y);
+    s.by = p; C.spot = C.last = s; cnGoTo(p, s.gx || s.x, s.gy || s.y);
   }
   function cnVisit(p, dt) {
     const C = p.cn;
@@ -83674,7 +83749,7 @@ if (GDN.page) gdnDrawPage();
     if (CN.show) { for (const o of CN.show) if ((o.t -= 0.5) <= 0 || all) { o.done = true; cnBack(o.p, 1110, 4764); if (!all) cnCry(o.p, 'watch', 0.5); } CN.show = CN.show.filter((o) => !o.done); }
   }
   /** Done here: an ordinary passer-by from now on, gone once out of sight. */
-  function cnLet(p) { cnFree(p); p.cn = { role: 'gone' }; if (p.who) p.who.ov = null; if (p.kind !== 'named') { p.path = nearestPedPath(p.x, p.y); resumePath(p); } if (p.state === 'idle') p.state = 'walk'; p.nav = null; }
+  function cnLet(p) { cnFree(p); if (cnLift(p)) p.y += 18; p.cn = { role: 'gone' }; if (p.who) p.who.ov = null; if (p.kind !== 'named') { p.path = nearestPedPath(p.x, p.y); resumePath(p); } if (p.state === 'idle') p.state = 'walk'; p.nav = null; }
   function cnDrop(p) { cnFree(p); peds = peds.filter((q) => q !== p); if (p.who && p.who.ent === p) { p.who.ent = null; p.who.ov = null; } }
   function cnAdd(kind, x, y, cn, set, who) {
     let p; if (who) { p = namedPed(who, x, y); who.ov = { st: { kind: 'at', loc: placeLoc('carnival'), via: 'walk', t0: nowH(), t1: nowH() + 6 }, until: nowH() + 6 }; }
@@ -83685,7 +83760,7 @@ if (GDN.page) gdnDrawPage();
   const CN_ACTOR = { fire: ['thug', { top: 'tank_red', hair: 'bald', bottom: 'jeans_black' }], juggle: ['civilian', { top: 'polo_yellow', hair: 'bandana', bottom: 'trackpants' }], statue: ['civilian', { top: 'suit_grey', hair: 'grey_crop', bottom: 'slacks_grey', skin: 'light' }], hoops: ['woman', { top: 'blouse_pink', hair: 'pigtails', bottom: 'shorts_red' }], mime: ['civilian', { top: 'sailor', hair: 'short_black', bottom: 'slacks', skin: 'light' }] };
   function cnCast() {
     const S = cnShow(), L = CN_STALLS.map((s, i) => [s.id, s.px, s.sy, Math.PI, i % 2 ? 'woman' : 'civilian', { top: s.game ? 'jersey' : 'apron', hair: ['straw_hat', 'visor', 'cap_red', 'bucket_hat'][(i + CNS.n) % 4] }]);
-    L.push(['boss', 1092, 4982, Math.PI, 'suit', { top: 'cn_coat', hair: 'cn_tophat', bottom: 'slacks', skin: 'light' }], ['strike', CN_STRIKE.x - 14, CN_STRIKE.y + 6, 2, 'civilian', { top: 'flannel', hair: 'cap_back' }], ['strong', CN_STRONG.x, CN_STRONG.y - 9, Math.PI, 'thug', { top: 'shirtless', hair: 'bald', bottom: 'trunks_red', skin: 'tan' }], ['spec', S.sp === 'cannon' ? 1172 : CN_SPEC.x - 42, S.sp === 'cannon' ? 4832 : 4822, 2.6, S.sp === 'knives' ? 'woman' : 'suit', { top: S.sp === 'knives' ? 'leather' : 'hawaiian', hair: S.sp === 'knives' ? 'long_black' : 'straw_hat' }]);
+    L.push(['boss', 1092, 4982, Math.PI, 'suit', { top: 'cn_coat', hair: 'cn_tophat', bottom: 'slacks', skin: 'light' }], ['strike', CN_STRIKE.x - 14, CN_STRIKE.y + 6, 2, 'civilian', { top: 'flannel', hair: 'cap_back' }], ['strong', CN_STRONG.x, CN_STRONG.y - 9, Math.PI, 'thug', { top: 'shirtless', hair: 'bald', bottom: 'trunks_red', skin: 'tan' }], ['spec', S.sp === 'cannon' ? 1177 : CN_SPEC.x - 42, S.sp === 'cannon' ? 4836 : 4822, 2.6, S.sp === 'knives' ? 'woman' : 'suit', { top: S.sp === 'knives' ? 'leather' : 'hawaiian', hair: S.sp === 'knives' ? 'long_black' : 'straw_hat' }]);
     S.acts.forEach((k, i) => L.push(['act' + i, CN_ACTS[i][0], CN_ACTS[i][1], Math.PI, ...CN_ACTOR[k]])); L.push(['stilts', 1110, 4900, 0, 'civilian', { top: 'tank_red', hair: 'cowboy', bottom: 'slacks' }]);
     return L;
   }
@@ -83742,6 +83817,7 @@ if (GDN.page) gdnDrawPage();
     if (!CN.up) { if (peds.some((p) => p.cn)) { for (const p of peds) if (p.cn && p.state !== 'down' && !p.pup && !onScreen(p.x, p.y, 16)) cnDrop(p); } return; }
     if ((CN.t -= dt) <= 0) { CN.t = 0.5; cnCrowd(); }
     if (SC !== CITY) return;
+    if (!player.car && !player.act && !player.layer && !roofActive() && player.x > CNB.x0 && player.x < CNB.x1 && player.y > CNB.y0 && player.y < CNB.y1 && !canStand(player.x, player.y, BODY_R, true)) { const q = findFreeSpot(player.x, player.y, 90); if (q) { player.x = q.x; player.y = q.y; } }   // (an old save, from when you could walk into things here)
     if (d < 330 && cnOpen() && CNM.seen !== CNS.n) { CNM.seen = CNS.n; chDid('cnvisit'); xpReward(10); }
     if (cnOpen() && (CN.sayT -= dt) <= 0) { CN.sayT = rnd(3.5, 7); const L = (CN.cast || []).filter((c) => (CN_BARK[c[0]] || c[0] === 'spec') && dist(c[1], c[2], player.x, player.y) < 105 && onScreen(c[1], c[2], -4)); if (L.length) { const c = pick(L), p = cnAt(c[0]); if (p && !(state.talk && state.talk.who === p)) say(p, pick(CN_BARK[c[0] === 'spec' ? cnShow().sp : c[0]]), 2.6); } }
     if (CN.want) { const q = cnRideAt(CN.want), [x, y] = q.r.q; if (dist(player.x, player.y, x, y) > 60 || player.car || !cnOpen()) CN.want = null; else if (!q.go) { const k = CN.want; CN.want = null; cnRideOn(k); } }
@@ -83768,7 +83844,7 @@ if (GDN.page) gdnDrawPage();
       return true;
     }
     if (A && A.kind === 'cnfly') {
-      const Y = CN.fly; if (!Y) { player.act = null; return false; } Y.t += dt; const u = clamp(Y.t / Y.d, 0, 1); player.x = Y.x0 + (Y.x1 - Y.x0) * u; player.y = Y.y0 + (Y.y1 - Y.y0) * u + (Y.t > Y.d && Y.net ? 0 : 0); Y.h = Math.sin(u * Math.PI) * 62 + (Y.net && u >= 1 ? Math.abs(Math.sin((Y.t - Y.d) * 6)) * 12 * Math.max(0, 1 - (Y.t - Y.d)) : 0); Y.spin = u < 1 ? Y.t * (Y.net ? 0 : 6) : 0;
+      const Y = CN.fly; if (!Y) { player.act = null; return false; } Y.t += dt; const u = clamp(Y.t / Y.d, 0, 1); player.x = Y.x0 + (Y.x1 - Y.x0) * u; player.y = Y.y0 + (Y.y1 - Y.y0) * u + (Y.t > Y.d && Y.net ? 0 : 0); Y.h = Math.sin(u * Math.PI) * 62 + (Y.net && u >= 1 ? Math.abs(Math.sin((Y.t - Y.d) * 6)) * 12 * Math.max(0, 1 - (Y.t - Y.d)) : 0) + (Y.net ? u * 10 : 0); Y.spin = u < 1 ? Y.t * (Y.net ? 0 : 6) : 0;
       if (u >= 1 && !Y.hit) { Y.hit = true; SFX.play(Y.net ? 'cn_cheer' : 'body_hit', { x: player.x, y: player.y }); if (!Y.net) shake = Math.max(shake, 0.3); }
       if (Y.t > Y.d + (Y.net ? 1.1 : 0.15)) { const net = Y.net; if (!net) A.stand = [clamp(player.x, 1210, 1326), 4846]; cnOff(true); if (net) say(player, 'I CAN FLY!', 2); else { player.downT = Math.max(player.downT || 0, 1.5); player.downA = player.a; say(player, 'OOF. MISSED THE NET.', 2.4); } }
       return true;
