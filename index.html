@@ -45597,6 +45597,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.1', date: 'DEC 29 2026', items: [
+      'PAWS + CLAWS SELLS DOG LEASHES NOW. ASK AT THE COUNTER.',
       'YOUR CARNIVAL TICKETS SHOW UNDER YOUR ARMOR NOW, CLEAR OF EVERYTHING ELSE.',
       'EVERYTHING AT THE CARNIVAL IS SOLID NOW, AND THE TABLES, STAGES, GAMES AND SNACK STANDS STAND UP IN 3D. THE SEASONAL STANDS ARE SOLID TOO.',
       'THE BAG BOX IS AT THE VERY TOP LEFT NOW. STATUS, WAIT, MAP, A NEW PHONE BUTTON AND PAUSE LINE UP UNDER IT. ONLY THE STATUS BUTTON OPENS STATUS.',
@@ -70871,7 +70872,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     STORES.petshop_cat = { title: 'CAT FOOD', items: food('cat') };
     STORES.petshop_treats = { title: 'TREATS', items: [...treats('dog'), ...treats('cat')] };
     STORES.petshop_bowls = { title: 'BOWLS + BEDS', items: bowls };
-    STORES.petshop = { title: 'PAWS + CLAWS', items: [...food('dog'), ...treats('dog'), ...food('cat'), ...treats('cat'), ...bowls] };
+    STORES.petshop = { title: 'PAWS + CLAWS', items: [...food('dog'), ...treats('dog'), ['leash', 12], ...food('cat'), ...treats('cat'), ...bowls] };
   }
   HOURS.petshop = { open: 8, close: 20 };
   try { SUS_ZONES.petshop = [[204, 173, 283, 203, 'BEHIND THE COUNTER']]; } catch (e) { /* no zones */ }
