@@ -93033,9 +93033,9 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (p.mp || p.wild) return;
     const hp = (p.hdHp != null ? p.hdHp : p.hp != null ? p.hp : SC === CITY ? maxHp(p) : p.cop ? (p.swat ? 120 : 70) : 100) * (p.rg && p.tough ? p.tough : 1);
     if (!(hp > 0)) return;
-    let kind = null;
-    if (hp <= WHAM.LOW) { if (F ? F === 'ko' : !p.whamT && T - WHAM.last > WHAM.CD && Math.random() < WHAM.PKO) kind = 'ko'; p.whamT = true; }   // (one chance a person)
-    else if (F ? F === 'hit' : T - WHAM.last > WHAM.CD && Math.random() < WHAM.P) kind = 'hit';
+    const often = pkUp('comic', 0.5), ready = T - WHAM.last > WHAM.CD / often; let kind = null;   // HH-PERKS: COMIC BOOK HERO: likelier, and the wait after one is shorter
+    if (hp <= WHAM.LOW) { if (F ? F === 'ko' : !p.whamT && ready && Math.random() < WHAM.PKO * often) kind = 'ko'; p.whamT = true; }   // (one chance a person)
+    else if (F ? F === 'hit' : ready && Math.random() < WHAM.P * often) kind = 'hit';
     if (!kind) return;
     if (kind === 'ko') S.dmg = Math.max(S.dmg, hp + 5); else { S.dmg = Math.max(S.dmg, 20) * WHAM.MUL; if (S.dmg >= hp) kind = 'ko'; }
     S.pop = kind; S.popT0 = S.t0; WHAM.force = null; player.punchT = Math.max(player.punchT, WHAM.FIST + 0.04); S.end = T + player.punchT; whamShow(kind, (player.x + p.x) / 2, (player.y + p.y) / 2, S.cur.at);
@@ -93078,9 +93078,9 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   Object.assign(WHAM, { RP: 0.009, RKO: 0.13, RLOW: 0.3 });
   function bxWham(G, k, e, A, n) {
     if (G !== BX.g || !(k === G.me || (G.o.mp && k.net)) || A.feint || A.M.hay || k.auto) return null;
-    const F = WHAM.force; let kind = null;
-    if (e.hp <= e.max * WHAM.RLOW) { if (F ? F === 'ko' : e.whamK !== e.kd && Math.random() < WHAM.RKO) kind = 'ko'; e.whamK = e.kd; }
-    else if (F ? F === 'hit' : !k.whams && Math.random() < WHAM.RP) kind = 'hit';
+    const F = WHAM.force, often = k === G.me && !G.o.mp ? pkUp('comic', 0.5) : 1; let kind = null;   // (not against a friend: a fair fight)
+    if (e.hp <= e.max * WHAM.RLOW) { if (F ? F === 'ko' : e.whamK !== e.kd && Math.random() < WHAM.RKO * often) kind = 'ko'; e.whamK = e.kd; }
+    else if (F ? F === 'hit' : !k.whams && Math.random() < WHAM.RP * often) kind = 'hit';
     if (!kind) return null;
     if (kind === 'ko') n = Math.max(n, e.hp + 1); else { k.whams = 1; n = Math.min(40, Math.max(n, 9) * WHAM.MUL); if (n >= e.hp) kind = 'ko'; }
     WHAM.force = null; A.pop = kind; A.r = Math.max(A.r, 0.34); bxWhamGo(G, k, e, kind); return { kind, n };
@@ -96932,7 +96932,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   window.HH_TALKCTX = { workNow, OFF_RE, PT_KNOWN, PT_ROW, ptName, ptSay };   // (for tests)
   // ==== end HH-TALKCTX ====
 
-  // ==== HH-PERKS (4.0, user): every level-up is worth one perk point. A point buys one of three perks drawn at random (PERKS, 30 of them), and
+  // ==== HH-PERKS (4.0, user): every level-up is worth one perk point. A point buys one of three perks drawn at random (PERKS, 31 of them), and
   // each perk has PERK_MAX levels; a full one is never offered again. Points = level - 1 - perk levels owned, so they are never stored: a player
   // from before perks has the points of the level they're at. In STATS (hh_stats), so they're yours on a visit and in a backup: perks { id: level },
   // pkS { id: 1 } the ones offered so far, pkO the three on offer (kept, so closing the screen doesn't draw again), pkA the level the screen last
@@ -96945,6 +96945,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     ['regen', 'SECOND WIND', (n) => '1 HEALTH COMES BACK EVERY ' + pkRegen(n) + ' SECONDS WHEN NOBODY HURTS YOU.', (n) => 'REGAIN 1 HEALTH EVERY ' + pkRegen(n) + ' SECONDS.'],
     ['skin', 'THICK SKIN', (n) => 'EVERYTHING HURTS YOU ' + 6 * n + '% LESS.'],
     ['punch', 'HEAVY HANDS', (n) => 'STREET PUNCHES HIT ' + 10 * n + '% HARDER.'],
+    ['comic', 'COMIC BOOK HERO', (n) => 'PUNCHES THAT GO SMAAASH!! OR BOOOOM!! COME ' + 50 * n + '% MORE OFTEN.', (n) => 'SMAAASH!! HITS: ' + 50 * n + '% MORE OFTEN.'],
     ['melee', 'HOME RUN HITTER', (n) => 'MELEE WEAPONS HIT ' + 10 * n + '% HARDER.'],
     ['aim', 'SURE SHOT', (n) => 'YOUR GUNS DO ' + 8 * n + '% MORE DAMAGE.'],
     ['hunger', 'LIGHT EATER', (n) => 'HUNGER GOES DOWN ' + 12 * n + '% SLOWER.'],
@@ -96980,6 +96981,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     regen: '..GG....GG../.GGGG..GGGG./GGGGGGGGGGGG/GGGGwGGGGGGG/GGGwwGGGGGGG/wwwwGwGGwwww/.GGGGwwwGGG./..GGGGwGGe../...GGGGGe.../....GGGe..../.....Ge...../............',
     skin: '.wwwwwwwwww./.wbbbbBBBBg./.wbbbbBBBBg./.wbbbbBBBBg./.wyyyyYYYYg./.wyyyyYYYYg./.wbbbbBBBBg./..wbbbBBBg../..wbbbBBBg../...wbbBBg.../....wbBg..../.....gg.....',
     punch: '............/..ss.ss.ss../.sSssSssSss./.ssSssSssSs./.ssSssSssSss/.sssssssssSs/.SSSSsssssSs/.sssssSssss./.ssssssssSs./..sssssssS../..wwwwwwww../..gggggggg..',
+    comic: '....y...y.../.yy.yy.yy.y./.yyyyyyyyyy./..ywwrrwwy../yyywwrrwwyyy/.yywwrrwwyy./..ywwrrwwyy./oyywwwwwwyyo/.yywwrrwwyy./..ywwwwwwy../.oyyyyyyyyo./.o.oo.oo..o.',
     melee: '.........nn./........nonn/.......nonnN/......nonnN./.....nonnN../.....onnN.../....onnN..../...onnN...../..onN......./.wwN......../wgw........./.w..........',
     aim: '....rrrr..../..rrwwwwrr../.rwwwwwwwwr./.rwwrrrrwwr./rwwrwwwwrwwr/rwwrwyywrwwr/rwwrwyywrwwr/rwwrwwwwrwwr/.rwwrrrrwwr./.rwwwwwwwwr./..rrwwwwrr../....rrrr....',
     hunger: '............/...oooooo.../..oyooyooo../.ooooyooyoo./.oooooooooo./GGGeGGGeGGGG/.NNNNNNNNNN./.NNnNNNnNNN./.yyyyyyyyyy./.oooooooooo./..nnnnnnnn../............',
