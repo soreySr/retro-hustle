@@ -9669,7 +9669,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       LOOPS.skid.set({ gain: clamp((c.slip || 0) / 45, 0, 1), rate: 0.92 + Math.min(0.25, sp / 500) });
     } else LOOPS.skid.set({ gain: 0 });
     const nearest = (test) => { let best = null, bd = 1e9; for (const k of cars) if (test(k)) { const d = dist(k.x, k.y, lx, ly); if (d < bd) { bd = d; best = k; } } return best; };
-    const cop = nearest((k) => k.siren && !k.dead && !k.gone);
+    const cop = nearest((k) => k.siren && !k.dead && !k.gone && !(k.kind === 'firetruck' && !k.driver));   // (3.9.2, user: a fire engine's siren only while it's driven; parked at a fire it just flashes)
     LOOPS.siren.set(cop ? { gain: 1, x: cop.x, y: cop.y } : { gain: 0 });
     LOOPS.heli.set(heli ? { gain: 1, x: heli.x, y: heli.y } : { gain: 0 });
     const fire = nearest((k) => k.burn > 0);
@@ -13111,6 +13111,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     say(n, lineFor(kind, staff));
   }
   // food by interior: [what, price, hunger restored]. Sold by the staff (the NPCs who stand facing the door).
+  /** HH-TALKCTX: not at work, though they face the door: people at home, in a cell, on holiday; police keep their own lines. */
+  const notStaff = (n) => /^(tourist|prisoner|cop|hiker|beach)$/.test(n.kind) || !!(state.inside && /^(house|cottage|cabin|farmhouse)$/.test(state.inside.it.id));
   const isStaff = (n) => !n.who && !n.cf && Math.abs(((n.a0 ?? n.a) % TAU + TAU) % TAU - Math.PI) < 0.3;
 
 
@@ -14424,13 +14426,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (player.hurtT > 0 && ((T * 16) | 0) % 2) return;        // blinks with the player when hurt
     const it = ITEMS[id];
     if (!it || !it.pack) return;
-    const cv = packSprite(id);
+    const cv = packSprite(id), [sx, sy, tw] = meleeSwayNow();    // (3.9.2, user: it goes with your body through a melee swing)
     if (pass === 'shadow') {                                   // its shadow goes under the player, like the player's own
       ctx.save(); ctx.globalAlpha = 0.4;
-      drawRot(silhouette(cv), 0, 0, cv.width, cv.height, player.x + 1, player.y + 2, player.a, null, 16);
+      drawRot(silhouette(cv), 0, 0, cv.width, cv.height, player.x + sx + 1, player.y + sy + 2, player.a + tw, null, 16);
       ctx.restore(); return;
     }
-    drawRot(cv, 0, 0, cv.width, cv.height, player.x, player.y, player.a, null, 16);
+    drawRot(cv, 0, 0, cv.width, cv.height, player.x + sx, player.y + sy, player.a + tw, null, 16);
   }
 
   // ===================================================================
@@ -18458,7 +18460,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function startAtHome() {
     if (!HOME_DOOR) return;
     enterInterior(HOME_DOOR);
-    const U = SC.home.bed ? SC.home.bed.use : SC.spawn;           // (HH-DECO: no bed placed: the front door)
+    const U = SC.home.bed ? bedOut(SC.home.bed) : SC.spawn;       // (HH-DECO: no bed placed: the front door)
     player.x = U[0]; player.y = U[1]; player.a = Math.PI;
     snapCamera();
   }
@@ -18495,15 +18497,22 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function drawSleepBlack() { if (SLEEPF.k > 0) { ctx.fillStyle = 'rgba(0,0,0,' + SLEEPF.k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); } }
   function beginSleep() {
     if (player.inv.equip && ITEMS[player.inv.equip].weapon) cycleWeapon();
-    player.act = { kind: 'sleep', t: 0, done: 0, s0: player.sleep };
+    player.act = { kind: 'sleep', t: 0, done: 0, s0: player.sleep, from: [player.x, player.y] };
     SFX.play('bed_lie', { x: player.x, y: player.y });
+  }
+  /** Where you get out of bed: [x, y, facing] beside it, never over the foot (3.9.2, user), on the side nearest `from` (where you got in).
+   *  A bed with no open side (walls or furniture along both) and the built-in beds use their own spot. */
+  function bedOut(B, from) {
+    const L = (B.sides || []).slice(); if (!L.length) return [B.use[0], B.use[1], Math.PI / 2];
+    if (from) L.sort((p, q) => dist(p[0], p[1], from[0], from[1]) - dist(q[0], q[1], from[0], from[1]));
+    return L[0];
   }
   /** Stop sitting / washing / sleeping (a hit wakes you too). */
   function endHomeAct() {
     const A = player.act;
     player.act = null;
     if (!A) return;
-    if (A.kind === 'sleep') { const U = SC.home && SC.home.bed ? SC.home.bed.use : [player.x, player.y]; player.x = U[0]; player.y = U[1]; player.a = Math.PI / 2; }
+    if (A.kind === 'sleep') { const U = SC.home && SC.home.bed ? bedOut(SC.home.bed, A.from) : [player.x, player.y, Math.PI / 2]; player.x = U[0]; player.y = U[1]; player.a = U[2]; }
     else if (A.stand) { player.x = A.stand[0]; player.y = A.stand[1]; }
   }
   /** Game hours to add this frame while asleep (8 hours over SLEEP_TIME real seconds). */
@@ -19324,8 +19333,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         return;
       }
       const staff = isStaff(n), reach = staff ? 30 : 18;           // staff are reached across the counter
-      out.push({ id: 'in' + i, label: 'TALK TO ' + (staff ? 'STAFF' : PED_NAME[n.kind] || 'STRANGER'), icon: 'talk', x: n.x, y: n.y, r: reach, pri: 1, mark: 7,
-        run: () => talkTo(n, n.kind, staff) });
+      out.push({ id: 'in' + i, label: 'TALK TO ' + (staff && !notStaff(n) ? 'STAFF' : PED_NAME[n.kind] || 'STRANGER'), icon: 'talk', x: n.x, y: n.y, r: reach, pri: 1, mark: 7,
+        run: () => talkTo(n, n.kind, staff && !notStaff(n)) });
       if (staff && food) out.push({ id: 'order' + i, label: 'ORDER FOOD', x: n.x, y: n.y, r: reach, pri: 2, mark: 7, run: () => openStore(ins.it.id) });
     });
     return out;
@@ -23067,7 +23076,29 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const talkLabel = (t, label) => (t.phone && Object.prototype.hasOwnProperty.call(PHT_OPT, label) ? PHT_OPT[label] : label);
   window.HH_PHONETALK = { PHT_SAY, PHT_OPT, phtSay, talkLabel };
   // ==== end HH-PHONETALK ====
-  const say2 = (t, s) => { s = s.toUpperCase(); mysHeard(s); t.text = t.phone ? phtSay(s) : s; t.shown = 0; };
+  let ptName = () => 'SWEETIE';                                 // HH-TALKCTX
+  /** What a partner says: SEE YOU, FRIEND. is SEE YOU, SWEETIE. */
+  const ptSay = (n, s) => s.replace(/, (?:MY )?(?:FRIEND|PAL|BUDDY|BUD|AMIGO|CHAMP|MATE)(?=[.!?,])/g, () => ', ' + ptName(n));
+  /** HH-TALKCTX (3.9.2, user): are they really at work? 'desk': at their post. 'round': on duty out and about (police, drivers,
+   *  lifeguards). null: not at work, whatever the hour says. */
+  function workNow(n, who, phone) {
+    if (!n || !n.job) return null;
+    const cop = isCop(n);
+    if (who && who.staff && SC !== CITY) return cop ? 'round' : 'desk';
+    if (!onShift(n)) return null;
+    if (phone || (who && who.phantom)) return 'desk';
+    const P = PLACES[n.job.place];
+    if (SC !== CITY) return cop ? 'round' : state.inside && P && (P.door || n.job.place) === state.inside.door.id ? 'desk' : null;
+    return cop || n.job.drive || (who && P && P.spot && dist(who.x, who.y, P.spot[0], P.spot[1]) < 260) ? 'round' : null;
+  }
+  const DUTY_GREET = {
+    sunny: ['HI THERE! I\'M WORKING, BUT I\'VE GOT A SECOND.', 'HEY! ON THE JOB, BUT WHAT\'S UP?'], grumpy: ['I\'M WORKING. WHAT IS IT?', 'MAKE IT QUICK, I\'M ON DUTY.'],
+    shy: ['OH, UM, HI. I\'M WORKING RIGHT NOW.', 'H-HI. IS EVERYTHING OKAY?'], smooth: ['ON THE CLOCK. WHAT\'S UP?', 'I\'M WORKING, BUT GO AHEAD.'],
+    nerdy: ['HELLO. I\'M ON DUTY. IS SOMETHING WRONG?', 'HI. I HAVE ABOUT A MINUTE.'], tough: ['ON DUTY. WHAT IS IT?', 'WORKING. TALK FAST.'],
+    gentle: ['HELLO, DEAR. I\'M WORKING. ARE YOU ALL RIGHT?', 'HELLO. I CAN SPARE A MOMENT.'], wild: ['YO! ON THE JOB! WHAT\'S UP?', 'HEY HEY! CAN\'T STOP LONG!'],
+    proper: ['GOOD DAY. I\'M ON DUTY.', 'GOOD DAY. IS ANYTHING THE MATTER?'], dreamy: ['HEY. WORKING, SORT OF. WHAT\'S UP?', 'OH, HI. JUST MAKING MY ROUNDS.'],
+  };
+  const say2 = (t, s) => { s = s.toUpperCase(); if (t.n && isPartner(t.n)) s = ptSay(t.n, s); mysHeard(s); t.text = t.phone ? phtSay(s) : s; t.shown = 0; };
   function openTalk(n, who) {
     const s = soc(n), t = { n, who, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set() };   // used: options already picked this conversation
     state.talk = t;
@@ -23079,8 +23110,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     SFX.play('talk', { x: who.x, y: who.y });
     if (hurtTalk(t)) return;                                       // HH-HURTREL: you attacked them lately
     if (s.rel < 15) { say2(t, coldGreet(n) + ' I\'M NOT TALKING TO YOU.'); t.opts = [['SORRY ABOUT BEFORE.', () => apologize(t)], ['GOODBYE.', () => goodbye(t)]]; return; }
-    t.busy = onShift(n) && s.rel < 60;                          // working: friendly but brief, unless you're close
-    if (t.busy) say2(t, pick(WORK_GREET[n.personality] || WORK_GREET.sunny) + (first ? ' I\'M ' + introName(n) + '.' : ''));
+    t.duty = workNow(n, who);
+    t.busy = !!t.duty && s.rel < 60 && !isPartner(n);           // working: friendly but brief, unless you're close
+    if (t.busy) say2(t, pick(t.duty === 'round' ? DUTY_GREET[n.personality] || DUTY_GREET.sunny : WORK_GREET[n.personality] || WORK_GREET.sunny) + (first ? ' I\'M ' + introName(n) + '.' : ''));
     else say2(t, (s.rel < 40 ? coldGreet(n) : n.lines.greet[tierOf(s.rel)]) + (first ? ' I\'M ' + introName(n) + '.' : ''));
     t.opts = rootOpts(t);
   }
@@ -23227,7 +23259,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const shop = SC !== CITY && state.inside && t.who.staff && !t.phone && STORES[state.inside.it.id] ? state.inside.it.id : null;
     if (shop) o.push([STORES[shop].food ? 'I\'D LIKE TO ORDER.' : 'WHAT DO YOU HAVE FOR SALE?', () => { closeTalk(); openStore(shop); return false; }]);
     if (t.busy) {                                              // on the clock: shop talk only
-      o.push(['WHAT DO YOU DO HERE?', () => { learn(n, 'job'); say2(t, jobLine(n)); }]);
+      o.push([t.duty === 'round' ? 'WHAT DO YOU DO?' : 'WHAT DO YOU DO HERE?', () => { learn(n, 'job'); say2(t, jobLine(n)); }]);
       o.push(['HOW\'S IT GOING?', () => say2(t, 'BUSY. I\'M ON THE CLOCK, SORRY.')]);
       o.push(['GOODBYE.', () => goodbye(t)]);
       return o;
@@ -23304,7 +23336,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function goodbye(t) {
     if (t.pan) { t.pan.walked = true; say2(t, t.pan.per.ignored); t.opts = []; t.end = 1.8; return false; }   // walking off on a panhandler
-    say2(t, t.busy ? pick(['THANKS, COME AGAIN.', 'HAVE A GOOD ONE.', 'SEE YOU NEXT TIME.']) : t.n.lines.bye[tierOf(soc(t.n).rel)]); t.opts = []; t.end = 1.8; SFX.play('talk', { x: t.who.x, y: t.who.y }); return false; }
+    say2(t, t.busy ? pick(t.duty === 'round' ? ['BACK TO IT. TAKE CARE.', 'HAVE A GOOD ONE.', 'STAY SAFE.'] : ['THANKS, COME AGAIN.', 'HAVE A GOOD ONE.', 'SEE YOU NEXT TIME.']) : t.n.lines.bye[tierOf(soc(t.n).rel)]); t.opts = []; t.end = 1.8; SFX.play('talk', { x: t.who.x, y: t.who.y }); return false; }
   function closeTalk() {
     const t = state.talk;
     state.talk = null;
@@ -37315,6 +37347,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const p of front) { const g = reach(p[0], p[1], 1); if (g) return g; }
     return null;
   }
+  /** The open floor along a bed's two long sides: [x, y, facing away from it], as near the pillow end as there's room, the right side first (as you look at the pillow). */
+  function decoBedSides([x, y, w, h], rt, reach) {
+    const out = [], up = !(rt & 1), len = up ? h : w, head = rt === 0 || rt === 3;   // (the pillow: top, right, bottom, left)
+    for (const s of rt === 0 || rt === 1 ? [1, -1] : [-1, 1]) for (const d of [0.4, 0.5, 0.3, 0.6, 0.7, 0.2, 0.8]) {
+      const v = (head ? d : 1 - d) * len, px = up ? (s > 0 ? x + w + 4 : x - 4) : x + v, py = up ? y + v : s > 0 ? y + h + 4 : y - 4, g = reach(px, py, 1);
+      if (!g || (up ? g[1] < y || g[1] > y + h : g[0] < x || g[0] > x + w)) continue;
+      out.push([g[0], g[1], up ? s * Math.PI / 2 : s > 0 ? Math.PI : 0]); break;
+    }
+    return out;
+  }
   const decoNeedsUse = (o) => { const I = decoItem(o.id); return !!I && !I.walk && I.type !== 'decor' && I.type !== 'plant'; };   // (HH-RUGS: nor a rug)
   /** Would this layout leave the house usable? Every door, sink, the shower, the wardrobe and each piece's front. */
   function decoUsable(R, objs) {
@@ -37348,7 +37390,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       }
       if (I.bed) {
         const rt = o.rot & 3, k = Math.min(12, (rt & 1 ? w : h) / 2);           // the pillow end: top, right, bottom, left
-        H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, cover: null, u: o.u, blanket: () => decoBlanket(R, o), box: [x + w / 2, y + h / 2, Math.round(w / 2), Math.round(h / 2)] });   // (HH-BEDMARK: the bed itself, for the highlight)
+        H.beds.push({ x: rt === 1 ? x + w - 12 : rt === 3 ? x + 12 : x + w / 2, y: rt === 0 ? y + k : rt === 2 ? y + h - k : y + h / 2, a: [0, Math.PI / 2, Math.PI, -Math.PI / 2][rt], use, sides: decoBedSides(q, rt, reach), cover: null, u: o.u, blanket: () => decoBlanket(R, o), box: [x + w / 2, y + h / 2, Math.round(w / 2), Math.round(h / 2)] });   // (HH-BEDMARK: the bed itself, for the highlight)
       }
       if (I.storage === 'fridge') H.fridges.push([use[0], use[1] + 6, x + w / 2, y + h / 2]);   // (HH-FRIDGENOOK: + its middle, for the highlight)
       if (I.storage === 'drawer') H.drawers.push({ use, key: o.L ? R.door.id : R.door.id + ':' + o.u, u: o.u, mid: [x + w / 2, y + h / 2] });   // (HH-DRAWERMARK: + its middle, for the highlight)
@@ -43197,7 +43239,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   IMG.tut_install = pwaIcon(['#########', '#...#...#', '#...#...#', '#.#####.#', '#..###..#', '#...#...#', '#########', '...###...']);
   IMG.tut_home = pwaIcon(['....#....', '...###...', '..#####..', '.#######.', '..#####..', '..##.##..', '..##.##..', '..#####..']);
   const PWA_PAGE = 1;                                                  // right after WELCOME
-  TUT_PAGES.splice(PWA_PAGE, 0, { t: 'PLAY IT AS AN APP', b: () => {
+  const PWA_LAG = 'GAME LAGGING? YOU MAY HAVE TO TURN ON HARDWARE ACCELERATION IN YOUR BROWSER\'S SETTINGS.';   // (3.9.2, user: Android, installed or not)
+  TUT_PAGES.splice(PWA_PAGE, 0, { t: 'PLAY IT AS AN APP', b: () => { const L = pwaSteps(); return pwaAndroid ? [...L, PWA_LAG] : L; } });
+  function pwaSteps() {
     if (pwaApp()) return ['YOU\'RE PLAYING THE APP VERSION: FULL SCREEN, NO ADDRESS BAR. NICE!',
       'OPEN RETRO HUSTLE FROM ITS ICON ON YOUR HOME SCREEN ANY TIME.'];
     const head = 'ADD IT TO YOUR HOME SCREEN TO PLAY FULL SCREEN, WITH NO ADDRESS BAR:';
@@ -43213,7 +43257,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return ['YOU CAN INSTALL RETRO HUSTLE AS AN APP, IN ITS OWN WINDOW:',
       { icon: 'tut_install', f: 'gold', s: 'INSTALL', d: 'CLICK IT IN THE URL BAR.' },
       'THAT\'S CHROME AND EDGE. ON A PHONE, ADD IT TO YOUR HOME SCREEN TO PLAY FULL SCREEN.'];
-  } });
+  }
   /** The INSTALL button sits just right of SKIP. */
   drawTut = ((orig) => function () {
     orig.apply(this, arguments);
@@ -44125,7 +44169,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const met = n && soc(n).met, r = f.apply(this, arguments), t = state.talk;
     if (!t || t.n !== n || t.end || t.phone || !voOf(n) || !n.lines) return r;
     const rel = soc(n).rel, busy = t.busy, L = voLines(n, busy ? 'shop' : 'hi', false); if (!L.length || (!busy && (!met || rel < 40))) return r;
-    const old = voStarts(t, busy ? WORK_GREET[n.personality] || WORK_GREET.sunny : [n.lines.greet[tierOf(rel)]]);
+    const old = voStarts(t, busy ? (t.duty === 'round' ? (n.job.drive ? [] : DUTY_GREET[n.personality] || DUTY_GREET.sunny) : WORK_GREET[n.personality] || WORK_GREET.sunny) : [n.lines.greet[tierOf(rel)]]);
     if (old && Math.random() < (busy ? 0.65 : rel >= 60 ? 0.75 : 0.45)) say2(t, voPick(L) + t.text.slice(old.length));
     return r;
   })(openTalk);
@@ -44752,6 +44796,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // right after the title. New players (guide not done yet) skip it: their version is recorded silently.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
+    { v: '3.9.2', date: 'DEC 27 2026', items: [
+      'SKATEBOARDING: A SLOWER RIDE, FLIPS THAT GO ALL THE WAY ROUND, AND DEX TEACHES THE NEXT MOVE ONCE YOU LAND THE LAST ONE.',
+      'YOUR PARTNER TALKS LIKE A PARTNER, AND PEOPLE ONLY TALK SHOP WHEN THEY\'RE AT WORK.',
+      'FIRE TRUCK SIRENS STOP ONCE THE CREW IS OUT. BACKPACKS MOVE WITH YOUR SWING. YOU GET OUT OF BED AT THE SIDE.',
+      'FAST TRAVEL WHILE SCUBA DIVING PUTS YOU BACK ON LAND.',
+      'ANDROID: THE GUIDE SAYS WHAT TO TRY IF THE GAME LAGS.',
+    ] },
     { v: '3.9.1', date: 'DEC 27 2026', items: [
       'WALK OR RIDE UP THE SKATE PARK RAMPS AND JUMP OFF THEM.',
       'ON FOOT, SMACK PEOPLE WITH YOUR SKATEBOARD.',
@@ -46759,6 +46810,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     state.trans = { t: 0, dur: 0.8, swapped: false, act: () => {
       if (state.talk) closeTalk();
       if (player.car) exitCar(true);                             // the car stays where you left it
+      dvEnd(); player.water = 0; player.swimStep = 0;            // (3.9.2, user) out of the sea too: no diving on dry land
       if (SC !== CITY || state.inside) { if (state.inside) onExitInterior(); useScene(CITY); state.inside = null; }
       player.act = null; player.moving = false;
       player.x = door.out[0]; player.y = door.out[1]; player.a = door.out[2];
@@ -49520,7 +49572,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   openTalk = ((f) => function (n, who) {
     const lv = smellLevel();
     if (!lv || !n) return f.apply(this, arguments);
-    const first = !soc(n).met, rel = soc(n).rel, onJob = onShift(n) && rel < 60;
+    const first = !soc(n).met, rel = soc(n).rel, onJob = !!workNow(n, who) && rel < 60;
     // will they talk? close friends always do; staff on shift do (it's their job)
     const pRefuse = onJob || rel >= 80 ? 0 : lv === 2 ? 1 : rel >= 60 ? 0.15 : rel >= 40 ? 0.4 : 0.75;
     const r = f.apply(this, arguments), t = state.talk;
@@ -50912,6 +50964,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const meleeLegs = () => (player.moving ? POSE.walk0 + (Math.floor(player.step / WALK_PX) + 2) % WD.walkFrames : POSE.idle);
   /** How far into the swing now (s), or null when it isn't swinging. */
   const meleeK = () => (MEL.M && T - MEL.t0 >= 0 && T - MEL.t0 < meleeTotal(MEL.M) ? T - MEL.t0 : null);
+  /** How far a swing has moved the body of somebody facing a: [x, y, turn], as meleeRig draws it. What they wear on their back goes along. */
+  function meleeSway(M, k, a) { if (!M || k == null) return [0, 0, 0]; const P = meleePose(M, k, [0, 0]); return [hx(a) * P.lean, hy(a) * P.lean, P.tw]; }
+  function meleeSwayNow() { const M = MEL.M, k = meleeK(); return k != null && (M.deck ? skSwingK() != null : meleeShown() === M) ? meleeSway(M, k, player.a) : [0, 0, 0]; }
   /** Start a swing: the wait before the next one, the drawn swing, the whoosh. */
   function meleeBegin(M) {
     player.punchT = M.cd; MEL.t0 = T; MEL.M = M;
@@ -51512,7 +51567,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function chaseTalkLine(n, t) {
     const rel = soc(n).rel;
     if (rel >= 70) return pick(CHASE_LINES.friend);
-    if (t.busy || (onShift(n) && rel < 60)) return pick(CHASE_LINES.work);
+    if (t.busy) return pick(CHASE_LINES.work);
     return pick(CHASE_LINES[n.personality] || CHASE_LINES.street);
   }
   openTalk = ((f) => function (n, who) {
@@ -52846,7 +52901,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the opening scene
   function cutIntroStart() {
-    const B = SC.home && SC.home.bed, U = B && B.use;
+    const B = SC.home && SC.home.bed, U = B && bedOut(B);
     const bed = !!(U && state.inside && !player.car && !player.act && dist(player.x, player.y, U[0], U[1]) < 24);
     if (player.act) return;                                       // (busy already: no scene)
     CUT.act = player.act = { kind: bed ? 'cutbed' : 'cutup', t: 0, cut: true };
@@ -52861,12 +52916,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function cutIntroStep(I, dt) {
     if (player.act !== CUT.act || !player.act) { cutIntroEnd(); return; }   // something else took over (a hit): it ends
     I.t += dt;
-    const B = SC.home && SC.home.bed, U = B && B.use;
+    const B = SC.home && SC.home.bed, U = B && bedOut(B);
     if (I.bed && !I.alarm && I.t >= 0.9) { I.alarm = true; SFX.play('alarm_clock'); }
     if (!I.up && I.t >= 2.0) {                                    // out of bed: standing beside it
       I.up = true;
       if (U) { player.x = U[0]; player.y = U[1]; }
-      player.a = Math.PI / 2; player.act.kind = 'cutup'; player.moving = false;
+      player.a = U ? U[2] : Math.PI / 2; player.act.kind = 'cutup'; player.moving = false;
     }
     if (!I.said && I.t >= (I.bed ? 2.6 : 1.2)) { I.said = true; say(player, CUT_LINE, 2.8); }
     if (I.t >= (I.bed ? 5.4 : 4.0) || I.t > 10) cutIntroEnd();
@@ -76282,7 +76337,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (f >= POSE.walk0 && f < POSE.walk0 + n) f = POSE.walk0 + st; else if (f >= POSE.armed_walk0 && f < POSE.armed_walk0 + n) f = POSE.armed_walk0 + st; else if (s.w === 2 && !s.d) f = swimFrame(p, false, 0);
     const pack = !s.w && !s.d && f !== POSE.lie && p.look.pack && packSprite(p.look.pack);
     drawRot(s.w === 1 ? p.wade : p.spr, f * WS, 0, WS, WS, p.x, p.y, p.a, s.w || f === POSE.lie ? null : s.d ? [1, 1] : [1, 2], 16);
-    if (pack) drawRot(pack, 0, 0, pack.width, pack.height, p.x, p.y, p.a, null, 16);
+    if (pack) { const [sx, sy, tw] = MLR ? meleeSway(MLR.M, MLR.k, p.a) : [0, 0, 0]; drawRot(pack, 0, 0, pack.width, pack.height, p.x + sx, p.y + sy, p.a + tw, null, 16); }
   }
   /** Their vehicle, as a car the drawing code knows. It is only ever in `cars` while a frame is drawn. */
   function mpCar(p) {
@@ -95206,7 +95261,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   const SKD = window.HH_SKATEDATA, SK_DECK = {}; SKD.DECKS.forEach((d, i) => { d.i = i; SK_DECK[d.id] = d; });
   var SKB = { on: false, a: 0, v: 0, push: 0, kick: 0, pf: -9, pr: {}, flip: null, feed: false, air: false, roll: 0, off: 0, tw: 0, moves: [], n: {}, told: false, wasAir: false, land: -9, hint: 0,
     yaw: 0, spin: null, sw: false, fk: null, gr: null, j0: null, low: 0, offr: false, ramp: null, tilt: 0, pop: false, spun: -9, gtold: false, top: 0, rh: 40, vis: 4 };
-  const SK_TOP = 96, SK_ACC = 120, SK_COAST = 62, SK_TURN = 7.5, SK_KICK = 1.15, SK_STROKE = 0.72;   // px a second; seconds from one push to the next, and how much of that is the push (the rest you glide)
+  const SK_TOP = 74, SK_ACC = 95, SK_COAST = 50, SK_TURN = 7.5, SK_KICK = 1.15, SK_STROKE = 0.72;   // px a second; seconds from one push to the next, and how much of that is the push (the rest you glide)
   const SK_TRICKS = [
     { id: 'ollie', name: 'OLLIE', free: true, how: () => ctl('J OR X WHILE YOU RIDE', 'JUMP WHILE YOU RIDE', 'RT WHILE YOU RIDE'), about: 'EVERY OTHER MOVE STARTS HERE.' },
     { id: 'spin', name: 'SPIN', free: true, how: () => 'FLICK LEFT OR RIGHT, THEN JUMP', about: 'CHEST FIRST IS FRONTSIDE.' },
@@ -95328,8 +95383,8 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     const r = f.apply(this, arguments); SKB.tilt = 0; if (!r0 || !RZ.fall || !player) return r;
     const u = SK_UP[r0.s], up = SKB.on && SKB.feed && u ? Math.max(0, Math.sin(SKB.a) * u[0] - Math.cos(SKB.a) * u[1]) : 0;   // how straight up the slope you're going
     if (JMP.rest > 0) { if (SKB.on) { const d = RZ.z - z0; SKB.v = clamp(SKB.v - d * 1.5, d > 0 ? Math.min(SKB.v, 30) : 0, SK_TOP * 1.2); SKB.tilt = d > 0.25 ? 2 : d < -0.25 ? -2 : 0; } }
-    else if (RZ.vz < 0) RZ.vz -= SKB.v * up * 0.3;                      // popped on the way up
-    else if (up > 0.3 && r0.k === 'wedge') { RZ.vz = -SKB.v * up * 0.5; SKB.j0 = [player.x, player.y]; SFX.play('sk_pop', { x: player.x, y: player.y, vol: 0.6 }); }   // off the kicker
+    else if (RZ.vz < 0) RZ.vz -= SKB.v * up * 0.39;                      // popped on the way up
+    else if (up > 0.3 && r0.k === 'wedge') { RZ.vz = -SKB.v * up * 0.65; SKB.j0 = [player.x, player.y]; SFX.play('sk_pop', { x: player.x, y: player.y, vol: 0.6 }); }   // off the kicker
     else if (RZ.z < 3.5 && !(jumpLow(player.x, player.y) > 0)) { roofClear(); player.water = depthAt(player.x, player.y); }   // off the low edge
     return r;
   })(updatePlayer);
@@ -95512,6 +95567,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function skInk(g) { const I = g.getImageData(0, 0, 28, 28), d = I.data, at = (x, y) => x >= 0 && y >= 0 && x < 28 && y < 28 && d[(y * 28 + x) * 4 + 3] > 0, E = []; for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) if (!at(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) E.push([x, y]); g.fillStyle = '#181428'; for (const [x, y] of E) g.fillRect(x, y, 1, 1); }
   /** Board D rolled r / 16 of a turn about its length (0: grip up, 8: picture up), nose p up (-2..3). */
   function skBoard(D, r, p = 0) {
+    if (r) return skRolled(D, r);
     return skKeep('b' + D.i + '|' + r + '|' + p, (F) => {
       const th = r / 16 * TAU, c = Math.cos(th), s = Math.sin(th), L = 17 - Math.abs(p), y0 = SKC - 8 + (p > 0 ? 0 : -p), art = [];
       D.art((x, y, w, h, col) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (x + i >= 0 && x + i < 20 && y + j >= 0 && y + j < 6) (art[x + i] = art[x + i] || [])[y + j] = col; });
@@ -95529,6 +95585,28 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
         }
       }
       if (under || side) wheels(true);
+    });
+  }
+  /** Part way through a flip: the deck, its trucks and wheels turned as one solid thing and seen from above, so it keeps going the same way round. */
+  function skRolled(D, r) {
+    return skKeep('b' + D.i + '|' + r + '|0', (F) => {
+      const th = r / 16 * TAU, c = Math.cos(th), s = Math.sin(th), L = 17, y0 = SKC - 8, art = [], lit = 0.72 + 0.28 * Math.abs(c);
+      D.art((x, y, w, h, col) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (x + i >= 0 && x + i < 20 && y + j >= 0 && y + j < 6) (art[x + i] = art[x + i] || [])[y + j] = col; });
+      const wy = [4, 15].map((q) => y0 + Math.round(q * L / 20));
+      for (let i = 0; i < L; i++) {
+        const y = y0 + i, Z = {}, half = i === 0 || i === L - 1 ? 1.45 : 2.45, u = Math.min(19, Math.floor(i * 20 / L)), near = Math.min(...wy.map((q) => Math.abs(q - y)));
+        // v: across the board, d: down from the grip. What's highest in each column of pixels is what you see
+        const at = (v, d, col) => { const x = Math.floor(SKC + 0.5 + v * c - (d - 0.8) * s), z = -(d - 0.8) * c - v * s; if (!Z[x] || z > Z[x][0] + 1e-6) Z[x] = [z, col]; };
+        for (let v = -half; v <= half + 1e-6; v += half / 10) {
+          const e = Math.abs(v) > half - 0.5 || i === 0 || i === L - 1;
+          at(v, 0, e ? D.trim : (i * 5 + Math.round(v + 2) * 3) % 7 === 0 ? '#3c3a48' : '#302e3a');
+          at(v, 1.6, tvMul((art[u] || [])[clamp(Math.floor((2.5 - v) * 6 / 5), 0, 5)] || D.trim, lit));
+        }
+        for (const v of [-half, half]) for (let d = 0.2; d < 1.5; d += 0.2) at(v, d, tvMul(D.trim, 0.85));
+        if (near === 0) for (let v = -2; v <= 2; v += 0.25) at(v, 2.4, '#c0c8d4');
+        if (near <= 1) for (const m of [-1, 1]) for (let v = 1.8; v <= 3.41; v += 0.2) for (let d = 1.8; d <= 3.81; d += 0.25) at(m * v, d, near === 0 && v > 3.3 ? '#8890a0' : D.wheel);
+        for (const x in Z) F(+x, y, 1, 1, Z[x][1]);
+      }
     });
   }
   /** Under your arm: the board on its edge, the picture outwards. */
@@ -95637,7 +95715,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function skTalk(p) {
     if (SKB.on) skOff(); const t = (state.talk = { n: SK_DEX, who: p, sel: 0, opts: [], text: '', shown: 0, end: 0, used: new Set(), dtc: true, skc: true });
     p.a = angTo(p.x, p.y, player.x, player.y); SFX.play('talk', { x: p.x, y: p.y });
-    say2(t, skKnows('kickflip') ? pick(['YO! LET\'S SEE THAT KICKFLIP.', 'BACK AGAIN! THE CONCRETE MISSED YOU.', 'BEND YOUR KNEES. THAT\'S MY ADVICE FOR EVERYTHING.']) : 'YO! YOU SKATE? YOU LOOK LIKE YOU\'RE ABOUT TO.'); t.opts = skOpts(t);
+    const due = skDue(); say2(t, due ? 'YO! LET\'S SEE THAT ' + due.name + '.' : skKnows('kickflip') && skMore() ? 'YOU LANDED IT! WANT TO LEARN ANOTHER ONE?' : skKnows('kickflip') ? pick(['LOOK WHO CAN SKATE!', 'BACK AGAIN! THE CONCRETE MISSED YOU.', 'BEND YOUR KNEES. THAT\'S MY ADVICE FOR EVERYTHING.']) : 'YO! YOU SKATE? YOU LOOK LIKE YOU\'RE ABOUT TO.'); t.opts = skOpts(t);
   }
   function skLearn(id, quiet) { const L = (id === 'grinds' ? SK_GRINDS.map((k) => k.id) : [id]).filter((q) => !SKB.moves.includes(q)); if (!L.length) return; SKB.moves.push(...L); if (!quiet) { taskDone('sklearn'); xpReward(15); SFX.play('mission_complete'); HH_PROMPT((L.length > 1 ? 'NEW SKATE MOVES: ' + L.length + ' GRINDS' : 'NEW SKATE MOVE: ' + SK_BY[id].name) + '. SEE THE SKATE TAB IN STATUS.', 5); } skTab(); }
   /** What Dex says, a page at a time. */
@@ -95650,13 +95728,21 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
       'CHEST FIRST IS FRONTSIDE. BACK FIRST IS BACKSIDE. ' + ctl('J', 'JUMP', 'RT') + ' POPS YOU OFF AGAIN. THAT\'S ALL FIVE!'],
     spin: 'FLICK THE STICK TO YOUR LEFT OR RIGHT, THEN JUMP RIGHT AWAY. CHEST FIRST IS FRONTSIDE, BACK FIRST IS BACKSIDE. IT WORKS WITH FLIPS TOO.',
   };
+  /** What Dex taught you that you haven't landed yet: { name, how }, or null. One grind of the five will do. (user, 3.9.2) */
+  function skDue() {
+    const k = SK_TRICKS.find((q) => q.dir && skKnows(q.id) && !(SKB.n[q.id] > 0)); if (k) return { name: k.name, how: SK_SAY.flip(k) + ' START IT EARLY.' };
+    return skGrindOk() && !SK_GRINDS.some((q) => SKB.n[q.id] > 0) ? { name: 'GRIND', how: 'OLLIE UP AND COME DOWN ON A RAIL. ANY OF THE FIVE COUNTS.' } : null;
+  }
+  const skMore = () => !skGrindOk() || SK_TRICKS.some((k) => k.dir && !skKnows(k.id));   // is there anything left to teach?
   function skOpts(t) {
     const o = [], own = SKD.DECKS.some((d) => hasItem(d.id) || player.inv.equip === d.id);
     if (!skKnows('kickflip')) o.push(['TEACH ME A TRICK.', () => { skLearn('kickflip'); say2(t, 'KICKFLIP! ' + ctl('JUMP, THEN HOLD RIGHT AND PRESS SPACE.', 'JUMP, THEN PUSH THE STICK RIGHT AND HIT TRICK.', 'JUMP, THEN PUSH THE STICK RIGHT AND HIT TRICK.') + ' FLICK IT, WATCH IT TURN, LAND ON THE BOLTS.' + (own ? '' : ' OH, AND GET A BOARD. KICKTAIL, RIGHT ACROSS THE ROAD.')); }]);
     else {
       const nx = SK_TRICKS.find((k) => k.dir && !skKnows(k.id)), kn = SK_TRICKS.filter((k) => k.dir && skKnows(k.id));
-      if (!skGrindOk()) o.push(['TEACH ME TO GRIND.', () => { skLearn('grinds'); skPages(t, SK_SAY.grinds()); return false; }]);
-      if (nx) o.push([nx.id === 'shuvit' ? 'TEACH ME ONE MORE TRICK.' : 'TEACH ME ANOTHER FLIP.', () => { skLearn(nx.id); say2(t, nx.name + '! ' + SK_SAY.flip(nx) + (nx.id === 'shuvit' ? ' THE BOARD GOES HALF WAY ROUND UNDER YOU. DON\'T GO WITH IT.' : ' SAME AS THE KICKFLIP, BUT OFF YOUR HEEL.')); }]);
+      const due = skDue();
+      if (due && skMore()) o.push(['TEACH ME SOMETHING NEW.', () => say2(t, 'NOT YET! LAND A ' + due.name + ' FIRST, THEN COME BACK. ' + due.how)]);
+      if (!due && !skGrindOk()) o.push(['TEACH ME TO GRIND.', () => { skLearn('grinds'); skPages(t, SK_SAY.grinds()); return false; }]);
+      if (!due && nx) o.push([nx.id === 'shuvit' ? 'TEACH ME ONE MORE TRICK.' : 'TEACH ME ANOTHER FLIP.', () => { skLearn(nx.id); say2(t, nx.name + '! ' + SK_SAY.flip(nx) + (nx.id === 'shuvit' ? ' THE BOARD GOES HALF WAY ROUND UNDER YOU. DON\'T GO WITH IT.' : ' SAME AS THE KICKFLIP, BUT OFF YOUR HEEL.')); }]);
       if (skGrindOk()) o.push(['HOW DO GRINDS GO AGAIN?', () => { skPages(t, SK_SAY.grinds()); return false; }]);
       o.push(['HOW DO THE FLIPS GO AGAIN?', () => { skPages(t, kn.map((k) => k.name + ': ' + SK_SAY.flip(k) + ' DO IT EARLY.')); return false; }]); o.push(['HOW DO I SPIN?', () => say2(t, SK_SAY.spin)]);
     }
@@ -95836,6 +95922,129 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   Object.assign(BROWSE_KIND, { MASK: (i) => i.face === 'mask', SWORD: (i) => i.sword });
   window.HH_LOTUS = { MASKS: LL_MASKS, SWORDS: LL_SWORDS, WALL: LL_WALL };   // (for tests)
   // ==== end HH-LOTUS ====
+
+  // ==== HH-TALKCTX (3.9.2, user): who you are to them, and whether they are really at work, decide what gets said.
+  // 1. A partner talks like a partner: their own hellos, goodbyes and phone hellos with a pet name, no FRIEND, and none of
+  //    the getting-to-know-you questions (what you'd have learned from them is filled in on their profile).
+  // 2. Someone with a job who isn't at it (see workNow) never talks as if you'd walked into their shop.
+  const PT_PET = { sunny: 'SWEETIE', grumpy: 'HON', shy: 'SWEETHEART', smooth: 'DARLING', nerdy: 'DEAR', tough: 'BABE', gentle: 'LOVE', wild: 'BABE', proper: 'DARLING', dreamy: 'SUNSHINE' };
+  ptName = (n) => PT_PET[n.personality] || 'SWEETIE';
+  const ptBy = (M, n) => pick(M[n.personality] || M.sunny).replace(/\{P\}/g, ptName(n));
+  const PT_HI = {
+    sunny: ['THERE\'S MY FAVORITE FACE! COME HERE, {P}!', 'HI, {P}! I WAS JUST THINKING ABOUT YOU!', '{P}! MY DAY JUST GOT BETTER!'],
+    grumpy: ['OH, IT\'S YOU, {P}. GOOD.', 'TOOK YOU LONG ENOUGH, {P}. I MISSED YOU. DON\'T TELL ANYONE.'],
+    shy: ['H-HI, {P}. I MISSED YOU.', 'OH! {P}. I STILL GET BUTTERFLIES.'],
+    smooth: ['HELLO, {P}. YOU LOOK GOOD. YOU ALWAYS DO.', 'THERE YOU ARE, {P}. I SAVED YOU A KISS.'],
+    nerdy: ['HELLO, {P}! I\'VE BEEN COUNTING THE HOURS. IT WAS A LOT.', 'HI, {P}! PROBABILITY OF ME SMILING: ONE HUNDRED PERCENT.'],
+    tough: ['HEY, {P}. COME HERE.', 'THERE YOU ARE, {P}. YOU GOOD? ANYBODY BOTHER YOU?'],
+    gentle: ['HELLO, {P}. I\'M SO GLAD YOU\'RE HERE.', 'THERE YOU ARE, MY {P}. HOW WAS YOUR DAY?'],
+    wild: ['{P}! GET OVER HERE! I MISSED YOU LIKE CRAZY!', 'THERE\'S MY PARTNER IN CRIME! HEY, {P}!'],
+    proper: ['HELLO, {P}. I\'VE BEEN LOOKING FORWARD TO THIS.', 'AH, {P}. THE BEST PART OF MY DAY.'],
+    dreamy: ['HEY, {P}. THE WHOLE DAY FEELS WARMER NOW.', 'HI, {P}. I DREAMED ABOUT YOU. IT WAS A GOOD ONE.'],
+  };
+  const PT_WORK = ['HI, {P}! I\'M WORKING, BUT I ALWAYS HAVE TIME FOR YOU.', 'YOU CAME TO SEE ME AT WORK? YOU\'RE THE BEST, {P}.', 'HEY, {P}. THIS SHIFT JUST GOT A LOT BETTER.'];
+  const PT_BYE = {
+    sunny: ['BYE, {P}! I MISS YOU ALREADY!', 'LOVE YOU, {P}! SEE YOU SOON!'], grumpy: ['DON\'T BE LONG, {P}.', 'GO ON, {P}. LOVE YOU. DON\'T MAKE IT WEIRD.'],
+    shy: ['BYE, {P}. I, UM... I LOVE YOU.', 'COME BACK SOON, {P}. PLEASE.'], smooth: ['UNTIL TONIGHT, {P}.', 'DON\'T MISS ME TOO MUCH, {P}.'],
+    nerdy: ['BYE, {P}. I LOVE YOU. THAT\'S A PROVEN FACT.', 'SEE YOU SOON, {P}. I\'LL BE COUNTING.'], tough: ['STAY SAFE, {P}. I MEAN IT.', 'LOVE YOU, {P}. WATCH YOUR BACK.'],
+    gentle: ['TAKE CARE OF YOURSELF, {P}. I LOVE YOU.', 'HURRY BACK TO ME, {P}.'], wild: ['LOVE YOU, {P}! GO CAUSE SOME TROUBLE!', 'LATER, {P}! MISS ME LOTS!'],
+    proper: ['DO HURRY BACK, {P}.', 'UNTIL LATER, {P}. WITH ALL MY LOVE.'], dreamy: ['FLOAT BACK TO ME SOON, {P}.', 'LOVE YOU, {P}. TO THE MOON AND ALL THAT.'],
+  };
+  const PT_NICE = {
+    sunny: ['AW! GOOD TO SEE YOU TOO, {P}!'], grumpy: ['YEAH, YEAH. YOU TOO, {P}.'], shy: ['Y-YOU TOO, {P}. I\'M BLUSHING, AREN\'T I?'], smooth: ['IT\'S ALWAYS BETTER WITH YOU, {P}.'],
+    nerdy: ['THE FEELING IS EXACTLY MUTUAL, {P}.'], tough: ['HEH. COME HERE, {P}.'], gentle: ['AND YOU, {P}. YOU MAKE ME SO HAPPY.'], wild: ['BABE! STOP! NO, DON\'T STOP!'],
+    proper: ['THE PLEASURE IS ALL MINE, {P}.'], dreamy: ['MM. SAY IT AGAIN, {P}.'],
+  };
+  const PT_CALL = {
+    sunny: ['HI, {P}! I WAS HOPING IT WAS YOU!'], grumpy: ['YEAH? OH. HI, {P}. I WAS ABOUT TO CALL YOU.'], shy: ['H-HI, {P}. I LIKE IT WHEN YOU CALL.'], smooth: ['HELLO, {P}. MISS ME?'],
+    nerdy: ['HELLO, {P}! YOU HAVE YOUR OWN RINGTONE, YOU KNOW.'], tough: ['HEY, {P}. EVERYTHING OKAY?'], gentle: ['HELLO, {P}. IT\'S SO NICE TO HEAR YOUR VOICE.'], wild: ['BABE! I WAS JUST TALKING ABOUT YOU!'],
+    proper: ['HELLO, {P}. WHAT A LOVELY SURPRISE.'], dreamy: ['HEY, {P}. I KNEW IT WAS YOU BEFORE IT RANG.'],
+  };
+  const PT_ROW = 'GOOD TO SEE YOU, SWEETIE.';
+  PHT_OPT[PT_ROW] = 'GOOD TO HEAR YOUR VOICE, SWEETIE.';
+  const PT_KNOWN = ['WHERE DO YOU HANG OUT?', 'WHAT DO YOU DO?', 'WHAT DO YOU DO HERE?', 'WHERE DO YOU LIVE?', 'TELL ME ABOUT YOURSELF.', 'WHAT ARE YOU INTO?', 'WHAT\'S YOUR DREAM?', 'WANT TO HANG OUT SOMETIME?'];
+  const ptTalk = (t) => !!(t && t.n && isPartner(t.n) && t.n.lines && NPCS.includes(t.n) && !(t.pan || t.mug || t.dl || t.biz));
+  /** Their profile, once you're together: nothing on it is still ???. */
+  function ptLearn(n) { if (n.job) learn(n, 'job'); learn(n, 'home'); learn(n, 'interest'); for (const q of n.places || []) learn(n, 'place', q); }
+  rootOpts = ((f) => function (t) {
+    if (!ptTalk(t)) return f.apply(this, arguments);
+    const n = t.n; ptLearn(n);
+    const o = f.apply(this, arguments); if (!Array.isArray(o)) return o;
+    const out = o.filter((r) => !PT_KNOWN.includes(r[0]) && r[0] !== 'WHY ' + n.interest + '?');
+    for (const r of out) if (r[0] === 'GOOD TO SEE YOU, FRIEND.' || r[0] === 'YOU SEEM GREAT.') { const run = r[1]; r[0] = PT_ROW; r[1] = function () { const q = run.apply(this, arguments); say2(t, ptBy(PT_NICE, n)); return q; }; }
+    return out;
+  })(rootOpts);
+
+  // ---- off work: lines that only fit across their own counter (or on their beat), and what they say instead
+  const OFF_RE = new RegExp('WELCOME|HELP YOU|CAN I HELP|HELP WITH|NEED (A HAND|SOMETHING|ANYTHING)|SOMETHING YOU NEED|LOOKING (FOR|TO GET)|APPOINT|CUSTOMER|CUT OFF, PAL|ON THE HOUSE|WITH MY SHOES|IN THE STORE|COME IN\\b|COME THROUGH|COME ABOARD|'
+    + '\\bSIT\\b|SIT DOWN|COUNTER|TABLE|MENU|STOOL|CHAIR|DRYER|\\bDOOR\\b|KETTLE|TEA FIRST|MIST\\. TEA|COFFEE\'S|PACKS ARE|HELMETS|GRIDDLE|THE POT\\b|GOOD BEANS|FREE ADVICE|ON A SCHEDULE|HOP ON|YOUR STOP|PASSENGER|SIGN (HERE|OUT|THE)|'
+    + 'BUYING|SELLING|SPECIAL PRICE|REAL PRICE|HAS A PRICE|WHADDAYA NEED|WHAT DO YOU NEED|SAV(ED|ING) (YOU|THE|YOUR)|SET A FEW|PUT YOU IN|NEW ONE IN|CAME IN\\b|ARE IN\\.|HUNGRY\\?|USUAL (ROOM|SPOT|SUITE)|THE USUAL|GADGET|UPGRADE|THIS SCREEN|WHAT ARE WE (FIXING|CATCHING|CLIMBING|BREAKING)|WHAT BROKE|'
+    + 'PUMP|FILLING UP|YOU NEED AIR|LANE|ROLL A FEW|PUPPIES|KITTEN|MASK|PAINT\'S|WIPE YOUR|BOXING CLUB|BEND ANYTHING|PRESCRIPTION|FORM\\?|TICKET|WHICH FLOOR|ESCALATOR|GOING (UP|DOWN)|FRONT OF THE|ON THE LIST|TOASTED|FRESH ONE|^NEXT\\b|\\bNEXT\\.|YOUR ORDER|YOUR BUSINESS|'
+    + 'CITIZEN\\. KEEP|ON PATROL|OUT OF THE WAY|CIVILIAN|IS THERE A PROBLEM|SOMETHING WRONG|EVERYTHING ALRIGHT|OUT OF TROUBLE|ALL QUIET|STAY BACK|NO LETTERS|SAFETY GLASSES|HOLD (THIS|OUT)|BEHIND THE|GET CLOSE|PLAIN OR|FOLD IT|WHAT\'LL IT|WHAT CAN I|SPICY, SMOKY|EXPECTED|VISITOR|THAT PILE|SMELL THIS|SMELL ANYTHING|'
+    + 'WALK(ED)? IN\\b|WALKING IN|DUCK! NOT|SHOW ME THE HANDS|BOOTH|HANDS ARE COLD|CATCH!|THE BLADE|VISITING|BREAKFAST|KEY TO THE TOWN|FERRY RUNS|SIREN GOES|THE STEAM|WARM POOL|SHOES ARE OPTIONAL|FIRST ONE\'S ON|EGGS|HAIRLINE|FLATTOP|SHOES OFF|ARMS OUT|THE TOES|EXTRA LOG|HALL IS QUIET|PLATFORM|MY PLINTH|STANDING ON (FOUR|MY)|'
+    + 'ON MY (HILL|PAPERWORK)|MY PAPERWORK|THE TOP OF EVERYTHING|WINDOW, OR|LINE\'S WAITING|'
+    + 'COME AGAIN|COME BACK (SOON|HUNGRY|TOMORROW|AND SEE|TUESDAY|FRIDAY|WHEN YOU\'RE DESP|BEFORE THE CRUST|ANY ?TIME|IF IT)|^ENJOY|DISPLAYS|TAKE A (CARD|NUMBER|TOWEL|PICKLE|PENNY|CUCUMBER)|THERE\'S A LINE|DIGEST|WEAR IT|TIP YOUR|MIND THE (STEP|GAP|POLE|HEM|TAIL|REVOLVING|THIRD|PLINTH|WET PAINT)|WATCH (THE (HOSE|DOORS|ICE)|YOUR STEP)|'
+    + 'FOR THE ROAD|LISTINGS|REFUNDS|SALES FINAL|ALL ABOARD|DOORS CLOSING|^EXIT|NO FLASH|DUE IN|PINK COPY|LEAN ON THE GLASS|THANKS? (YOU )?FOR CALLING|BUCKLE UP|THE HOOK|BARRIERS|STEMS|THE CURB|OUT OF THE CAR|SAFE HIKING|FLAGS|MAKE ME WHISTLE|FEELING OKAY|LISTEN TO THE|'
+    + 'PLAYER TWO IS OPEN|HAVE SAMPLES|WITH YOUR NAME ON IT|IN ORDER\\?|TASTE THIS|ALLERGIC|NEW BARREL|BITE THIS|GOOD OLIVES|STAND HERE|SMELL THAT|PIE TODAY|ON TIME, PLEASE|STEP UP, STEP|LEAN ON|OF THE LINE|ON THE LINE|THROW PILLOW|SHOT TOOK|EXTRA (NOODLES|CLAMS)|EAT IT|BOTH HANDS|ON THE LOT|THE RED ONE|READY TO GROW|GOOD LOCATION|FLOWERS FOR|CLOSE TO THE FIRE|CLOSE IT|VOTED ON|ON THIS FOOT|LAST FERRY|A BOWL|SO\'S THE LIGHT|OUT OF THE LIGHT|LIGHTS HERE|'
+    + 'WHERE TO\\?|CAUGHT THE FAST|HANDS UP!|HAVE TO BOOK|TRY THE DRAGON|STIR IT|DRINK IT|WATCH THE (ROCKS|CHEESE)|PIE\'S ON|NEW BATCH|ALREADY POURED|A PAIR FOR YOU|WALNUT ONE|SOMETHING ASIDE|DO A FLIP|WIND THIS|DON\'T TOUCH|RIGHT SIDE THIS|FOR YOU HERE|ROOM HERE|JUST CAME DOWN|A ROMAN|PART OF THE SONG|MADE SOMETHING FOR YOU|WALK\\. DON\'T|KARTS MISSED');
+  const OFF_HI = {
+    sunny: ['OH! HI! I DIDN\'T EXPECT TO SEE YOU OUT HERE.', 'HEY THERE! NO WORK FOR ME RIGHT NOW. ISN\'T IT GREAT?', 'HI! SO GOOD TO RUN INTO YOU!'],
+    grumpy: ['I\'M OFF THE CLOCK. WHAT?', 'HM. YOU. HI.', 'WELL. IT\'S YOU. COULD BE WORSE.'],
+    shy: ['OH... HI. I\'M NOT WORKING RIGHT NOW.', 'OH, HEY. IT\'S YOU.', 'HI! I, UM, HOPED I\'D SEE YOU AROUND.'],
+    smooth: ['OFF THE CLOCK, FINALLY. WHAT\'S UP?', 'HEY. FANCY MEETING YOU HERE.', 'LOOK WHO IT IS. PERFECT TIMING. I\'M FREE.'],
+    nerdy: ['OH. HELLO. I\'M NOT AT WORK AT THE MOMENT.', 'HELLO! WHAT ARE THE ODDS OF MEETING YOU HERE?', 'HEY! I HAVE FREE TIME AND NO PLAN. HI!'],
+    tough: ['I\'M OFF DUTY. MAKE IT GOOD.', 'HEY. DAY\'S MY OWN. WHAT\'S UP?', 'HEY, YOU. GOOD TO SEE YOU OUT HERE.'],
+    gentle: ['OH, HELLO. JUST TAKING SOME TIME FOR MYSELF.', 'HELLO, DEAR. LOVELY TO RUN INTO YOU.', 'WELL, HELLO, DEAR! WHAT A NICE SURPRISE.'],
+    wild: ['YO. NO WORK TALK. I\'M FREE!', 'HEY! OFF THE CLOCK AND LOOKING FOR FUN!', 'YOOO! IT\'S YOU! BEST FREE TIME EVER!'],
+    proper: ['YES? I\'M NOT AT WORK AT PRESENT.', 'GOOD DAY. A PLEASURE TO MEET YOU OUT AND ABOUT.', 'AH! HOW NICE TO SEE YOU AWAY FROM WORK.'],
+    dreamy: ['OH. HEY. JUST DRIFTING.', 'HEY. NO CLOCK TO WATCH TODAY. NICE, HUH?', 'HEY, YOU. THE WIND SAID YOU\'D BE AROUND.'],
+  };
+  const OFF_BYE = {
+    sunny: ['BYE!', 'SEE YOU AROUND!', 'BYE! LET\'S CATCH UP AGAIN SOON!'], grumpy: ['YEAH. BYE.', 'SEE YOU.', 'ALRIGHT. TAKE CARE OF YOURSELF.'], shy: ['OKAY. BYE.', 'SEE YOU AROUND.', 'BYE. THIS WAS NICE.'],
+    smooth: ['LATER.', 'SEE YOU AROUND.', 'TAKE CARE OF YOURSELF.'], nerdy: ['GOODBYE.', 'SEE YOU AROUND!', 'BYE! THIS WAS A GOOD USE OF FREE TIME.'], tough: ['LATER.', 'TAKE IT EASY.', 'WATCH YOURSELF OUT THERE.'],
+    gentle: ['GOODBYE, NOW.', 'TAKE CARE, DEAR.', 'TAKE CARE, DEAR. IT WAS LOVELY TO SEE YOU.'], wild: ['BYE!', 'CATCH YOU LATER!', 'LATER, LEGEND!'],
+    proper: ['GOOD DAY.', 'GOOD DAY TO YOU.', 'UNTIL NEXT TIME. TAKE CARE.'], dreamy: ['BYE.', 'DRIFT EASY.', 'SEE YOU WHEN THE WIND BRINGS YOU BACK.'],
+  };
+  const offBy = (M, n) => (M[n.personality] || M.sunny)[{ lo: 0, mid: 1, hi: 2 }[tierOf(soc(n).rel)] ?? 1];
+  const tcUp = (L) => L.filter(Boolean).map((s) => String(s).toUpperCase());
+  const tcHis = (n) => tcPet(n, [...Object.values(n.lines.greet), ...voLines(n, 'hi'), ...voLines(n, 'shop'), ...(WORK_GREET[n.personality] || WORK_GREET.sunny), ...(DUTY_GREET[n.personality] || DUTY_GREET.sunny)]).sort((a, b) => b.length - a.length);
+  const tcPet = (n, L) => { const q = tcUp(L); return isPartner(n) ? q.concat(q.map((s) => ptSay(n, s))) : q; };       // (say2 has already changed the FRIEND in a partner's)
+  const tcByes = (n) => tcPet(n, [...Object.values(n.lines.bye), ...voLines(n, 'bye')]);
+  openTalk = ((f) => function (n, who) {
+    const r = f.apply(this, arguments), t = state.talk;
+    try {
+      if (!t || t.n !== n || t.phone || t.end || t.chase || t.smell || !n.lines || !NPCS.includes(n) || soc(n).rel < 15) return r;
+      const old = tcHis(n).find((s) => t.text.startsWith(s)); if (!old) return r;       // (something special was said: leave it)
+      const rest = t.text.slice(old.length), job = workNow(n, who);
+      if (isPartner(n)) { if (soc(n).rel >= 40) say2(t, (job && Math.random() < 0.6 ? pick(PT_WORK).replace('{P}', ptName(n)) : ptBy(PT_HI, n)) + rest); }
+      else if (n.job && !job && OFF_RE.test(old)) say2(t, offBy(OFF_HI, n) + rest);
+    } catch (e) { /* never break a conversation */ }
+    return r;
+  })(openTalk);
+  goodbye = ((f) => function (t) {
+    const r = f.apply(this, arguments);
+    try {
+      const n = t && t.n; if (!n || !t.end || t.pan || t.date || t.smell || !n.lines || !NPCS.includes(n) || soc(n).rel < 15) return r;
+      const said = tcByes(n).find((s) => t.text === s || t.text === phtSay(s)); if (!said) return r;
+      if (isPartner(n)) { if (soc(n).rel >= 40) say2(t, ptBy(PT_BYE, n)); }
+      else if (n.job && !workNow(n, t.who, t.phone) && OFF_RE.test(said)) say2(t, offBy(OFF_BYE, n));
+    } catch (e) { /* never break a conversation */ }
+    return r;
+  })(goodbye);
+  callOutcome = ((f) => function (n) {
+    const q = f.apply(this, arguments); if (!q || !isPartner(n) || soc(n).rel < 40 || !PT_PET[n.personality]) return q;
+    if (q.kind === 'busy') return { kind: 'answer', hi: 'HI, ' + ptName(n) + '. I\'M AT WORK, BUT I ALWAYS HAVE TIME FOR YOU.' };
+    if (q.kind === 'answer') q.hi = clock >= 23 || clock < 6 ? 'MMH... HI, ' + ptName(n) + '. IT\'S LATE. ARE YOU OKAY?' : onShift(n) ? 'HI, ' + ptName(n) + '. I\'M AT WORK, BUT I ALWAYS HAVE TIME FOR YOU.' : ptBy(PT_CALL, n);
+    return q;
+  })(callOutcome);
+  // how it's going, for the few whose answer is about the shift they're on
+  const OFF_MOOD = /^(QUIET SHIFT|GRILL'S HOT|HALF OF THIS COUNTER|EVERY PIECE IN HERE|THE NIGHT SHIFT IS QUIET)/;
+  dtMood = ((f) => function (t) {
+    const s = f.apply(this, arguments);
+    return OFF_MOOD.test(s) && !workNow(t.n, t.who, t.phone) ? (DT_MOOD[t.n.personality] || DT_MOOD.sunny)[Math.floor(dtSeed(t.n, 3) * 4)] : s;
+  })(dtMood);
+  window.HH_TALKCTX = { workNow, OFF_RE, PT_KNOWN, PT_ROW, ptName, ptSay };   // (for tests)
+  // ==== end HH-TALKCTX ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
