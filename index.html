@@ -45218,7 +45218,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
       'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
       'TAKE BACK WHAT A MUGGER STOLE AND RETURN IT TO ITS OWNER FOR A SMALL REWARD.',
-      'HUNGER AND HYGIENE GO DOWN HALF AS FAST.',
+      'HUNGER AND HYGIENE GO DOWN HALF AS FAST, AND FOOD FILLS 25% MORE.',
       'THE GAME REMINDS YOU TO MAKE A BACKUP FILE NOW AND THEN.',
     ] },
     { v: '3.9.2', date: 'DEC 27 2026', items: [
@@ -50270,7 +50270,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   };
   const APPL_LAST = {};                                            // piece u -> game hour last used
   function applUse(id, I) {
-    const U = APPL_USE[id] || ['USE ' + String(I.name || id).toUpperCase(), 6, 0, 'THAT HIT THE SPOT.'];
+    const U = APPL_USE[id] || ['USE ' + String(I.name || id).toUpperCase(), 8, 0, 'THAT HIT THE SPOT.'];
     return {
       label: U[0],
       run: (o) => {
@@ -90783,7 +90783,7 @@ arch: (P, x, y, w, h) => { P.F(x + 1, y + h, w, 2, TV_SH); P.F(x, y, w, h, TV_K)
     state.trans = { t: 0, dur: 11, swapped: false, fly: { C, home: !!home, first, h: MP.role ? 0 : C.hours, did: 0 }, act: () => {
       onExitInterior(); closeTalk(); speech = []; if (drop) { useScene(CITY); state.inside = null; state.justLeft = door; player.x = TV_DROP[0]; player.y = TV_DROP[1]; } else enterInterior(door); if (drop) { /* outside */ } else if (home) { player.x = g.x; player.y = 58; } else { player.x = 156; player.y = 58; } player.a = Math.PI; player.moving = false; snapCamera(); if (state.inside) state.inside.nameT = 0;
       if (home) { TVST.tix = null; TVST.trips++; } else { if (TVST.tix) TVST.tix.st = 'back'; TVST.been[c] = TVST.been[c] || day || 1; }
-      if (first) { player.hunger = Math.min(100, (player.hunger || 0) + 45); player.sleep = Math.min(100, (player.sleep || 0) + 35); }
+      if (first) { player.hunger = Math.min(100, (player.hunger || 0) + 56); player.sleep = Math.min(100, (player.sleep || 0) + 35); }
       SV.homeIn = !drop;
       later(1.2, () => { if (home) tvSay('WELCOME HOME. YOUR BAGS ARE WITH YOU, AND SO ARE YOUR SOUVENIRS.', 5); else { tvSay('WELCOME TO ' + C.name + '. ' + C.temp + '. THE FLIGHT HOME IS FREE: GATE 1, OR GO BACK HOME IN THE PAUSE MENU.', 8); try { taskDone('tvfly'); if (TV_IDS.every((k) => TVST.been[k])) taskDone('tvall'); } catch (e) { /* no tasks */ } } });
     } };
@@ -95524,7 +95524,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   cdEv('watch', { live: 1, can: () => clock >= 10 || clock < 2, h: 2, see: 'PSST. SOMEBODY IN A TRENCH COAT IS WAVING AT YOU.',
     make(o) { cdStand(o, 'thug', 0, 0, Math.PI, { hair: 'cd_fedora', top: 'cd_trench', bottom: 'slacks', shoes: 'dress' }, 1); },
     tick(o, dt, d) { if (d < 130 && o.done === undefined && (o.sayT = (o.sayT || 1) - dt) < 0) { o.sayT = rnd(7, 11); say(o.P[0], pick(['PSST! WATCHES!', 'GENUINE! MOSTLY!', 'SWISS! WELL. SWISS-ISH.']), 2.2); } },
-    act: (o) => (o.done !== undefined ? [] : [cdRow('watch', 'SEE WHAT\'S IN THE COAT', o.x, o.y, 26, () => yrTalk('TRENCH COAT MAN', o.x, o.y, 'FORTY WATCHES, ONE COAT. TWENTY BUCKS. THAT\'S A FOUR HUNDRED DOLLAR WATCH, FRIEND. SMELL IT.', [['BUY ONE. ($20)', (t) => { if (!pay(20)) return yrEnd(t, 'NO MONEY, NO TIME.'); cdFin(o); xpReward(5); player.hunger = Math.min(100, player.hunger + 14); return yrEnd(t, 'IT\'S A COOKIE. IT\'S PAINTED. IT\'S... ACTUALLY A PRETTY GOOD COOKIE.', 3.6); }], ['THE POLICE HAVE A POSTER OF YOU.', (t) => { cdFin(o); CDS.ev.tip = (CDS.ev.tip || 0) + 45; xpReward(10); later(1.2, () => revLet(o.P[0], true)); return yrEnd(t, 'A POSTER? IS IT A GOOD ONE? ...GOTTA GO.', 2.8); }]], 'NO, THANKS.'), 7)]) });
+    act: (o) => (o.done !== undefined ? [] : [cdRow('watch', 'SEE WHAT\'S IN THE COAT', o.x, o.y, 26, () => yrTalk('TRENCH COAT MAN', o.x, o.y, 'FORTY WATCHES, ONE COAT. TWENTY BUCKS. THAT\'S A FOUR HUNDRED DOLLAR WATCH, FRIEND. SMELL IT.', [['BUY ONE. ($20)', (t) => { if (!pay(20)) return yrEnd(t, 'NO MONEY, NO TIME.'); cdFin(o); xpReward(5); player.hunger = Math.min(100, player.hunger + 18); return yrEnd(t, 'IT\'S A COOKIE. IT\'S PAINTED. IT\'S... ACTUALLY A PRETTY GOOD COOKIE.', 3.6); }], ['THE POLICE HAVE A POSTER OF YOU.', (t) => { cdFin(o); CDS.ev.tip = (CDS.ev.tip || 0) + 45; xpReward(10); later(1.2, () => revLet(o.P[0], true)); return yrEnd(t, 'A POSTER? IS IT A GOOD ONE? ...GOTTA GO.', 2.8); }]], 'NO, THANKS.'), 7)]) });
 
   drawDrops = ((f) => function () { const r = f.apply(this, arguments); if (SC === CITY && CDW.side && state.mode !== 'title') for (const fn of cdEvProps) for (const [k, n, x, y, up] of fn()) if (!up && k !== 'cd_pianow' && onScreen(x, y, 40)) { const V = tvProp(k, n || 0); cdEvShade(x, y, V.w - 2, V.h - 2); } return r; })(drawDrops);
   addActionSource(() => { const o = REV.on; if (SC !== CITY || !o || !CDW.side || player.car || state.talk || state.trans || state.wanted > 0) return []; const K = REV_KIND[o.k]; return K && K.act ? K.act(o) : []; });
@@ -96582,6 +96582,12 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   })(dtMood);
   window.HH_TALKCTX = { workNow, OFF_RE, PT_KNOWN, PT_ROW, ptName, ptSay };   // (for tests)
   // ==== end HH-TALKCTX ====
+
+  // ==== HH-FOOD25 (4.0, user): everything you eat or drink fills 25% more hunger than its number in the lists above. Runs last, once all the
+  // food is in ITEMS. Cooked dishes, home appliances and set meals too; pet food isn't touched. ====
+  for (const o of [...Object.values(ITEMS), ...Object.values(COOK_DISHES)]) if (o && o.food > 0) o.food = Math.round(o.food * 1.25);
+  for (const U of Object.values(APPL_USE)) if (U[1]) U[1] = Math.round(U[1] * 1.25);
+  // ==== end HH-FOOD25 ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
