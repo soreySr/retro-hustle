@@ -8260,7 +8260,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       sound: 'bat_swing', impact: 'bat_hit', col: { barrel: '#d0a060', hi: '#f0c888', lo: '#986830', grip: '#3c3048', knob: '#5c4838' } },
     // (4.0, user) also the tool for PRY OPEN, only while it's in your hand: toolReady in HH-DOORS. parts: see HH-LOTUS; the hook leads the swing
     crowbar: { hands: 1, dmg: [28, 36], reach: 17, arc: 1.05, cd: 0.4, hits: 2, push: 4, len: 11, t: [0.055, 0.09, 0.08, 0.17], sound: 'bat_swing', impact: 'crowbar_hit', col: {},
-      parts: [[-3.4, -2.2, 1.7, '#969caa', 0.2, 0], [-2.2, 8.4, 1.4, '#c4302c', 0, 0, '#f46e60'], [7.6, 9.2, 1.2, '#969caa', -2.4, 0], [8.8, 10.4, 3.4, '#969caa', -1, 0, '#c8ccd8']] },
+      parts: [[-3.6, -2.4, 1.1, '#969caa', 0.5, 0], [-2.4, 8.8, 1.1, '#c4302c', 0, 0, '#f46e60'], [8.8, 9.9, 1.1, '#c4302c', -0.6, 0, '#f46e60'], [9.6, 10.7, 2, '#c4302c', -1.8, 0, '#f46e60'], [8.4, 9.9, 1.1, '#c4302c', -3.1, 0], [6.8, 8.4, 1.1, '#c8ccd8', -3.3, 0]] },
   };
   const MELEE_ORDER = ['bat', 'crowbar'];
   const meleeOf = () => (player && (MELEE[player.weapon] || skSmack())) || null;   // (HH-SKATE: or a skateboard you're carrying)
