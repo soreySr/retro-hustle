@@ -9311,7 +9311,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
     } else if (pressed.has('inv')) { openInventory(); pressed.clear(); return;
-    } else if (pressed.has('map') && !state.talk && !state.trans && state.mode !== 'busted' && state.mode !== 'dead') { openMap(); pressed.clear(); return; }
+    } else if (pressed.has('map') && !state.talk && !state.trans && state.mode !== 'busted' && state.mode !== 'dead') { openMap(); plMain(); pressed.clear(); return; }
     else if (pressed.has('pause') && !state.talk && !state.paused) { state.paused = true; svMenuOpen(); pressed.delete('pause'); }   // (in a conversation Esc says goodbye)
     if (state.paused) { for (const h of Object.values(LOOPS)) h.set({ gain: 0 }); svMenuUpdate(); pressed.clear(); return; }   // HH-SAVE: RESUME / QUICK SAVE / MANAGE SAVE
     if (state.mode !== 'title') {
@@ -14876,7 +14876,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function openApp(id) {
     if (pcSoon(id)) return;
-    if (id === 'maps') { devMap(); return; }
+    if (id === 'maps') { devMap(); plMain(); return; }
     if (id === 'rides') { rideOpen(); return; }                         // HH-RIDES: the map, to pick a place on
     if (id === 'insure') { insFromDevice(); return; }                   // HH-INSURE: its own full screen, like AUTOS
     PHONE.app = id; PHONE.sel = 0; PHONE.scroll = 0; PHONE.view = null; PHONE.sub = null;
@@ -30981,8 +30981,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
       'INSURANCE REPLACES A WRECKED CAR. RIDES TAKES YOU ANYWHERE IN TOWN FOR A FARE.'] },
-    { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
-      'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE PLACES LIST HAS FILTERS AND FAVORITES.',
+    { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE PLACES LIST. Q SHOWS THE MAP. E MARKS A PLACE.', 'TAP MAP, THEN TAP A PLACE TO MARK IT. PLACES SHOWS OR HIDES THE LIST.', 'RIGHT ON THE D-PAD OPENS THE PLACES LIST. Y SHOWS THE MAP. A MARKS A PLACE.'),
+      'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
@@ -45392,7 +45392,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'BOX A MATCH AT LAST BELL AND YOU CAN DODGE AND BLOCK IN ANY FIGHT, WHILE YOU\'RE LOCKED ON TO SOMEONE. YOU CAN LOCK ON INDOORS TOO.',
       'BUY OR SELL SEVERAL OF A THING AT ONCE.',
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
-      'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
+      'THE MAP OPENS ON A PLACES LIST WITH FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
       'INSURE CARS YOU BOUGHT IN THE NEW INSURANCE APP: IF ONE IS DESTROYED, IT\'S REPLACED FREE, ONCE.',
       'THE NEW RIDES APP TAKES YOU ANYWHERE IN TOWN FOR A FARE.',
@@ -52349,7 +52349,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     PL.repK = 0; PL.rep = 0;
     SFX.play('menu_move');
   }
-  function plClose(M) { if (M && M.pl) { M.pl = null; SFX.play('map_close'); } }
+  function plClose(M) { if (M && M.pl) { M.pl = null; plKeep(M, false); SFX.play('map_close'); } }
+  // HH-MAPMAIN (4.0, user): the map (its button, M, the MAPS app) opens on this list, as RIDES does. PLACES or a tap beside it shows the map under
+  // it, and the next time it opens the way you left it (hh_maplist). Maps opened to show you one thing (a car, a property, an ATM) skip the list,
+  // and so does the one with the arrow to a road that has just opened.
+  function plMain() {
+    const M = state.map; if (!M) return; M.main = true;
+    let on = true; try { on = localStorage.getItem('hh_maplist') !== '0'; } catch (e) { /* the list */ }
+    if (on && !(!CDW.side && cdOpen() && !CDS.seen)) plOpen(M);
+  }
+  function plKeep(M, on) { if (M.main) try { localStorage.setItem('hh_maplist', on ? '1' : '0'); } catch (e) { /* private mode */ } }
   function plGo(M, L) {
     M.pl = null; M.hm = null;
     M.x = clamp(L.x, CITY.ex.x0, CITY.ex.x1); M.y = clamp(L.y, CITY.ex.y0, CITY.ex.y1);
@@ -52364,6 +52373,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function plUpdate(M, dt) {
     const P = M.pl, n = P.list.length, G = plGeom();
+    if (M.main && (pressed.has('pause') || pressed.has('map') || pressed.has('back'))) { if (M.dev) mapBack(); else closeMap(); return; }   // HH-MAPMAIN: closes it all
     if (pressed.has('swap') || pressed.has('pause') || pressed.has('map') || pressed.has('back')) { plClose(M); return; }
     if (pressed.has('left') || pressed.has('right')) { plFilter(M, (PL.f || 0) + (pressed.has('left') ? -1 : 1)); return; }
     if (!n) return;
@@ -52442,7 +52452,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (touch || !mapBot()) return;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(0, VH - mapBot(), VW, mapBot());
     drawPanel(0, VH - mapBot(), VW, mapBot());                    // the hint bar, for the list
-    const hint = ctl('E GO  SPACE STAR  A D FILTER  Q BACK', '', 'A GO  X STAR  LEFT RIGHT FILTER  B BACK');
+    const hint = M.main ? ctl('E GO  SPACE STAR  A D FILTER  Q MAP  M CLOSE', '', 'A GO  X STAR  LEFT RIGHT FILTER  Y MAP  B CLOSE') : ctl('E GO  SPACE STAR  A D FILTER  Q BACK', '', 'A GO  X STAR  LEFT RIGHT FILTER  B BACK');
     drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - mapBot() + 3);
   }
   function plDrawBtn(M) {
@@ -52454,7 +52464,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // touch / mouse: the button opens and closes the list; with it open a tap picks a row, a tap outside it closes it
   tapMap = ((f) => function (gx, gy) {
     const M = state.map;
-    if (M && gy < MAP_TOP && inRect(plBtnRect(), gx, gy)) { if (M.pl) plClose(M); else plOpen(M); return; }
+    if (M && gy < MAP_TOP && inRect(plBtnRect(), gx, gy)) { if (M.pl) plClose(M); else { plOpen(M); plKeep(M, true); } return; }
     if (M && M.pl && gy >= MAP_TOP) {
       const tab = (PL.tabs || []).findIndex((r) => inRect(r, gx, gy)); if (tab >= 0) { plFilter(M, tab); return; }   // HH-PLACES2
       const star = (PL.stars || []).find((h) => inRect(h.r, gx, gy)); if (star) { M.pl.sel = star.i; plStar(M.pl.list[star.i]); return; }
@@ -52488,7 +52498,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const M = state.map;
     if (M && M.found) M.found.t += dt;
     if (M && M.pl) { M.t += dt; plUpdate(M, dt); return; }
-    if (M && !M.hm && pressed.has('swap')) { plOpen(M); return; }
+    if (M && !M.hm && pressed.has('swap')) { plOpen(M); plKeep(M, true); return; }
     return f.apply(this, arguments);
   })(updateMap);
   drawMap = ((f) => function () {
@@ -77446,7 +77456,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //  4. GIVING: walk up to a friend. The other one has to take it, or it comes back to you.
   //  5. With friends in the world the city doesn't stop for menus (mpKeepGoing). ====
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
-    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_locks', 'hh_outfits', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
+    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_locks', 'hh_outfits', 'hh_maplist', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
   const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_insure', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
   const MPV_EXT = ['streetfight', 'ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
