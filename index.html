@@ -14447,11 +14447,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     try { localStorage.setItem('hh_locks', JSON.stringify([...LOCKS])); } catch (e) { /* private mode */ }
     SFX.play('menu_move');
   }
-  /** The padlock in a slot's top left corner. */
+  /** A tiny padlock tucked into a slot's top right corner, clear of the item (the count is bottom right, the market's tag top left).
+   *  Small slots (a big bag beside a fridge or drawer) have no room to spare: there it hangs on the corner, over the gap between slots. */
   function lkMark(id, r) {
     if (!id || !lkOn(id)) return;
-    const x = r[0] + 2, y = r[1] + 2, F = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
-    F('#181428', 0, 3, 7, 6); F('#181428', 1, 0, 5, 3); F('#c8d0e8', 2, 1, 3, 1); F('#c8d0e8', 2, 2, 1, 2); F('#c8d0e8', 4, 2, 1, 2); F('#f8d038', 1, 4, 5, 4); F('#181428', 3, 5, 1, 2);
+    const out = r[2] < 20 ? 1 : 0, x = Math.round(r[0] + r[2]) - (out ? 3 : 6), y = Math.round(r[1]) + (out ? -2 : 1), F = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+    F('#181428', -1, 0, 6, 6); F('#c8d0e8', 1, 0, 3, 1); F('#c8d0e8', 1, 1, 1, 1); F('#c8d0e8', 3, 1, 1, 1); F('#f8d038', 0, 2, 5, 3); F('#181428', 2, 3, 1, 1);
   }
   // ==== end HH-LOCKS (the menu's rows: lkMenu, with HH-MARKET's) ====
   // ---- tap an item: a small menu of what you can do with it (EAT + DROP for food, EQUIP / PUT AWAY, DROP)
@@ -14676,7 +14677,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
       ctx.fillStyle = '#7884b0'; ctx.fillRect(B[0], B[1], B[2], 1);
       drawText('aqua', INV.store === 'cook' ? ckStation().name : INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? (INV.drawer === 'trunk' ? 'TRUNK' : INV.drawer === 'hotelfridge' ? 'MINI FRIDGE' : 'DRAWER') : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
-      L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); if (INV.store !== 'loot') lkMark(id, r); if (INV.store === 'drawer') mkSlotTag(i, r); } });
+      L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); if (INV.store === 'drawer') mkSlotTag(i, r); } });
+      if (INV.store !== 'loot') L.sgrid.forEach((r, i) => { if (!hide({ kind: 'store', i })) lkMark(storeSlots()[i], r); });   // (over every item, wide neighbors too)
     }
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
     drawText('white', 'X', x, y);
@@ -14695,8 +14697,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     L.grid.forEach((r, i) => {
       drawSlot(r);
       if (i >= BASE_SLOTS) { ctx.fillStyle = (ITEMS[I.pack] || {}).col ? ITEMS[I.pack].col[0] : '#888'; ctx.fillRect(r[0] + 2, r[1] + r[3] - 3, r[2] - 4, 1); }   // backpack slots
-      if (I.slots[i] && !hide({ kind: 'slot', i })) { drawItem(I.slots[i], r); drawCount(stackN(I.slots, i), r); lkMark(I.slots[i], r); }
+      if (I.slots[i] && !hide({ kind: 'slot', i })) { drawItem(I.slots[i], r); drawCount(stackN(I.slots, i), r); }
     });
+    L.grid.forEach((r, i) => { if (!hide({ kind: 'slot', i })) lkMark(I.slots[i], r); });
     // a drop target lights up while you drag over it
     if (D && D.moved) {
       const to = slotAt(D.x, D.y);
