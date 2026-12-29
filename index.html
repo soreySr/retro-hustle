@@ -9364,7 +9364,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     // keep a healthy crowd
     peds = peds.filter((p) => !(p.generic && state.wanted === 0 && p.state !== 'down' && !onScreen(p.x, p.y, 20)) &&
-      (p.beach || p.ems || p.emsJob || p.state === 'chase' || p.state === 'fight' || p.state === 'gun' || dist(p.x, p.y, F.x, F.y) < 560 || onScreen(p.x, p.y, 40)));
+      (p.beach || p.ems || p.emsJob || p.state === 'chase' || p.state === 'fight' || p.state === 'gun' || vzWaits(p) || dist(p.x, p.y, F.x, F.y) < 560 || onScreen(p.x, p.y, 40)));
     tickEms(dt);
     tickRides();
     updateBullets(dt);
@@ -19298,8 +19298,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const hit = Math.floor(A.ph - 0.3);
       if (hit !== A.hit && A.ph > 0.3) { A.hit = hit; SFX.play('punch', { x: m.bx, y: m.by }); }
     }
-    player.hunger = Math.max(0, player.hunger - 0.03 * dt);     // 2.4.1: half the old 0.06
-    player.hygiene = Math.max(0, player.hygiene - 0.06 * dt);   // 2.4.1: half the old 0.12
+    player.hunger = Math.max(0, player.hunger - 0.015 * dt);    // 2.4.1 and 4.0: halved (was 0.06)
+    player.hygiene = Math.max(0, player.hygiene - 0.03 * dt);   // 2.4.1 and 4.0: halved (was 0.12)
     A.set += dt;
     if (A.set >= GYM_SET[m.t]) { A.set = 0; gymSetDone(A); }
     if (player.hunger < 8 || player.sleep < 6) { endHomeAct(); say(player, player.hunger < 8 ? 'I NEED TO EAT SOMETHING.' : 'I NEED SOME SLEEP.', 2); return false; }
@@ -19325,9 +19325,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // up; showers (the beach rinse-offs, the one at home) wash you clean. Rates are per real second.
   // ===================================================================
   // 2.4.1 (user): both drain half as fast as before (was idle 0.035/move 0.03/swim 0.05/fight 0.05 and
-  // idle 0.02/move 0.025/fight 0.05/wade 0.1/swim 0.25).
-  const HUNGER_RATE = { idle: 0.0175, move: 0.015, swim: 0.025, fight: 0.025 };
-  const HYGIENE_RATE = { idle: 0.01, move: 0.0125, fight: 0.025, wade: 0.05, swim: 0.125 };
+  // idle 0.02/move 0.025/fight 0.05/wade 0.1/swim 0.25). 4.0 (user): half as fast again, in the gym too.
+  const HUNGER_RATE = { idle: 0.00875, move: 0.0075, swim: 0.0125, fight: 0.0125 };
+  const HYGIENE_RATE = { idle: 0.005, move: 0.00625, fight: 0.0125, wade: 0.025, swim: 0.0625 };
   const STARVE_DMG = 0.2, SHOWER_GAIN = 6, SHOWER_R = 7;
   function tickBody(dt) {
     if (!player || state.mode !== 'play' || (player.act && player.act.kind === 'sleep')) return;
@@ -45216,6 +45216,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
+      'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
+      'TAKE BACK WHAT A MUGGER STOLE AND RETURN IT TO ITS OWNER FOR A SMALL REWARD.',
+      'HUNGER AND HYGIENE GO DOWN HALF AS FAST.',
       'THE GAME REMINDS YOU TO MAKE A BACKUP FILE NOW AND THEN.',
     ] },
     { v: '3.9.2', date: 'DEC 27 2026', items: [
@@ -51262,7 +51265,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // front to your left, fastest as it passes in front (M.t[1]), slows past the left (M.t[2]), then is lifted back across the front to your side
   // (M.t[3]; it looks shorter while it points up at you). The body turns with it, a touch ahead of it, and steps into the blow.
   // meleeRig draws somebody holding it, in place of their usual sprite: the body with arms that reach the grip, the weapon in the hands, then the
-  // head, hair, hat and mask on top. At rest it's the usual sprite, the weapon in its right hand, and the head over it.
+  // head, hair, hat and mask on top. At rest it's the usual sprite, the weapon in its right hand, and the head over it. That's how others (the Red
+  // Gang) carry theirs: your own weapon is only seen while you swing it (4.0, user). A skateboard under your arm always shows.
   const MEL = { t0: -99, M: null };
   const MEL_REST = 160, MEL_COCK = 115, MEL_END = -75, MEL_FOLLOW = -100;
   const meleeTotal = (M) => M.t[0] + M.t[1] + M.t[2] + M.t[3];
@@ -51463,10 +51467,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ctx.fillStyle = C.lo; ctx.fillRect(0.5, -(L - 1.3), 0.7, L - 5.8);           // shade down the other
   }
   drawPlayer = ((f) => function () {
-    const M = meleeShown();
-    if (!M || M.deck) return f.apply(this, arguments);             // (HH-SKATE draws its own)
-    const k = meleeK();
-    return meleeWith(M, MEL.M === M ? k : null, meleeLegs(), null, () => f.apply(this, arguments));
+    const M = meleeShown(), k = meleeK();
+    if (!M || M.deck || k == null || MEL.M !== M) return f.apply(this, arguments);   // only drawn while you swing it (4.0, user); (HH-SKATE draws its own)
+    return meleeWith(M, k, meleeLegs(), null, () => f.apply(this, arguments));
   })(drawPlayer);
   // the touch fire button says SMACK with a melee weapon in hand (on foot)
   fireLabel = ((f) => function () {
@@ -93207,6 +93210,9 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   //    door) > run > over. VZ_K.name = { can(), start() -> the crime or null, act(S, dt) }. A new kind: one more row there and in VZ_SAW.
   //  - Its people are in peds with p.vz = { role: 'crook' | 'vic' | 'cop' }: vzPed moves them (updatePed hands over). Fights with you, falls and
   //    fear are the game's own; once they're over the crook runs for it.
+  //  - Stolen things (4.0, user): bring down a thief who's running with somebody's things and you're carrying them (VZ.back, a list of { v, npc, it,
+  //    amt, at }). Their owner stays where they are and the blue arrow points to them: GIVE BACK THE ... gets you a small reward. A stranger waits
+  //    VZ_WAIT s. Somebody with a name goes on with their day after that, and can still have it back for VZ_KEEP hours (also after loading a save).
   //  - Inside a shop (VZ.room): a hold-up can start while you're in there, or you walk in on the one you saw from the street.
   //  - Calling: POLICE at the top of CONTACTS. vzReal says if there's anything there. One unit at a time (VZ.u): drive > look > cuff / leave.
   //    Nothing there: the officer is angry. VZS.bad counts those (forgotten after VZ_BAD_H hours): a warning, a fine, then a star each time.
@@ -93215,11 +93221,12 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   //    inside a shop only happen when you play alone.
   // Saved with the game (saveAdd 'streetcrime'). Debug: window.HH_STREETCRIME and the CRIME rows in the debug menu.
   const VZ_FIRST = [70, 150], VZ_GAP = [200, 400], VZ_BAD_H = 72, VZ_FINE = 150, VZ_RUN = 42, VZ_COP = 48;
-  const VZ = { on: null, u: null, room: null, due: null, chk: 0, eye: 0, prev: '', last: null, roomT: 0, calm: -99 };
+  const VZ_WAIT = 240, VZ_KEEP = 24;
+  const VZ = { back: [], on: null, u: null, room: null, due: null, chk: 0, eye: 0, prev: '', last: null, roomT: 0, calm: -99 };
   const vzFresh = () => ({ n: 0, bad: 0, badH: -1e6 });
   let VZS = vzFresh();
   const vzErr = (e) => { if (!VZ.err) { VZ.err = e; console.error('HH-STREETCRIME', e); } };
-  Object.assign(KARMA, { vzstop: ['good', 4], vzcall: ['good', 2], vzfalse: ['bad', 1] });
+  Object.assign(KARMA, { vzback: ['good', 3], vzstop: ['good', 4], vzcall: ['good', 2], vzfalse: ['bad', 1] });
   const vzNight = () => clock >= 20 || clock < 5;
   const vzTell = (text, len = 6) => pqPush({ key: 'vz:' + text, text, len });
   const vzNews = (o) => { try { newsAdd(Object.assign({ id: 'vz' + day + '_' + VZS.n }, o)); } catch (e) { /* no paper */ } };
@@ -93244,6 +93251,8 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     hurt: ['OW... SOMEBODY CALL THE POLICE...', 'WHY... WHY WOULD ANYONE DO THAT?'],
     clerk: ['THEY ROBBED THE STORE! CALL THE POLICE!', 'STOP THAT ROBBER! SOMEBODY!'],
     thx: ['YOU SAVED ME! THANK YOU!', 'THANK YOU! I THOUGHT NOBODY WOULD HELP.', 'YOU\'RE A HERO! THANK YOU SO MUCH!'],
+    mine: ['IS THAT MY {I}?!', 'YOU GOT MY {I}?!', 'MY {I}! OVER HERE!'],
+    thxback: ['MY {I}! THANK YOU! HERE, TAKE THIS.', 'YOU WENT AFTER THEM FOR ME? HERE. YOU EARNED IT.', 'I THOUGHT I\'D NEVER SEE THAT {I} AGAIN! PLEASE, TAKE THIS.'],
     copgo: ['POLICE! STAY WHERE YOU ARE!', 'POLICE! STOP RIGHT THERE!', 'FREEZE! POLICE!'],
     copgot: ['YOU\'RE UNDER ARREST.', 'HANDS BEHIND YOUR BACK.', 'IT\'S OVER. LET\'S GO.'],
     copthx: ['GOOD CALL. WE\'LL TAKE IT FROM HERE.', 'THANKS FOR CALLING IT IN. STAY SAFE.', 'NICE WORK CALLING US. THE STREET\'S SAFER FOR IT.'],
@@ -93274,7 +93283,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   }
   /** Not part of it any more: an ordinary person from here on. */
   function vzLet(p) {
-    if (!p || !p.vz) return; p.vz = null; p.nav = null; if (vzGone(p) || vzOut(p)) return;
+    if (!p || !p.vz || VZ.back.some((b) => b.v === p)) return; p.vz = null; p.nav = null; if (vzGone(p) || vzOut(p)) return;
     p.state = 'walk'; p.timer = 0; if (!p.who) resumePath(p);
   }
   const vzDrop = (p) => { if (p) { peds = peds.filter((q) => q !== p); speech = speech.filter((b) => b.who !== p); } };
@@ -93420,13 +93429,62 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (S.saved) return; S.saved = how; const v = S.vic, c = S.crook, back = S.loot; S.loot = 0; if (c && c.vz) c.vz.bag = false;
     if (S.mugYou) { S.end = 'you'; return; }                       // (it was you they were after: HH-MUG has its own ending)
     karma('vzstop'); xpReward(how === 'down' ? 45 : 30); taskDone('vzstop');
-    if (v && !vzGone(v) && v.vz) later(0.9, () => {
+    if (how === 'down' && back > 0 && vzTake(S, back)) { /* the thanks come with the things (vzGive) */ }
+    else if (v && !vzGone(v) && v.vz) later(0.9, () => {
       if (vzGone(v) || v.state === 'down') return; v.a = angTo(v.x, v.y, player.x, player.y); vzSay(v, 'thx', 3); if (v.who) changeRel(v.who, 15, v);
       const tip = v.who || Math.random() < 0.5 ? 0 : 10 * Math.round(rnd(2, 6)); if (tip && dist(v.x, v.y, player.x, player.y) < 120) later(1.2, () => { if (state.mode === 'play') revGet(tip, player.x, player.y); });
     });
     else if (S.k === 'holdup' && back) { const r = 10 * Math.round(rnd(5, 12)); later(1, () => { if (state.mode === 'play') { vzTell('THE STORE THANKS YOU WITH $' + r + '.'); revGet(r, player.x, player.y); } }); }
     if (how === 'down') S.end = 'you'; else { S.end = 'you'; vzRun(S); }
   }
+  // ---- giving back what a thief took
+  /** Is this somebody waiting for their things (or still being robbed)? They aren't cleared away while you're off after the thief. */
+  function vzWaits(p) { return !!p.vz && p.vz.role === 'vic' && ((VZ.on && VZ.on.vic === p) || VZ.back.some((b) => b.v === p)); }
+  const vzLine = (k, it) => pick(VZ_L[k]).replace('{I}', it);
+  /** You have what the thief took: whose it is, and that they're waiting. False if there's nobody to give it to. */
+  function vzTake(S, amt) {
+    const v = S.vic; if (!v || vzGone(v) || v.down || !v.vz) return false;
+    const it = S.k === 'cd_purse' ? 'PURSE' : pick(['WALLET', 'WALLET', 'PHONE', 'WATCH']);
+    VZ.back.push({ v, npc: v.who ? v.who.id : null, it, amt, at: nowH(), t: 0 });
+    vzTell('YOU GOT THE ' + it + ' BACK. THE BLUE ARROW POINTS TO ' + (v.who ? v.who.name : 'ITS OWNER') + '.', 7); return true;
+  }
+  /** Where its owner is on the street, or null: the one who was robbed, or for a named person wherever they are now. */
+  const vzOwner = (b) => (b.v && !vzGone(b.v) ? b.v : b.npc ? peds.find((p) => p.who && p.who.id === b.npc) || null : null);
+  function vzGive(b, p) {
+    if (!VZ.back.includes(b)) return; VZ.back = VZ.back.filter((q) => q !== b);
+    p.a = angTo(p.x, p.y, player.x, player.y); player.a = angTo(player.x, player.y, p.x, p.y); speech = speech.filter((q) => q.who !== p); say(p, vzLine('thxback', b.it), 3.4);
+    revGet(clamp(5 * Math.round(b.amt * rnd(0.2, 0.35) / 5), 10, 50), player.x, player.y); karma('vzback'); xpReward(20); if (p.who) changeRel(p.who, 15, p);
+    if (b.v === p) later(3.5, () => vzLet(p));
+  }
+  function vzBackTick(dt) {
+    for (const b of VZ.back.slice()) {
+      const drop = (s) => { VZ.back = VZ.back.filter((q) => q !== b); if (s) vzTell(s); }, n = b.npc && revNpc(b.npc), v = b.v;
+      if (v ? v.down === 'dead' || v.down === 'injured' : !n) { if (!n || n.dead) { drop('NOBODY IS LEFT TO CLAIM THE ' + b.it + '.'); continue; } b.v = null; }
+      if (n && (n.dead || nowH() - b.at > VZ_KEEP || nowH() < b.at - 1)) { drop(n.dead ? 'NOBODY IS LEFT TO CLAIM THE ' + b.it + '.' : 'TOO LATE TO RETURN THE ' + b.it + '. ' + n.name + ' GOT A NEW ONE.'); if (v) vzLet(v); continue; }
+      if (!v) continue;
+      b.t += dt; const lost = vzGone(v) || !v.vz;                    // (they had to run, or the street was cleared)
+      if (lost || (b.t > VZ_WAIT && !onScreen(v.x, v.y, 10))) { if (n) b.v = null; else drop('THE OWNER OF THE ' + b.it + ' IS GONE.'); if (!lost) vzLet(v); continue; }
+      if (SC === CITY && !state.inside && !b.hi && !vzOut(v) && dist(v.x, v.y, player.x, player.y) < 70 && onScreen(v.x, v.y)) { b.hi = true; speech = speech.filter((q) => q.who !== v); say(v, vzLine('mine', b.it), 2.4); }
+      if (v.state === 'flee' && T - (v.blameT ?? -99) > 12) { v.state = 'idle'; v.timer = 0; }   // (back on their feet: they wait instead of running, unless it's you they run from)
+      if (b.hi && !vzOut(v)) v.a = angTo(v.x, v.y, player.x, player.y);
+    }
+  }
+  addActionSource(() => {
+    if (!VZ.back.length || player.car) return []; const out = [];
+    VZ.back.forEach((b, i) => {
+      const L = SC === CITY && !state.inside ? [vzOwner(b)] : state.inside && b.npc ? state.inside.npcs.filter((q) => q.who && q.who.id === b.npc && !q.knocked && !(q.hm && q.hm.st === 'nap')) : [];
+      for (const p of L) if (p && !vzOut(p)) out.push({ id: 'vzback' + i, label: 'GIVE BACK THE ' + b.it, icon: 'talk', x: p.x, y: p.y, r: state.inside ? 30 : 24, pri: 8, mark: 7, run: () => vzGive(b, p) });
+    });
+    return out;
+  });
+  missionTarget = ((f) => function () {
+    const g = f.apply(this, arguments), b = VZ.back[0]; if (g || !b || SC !== CITY) return g;
+    const p = vzOwner(b) || (b.npc && njWhere(revNpc(b.npc))); return p ? { x: p.x, y: p.y, kind: 'nj' } : null;
+  })(missionTarget);
+  hhJobSource('streetcrime', () => VZ.back.map((b, i) => {
+    const n = b.npc && revNpc(b.npc), left = n ? Math.max(0, b.at + VZ_KEEP - nowH()) * DAY_LEN / 24 : Math.max(0, VZ_WAIT - b.t);
+    return { id: 'vzback' + i, name: 'RETURN A STOLEN ' + b.it, source: 'npc', from: n ? n.name : 'A STRANGER', progress: 'GIVE IT BACK TO ' + (n ? n.name : 'ITS OWNER'), pay: '', due: T + left };
+  }));
   function vzTick(dt) {
     const S = VZ.on; if (!S) return; const c = S.crook, v = S.vic, P = player.car || player;
     S.t += dt; if (c && !vzGone(c) && S.ph !== 'inside') { S.x = c.x; S.y = c.y; }
@@ -93468,6 +93526,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
       return;
     }
     if (S.ph === 'run') {
+      if (!vzGone(c) && c.down && c.blame && !S.saved && S.loot > 0) { floatText('LOOT RECOVERED', c.x - 30, c.y - 16, 'gold'); vzSaved(S, 'down'); }   // (down for good in one blow)
       if (vzGone(c) || c.down === 'dead' || c.down === 'injured') { S.end = c && c.down ? (S.saved ? 'you' : 'dead') : S.end || 'got'; vzClose(S); return; }
       if (vzOut(c)) { vzFightTick(S); return; }
       const d = dist(c.x, c.y, P.x, P.y), hot = VZ.u && VZ.u.cops.some((q) => dist(q.x, q.y, c.x, c.y) < 140);
@@ -93873,6 +93932,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   update = ((f) => function (dt) {
     const t0 = T, r = f.apply(this, arguments);
     if (T !== t0 && !state.paused && !state.trans && state.mode !== 'title' && player) try {
+      if (VZ.back.length && state.mode === 'play') vzBackTick(dt);
       if (state.mode !== 'play') { if (VZ.on || VZ.u || VZ.room) vzReset(); return r; }
       if (SC === CITY && !state.inside) { vzTick(dt); vzUnitTick(dt); vzEyes(dt); vzRoll(dt); } else if (state.inside) vzRoomTick(dt);
     } catch (e) { vzErr(e); vzReset(); }
@@ -93922,14 +93982,15 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   })(render);
 
   saveAdd('streetcrime', {
-    save: () => ({ n: VZS.n, bad: VZS.bad, badH: VZS.badH, told: VZS.told || 0 }),
-    load: (s) => { const N = vzFresh(); if (s && typeof s === 'object') { N.n = Math.max(0, svNum(s.n, 0) | 0); N.bad = clamp(svNum(s.bad, 0) | 0, 0, 99); N.badH = svNum(s.badH, -1e6); N.told = clamp(svNum(s.told, 0) | 0, 0, 3); } VZS = N; VZ.on = VZ.u = VZ.room = VZ.last = null; VZ.due = null; },
+    save: () => ({ n: VZS.n, bad: VZS.bad, badH: VZS.badH, told: VZS.told || 0, back: VZ.back.filter((b) => b.npc).map((b) => ({ npc: b.npc, it: b.it, amt: b.amt, at: b.at })) }),
+    load: (s) => { const N = vzFresh(); if (s && typeof s === 'object') { N.n = Math.max(0, svNum(s.n, 0) | 0); N.bad = clamp(svNum(s.bad, 0) | 0, 0, 99); N.badH = svNum(s.badH, -1e6); N.told = clamp(svNum(s.told, 0) | 0, 0, 3); } VZS = N; VZ.on = VZ.u = VZ.room = VZ.last = null; VZ.due = null;
+      VZ.back = (s && Array.isArray(s.back) ? s.back : []).filter((b) => b && revNpc(b.npc) && ['WALLET', 'PHONE', 'WATCH', 'PURSE'].includes(b.it)).slice(0, 5).map((b) => ({ v: null, npc: b.npc, it: b.it, amt: clamp(svNum(b.amt, 50), 5, 200), at: svNum(b.at, 0), t: 0 })); },
   });
   dbgRows = ((f) => function () {
     const L = f.apply(this, arguments), go = (k) => () => { svResume(); if (VISIT) return; if (state.inside && k === 'holdup') { if (!vzRoomStart(state.inside, null)) vzTell('NOT IN HERE.'); return; } vzReset(); if (!vzStart(k, true)) vzTell('NO ROOM FOR THAT HERE. TRY ANOTHER STREET OR ANOTHER TIME.'); };
     L.splice(L.length - 1, 0, ['CRIME: MUGGING', go('mug')], ['CRIME: BEATING', go('fight')], ['CRIME: HOLD-UP', go('holdup')], ['CRIME: BREAK-IN', go('breakin')], ['CRIME: CAR THEFT', go('car')], ['CRIME: FORGET FALSE CALLS', () => { VZS.bad = 0; svResume(); }]); return L;
   })(dbgRows);
-  window.HH_STREETCRIME = { VZ, K: VZ_K, get S() { return VZS; }, start: vzStart, send: vzSend, real: vzReal, room: vzRoomStart, reset: vzReset, free: vzFree };
+  window.HH_STREETCRIME = { VZ, K: VZ_K, get S() { return VZS; }, start: vzStart, send: vzSend, real: vzReal, room: vzRoomStart, reset: vzReset, free: vzFree, take: vzTake, give: vzGive };
   // ==== end HH-STREETCRIME ====
 
   // ==== THE CONCRETE DISTRICT: what its people talk about, and their faces ====
