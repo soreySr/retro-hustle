@@ -14185,8 +14185,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   // ==== end HH-SYSBTN ====
   /** Why you can't wait here and now, or null. */
-  function waitWhy() {
-    if (MP.role) return 'NOT WITH FRIENDS AROUND.';
+  function waitWhy(ride) {
+    if (MP.role && !ride) return 'NOT WITH FRIENDS AROUND.';
     if (state.wanted > 0) return 'NOT WITH THE COPS AFTER ME.';
     if (JAIL.on) return 'I CAN\'T RUSH MY TIME IN HERE.';
     if (player.car || CAB.c || gonDriving() || flyUp()) return 'I SHOULD GET OUT FIRST.';
@@ -14436,6 +14436,24 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     INV.snap = { id: D.id, n: D.n, from: [gx, gy], to: D.from, t: 0 };                 // back where it came from
     if (!same) { SFX.play('deny'); if (typeof ok === 'string' && ok !== 'TAKEN' && to) INV.tip = { text: ok, x: gx, y: gy - 10, t: 1.6 }; }
   }
+  // ==== HH-LOCKS (4.0, user): LOCK in an item's menu marks that kind of thing as a keeper: a small padlock shows on it, and it can't be sold,
+  // pawned, listed, dropped or given away (SELL ALL passes it by) until UNLOCK. Eating, using, wearing and storing it work as ever. Saved in hh_locks. ====
+  let LOCKS = new Set();
+  try { const v = JSON.parse(localStorage.getItem('hh_locks') || '[]'); if (Array.isArray(v)) LOCKS = new Set(v.filter((q) => typeof q === 'string')); } catch (e) { /* none yet */ }
+  const lkOn = (id) => LOCKS.has(id), LK_SAY = 'LOCKED. PICK UNLOCK FIRST.';
+  const lkCan = (id) => !!ITEMS[id] && !ITEMS[id].money && !ITEMS[id].jobPkg;
+  function lkFlip(id) {
+    if (LOCKS.has(id)) LOCKS.delete(id); else LOCKS.add(id);
+    try { localStorage.setItem('hh_locks', JSON.stringify([...LOCKS])); } catch (e) { /* private mode */ }
+    SFX.play('menu_move');
+  }
+  /** The padlock in a slot's top left corner. */
+  function lkMark(id, r) {
+    if (!id || !lkOn(id)) return;
+    const x = r[0] + 2, y = r[1] + 2, F = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+    F('#181428', 0, 3, 7, 6); F('#181428', 1, 0, 5, 3); F('#c8d0e8', 2, 1, 3, 1); F('#c8d0e8', 2, 2, 1, 2); F('#c8d0e8', 4, 2, 1, 2); F('#f8d038', 1, 4, 5, 4); F('#181428', 3, 5, 1, 2);
+  }
+  // ==== end HH-LOCKS (the menu's rows: lkMenu, with HH-MARKET's) ====
   // ---- tap an item: a small menu of what you can do with it (EAT + DROP for food, EQUIP / PUT AWAY, DROP)
   function itemOptions(s, id) {
     const it = ITEMS[id], out = [];
@@ -14658,7 +14676,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
       ctx.fillStyle = '#7884b0'; ctx.fillRect(B[0], B[1], B[2], 1);
       drawText('aqua', INV.store === 'cook' ? ckStation().name : INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? (INV.drawer === 'trunk' ? 'TRUNK' : INV.drawer === 'hotelfridge' ? 'MINI FRIDGE' : 'DRAWER') : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
-      L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); if (INV.store === 'drawer') mkSlotTag(i, r); } });
+      L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); if (INV.store !== 'loot') lkMark(id, r); if (INV.store === 'drawer') mkSlotTag(i, r); } });
     }
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
     drawText('white', 'X', x, y);
@@ -14669,15 +14687,15 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     drawSlot(PANEL_EQ, I.equip ? null : 'HAND');                 // (an empty hand: just the label)
     ctx.fillStyle = '#f0c040'; ctx.fillRect(PANEL_EQ[0], PANEL_EQ[1] + PANEL_EQ[3], PANEL_EQ[2], 1);                 // the equipped slot
     drawSlot(PANEL_PACK, I.pack ? null : 'BAG');
-    if (I.equip && !hide({ kind: 'equip' })) drawItem(I.equip, PANEL_EQ);
-    if (I.pack && !hide({ kind: 'pack' })) drawItem(I.pack, PANEL_PACK);
+    if (I.equip && !hide({ kind: 'equip' })) { drawItem(I.equip, PANEL_EQ); lkMark(I.equip, PANEL_EQ); }
+    if (I.pack && !hide({ kind: 'pack' })) { drawItem(I.pack, PANEL_PACK); lkMark(I.pack, PANEL_PACK); }
     drawSlot(PANEL_FACE, I.face ? null : 'FACE'); drawSlot(PANEL_BODY, I.body ? null : 'BODY');        // HH-GEAR
-    if (I.face && !hide({ kind: 'face' })) drawItem(I.face, PANEL_FACE);
-    if (I.body && !hide({ kind: 'body' })) drawItem(I.body, PANEL_BODY);
+    if (I.face && !hide({ kind: 'face' })) { drawItem(I.face, PANEL_FACE); lkMark(I.face, PANEL_FACE); }
+    if (I.body && !hide({ kind: 'body' })) { drawItem(I.body, PANEL_BODY); lkMark(I.body, PANEL_BODY); }
     L.grid.forEach((r, i) => {
       drawSlot(r);
       if (i >= BASE_SLOTS) { ctx.fillStyle = (ITEMS[I.pack] || {}).col ? ITEMS[I.pack].col[0] : '#888'; ctx.fillRect(r[0] + 2, r[1] + r[3] - 3, r[2] - 4, 1); }   // backpack slots
-      if (I.slots[i] && !hide({ kind: 'slot', i })) { drawItem(I.slots[i], r); drawCount(stackN(I.slots, i), r); }
+      if (I.slots[i] && !hide({ kind: 'slot', i })) { drawItem(I.slots[i], r); drawCount(stackN(I.slots, i), r); lkMark(I.slots[i], r); }
     });
     // a drop target lights up while you drag over it
     if (D && D.moved) {
@@ -14794,7 +14812,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     insure: { name: 'INSURANCE', col: '#3a70c8', desc: 'COVER YOUR CARS IN CASE THEY\'RE WRECKED.' },   // HH-INSURE
     tunes: { name: 'TUNES', col: '#a05cd8', desc: 'MUSIC. COMING SOON.', soon: true },
     chirp: { name: 'CHIRP', col: '#40a8f0', desc: 'SEE WHAT YOUR FRIENDS ARE UP TO.' },
-    rides: { name: 'RIDES', col: '#303038', desc: 'RIDESHARE. COMING SOON.', soon: true },
+    rides: { name: 'RIDES', col: '#303038', desc: 'A RIDE TO ANY PLACE IN TOWN, FOR A FARE.' },   // HH-RIDES
     weather: { name: 'WEATHER', col: '#f0b830', desc: 'FORECASTS. COMING SOON.', soon: true },
     // HH-JOBAPPS (3.4, user): these were lines inside the old JOBS app, which is gone; each is its own app now
     driver: { name: 'DRIVER', col: '#3a6ad0', desc: 'RIDESHARE DRIVER. COMING SOON.', soon: true },
@@ -14859,6 +14877,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function openApp(id) {
     if (pcSoon(id)) return;
     if (id === 'maps') { devMap(); return; }
+    if (id === 'rides') { rideOpen(); return; }                         // HH-RIDES: the map, to pick a place on
     if (id === 'insure') { insFromDevice(); return; }                   // HH-INSURE: its own full screen, like AUTOS
     PHONE.app = id; PHONE.sel = 0; PHONE.scroll = 0; PHONE.view = null; PHONE.sub = null;
     if (id === 'stocks') stkReset();
@@ -16182,6 +16201,59 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const hay = (r.id + ' ' + r.name + ' ' + (typeof it.weapon === 'string' ? it.weapon : '')).toUpperCase();
     return !it.ammo && words.some((w) => hay.includes(w));
   }
+  // ==== HH-FITS (4.0, user): saved outfits. OUTFITS in MY WARDROBE (Q, or Y on a controller) shows six places to keep a whole look: hat, top,
+  // bottoms and shoes. WEAR changes into it at once; SAVE HERE (Space, or X) keeps what you have on, asking once before it replaces another.
+  // Pieces you no longer own stay off the change. CLOTHES goes back to the single pieces. Saved in hh_outfits: [{ hat, top, bottom, shoes } or null]. ====
+  const FITS_N = 6, FIT = { sure: -1 };
+  let FITS = [];
+  try { const v = JSON.parse(localStorage.getItem('hh_outfits') || '[]'); if (Array.isArray(v)) FITS = v.slice(0, FITS_N).map((q) => (q && typeof q === 'object' ? q : null)); } catch (e) { FITS = []; }
+  const fitWorn = () => ({ hat: HATS.has(outfit.hair) ? outfit.hair : '', top: outfit.top, bottom: outfit.bottom, shoes: outfit.shoes });
+  /** What you'd have on in outfit F: a hat, or your own hair. */
+  const fitLook = (F) => ({ hair: F.hat || wearState().haircut, top: F.top || '', bottom: F.bottom || '', shoes: F.shoes || '' });
+  const fitOn = (F) => { const N = fitWorn(); return ['hat', 'top', 'bottom', 'shoes'].every((k) => (F[k] || '') === (N[k] || '')); };
+  function fitRows() {
+    return Array.from({ length: FITS_N }, (_, i) => {
+      const F = FITS[i], parts = F ? [['top', F.top], ['bottom', F.bottom], ['shoes', F.shoes], ['hair', F.hat]].filter((q) => q[1]).map(([c, id]) => wearName(c, id)) : [];
+      return { key: 'fit' + i, kind: 'fit', i, fit: F || null, price: 0, short: 'OUTFIT ' + (i + 1), name: (i + 1) + ': ' + (F ? parts.slice(0, 2).join(' + ') || 'NOTHING ON' : 'EMPTY') };
+    });
+  }
+  function fitTab() {
+    const back = STORE.fits; FIT.sure = -1;
+    if (back) { const seat = STORE.seat; openStore('closet', { seat }); return; }
+    Object.assign(STORE, { fits: true, title: 'MY OUTFITS', rows: fitRows(), sel: 0, top: 0, bk: false, prev: null, msg: null }); SFX.play('menu_move');
+  }
+  function fitSave() {
+    const r = STORE.rows[STORE.sel]; if (!r || r.kind !== 'fit') return;
+    if (r.fit && fitOn(r.fit)) { storeMsg('ALREADY SAVED HERE.'); SFX.play('deny'); return; }
+    if (r.fit && (FIT.sure !== r.i || !STORE.msg)) { FIT.sure = r.i; storeMsg('REPLACE ' + r.short + '? PRESS SAVE AGAIN.', 3); SFX.play('menu_move'); return; }
+    while (FITS.length < FITS_N) FITS.push(null);
+    FITS[r.i] = fitWorn(); FIT.sure = -1;
+    try { localStorage.setItem('hh_outfits', JSON.stringify(FITS)); } catch (e) { /* private mode */ }
+    STORE.rows = fitRows(); STORE.prev = null; storeSel(r.i); storeMsg('SAVED AS ' + r.short + '.'); SFX.play('cash');
+  }
+  function fitWear(r) {
+    if (!r.fit) { fitSave(); return; }
+    if (fitOn(r.fit)) { storeMsg('ALREADY WEARING IT.'); SFX.play('deny'); return; }
+    const W_ = wearState(), L = fitLook(r.fit), was = Object.assign({}, outfit); let miss = 0;
+    for (const c of ['hair', 'top', 'bottom', 'shoes']) {
+      if (L[c] === outfit[c]) continue;
+      const k = c + ':' + L[c], bare = L[c] === '' || (c === 'hair' && !HATS.has(L[c]));
+      if (!bare && (!W_.owned.includes(k) || mkWearOn(k))) { miss++; continue; }   // sold, or up for sale
+      outfit[c] = L[c];
+    }
+    saveOutfit(); PLAYER_SPR = null; playerSprites(); STORE.prev = null; SFX.play('menu_move');
+    const hot = ['top', 'bottom'].some((c) => outfit[c] && outfit[c] !== was[c] && idWearHot(c, outfit[c]));
+    storeMsg(hot ? 'THE COPS KNOW SOME OF THAT!' : miss ? 'YOU DON\'T HAVE ALL OF IT ANY MORE.' : 'NOW WEARING ' + r.short + '.', 2.5);
+  }
+  /** The wardrobe's extra buttons, left of WEAR. */
+  function fitBtns(x, y) {
+    const B = (label, kind) => { const A = drawActBtn(x - 1, y, label); STORE.rects.push({ r: A, kind }); x = A[0]; };
+    const r = STORE.rows[STORE.sel];
+    if (STORE.fits && r && r.fit && !STORE.bk) B(ctl('SPACE SAVE', 'SAVE HERE', 'X SAVE'), 'fitsave');
+    B(STORE.fits ? ctl('Q CLOTHES', 'CLOTHES', 'Y CLOTHES') : ctl('Q OUTFITS', 'OUTFITS', 'Y OUTFITS'), 'fits');
+    return x;
+  }
+  // ==== end HH-FITS ====
   function openStore(id, opts = {}) {
     let rows, title;
     if (id === 'closet') {
@@ -16199,22 +16271,23 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (opts.only && opts.only.length) { const keep = rows.filter((r) => browseFits(r, opts.only)); if (keep.length) rows = keep; }   // HH-SECTIONS
     }
     if (!rows.length) return false;
-    Object.assign(STORE, { open: true, bk: false, id, title, rows, sel: 0, top: 0, msg: null, msgT: 0, seat: !!opts.seat, closet: id === 'closet', prev: null,
+    Object.assign(STORE, { open: true, bk: false, id, title, rows, sel: 0, top: 0, msg: null, msgT: 0, seat: !!opts.seat, closet: id === 'closet', fits: false, prev: null,
       steal: id !== 'closet' && (afterHoursHere() || !!opts.holdup), holdup: id !== 'closet' && !!opts.holdup });   // broken in after closing: BUY becomes STEAL (stealRow); HH-HOLDUP: taken at gunpoint
     SFX.play('map_open');
     return true;
   }
   function closeStore() {
     if (SCR.open) closeTicket();                              // a ticket still out pays what it shows
-    STORE.open = false; SFX.play('map_close');
+    STORE.open = false; STORE.fits = false; SFX.play('map_close');
     if (STORE.seat) endHomeAct();                              // out of the barber chair
   }
   function storeMsg(s, t = 2) { STORE.msg = s; STORE.msgT = t; }
-  const wearing = (r) => (r.kind === 'nohat' ? !HATS.has(outfit.hair) : outfit[r.cat] === r.id);
+  const wearing = (r) => (r.kind === 'fit' ? !!r.fit && fitOn(r.fit) : r.kind === 'nohat' ? !HATS.has(outfit.hair) : outfit[r.cat] === r.id);
   const ownsRow = (r) => r.kind === 'wear' && wearState().owned.includes(r.cat + ':' + r.id);
   const canBare = (r) => !!r && r.kind === 'wear' && BARE_OK.has(r.cat) && outfit[r.cat] === r.id;   // HH-BARE: worn, and the slot may be empty
   function buyRow(r) {
     if (!r) return;
+    if (r.kind === 'fit') { fitWear(r); return; }                  // HH-FITS
     if (r.kind === 'lotto') { buyLotto(r); return; }
     if (r.kind === 'nohat') { setOutfit('hair', wearState().haircut); storeMsg('HAT OFF.'); SFX.play('menu_move'); STORE.rows = STORE.rows.filter((q) => q.kind !== 'nohat'); return; }
     if (STORE.steal) { stealRow(r); return; }
@@ -16312,6 +16385,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const lab = verb + (n > 1 ? ' ' + n + (STORE.sell ? '' : ': $' + n * r.price) : '');
     const B = drawActBtn(VW - 8, y, ctl('E ' + lab, lab, 'A ' + lab)); STORE.rects.push({ r: B, kind: 'buy' });
     let x = B[0] - 1;
+    if (STORE.closet) return fitBtns(x, y);                        // HH-FITS
     if (can) {
       const s = String(n), box = (bx, t, d) => { ctx.fillStyle = '#3a3a78'; ctx.fillRect(bx, y, 15, BK_H); ctx.fillStyle = '#7884b0'; ctx.fillRect(bx, y, 15, 1); ctx.fillRect(bx, y, 1, BK_H); drawText('gold', t, bx + 8 - Math.round(textW('gold', t) / 2), y + 3); STORE.rects.push({ r: [bx - 1, y - 3, 18, BK_H + 5], kind: 'n', d }); };
       box(x - 15, '+', 1); drawText('white', s, x - 25 - Math.round(textW('white', s) / 2), y + 3); box(x - 50, '-', -1);
@@ -16327,6 +16401,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (STORE.msgT > 0) { STORE.msgT -= dt; if (STORE.msgT <= 0) STORE.msg = null; }
     if (pressed.has('pause') || pressed.has('map') || pressed.has('inv')) { closeStore(); return; }
     if (STORE.sell && pressed.has('swap')) { storeSellAll(); return; }            // HH-BULK
+    if (STORE.closet && pressed.has('swap')) { fitTab(); return; }                // HH-FITS
+    if (STORE.fits && !STORE.bk && pressed.has('fire')) { fitSave(); return; }
     const many = !STORE.bk && bulkRow(STORE.rows[STORE.sel]);
     if (many && (pressed.has('left') || pressed.has('right'))) { bulkStep(pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('up') || pressed.has('left')) storeMove(-1);                  // HH-BACK: past the ends: the BACK button
@@ -16342,6 +16418,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     STORE.bk = false;                                                           // HH-BACK: a tap anywhere else takes the highlight off BACK
     if (q.kind === 'n') { bulkStep(q.d); return; }                              // HH-BULK
     if (q.kind === 'all') { storeSellAll(); return; }
+    if (q.kind === 'fits') { fitTab(); return; }                                // HH-FITS
+    if (q.kind === 'fitsave') { fitSave(); return; }
     if (q.kind === 'buy') { storeBuy(); return; }
     if (q.kind === 'up') { storeSel(Math.max(0, STORE.top - 1)); STORE.top = Math.max(0, STORE.top - 1); return; }
     if (q.kind === 'down') { storeSel(Math.min(STORE.rows.length - 1, STORE.top + storeVis(STORE.top))); return; }   // HH-WARDWRAP
@@ -16352,6 +16430,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const o = Object.assign({}, outfit);
     if (r.kind === 'wear' || r.kind === 'hair') o[r.cat] = r.id;
     else if (r.kind === 'nohat') o.hair = wearState().haircut;
+    else if (r.kind === 'fit' && r.fit) Object.assign(o, fitLook(r.fit));   // HH-FITS (an empty one shows what you'd save)
     if (STORE.closet && canBare(r)) o[r.cat] = '';                    // HH-BARE: the preview shows it off
     const key = JSON.stringify(o);
     if (!STORE.prev || STORE.prev.key !== key) STORE.prev = { key, spr: composeOutfit(Object.assign({ fem: playerFem() }, o)) };
@@ -16432,18 +16511,18 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         ctx.save(); ctx.translate(Math.round(cx), LY + 32); ctx.rotate(Math.PI);
         const wf = POSE.walk0 + (Math.floor(performance.now() / 110) % WD.walkFrames);      // walking, so legs and shoes show
         ctx.drawImage(spr, wf * WS, 0, WS, WS, -WS * S / 2, -WS * S / 2, WS * S, WS * S); ctx.restore();
-        const lab = r.kind === 'hair' ? 'HAIRCUT' : r.kind === 'nohat' ? 'HAIR' : CAT_LABEL[r.cat];
+        const lab = r.kind === 'fit' ? (r.fit ? (wearing(r) ? 'WEARING' : 'SAVED') : 'WEARING NOW') : r.kind === 'hair' ? 'HAIRCUT' : r.kind === 'nohat' ? 'HAIR' : CAT_LABEL[r.cat];
         if (fitWrap('gold', r.name, PW - 4).length < 3) drawText('pager', lab, Math.round(cx - textW('pager', lab) / 2), LY + 66);   // (a 3-line name takes its place)
       }
       // the name under the picture, wrapped on spaces
-      const lines = fitWrap('gold', r.name, PW - 4).slice(0, 3), ny = r.kind === 'item' ? LY + 96 - lines.length * 9 : Math.min(LY + 78, LY + 96 - lines.length * 9);   // HH-SHOPWRAP
+      const lines = fitWrap('gold', r.kind === 'fit' ? (r.fit ? r.short : 'EMPTY') : r.name, PW - 4).slice(0, 3), ny = r.kind === 'item' ? LY + 96 - lines.length * 9 : Math.min(LY + 78, LY + 96 - lines.length * 9);   // HH-SHOPWRAP
       lines.forEach((s_, k) => drawText('gold', s_, Math.round(cx - textW('gold', s_) / 2), ny + k * 9));
     }
     // footer: message / cash / keys
     const fy = LY + STORE_ROWS * ROW + 12;
     if (STORE.msg) { const mf = textW('gold', STORE.msg) <= VW - 12 ? 'gold' : 'pager', ml = fitWrap(mf, STORE.msg, VW - 12).slice(0, 2); ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), fy - (ml.length - 1) * 9 + k * 9)); }   // HH-SHOPWRAP
     const cash = STORE.closet ? '' : STORE.tix ? CNM.tk + (CNM.tk === 1 ? ' TICKET' : ' TICKETS') : STORE.steal ? 'LOOT $' + ((state.inside && state.inside.loot) || 0) : 'CASH $' + player.money;
-    const verb = STORE.closet ? (canBare(STORE.rows[STORE.sel]) && !STORE.bk ? 'TAKE OFF' : 'WEAR') : STORE.sell ? 'SELL' : STORE.tix ? (STORE.rows[STORE.sel] && ownsRow(STORE.rows[STORE.sel]) ? 'WEAR' : 'TRADE') : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
+    const verb = STORE.fits ? (STORE.rows[STORE.sel] && !STORE.rows[STORE.sel].fit ? 'SAVE HERE' : 'WEAR') : STORE.closet ? (canBare(STORE.rows[STORE.sel]) && !STORE.bk ? 'TAKE OFF' : 'WEAR') : STORE.sell ? 'SELL' : STORE.tix ? (STORE.rows[STORE.sel] && ownsRow(STORE.rows[STORE.sel]) ? 'WEAR' : 'TRADE') : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
     const cashW = drawBulk(verb, fy + 8) - 12;                                  // HH-BULK
     if (cash) drawTextFit(STORE.steal ? 'red' : 'green', textW('green', cash) > cashW ? cash.replace('CASH ', '') : cash, 8, fy + 11, cashW);
     drawGift();
@@ -30892,7 +30971,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
     { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE PAUSE BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
-      ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
+      ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT. LOCK IT AND IT CAN\'T BE SOLD OR DROPPED.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM. DRAWERS AT HOME AND THE TRUNK OF A CAR YOU KEEP HOLD MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
     { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return hudMap('R', [VW - 3 - w - 2, 2, w + 4, 12]); }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
@@ -30901,7 +30980,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
-      'INSURANCE REPLACES A WRECKED CAR.'] },
+      'INSURANCE REPLACES A WRECKED CAR. RIDES TAKES YOU ANYWHERE IN TOWN FOR A FARE.'] },
     { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
       'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE PLACES LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
@@ -41053,7 +41132,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   // ---- LUCKY PAWN buys valuables
   const pawnHere = () => !!(state.inside && state.inside.it.id === 'pawn' && isOpen(state.inside.door.id) && !state.inside.intruder);
-  const lootValuables = () => inv().slots.filter((id) => id && ITEMS[id] && ITEMS[id].pawn);
+  const lootValuables = () => inv().slots.filter((id) => id && ITEMS[id] && ITEMS[id].pawn && !lkOn(id));   // (HH-LOCKS)
   const pawnPay = (id, n) => Math.round(n * ITEMS[id].pawn * pkUp('sell', 0.05));   // (HH-PERKS)
   function pawnSlot(s, id) {
     const n = slotCountAt(s), pay = pawnPay(id, n);
@@ -45316,6 +45395,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
       'INSURE CARS YOU BOUGHT IN THE NEW INSURANCE APP: IF ONE IS DESTROYED, IT\'S REPLACED FREE, ONCE.',
+      'THE NEW RIDES APP TAKES YOU ANYWHERE IN TOWN FOR A FARE.',
+      'SAVE UP TO SIX OUTFITS IN YOUR WARDROBE AND CHANGE IN ONE GO.',
+      'LOCK THINGS IN YOUR BAG SO YOU CAN\'T SELL OR DROP THEM BY MISTAKE.',
       'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
       'TAKE BACK WHAT A MUGGER STOLE AND RETURN IT TO ITS OWNER FOR A SMALL REWARD.',
       'HUNGER AND HYGIENE GO DOWN HALF AS FAST, AND FOOD FILLS 25% MORE.',
@@ -47364,6 +47446,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function ftOpen(L) { const M = state.map; if (!M) return; M.hm = { L, sel: 0 }; M.hl = null; SFX.play('menu_move'); }
   function ftClose() { const M = state.map; if (M && M.hm) { M.hm = null; M.hl = null; } }
   function ftRows(L) {
+    if (state.map && state.map.ride && !L.own) return rideRows(L);   // HH-RIDES
     return [
       { id: 'go', label: 'TRAVEL TO', run: () => ftTravel(L) },
       { id: 'mark', label: MARK && MARK.id === L.id ? 'UNMARK' : 'MARK', run: () => { setMark(L); ftClose(); } },
@@ -47389,7 +47472,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } };
     SFX.play('map_open');
   }
-  const ftOwnAt = (M, gx, gy, r) => { const L = landmarkAt(M, gx, gy, r); return L && L.own && L.door ? L : null; };
+  const ftOwnAt = (M, gx, gy, r) => { const L = landmarkAt(M, gx, gy, r); return L && ((L.own && L.door) || M.ride) ? L : null; };
   // touch: a tap on a home opens the menu; with it open, a tap picks a row or (elsewhere) closes it
   tapMap = ((f) => function (gx, gy) {
     const M = state.map;
@@ -47435,6 +47518,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const rh = INPUT === 'touch' ? 15 : 12;
     let w = 96;
     for (const t of [L.name, sub]) if (t) w = Math.max(w, textW('white', t) + 12);
+    if (M.ride) for (const q of rows) w = Math.max(w, textW('gold', '> ' + q.label) + 18);   // HH-RIDES
     if (msg) for (const t of msg) w = Math.max(w, textW('red', t) + 12);
     w = Math.min(w, VW - 8);
     const h = 18 + (sub ? 10 : 0) + rows.length * rh + (msg ? msg.length * 10 + 2 : 0) + 2;
@@ -47461,6 +47545,86 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return r;
   })(drawMap);
   window.HH_FASTTRAVEL = { FT, open: ftOpen, travel: ftTravel, rows: ftRows };
+  // ==== HH-RIDES (4.0, user): the RIDES app (APP STORE) and its website open the map with the PLACES list up; every place has its fare. Pick one
+  // (in the list or on the map) and a little menu asks: RIDE pays it (cash, or the bank when that's short) and the screen fades to a car on the
+  // road, the trip's minutes go by, and you get out at the door. The fare and the minutes go by the way along the streets (HH-ROUTE), so no ride
+  // where no street goes. Your own homes stay free (TRAVEL TO). Not with a wanted level, a DropRun block, a race on, or anything waitWhy names. ====
+  const RIDES = { from: '', fares: new Map() };
+  function rideOpen() {
+    if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
+    devMap(); const M = state.map; if (!M) return;
+    M.ride = true; RIDES.from = ''; plOpen(M);
+  }
+  /** Where the car lets you out: the door, or the side of the street nearest a place without one. Null: no street near it. */
+  function rideStop(L) {
+    const was = SC; if (was !== CITY) useScene(CITY);              // (asked from indoors: the street's ground, not this room's)
+    try { return rideStop1(L); } finally { if (was !== CITY) useScene(was); }
+  }
+  function rideStop1(L) {
+    const d = DOOR_BY[L.door || L.id], s = d && d.out ? routeSnap(d.out[0], d.out[1]) : routeSnap(L.x, L.y); if (!s) return null;
+    if (d && d.out) { const o = d.out, f = canStand(o[0], o[1]) ? null : findFreeSpot(o[0], o[1], 40); return { x: f ? f.x : o[0], y: f ? f.y : o[1], a: o[2], door: d }; }
+    const n = Math.hypot(L.x - s.x, L.y - s.y) || 1, ux = (L.x - s.x) / n, uy = (L.y - s.y) / n;
+    for (const k of n < 4 ? [] : [34, 40, 48, 58, 70]) { const x = s.x + ux * k, y = s.y + uy * k; if (canStand(x, y)) return { x, y, a: angTo(s.x, s.y, x, y) }; }
+    const f = findFreeSpot(s.x, s.y, 90); return f ? { x: f.x, y: f.y, a: Math.PI } : null;
+  }
+  /** { cost, min, to } for a place, or { no: why }. Kept while you stay where you are. */
+  function rideFare(L) {
+    const f = mapFocus(), key = Math.round(f.x) + ',' + Math.round(f.y); if (RIDES.from !== key) { RIDES.from = key; RIDES.fares.clear(); }
+    let q = RIDES.fares.get(L.id); if (q) return q;
+    const to = rideStop(L), P = to && routeFind(f.x, f.y, to.x, to.y);
+    if (!to || !P) q = { no: 'NO ROAD' };
+    else if (dist(f.x, f.y, to.x, to.y) < 120) q = { no: 'HERE' };
+    else { let n = 0; for (let i = 1; i < P.length; i++) n += dist(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]); q = { cost: 6 + Math.round(n / 260), min: 4 + Math.round(n / 330), to }; }
+    RIDES.fares.set(L.id, q); return q;
+  }
+  function rideWhy() {
+    if (state.wanted > 0) return 'NO DRIVER STOPS FOR\nSOMEONE THE COPS WANT.';
+    if (JOB && JOB.stage !== 'offer') return 'FINISH YOUR DROPRUN\nBLOCK FIRST.';
+    if (NJ.list.some((j) => j.type === 'race' && j.run)) return 'NOT DURING A RACE.';
+    return waitWhy(true);
+  }
+  function rideRows(L) {
+    const q = rideFare(L), out = [];
+    out.push({ id: 'go', label: q.no ? (q.no === 'HERE' ? 'YOU\'RE ALREADY HERE' : 'NO ROAD GOES THERE') : 'RIDE: $' + q.cost + ', ' + q.min + ' MIN', run: () => rideGo(L) });
+    out.push({ id: 'x', label: 'CANCEL', run: () => { ftClose(); SFX.play('map_close'); } });
+    return out;
+  }
+  function rideGo(L) {
+    const q = rideFare(L), why = q.no ? (q.no === 'HERE' ? 'YOU\'RE ALREADY HERE.' : 'NO ROAD GOES THERE.') : rideWhy();
+    if (why) { ftSay(why); return; }
+    if (state.mode !== 'play' || state.trans) { ftSay('NOT RIGHT NOW.'); return; }
+    if (player.money >= q.cost) pay(q.cost); else if (!bankAdd(-q.cost, 'RIDE: ' + L.name)) { ftSay('NOT ENOUGH MONEY.'); return; }
+    closeMap(); const to = q.to;
+    state.trans = { t: 0, dur: 3, swapped: false, hail: { name: L.name }, act: () => {
+      if (state.talk) closeTalk();
+      if (SC !== CITY || state.inside) { if (state.inside) onExitInterior(); useScene(CITY); state.inside = null; }
+      player.act = null; player.moving = false; player.water = 0;
+      player.x = to.x; player.y = to.y; player.a = to.a; if (to.door) state.justLeft = to.door;
+      if (!MP.role) { const c0 = clock; clock = (clock + q.min / 60) % 24; if (clock < c0) day++; }   // (with friends the town's clock is everybody's)
+      snapCamera();
+    } };
+    SFX.play('cash');
+  }
+  /** The fade: to black, a car seen from above on a road running by, and back. */
+  function rideDraw(tr) {
+    const k = Math.min(tr.t, tr.dur - tr.t) / 0.45, a = clamp(k, 0, 1), s = clamp(k - 1, 0, 1); ctx.fillStyle = 'rgba(6,4,14,' + a.toFixed(3) + ')'; ctx.fillRect(0, 0, VW, VH);
+    if (s <= 0) return;
+    ctx.save(); ctx.globalAlpha = s;
+    const cy = VH >> 1, im = IMG[CAR_KINDS.taxi.img], off = Math.round(tr.t * 170) % 24;
+    ctx.fillStyle = '#343044'; ctx.fillRect(0, cy - 20, VW, 40); ctx.fillStyle = '#9c948c'; ctx.fillRect(0, cy - 23, VW, 3); ctx.fillRect(0, cy + 20, VW, 3);
+    ctx.fillStyle = '#e8c860'; for (let x = -off; x < VW; x += 24) ctx.fillRect(x, cy - 1, 12, 1);
+    ctx.save(); ctx.translate(VW >> 1, cy + 10); ctx.rotate(Math.PI / 2); ctx.drawImage(im, -(im.width >> 1), -(im.height >> 1)); ctx.restore();
+    const t1 = 'RIDE TO ' + tr.hail.name, t2 = clockText();
+    drawText('gold', t1, Math.round((VW - textW('gold', t1)) / 2), cy - 38); drawText('white', t2, Math.round((VW - textW('white', t2)) / 2), cy + 31);
+    ctx.restore();
+  }
+  drawTransition = ((f) => function () { if (state.trans && state.trans.hail) rideDraw(state.trans); else f.apply(this, arguments); })(drawTransition);
+  drawMap = ((f) => function () {                                  // what to do, while nothing is picked yet
+    const r = f.apply(this, arguments), M = state.map; if (!M || !M.ride || M.pl || M.hm) return r;
+    const s = ctl('PICK A PLACE TO RIDE TO', 'TAP A PLACE TO RIDE TO', 'PICK A PLACE TO RIDE TO'), w = textW('gold', s) + 10, x = (VW - w) >> 1; drawPanel(x, MAP_TOP + 3, w, 14); drawText('gold', s, x + 5, MAP_TOP + 7); return r;
+  })(drawMap);
+  window.HH_RIDES = { RIDES, open: rideOpen, fare: rideFare, stop: rideStop, go: rideGo, why: rideWhy };
+  // ==== end HH-RIDES ====
   // ---- HH-FRIDGENOOK: in your house (myhome) the kitchen's north counter (under the bathroom wall) has a fridge-sized
   // gap cut out of its middle (x 164-179): a one-square decor room 'nook' (68..83) where the fridge now starts. It's
   // an ordinary floor square: the fridge (or anything 1 x 1) can go there or anywhere else. The picture: the counter
@@ -52113,7 +52277,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     rest.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const all = own.concat(rest.filter(plFav), rest.filter((L) => !plFav(L)));
-    return PL.f ? all.filter(PL_F[PL.f][1]) : all;
+    const L = PL.f ? all.filter(PL_F[PL.f][1]) : all;
+    return state.map && state.map.ride ? L.filter((l) => l.own || rideFare(l).no !== 'NO ROAD') : L;   // HH-RIDES: only where a car can go
   }
   // ==== HH-PLACES2 (4.0, user): filters across the top of the list (left / right, or a tap), a star on each row (tap it, or Space / X) that
   // puts the place right under your homes and on the star filter, and OPEN / CLOSED on every place with hours. Stars are in hh_favs. ====
@@ -52193,7 +52358,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // HH-MAPLIST1: a pick in the list acts like a tap on that place's icon: one of your homes opens its TRAVEL TO /
     // MARK menu, anything else is marked for navigation (its name shows). A place already marked stays marked.
     pressed.delete('act');
-    if (L.own && L.door && DOOR_BY[L.door]) { ftOpen(L); return; }
+    if (M.ride || (L.own && L.door && DOOR_BY[L.door])) { ftOpen(L); return; }   // (HH-RIDES: anything can be ridden to)
     if (!(MARK && MARK.id === L.id)) setMark(L); else SFX.play('menu_move');
     M.hl = L;
   }
@@ -52256,12 +52421,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       plDrawIcon(L, x + 8, y + ((G.rh - 1) >> 1));
       const ty = y + ((G.rh - 7) >> 1), name = L.name;
       drawText(marked ? 'gold' : 'white', name, x + 15, ty);
-      const area = districtAt(L.x, L.y + 8), aw = area ? textW('pager', area) : 0;
+      const fare = M.ride ? (L.own ? 'FREE' : rideFare(L).no || '$' + rideFare(L).cost) : '';   // HH-RIDES: the fare where the area would be
+      const area = fare || districtAt(L.x, L.y + 8), aw = area ? textW('pager', area) : 0;
       const st = plOpenNow(L), sw = textW('pager', 'CLOSED') + 6; let rx = x + rw - 4;   // HH-PLACES2: from the right: the star, open or closed, the area
       if (!L.own) { plDrawStar(rx - 8, ty, plFav(L)); rx -= 14; }
       if (st) drawText(st === 'OPEN' ? 'green' : 'red', st, rx - textW('green', st), ty);
       rx -= Math.max(sw, textW('red', 'CLOSED') + 6);
-      if (area && x + 15 + textW('white', name) + 10 + aw <= rx) drawText('pager', area, rx - aw, ty);
+      if (area && x + 15 + textW('white', name) + 10 + aw <= rx) drawText(fare ? (fare === 'NO ROAD' ? 'red' : 'green') : 'pager', area, rx - aw, ty);
       const top = Math.max(y, G.ly), bot = Math.min(y + G.rh, G.ly + G.lh);
       if (!L.own && bot - top >= 4) PL.stars.push({ i, r: [x + rw - 19, top, 19, bot - top] });
       if (bot - top >= 4) PL.rects.push({ i, r: [x, top, rw, bot - top] });
@@ -56549,7 +56715,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const out = [];
     for (const [id, p] of Object.entries(SU_PAY)) {
       if (!ITEMS[id]) continue;
-      const n = countItem(id);
+      const n = lkOn(id) ? 0 : countItem(id);                      // (HH-LOCKS)
       if (n > 0) out.push({ key: 'sell:' + id, kind: 'item', id, price: Math.round(p * pkUp('sell', 0.05)), n, name: ITEMS[id].name + ' X' + n });
     }
     return out;
@@ -77280,7 +77446,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //  4. GIVING: walk up to a friend. The other one has to take it, or it comes back to you.
   //  5. With friends in the world the city doesn't stop for menus (mpKeepGoing). ====
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
-    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
+    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_locks', 'hh_outfits', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
   const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_insure', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
   const MPV_EXT = ['streetfight', 'ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
@@ -80352,7 +80518,7 @@ if (GDN.page) gdnDrawPage();
   STORES.gdn_sell = { title: 'SELL YOUR CROPS', items: [] };
   if (INTERIORS.grocery) INTERIORS.grocery.browse = (INTERIORS.grocery.browse || []).concat([[170, 112, 36, 14, 'SELL YOUR CROPS', 'gdn_sell']]);
   const gdnShopLeft = () => GSHOP_MAX - (GDN.shop.d === day ? GDN.shop.n : 0);
-  const gdnShopRows = () => GSOLD.filter((k) => Math.min(countItem(k), GDN.grown[k] || 0) > 0).map((k) => { const n = Math.min(countItem(k), GDN.grown[k], Math.max(1, gdnShopLeft())); return { key: 'gsell:' + k, kind: 'item', id: k, price: n * gdnShopPay(k), n, name: gdnName(k) + ' X' + n }; });
+  const gdnShopRows = () => GSOLD.filter((k) => !lkOn(k) && Math.min(countItem(k), GDN.grown[k] || 0) > 0).map((k) => { const n = Math.min(countItem(k), GDN.grown[k], Math.max(1, gdnShopLeft())); return { key: 'gsell:' + k, kind: 'item', id: k, price: n * gdnShopPay(k), n, name: gdnName(k) + ' X' + n }; });
   function gdnShopOpen() {
     if (gdnGuest()) { gdnTell('NOT WHILE VISITING.'); return false; }
     const rows = gdnShopRows();
@@ -93352,6 +93518,18 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     } })));
   })(itemOptions);
   const mkHeld = (f) => function (s) { if (s && mkFree(s) <= 0) { invSay(MK_LOCK, s); return false; } return f.apply(this, arguments); };
+  // HH-LOCKS: LOCK / UNLOCK in the menu, and what a locked thing can't do
+  mkSellable = ((f) => function () { return f.apply(this, arguments).filter((q) => !(q.w === 'd' ? lkOn(q.id) : q.id.startsWith('i:') && lkOn(q.id.slice(2)))); })(mkSellable);
+  dropItem = ((f) => function (s) { if (s && lkOn(getSlot(s))) { invSay(LK_SAY, s); return false; } return f.apply(this, arguments); })(dropItem);
+  giftGive = ((f) => function (s) { if (INV.gift && s && lkOn(getSlot(s))) { invSay('LOCKED. IT\'S A KEEPER.', s); return; } return f.apply(this, arguments); })(giftGive);
+  mpOffer = ((f) => function (i, w) { if (w && w.id && lkOn(w.id)) { svSay('THAT\'S LOCKED IN YOUR BAG.', 'red'); SFX.play('deny'); return; } return f.apply(this, arguments); })(mpOffer);
+  itemOptions = ((f) => function (s, id) {
+    const o = f.apply(this, arguments); if (!Array.isArray(o) || INV.gift || !lkCan(id) || (s.kind === 'store' && INV.store === 'loot')) return o;
+    const on = lkOn(id), out = on ? o.filter((q) => !/^(DROP|PAWN)/.test(q.label)) : o.slice(), k = out.findIndex((q) => q.label === 'DROP');
+    out.splice(k < 0 ? out.length : k, 0, { label: on ? 'UNLOCK' : 'LOCK', run: () => { lkFlip(id); INV.tip = { text: on ? 'UNLOCKED' : 'LOCKED: CAN\'T BE SOLD OR DROPPED', x: slotRect(s)[0] + slotRect(s)[2] / 2, y: slotRect(s)[1] - 2, t: 1.8 }; } });
+    return out;
+  })(itemOptions);
+  window.HH_LOCKS = { get set() { return LOCKS; }, on: lkOn, flip: lkFlip };
   dropItem = mkHeld(dropItem); equipFrom = mkHeld(equipFrom); wearFrom = mkHeld(wearFrom); useItem = mkHeld(useItem);
   /** Every one of this piece in storage is listed (and none is in your bag). */
   const mkDecoListed = (id) => { const L = DS.store.filter((q) => q.id === id), u = mkUsed(); return L.length > 0 && L.every((q) => u.has(q.u)) && !(id.startsWith('i:') && countItem(id.slice(2)) > 0); };
