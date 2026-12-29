@@ -8190,7 +8190,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ===================================================================
   function hurtPlayer(n, iframes = 0.8, wound = false) {
     if (player.hurtT > 0 || state.mode !== 'play') return;
-    n = gearSoak(n);                                               // HH-GEAR: body armor and helmets take a share of the hit
+    n = gearSoak(n) * pkDn('skin', 0.06); player.hurtAt = T;                                               // HH-GEAR: body armor and helmets take a share of the hit
     // shot, hit by a car, caught in a blast: sometimes a real wound (HH-AILMENT: a chance, more likely the harder the hit)
     if (wound && n > player.armor && !player.injured && Math.random() < Math.min(0.6, 0.1 + (n - player.armor) / 150)) player.injured = true;
     if (player.act) endHomeAct();
@@ -8211,7 +8211,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   /** The fine for an arrest (2.7.1, user): $200 per wanted star, so $1,000 at most (5 stars). */
   const FINE_PER_STAR = 200;
-  const arrestFine = (stars) => clamp(Math.ceil(stars), 1, 5) * FINE_PER_STAR;
+  const arrestFine = (stars) => Math.round(clamp(Math.ceil(stars), 1, 5) * FINE_PER_STAR * pkDn('fine', 0.1));
   function bust() {
     state.mode = 'busted'; state.busted = 3.2; calls = [];
     const fee = Math.min(player.money, arrestFine(state.wanted));     // never more than the cash you carry
@@ -8326,7 +8326,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const sx = player.x + hx(player.a) * 7 + rx * 2.5, sy = player.y + hy(player.a) * 7 + ry * 2.5;
     for (let k = 0; k < (G.pellets || 1); k++) {                                       // HH-GUNS: shotguns fire several pellets
       const pa = k ? player.a + rnd(-G.spread, G.spread) : a, sp = G.speed * (k ? rnd(0.85, 1.1) : 1);
-      bullets.push({ x: sx, y: sy, vx: hx(pa) * sp, vy: hy(pa) * sp, life: G.life || 0.55, owner: 'player', dmg: rnd(G.dmg[0], G.dmg[1]), cd: G.cd });
+      bullets.push({ x: sx, y: sy, vx: hx(pa) * sp, vy: hy(pa) * sp, life: G.life || 0.55, owner: 'player', dmg: rnd(G.dmg[0], G.dmg[1]) * pkUp('aim', 0.08), cd: G.cd });
     }
     parts.push({ x: sx + hx(a) * 2, y: sy + hy(a) * 2, vx: 0, vy: 0, life: G.quiet ? 0.03 : 0.06, t: 0, kind: 'flash' });
     SFX.play(G.sound, { x: player.x, y: player.y, vol: G.vol, rate: G.pitch });
@@ -8630,7 +8630,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const swimming = player.water === 2;
       if (swimming) player.a += clamp(angDiff(player.a, Math.atan2(dx, -dy)), -6 * dt, 6 * dt);   // swimmers turn, not snap
       else if (!BLOCK.on) player.a = Math.atan2(dx, -dy);          // HH-FISTS: with your guard up you step without turning
-      const sp = (swimming ? 30 : player.water === 1 ? 40 : BLOCK.on ? 26 : 54) * Math.min(1, Math.hypot(dx, dy) * 1.2);
+      const sp = (swimming ? 30 : player.water === 1 ? 40 : BLOCK.on ? 26 : 54) * (swimming ? pkUp('swim', 0.1) : pkUp('walk', 0.04)) * Math.min(1, Math.hypot(dx, dy) * 1.2);
       if (swimming) {
         const before = Math.floor(player.swimStep / (SWIM_PX * WD.swimFrames / 2));
         if (stepWalker(player, hx(player.a), hy(player.a), sp, dt)) player.swimStep += sp * dt;
@@ -9008,7 +9008,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const out = dist(P.x, P.y, h.x, h.y) - h.r, hidIn = out <= 0 && hideCovered();
     if (!hot && (out > 0 || hidIn) && !idInHotCar()) {    // HH-ID: not while you're still in the car they're after
       state.outT = (state.outT || 0) + dt;
-      if (state.outT > (out > 0 ? heatLinger(w) : policeHideSecs(w, true)) + idLinger(w)) { loseCops(); return; }
+      if (state.outT > (out > 0 ? heatLinger(w) : policeHideSecs(w, true)) * pkDn('police', 0.1) + idLinger(w)) { loseCops(); return; }
     } else state.outT = 0;
     // units: patrol cars, trucks and SWAT vans by wanted level, plus reinforcements
     const units = cars.filter((c) => c.unit && !c.dead && !c.gone).length;
@@ -13343,7 +13343,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     c.lx = c.x; c.ly = c.y;
     if (NO_FUEL.has(c.kind) || c.dead || d > 30) return;     // (a jump is parking, not driving)
     if (c !== player.car && c.driver !== 'npc') return;
-    c.fuel = Math.max(c === player.car ? 0 : NPC_RESERVE, c.fuel - d / TANK * (c === player.car ? 1 : NPC_BURN));   // NPCs never run dry in the road
+    c.fuel = Math.max(c === player.car ? 0 : NPC_RESERVE, c.fuel - d / TANK * (c === player.car ? pkDn('fuel', 0.12) : NPC_BURN));   // NPCs never run dry in the road
     if (c.owner) c.owner.fuel = c.fuel;                       // their own car keeps its gas between sightings
     else if (c.svc && c.who) c.who.svcFuel = c.fuel;
     if (c === player.car && c.fuel <= 0 && !c.dry) {
@@ -13782,8 +13782,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function eatEquipped() {                                    // Fire with food in hand
     const I = inv(), it = ITEMS[I.equip];
     if (!it || !it.food) return false;
-    player.hunger = Math.min(100, player.hunger + it.food);
-    floatText('+' + it.food, player.x - 4, player.y - 16, 'orange');
+    const f = Math.round(it.food * pkUp('food', 0.1));
+    player.hunger = Math.min(100, player.hunger + f);
+    floatText('+' + f, player.x - 4, player.y - 16, 'orange');
     SFX.play('eat', { x: player.x, y: player.y });
     I.equip = null; syncEquip();
     return true;
@@ -13816,13 +13817,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //  - INTELLIGENCE: hotwiring, unlocking and cloning a key take down to 0.4 of the time (intMul).
   //  Learned by doing (statUp, slower from 40 and from 70 on): charisma from good answers, intelligence from break-ins done with skill and repairs. ====
   const statK = (k) => clamp(((STATS[k] || 0) - 10) / 90, 0, 1);
+  // HH-PERKS: the level of a perk (0-3), and what it multiplies: step more, or step less, per level
+  const pkL = (id) => { const n = STATS.perks && STATS.perks[id]; return n > 0 ? Math.min(3, Math.floor(n)) : 0; };
+  const pkUp = (id, step) => 1 + step * pkL(id), pkDn = (id, step) => 1 - step * pkL(id), pkRegen = (n) => [0, 12, 8, 5][n];
   const strMul = () => 1 + 0.75 * statK('str'), strRing = () => 1 + 0.2 * statK('str'), intMul = () => 1 - 0.6 * statK('int');
-  const meleeDmg = (M) => rnd(M.dmg[0], M.dmg[1]) * strMul();
+  const meleeDmg = (M) => rnd(M.dmg[0], M.dmg[1]) * strMul() * pkUp('melee', 0.1);
   /** n steps toward the next point of stat k (whole points while it's low, then a half, then a quarter). True if it went up. */
   function statGain(k, n = 1) {
     const s0 = STATS[k], x = k + 'X';
     if (s0 >= 100) return false;
-    STATS[x] = (STATS[x] || 0) + n * (s0 < 40 ? 1 : s0 < 70 ? 0.5 : 0.25);
+    STATS[x] = (STATS[x] || 0) + n * pkUp(k === 'str' ? 'gym' : 'study', 0.2) * (s0 < 40 ? 1 : s0 < 70 ? 0.5 : 0.25);
     while (STATS[x] >= 1 && STATS[k] < 100) { STATS[x] -= 1; STATS[k]++; }
     saveStats();
     return STATS[k] > s0;
@@ -13833,14 +13837,19 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function sayRel(n, d, who, learn) { changeRel(n, chaRel(d), who); if (learn && d > 0) statUp('cha', 0.25); }
   function chaRel(d) {
     if (!(d > 0)) return d;
-    const v = d * (1 + statK('cha')), w = Math.floor(v);
+    const v = d * (1 + statK('cha')) * pkUp('charm', 0.1), w = Math.floor(v);
     return Math.min(Math.max(d, 8), w + (Math.random() < v - w ? 1 : 0));   // (the part of a point left over is a chance of one more)
   }
   /** Level from total XP: level n needs 100 x n more XP than the one before (100, 300, 600, ...). */
   function levelOf(xp) { let lv = 1, need = 100; while (xp >= need) { xp -= need; lv++; need = 100 * lv; } return { lv, into: xp, need }; }
   /** HH-XPJOBS: XP with a little '+N XP' over your head (a moment later, so it doesn't sit on the other float text). */
-  function xpReward(n, delay = 0.6) { if (!(n > 0)) return; gainXp(n); later(delay, () => floatText('+' + n + ' XP', player.x - 14, player.y - 30, 'aqua')); }
-  function gainXp(n) { const before = levelOf(STATS.xp).lv; STATS.xp += n; saveStats(); if (levelOf(STATS.xp).lv > before) floatText('LEVEL UP!', player.x - 18, player.y - 20, 'gold'); }
+  function xpReward(n, delay = 0.6) { if (!(n > 0)) return; n = gainXp(n); later(delay, () => floatText('+' + n + ' XP', player.x - 14, player.y - 30, 'aqua')); }
+  function gainXp(n) {                                            // returns what you got, with FAST LEARNER on top (HH-PERKS: the part of a point left over is kept)
+    const before = levelOf(STATS.xp).lv, x = n * (pkUp('xp', 0.05) - 1) + (STATS.xpF || 0), got = n + Math.floor(x + 1e-9);
+    STATS.xpF = Math.max(0, x - Math.floor(x + 1e-9)); STATS.xp += got; saveStats();
+    if (levelOf(STATS.xp).lv > before) { floatText('LEVEL UP!', player.x - 18, player.y - 20, 'gold'); if (perkReady()) HH_PROMPT('LEVEL UP! YOU HAVE A PERK POINT.', 4); }
+    return got;
+  }
   /** How the player feels, from their needs and the heat they're under (an emoji + a word). */
   function mood() {
     const avg = (player.health + player.hunger + player.hygiene + player.sleep) / 4;
@@ -14242,7 +14251,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + 13, w, 1); ctx.fillRect(x, y, 1, 14); ctx.fillRect(x + w - 1, y, 1, 14); }
       textMidK(on ? 'gold' : 'white', s, x + w / 2, y + 4, ck); L.push({ k: 'at', i, r: [x - 1, y - 2, w + 2, 18] });
     });
-    const z = Math.max(0, Math.ceil(player.sleep - WAITP.h * SLEEP_DRAIN)); mid(z < 20 ? 'red' : 'pager', 'SLEEP ' + Math.ceil(player.sleep) + ' GOES TO ' + z, Y + 78);
+    const z = Math.max(0, Math.ceil(player.sleep - WAITP.h * SLEEP_DRAIN * pkDn('sleep', 0.1))); mid(z < 20 ? 'red' : 'pager', 'SLEEP ' + Math.ceil(player.sleep) + ' GOES TO ' + z, Y + 78);
     const lab = ctl('E WAIT', 'WAIT', 'A WAIT'), bw = textW('green', lab) + 12;
     L.push({ k: 'go', r: drawActBtn(X + Math.round((W + bw) / 2), Y + H - 21, lab) });
   }
@@ -14268,6 +14277,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (STATUS.tab === 'wildlife') { drawWildTab(X, Y, W, H); return; }   // HH-WILD
     if (STATUS.tab === 'travel') { drawTravelTab(X, Y, W, H); return; }   // HH-TRAVEL
     if (STATUS.tab === 'skate') { drawSkateTab(X, Y, W, H); return; }   // HH-SKATE
+    if (STATUS.tab === 'perks') { drawPerksTab(X, Y, W, H); return; }   // HH-PERKS
     if (STATUS.tab === 'mysteries') { drawMysteriesTab(X, Y, W, H); return; }   // HH-MYSTERIES
     Y += drawStatusDate(X, Y, W);                                 // HH-DATE: day, date and time across the top of STATS
     // left: mood + level
@@ -14304,7 +14314,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.fillStyle = col; ctx.fillRect(x0 + 1, y + 10, Math.round((w0 - 2) * clamp(v, 0, 100) / 100), 2);
     };
     let y = Y + 18;
-    bar('HEALTH', 'red', player.health, y, 'icon_heart', '#e84848'); y += 13;
+    bar('HEALTH', 'red', player.health / pkUp('health', 0.1), y, 'icon_heart', '#e84848', Math.round(player.health) + (pkL('health') ? '/' + (100 + 10 * pkL('health')) : '')); y += 13;
     bar('HUNGER', 'orange', player.hunger, y, 'icon_hunger', '#f09030'); y += 13;
     bar('HYGIENE', 'aqua', player.hygiene, y, 'icon_hygiene', '#40c8e0'); y += 13;
     bar('SLEEP', 'violet', player.sleep, y, 'icon_sleep', '#a070e8'); y += 15;
@@ -14452,8 +14462,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!it || !it.food) return false;
     const perk = it.wake && player.sleep < 100;                  // coffee / energy drinks wake you up
     if (player.hunger >= 100 && !perk) { invSay(it.drink ? "I'M NOT THIRSTY." : "I'M NOT HUNGRY.", s); return false; }
-    const g = Math.min(it.food, 100 - player.hunger);
-    player.hunger = Math.min(100, player.hunger + it.food);
+    const g = Math.min(Math.round(it.food * pkUp('food', 0.1)), 100 - player.hunger);
+    player.hunger = Math.min(100, player.hunger + g);
     if (it.wake) player.sleep = Math.min(100, player.sleep + it.wake);
     slotTake(s, 1); syncEquip();
     floatText(perk ? '+' + it.wake + ' SLEEP' : '+' + Math.round(g) + ' HUNGER', player.x - 20, player.y - 16, perk ? 'violet' : 'orange');
@@ -14466,9 +14476,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!it) return false;
     if (it.heal) {
       if (player.health >= maxHealth() && !(it.cure && player.injured)) { invSay("I'M FINE.", s); return false; }
-      player.health = Math.min(maxHealth(), player.health + it.heal);
+      const h = Math.round(it.heal * pkUp('medic', 0.2)); player.health = Math.min(maxHealth(), player.health + h);
       if (it.cure) player.injured = false;
-      floatText('+' + it.heal + ' HEALTH', player.x - 20, player.y - 16, 'red');
+      floatText('+' + h + ' HEALTH', player.x - 20, player.y - 16, 'red');
     } else if (it.clean) {
       if (player.hygiene >= 100) { invSay("I'M CLEAN.", s); return false; }
       player.hygiene = Math.min(100, player.hygiene + it.clean);
@@ -15888,7 +15898,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (HW) hotwireStop();
     const tier = carTier(c), H = HOTWIRE[tier];
     if (H.item && gearTier() < tier) { SFX.play('deny'); say(player, H.need, 3.2); return false; }
-    HW = { c, tier, t: 0, dur: H.dur * intMul(), hp: player.health + player.armor, noticed: false, roll: 1, px: player.x, py: player.y };
+    HW = { c, tier, t: 0, dur: H.dur * intMul() * pkDn('hotwire', 0.1), hp: player.health + player.armor, noticed: false, roll: 1, px: player.x, py: player.y };
     speech = speech.filter((b) => b.who !== player);              // the 'I need tools' line, if it's still up
     player.a = angTo(player.x, player.y, c.x, c.y);
     SFX.play('unlock', { x: c.x, y: c.y });
@@ -16948,7 +16958,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       JOB.stage = 'deliver'; JOB.i = 0; SFX.play('pickup_item'); floatText('PACKAGES x' + JOB.drops.length, px - 24, py - 18, 'gold');
     } }];
     return [{ id: 'drdrop', label: 'DELIVER PACKAGE', x: tgt.x, y: tgt.y, r: 24, pri: 8, mark: 7, run: () => {
-      const q = JOB.drops[JOB.i], D = drNorm();
+      const q = JOB.drops[JOB.i], D = drNorm(); q.pay = Math.round(q.pay * pkUp('job', 0.1));   // (HH-PERKS)
       bankAdd(q.pay, 'DROPRUN'); D.earned += q.pay; D.dayEarned += q.pay; D.runs++;
       floatText('+$' + q.pay + ' BANK', px - 20, py - 18, 'green'); SFX.play('atm_count');
       if (Math.random() < 0.2 + Math.max(0, D.rating - 4) * 0.2) {               // HH-DROPRUN2: a tip at the door now and then
@@ -16963,7 +16973,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         D.blocks++;
         if (onTime) {
           D.streak++; D.best = Math.max(D.best, D.streak); D.onTime++; drRate(D, 5);
-          const tip = JOB.tip || 10; got += tip;
+          const tip = Math.round((JOB.tip || 10) * pkUp('job', 0.1)); got += tip;
           bankAdd(tip, 'TIP'); D.earned += tip; D.dayEarned += tip;
           later(0.8, () => floatText('ON TIME +$' + tip, px - 24, py - 28, 'gold'));
         } else { D.streak = 0; D.late++; drRate(D, 3); }
@@ -18831,7 +18841,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const HOME_DOOR = DOORS.find((d) => d.interior === 'myhome');
   const SLEEP_DRAIN = 5.5, SLEEP_HOURS = 8, SLEEP_TIME = 1.6, WASH_TIME = 2.4, WASH_GAIN = 8, FRIDGE_SLOTS = 8;
   const newFridge = () => stackUnpack(['sandwich', 'soda', 'apple', 'apple'], FRIDGE_SLOTS);   // (HH-STACK: the two apples share a shelf)
-  const maxHealth = () => player.sleep >= 10 ? 100 : Math.round(100 - (10 - player.sleep) * 5);
+  const maxHealth = () => 100 + 10 * pkL('health') - (player.sleep >= 10 ? 0 : Math.round((10 - player.sleep) * 5));   // (HH-PERKS)
   function startAtHome() {
     if (!HOME_DOOR) return;
     enterInterior(HOME_DOOR);
@@ -18842,7 +18852,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Game hours passed: the sleep meter drains, and max health follows it down under 10. */
   function tickNeeds(dh) {
     if (!player || (player.act && player.act.kind === 'sleep')) return;
-    player.sleep = Math.max(0, player.sleep - dh * SLEEP_DRAIN);
+    player.sleep = Math.max(0, player.sleep - dh * SLEEP_DRAIN * pkDn('sleep', 0.1));
     const m = maxHealth();
     if (player.health > m) player.health = m;
     if (player.sleep < 20 && !player.yawned && state.mode === 'play') { player.yawned = true; say(player, "I'M GETTING TIRED.", 2.2); }
@@ -19337,8 +19347,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const hit = Math.floor(A.ph - 0.3);
       if (hit !== A.hit && A.ph > 0.3) { A.hit = hit; SFX.play('punch', { x: m.bx, y: m.by }); }
     }
-    player.hunger = Math.max(0, player.hunger - 0.015 * dt);    // 2.4.1 and 4.0: halved (was 0.06)
-    player.hygiene = Math.max(0, player.hygiene - 0.03 * dt);   // 2.4.1 and 4.0: halved (was 0.12)
+    player.hunger = Math.max(0, player.hunger - 0.015 * pkDn('hunger', 0.12) * dt);    // 2.4.1 and 4.0: halved (was 0.06)
+    player.hygiene = Math.max(0, player.hygiene - 0.03 * pkDn('hygiene', 0.12) * dt);   // 2.4.1 and 4.0: halved (was 0.12)
     A.set += dt;
     if (A.set >= GYM_SET[m.t]) { A.set = 0; gymSetDone(A); }
     if (player.hunger < 8 || player.sleep < 6) { endHomeAct(); say(player, player.hunger < 8 ? 'I NEED TO EAT SOMETHING.' : 'I NEED SOME SLEEP.', 2); return false; }
@@ -19375,8 +19385,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const hu = HUNGER_RATE.idle + (moving ? HUNGER_RATE.move : 0) + (swim ? HUNGER_RATE.swim : 0) + (fight ? HUNGER_RATE.fight : 0);
     let hy = HYGIENE_RATE.idle + (moving ? HYGIENE_RATE.move : 0) + (fight ? HYGIENE_RATE.fight : 0) + (swim ? HYGIENE_RATE.swim : wade ? HYGIENE_RATE.wade : 0);
     if (underShower()) hy = 0;
-    player.hunger = Math.max(0, player.hunger - hu * dt);
-    player.hygiene = Math.max(0, player.hygiene - hy * dt);
+    player.hunger = Math.max(0, player.hunger - hu * pkDn('hunger', 0.12) * dt);
+    player.hygiene = Math.max(0, player.hygiene - hy * pkDn('hygiene', 0.12) * dt);
+    if (pkL('regen') && player.hunger > 0 && !player.injured && !player.sick && player.health > 0 && player.health < maxHealth() && T - (player.hurtAt ?? -99) > 10) player.health = Math.min(maxHealth(), player.health + dt / pkRegen(pkL('regen')));   // HH-PERKS: SECOND WIND
     if (player.hunger <= 0 && player.health > 10) player.health = Math.max(10, player.health - STARVE_DMG * dt);   // starving wears you down
     const warn = (key, low, text) => {
       const v = player[key];
@@ -22441,7 +22452,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         S.searchT = POLICE_SEARCH_EVERY;
         if (Math.random() < POLICE_SEARCH_CHANCE) { S.knows = true; S.at = T + rnd(2, 5); S.searched = true; }
       }
-      if (!S.knows && S.hideT > policeHideSecs(state.wanted, inZone)) policeLostIndoors();
+      if (!S.knows && S.hideT > policeHideSecs(state.wanted, inZone) * pkDn('police', 0.1)) policeLostIndoors();
       return;
     }
     if (S.phase === 'wait') {
@@ -28605,7 +28616,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     player.a = aim;
     for (let k = 0; k < (G.pellets || 1); k++) {                // shotguns fire several pellets (HH-GUNS)
       const a = aim + rnd(-G.spread, G.spread), sp = G.speed * (k ? rnd(0.85, 1.1) : 1);
-      OPB.push({ x: sx, y: sy, vx: hx(a) * sp, vy: hy(a) * sp, life: G.life || 0.55, own: 'player', dmg: rnd(G.dmg[0], G.dmg[1]) });
+      OPB.push({ x: sx, y: sy, vx: hx(a) * sp, vy: hy(a) * sp, life: G.life || 0.55, own: 'player', dmg: rnd(G.dmg[0], G.dmg[1]) * pkUp('aim', 0.08) });
     }
     OPFX.push({ x: sx + hx(aim) * 2, y: sy + hy(aim) * 2, vx: 0, vy: 0, t: 0, life: G.quiet ? 0.03 : 0.06, col: '#fff0a0', big: true });
     SFX.play(G.sound, { x: player.x, y: player.y, vol: G.vol, rate: G.pitch });
@@ -29170,7 +29181,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     player.a = aim;
     for (let k = 0; k < (G.pellets || 1); k++) {
       const a = aim + rnd(-G.spread, G.spread), sp = G.speed * (k ? rnd(0.85, 1.1) : 1);
-      HDB.push({ x: sx, y: sy, vx: hx(a) * sp, vy: hy(a) * sp, life: G.life || 0.55, own: 'player', dmg: rnd(G.dmg[0], G.dmg[1]), trav: 0 });
+      HDB.push({ x: sx, y: sy, vx: hx(a) * sp, vy: hy(a) * sp, life: G.life || 0.55, own: 'player', dmg: rnd(G.dmg[0], G.dmg[1]) * pkUp('aim', 0.08), trav: 0 });
     }
     hdFlash(sx + hx(aim) * 2, sy + hy(aim) * 2, G.quiet);
     SFX.play(G.sound, { x: player.x, y: player.y, vol: G.vol, rate: G.pitch });
@@ -30265,6 +30276,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['jobstab', 'CHECK YOUR JOBS', 'OPEN THE STATUS SCREEN AND PICK THE JOBS TAB. EVERY JOB YOU HAVE ON SHOWS THERE.'],   // HH-JOBS
     ['gym', 'WORK OUT AT THE GYM', 'USE A MACHINE AT IRON HARBOR GYM OR THE REC CENTER UNTIL YOU FINISH A SET.'],
     ['level', 'REACH LEVEL 2', 'WORKOUTS EARN XP AND STRENGTH. YOUR LEVEL IS ON THE STATS TAB.', false, () => levelOf(STATS.xp).lv >= 2],
+    ['perk', 'PICK A PERK', 'EVERY LEVEL-UP GIVES YOU A PERK POINT. SPEND IT ON THE PERKS TAB OF THE STATUS SCREEN.', false, () => perkLevels() > 0],   // HH-PERKS
     ['swim', 'GO FOR A SWIM', 'WALK INTO DEEP WATER AT THE BEACH OR A LAKE. SWIMMING LOWERS HYGIENE.', false, () => !player.car && player.water === 2],
     ['beach', 'VISIT GULL POINT BEACH', 'FIND THE BEACH ON THE MAP AND HEAD THERE.', false, () => TK.hoods.includes('GULL POINT BEACH')],
     ['boathorn', 'GET HONKED AT BY THE BOAT', 'SWIM WHERE THE HARBOR BOAT GOES. IT STEERS ROUND YOU, BUT BLOCK IT AND IT HONKS.'],
@@ -30877,7 +30889,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
-      'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP FOR YOUR NEXT LEVEL.'] },
+      'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP. EACH LEVEL-UP LETS YOU PICK A PERK.'] },
     { t: 'TROUBLE', hi: () => hudMap('R', [VW - 3 - 48 - 1, 13, 50, 10]), b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
       ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'PUNCH HITS. WITH A GUN OUT IT TURNS TO FIRE, ALSO FROM A CAR. ' + (TLK.tap ? 'TAP SOMEONE TO LOCK ON, AGAIN TO LET GO.' : 'LOCK AIMS.'), 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
       'KEEP PUNCHING FOR COMBOS. ' + ctl('HOLD G', 'HOLD BLOCK', 'HOLD LT') + ' TO BLOCK PUNCHES.',
@@ -38891,7 +38903,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const p = player, P = core.p || {};
     svTry('player', () => {
       p.money = Math.max(0, Math.floor(svNum(P.money, p.money)));
-      for (const k of ['health', 'armor', 'hunger', 'hygiene', 'sleep']) p[k] = Math.max(0, Math.min(100, svNum(P[k], p[k])));
+      for (const k of ['health', 'armor', 'hunger', 'hygiene', 'sleep']) p[k] = Math.max(0, Math.min(k === 'health' ? 100 + 10 * pkL('health') : 100, svNum(P[k], p[k])));
       if (p.health <= 0) p.health = 30;
       p.injured = !!P.injured; p.sick = !!P.sick;
       for (const k of ['ammo', 'rifleAmmo', 'shells']) p[k] = Math.max(0, svNum(P[k], p[k]) | 0);
@@ -41017,8 +41029,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- LUCKY PAWN buys valuables
   const pawnHere = () => !!(state.inside && state.inside.it.id === 'pawn' && isOpen(state.inside.door.id) && !state.inside.intruder);
   const lootValuables = () => inv().slots.filter((id) => id && ITEMS[id] && ITEMS[id].pawn);
+  const pawnPay = (id, n) => Math.round(n * ITEMS[id].pawn * pkUp('sell', 0.05));   // (HH-PERKS)
   function pawnSlot(s, id) {
-    const n = slotCountAt(s), pay = n * ITEMS[id].pawn;
+    const n = slotCountAt(s), pay = pawnPay(id, n);
     if (!(n > 0)) return;
     slotTake(s, n); fitSlots(); syncEquip();
     player.money += pay;
@@ -41030,7 +41043,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   itemOptions = ((f) => (s, id) => {
     const out = f(s, id);
     if (INV.store === 'loot' && s.kind === 'store') out.unshift({ label: 'TAKE', run: () => lootTake(s, id) });
-    if (pawnHere() && ITEMS[id] && ITEMS[id].pawn && s.kind !== 'store') out.unshift({ label: 'PAWN FOR $' + slotCountAt(s) * ITEMS[id].pawn, run: () => pawnSlot(s, id) });
+    if (pawnHere() && ITEMS[id] && ITEMS[id].pawn && s.kind !== 'store') out.unshift({ label: 'PAWN FOR $' + pawnPay(id, slotCountAt(s)), run: () => pawnSlot(s, id) });
     return out;
   })(itemOptions);
   updateInventory = ((f) => (dt) => { f(dt); if (INV.open) { if (INV.store === 'loot') lootCheck(); else lootCashSweep(); } })(updateInventory);
@@ -42127,7 +42140,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const n = t.n, T_ = NJ_TYPES[j.type];
     njRemove(j);
     if (T_.handIn && !j.end) T_.handIn(j);
-    const cash = Math.max(0, j.pay | 0);
+    const cash = Math.round(Math.max(0, j.pay | 0) * pkUp('job', 0.1));
     if (cash > 0) njCash(cash);
     changeRel(n, j.rel || 3 + ((Math.random() * 5) | 0), t.who);
     xpReward(cash > 0 ? 10 + Math.min(30, (cash / 4) | 0) : 10);   // HH-XPJOBS: a favour (no pay) earns XP too
@@ -43221,7 +43234,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return false;
   }
   function kpPay(t, j, op, line) {
-    const cash = Math.max(0, j.pay | 0);
+    const cash = Math.round(Math.max(0, j.pay | 0) * pkUp('job', 0.1));
     if (cash) njCash(cash);
     opRepAdd(2 + Math.min(6, (cash / 300) | 0), 'kpjob'); xpReward(20 + Math.min(60, (cash / 25) | 0));
     NJ.total++; njSave();
@@ -45264,6 +45277,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.0', date: 'DEC 29 2026', items: [
+      'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
       'YOU CAN\'T HURT A PARTNER WHO LIVES WITH YOU: PUNCHES, MELEE WEAPONS AND BULLETS DO NOTHING TO THEM.',
       'THE CROWBAR IS A MELEE WEAPON TOO, AND YOU NEED IT IN YOUR HAND TO PRY A DOOR OPEN.',
       'THE NEW WAIT BUTTON LETS THE HOURS PASS ANYWHERE SAFE.',
@@ -46547,7 +46561,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   taskDone = ((f) => function (id, quiet) {
     const was = !!TK.done[id], r = f.apply(this, arguments);
     if (!was && TK.done[id] && !quiet) {
-      const n = TASK_XP(id); gainXp(n);
+      const n = gainXp(TASK_XP(id));
       const o = TOASTS.find((t) => t.q && t.q.id === id); if (o) o.xp = n;
     }
     return r;
@@ -46710,7 +46724,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!player.sick) {
       const low = (player.hygiene < 25 ? 1 : 0) + (player.sleep < 20 ? 1 : 0);
       AIL.risk = low ? AIL.risk + dh * low : Math.max(0, AIL.risk - dh);
-      if (low && AIL.risk >= AIL_RISK && AIL.cd <= 0 && state.mode === 'play' && Math.random() < AIL_P * dh) getSick();
+      if (low && AIL.risk >= AIL_RISK && AIL.cd <= 0 && state.mode === 'play' && Math.random() < AIL_P * pkDn('immune', 0.2) * dh) getSick();
     } else if (player.health > AIL_FLOOR) player.health = Math.max(AIL_FLOOR, player.health - dh * 1.5);
     return r;
   })(tickNeeds);
@@ -46739,7 +46753,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const id = getSlot(s), it = ITEMS[id];
     if (it && it.cureSick) {
       if (!player.sick) { if (player.health >= maxHealth()) { invSay("I'M NOT SICK.", s); return false; } return f.apply(this, arguments); }
-      player.health = Math.min(maxHealth(), player.health + (it.heal || 0));
+      player.health = Math.min(maxHealth(), player.health + Math.round((it.heal || 0) * pkUp('medic', 0.2)));
       getWell('FEELING BETTER');
       slotTake(s, 1); syncEquip(); SFX.play('menu_move', { x: player.x, y: player.y });
       return true;
@@ -55217,7 +55231,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (fsWear(P.id, 1)) { FS.st = 'back'; FS.t = 0; return; }
     taskDone('fishcast');
     const speed = (1 + 0.2 * (P.ctch - 1)) * (FS_BAITS[fsBait()] ? FS_BAITS[fsBait()][3] : 1);
-    FS.wait = rnd(4, 11) / speed; FS.st = 'wait'; FS.t = 0;
+    FS.wait = rnd(4, 11) / speed * pkDn('fish', 0.12); FS.st = 'wait'; FS.t = 0;
   }
   function fsBite() {
     FS.fish = fsPickFish(FS.by >= FS_SEA_Y, FS.p);
@@ -56312,7 +56326,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const [id, p] of Object.entries(SU_PAY)) {
       if (!ITEMS[id]) continue;
       const n = countItem(id);
-      if (n > 0) out.push({ key: 'sell:' + id, kind: 'item', id, price: p, n, name: ITEMS[id].name + ' X' + n });
+      if (n > 0) out.push({ key: 'sell:' + id, kind: 'item', id, price: Math.round(p * pkUp('sell', 0.05)), n, name: ITEMS[id].name + ' X' + n });
     }
     return out;
   }
@@ -61661,7 +61675,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (d > 0 && !DV.topped) { DV.topped = true; notice('JUST UNDER THE SURFACE. CHOOSE SURFACE TO COME UP.'); }
     }
     // air
-    const id = K.tankId, was = dvAir(id), now = DV.air[id] = Math.max(0, was - dt / (K.tank.tank * 60));
+    const id = K.tankId, was = dvAir(id), now = DV.air[id] = Math.max(0, was - dt / (K.tank.tank * 60 * pkUp('scuba', 0.12)));
     for (const [k, at, txt, snd] of [[1, 0.5, '50% AIR LEFT.', 0], [2, 0.25, '25% AIR LEFT. THINK ABOUT HEADING UP.', 1], [3, 0.05, '5% AIR LEFT! SURFACE NOW!', 1]]) if (DV.warned < k && now <= at) { DV.warned = k; notice(txt); SFX.play(snd ? 'dive_alarm' : 'menu_move'); dvSave(); }
     if (now <= 0) {
       if (was > 0) notice('OUT OF AIR! SWIM UP AND CHOOSE SURFACE!');
@@ -69928,9 +69942,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function petHour(h) {
     const hr = h % 24, d = Math.floor(h / 24);
     for (const p of PETS.list) {
-      p.hun = Math.max(0, p.hun - 2.5);
+      p.hun = Math.max(0, p.hun - 2.5 / pkUp('pets', 0.15));
       if (p.relief > 0) p.relief = Math.max(0, p.relief - 0.04);
-      p.hap = Math.max(0, p.hap - (p.hun < 20 ? 1.8 : 0.6));
+      p.hap = Math.max(0, p.hap - (p.hun < 20 ? 1.8 : 0.6) / pkUp('pets', 0.15));
       if (p.st === 'free' && p.stay && p.home && DOOR_BY[p.home] && h - p.stayH >= 3) {   // nobody called: it finds its own way home
         const b = PETB.get(p.id);
         if (!(b && onScreen(b.x, b.y, 10))) { p.st = 'home'; p.stay = 0; p.x = p.y = null; PETB.delete(p.id); notice(p.name + ' GOT TIRED OF WAITING AND WENT HOME.'); petDirty(); }
@@ -79281,7 +79295,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const [i, c] of Object.entries(GDN.cells)) {
       if (c.t !== 'p' || c.x) continue;
       const N = gdnNeed(c); if (c.g >= N || !gdnGrows(c.k, a)) continue;   // (out of season it waits)
-      const k = 1 / 24 / (1 - (c.f || 0)) * (c.b ? 0.5 : 1), wet = clamp((c.w || 0) - a, 0, b - a), used = Math.min(wet, (N - c.g) / k);
+      const k = 1 / 24 / (1 - (c.f || 0)) * (c.b ? 0.5 : 1) * (gdnGuest() ? 1 : pkUp('garden', 0.1)), wet = clamp((c.w || 0) - a, 0, b - a), used = Math.min(wet, (N - c.g) / k);
       c.g = Math.min(N, c.g + used * k); if (N - c.g < 1e-6) c.g = N;
       if (c.g < N) c.d = (c.d || 0) + (b - a - wet) + (c.b ? wet / 2 : 0);
       else if (c.k === 'pumpkin' && !gdnGuest() && gdnCare(c) > 0.9 && Math.random() < 0.12) { c.gi = 1; gdnSet(+i, c); }
@@ -80108,7 +80122,7 @@ if (GDN.page) gdnDrawPage();
   });
 
   // ---- selling to the grocery store: a spot at its produce shelves, and the shop menu in sell mode (as Nami Sushi's, HH-SUSHI)
-  const GSHOP_MAX = 40, gdnShopPay = (k) => Math.max(1, Math.round(GPRICE[k] * GSHOPCUT));
+  const GSHOP_MAX = 40, gdnShopPay = (k) => Math.max(1, Math.round(GPRICE[k] * GSHOPCUT * pkUp('sell', 0.05)));
   STORES.gdn_sell = { title: 'SELL YOUR CROPS', items: [] };
   if (INTERIORS.grocery) INTERIORS.grocery.browse = (INTERIORS.grocery.browse || []).concat([[170, 112, 36, 14, 'SELL YOUR CROPS', 'gdn_sell']]);
   const gdnShopLeft = () => GSHOP_MAX - (GDN.shop.d === day ? GDN.shop.n : 0);
@@ -92559,7 +92573,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     const M = S.MV[S.ch[S.k]]; S.k++;
     S.cur = M; S.last = S.k === S.ch.length; S.t0 = T; S.q = false;
     player.punchT = M.cd + (S.last ? 0.16 : 0); S.end = T + player.punchT;
-    S.dmg = rnd(M.dmg[0], M.dmg[1]) * strMul() * (S.last ? 1.3 : 1) * (T < S.bonus ? 1.5 : 1); S.bonus = -99;
+    S.dmg = rnd(M.dmg[0], M.dmg[1]) * strMul() * pkUp('punch', 0.1) * (S.last ? 1.3 : 1) * (T < S.bonus ? 1.5 : 1); S.bonus = -99;
     BLOCK.on = false;
     if (S.k > 1) fistStep();
     return M;
@@ -96687,6 +96701,228 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   })(dtMood);
   window.HH_TALKCTX = { workNow, OFF_RE, PT_KNOWN, PT_ROW, ptName, ptSay };   // (for tests)
   // ==== end HH-TALKCTX ====
+
+  // ==== HH-PERKS (4.0, user): every level-up is worth one perk point. A point buys one of three perks drawn at random (PERKS, 30 of them), and
+  // each perk has PERK_MAX levels; a full one is never offered again. Points = level - 1 - perk levels owned, so they are never stored: a player
+  // from before perks has the points of the level they're at. In STATS (hh_stats), so they're yours on a visit and in a backup: perks { id: level },
+  // pkS { id: 1 } the ones offered so far, pkO the three on offer (kept, so closing the screen doesn't draw again), pkA the level the screen last
+  // opened by itself for. A perk comes back only once most have been offered (PERK_MOST), and then now and then (PERK_BACK).
+  // What a perk does is one line where its mechanic is: pkL(id), pkUp(id, step), pkDn(id, step), next to HH-STATS. d(n) = its text at level n.
+  // The screen is STATUS > PERKS: the list of yours, or the three to pick from (PERKUI.pick). After a level-up it opens by itself at a calm moment. ====
+  const PERK_MAX = 3, PERK_MOST = 0.7, PERK_BACK = 0.35;
+  const PERKS = [
+    ['health', 'TOUGH COOKIE', (n) => 'YOUR MOST HEALTH IS ' + (100 + 10 * n) + '.'],
+    ['regen', 'SECOND WIND', (n) => '1 HEALTH COMES BACK EVERY ' + pkRegen(n) + ' SECONDS WHEN NOBODY HURTS YOU.', (n) => 'REGAIN 1 HEALTH EVERY ' + pkRegen(n) + ' SECONDS.'],
+    ['skin', 'THICK SKIN', (n) => 'EVERYTHING HURTS YOU ' + 6 * n + '% LESS.'],
+    ['punch', 'HEAVY HANDS', (n) => 'STREET PUNCHES HIT ' + 10 * n + '% HARDER.'],
+    ['melee', 'HOME RUN HITTER', (n) => 'MELEE WEAPONS HIT ' + 10 * n + '% HARDER.'],
+    ['aim', 'SURE SHOT', (n) => 'YOUR GUNS DO ' + 8 * n + '% MORE DAMAGE.'],
+    ['hunger', 'LIGHT EATER', (n) => 'HUNGER GOES DOWN ' + 12 * n + '% SLOWER.'],
+    ['hygiene', 'STAYS FRESH', (n) => 'HYGIENE GOES DOWN ' + 12 * n + '% SLOWER.'],
+    ['sleep', 'NIGHT OWL', (n) => 'SLEEP GOES DOWN ' + 10 * n + '% SLOWER.'],
+    ['food', 'GOOD APPETITE', (n) => 'FOOD FROM YOUR BAG FILLS ' + 10 * n + '% MORE.'],
+    ['medic', 'FIELD MEDIC', (n) => 'BANDAGES AND MEDICINE HEAL ' + 20 * n + '% MORE.', (n) => 'MEDICINE HEALS ' + 20 * n + '% MORE.'],
+    ['immune', 'IRON IMMUNITY', (n) => 'YOU ARE ' + 20 * n + '% LESS LIKELY TO GET SICK.', (n) => 'YOU GET SICK ' + 20 * n + '% LESS OFTEN.'],
+    ['walk', 'QUICK FEET', (n) => 'YOU WALK ' + 4 * n + '% FASTER.'],
+    ['swim', 'STRONG SWIMMER', (n) => 'YOU SWIM ' + 10 * n + '% FASTER.'],
+    ['charm', 'SILVER TONGUE', (n) => 'PEOPLE WARM TO YOU ' + 10 * n + '% FASTER WHEN YOU TALK.', (n) => 'YOUR TALKS WIN ' + 10 * n + '% MORE HEARTS.'],
+    ['study', 'SHARP MIND', (n) => 'INTELLIGENCE AND CHARISMA GROW ' + 20 * n + '% FASTER.', (n) => 'BRAINS AND CHARM GROW ' + 20 * n + '% FASTER.'],
+    ['gym', 'GYM RAT', (n) => 'STRENGTH GROWS ' + 20 * n + '% FASTER.'],
+    ['xp', 'FAST LEARNER', (n) => 'YOU EARN ' + 5 * n + '% MORE XP.'],
+    ['shop', 'BARGAIN HUNTER', (n) => 'FOOD, CLOTHES AND ITEMS COST ' + 5 * n + '% LESS IN STORES.', (n) => 'STORE PRICES ARE ' + 5 * n + '% LOWER.'],
+    ['sell', 'SMOOTH SELLER', (n) => 'FISH, CROPS AND PAWNED THINGS PAY ' + 5 * n + '% MORE.', (n) => 'WHAT YOU SELL PAYS ' + 5 * n + '% MORE.'],
+    ['job', 'HARD WORKER', (n) => 'DROPRUN AND JOBS FOR PEOPLE PAY ' + 10 * n + '% MORE.', (n) => 'DROPRUN AND JOBS PAY ' + 10 * n + '% MORE.'],
+    ['police', 'LOW PROFILE', (n) => 'YOU LOSE THE POLICE ' + 10 * n + '% SOONER.'],
+    ['fine', 'GOOD LAWYER', (n) => 'ARREST FINES ARE ' + 10 * n + '% LOWER.'],
+    ['hotwire', 'NIMBLE FINGERS', (n) => 'BREAKING INTO CARS TAKES ' + 10 * n + '% LESS TIME.', (n) => 'CAR BREAK-INS ARE ' + 10 * n + '% QUICKER.'],
+    ['car', 'STEEL BUMPERS', (n) => 'THE CAR YOU DRIVE TAKES ' + 10 * n + '% LESS DAMAGE.', (n) => 'YOUR CAR TAKES ' + 10 * n + '% LESS DAMAGE.'],
+    ['fuel', 'GAS SAVER', (n) => 'THE CAR YOU DRIVE BURNS ' + 12 * n + '% LESS GAS.', (n) => 'YOUR CAR BURNS ' + 12 * n + '% LESS GAS.'],
+    ['fish', 'PATIENT ANGLER', (n) => 'FISH BITE ' + 12 * n + '% SOONER.'],
+    ['scuba', 'DEEP LUNGS', (n) => 'SCUBA TANKS LAST ' + 12 * n + '% LONGER.'],
+    ['pets', 'ANIMAL FRIEND', (n) => 'YOUR PETS STAY FED AND HAPPY ' + 15 * n + '% LONGER.', (n) => 'PETS STAY HAPPY ' + 15 * n + '% LONGER.'],
+    ['garden', 'GREEN THUMB', (n) => 'YOUR CROPS GROW ' + 10 * n + '% FASTER.'],
+  ].map(([id, name, d, s]) => ({ id, name, d, s: s || d }));   // d: on the pick screen, s: a shorter one for the list
+  const PERK_BY = Object.fromEntries(PERKS.map((p) => [p.id, p]));
+  // ---- the icons: 12 x 12 pixels, the dark outline is added around them
+  const PERK_PAL = { w: '#f8f8f0', g: '#a8b0c8', d: '#586080', r: '#e04848', R: '#a02838', o: '#f09030', y: '#f8d038', Y: '#c89020', b: '#4c8cf0', B: '#2c50a8', c: '#70d8f0', G: '#50c060', e: '#2c8040', n: '#b07840', N: '#74482a', s: '#f0b888', S: '#c88858', p: '#f8a0a8', v: '#a070e8' };
+  const PERK_ART = {
+    health: '..rr....rr../.rprr..rrrr./rprrrrrrrrrr/rrrrrwwrrrrr/rrrrrwwrrrrr/rrrwwwwwwrrR/.rrwwwwwwrR./..rrrwwrrR../...rrwwrR.../....rrrR..../.....rR...../............',
+    regen: '..GG....GG../.GGGG..GGGG./GGGGGGGGGGGG/GGGGwGGGGGGG/GGGwwGGGGGGG/wwwwGwGGwwww/.GGGGwwwGGG./..GGGGwGGe../...GGGGGe.../....GGGe..../.....Ge...../............',
+    skin: '.wwwwwwwwww./.wbbbbBBBBg./.wbbbbBBBBg./.wbbbbBBBBg./.wyyyyYYYYg./.wyyyyYYYYg./.wbbbbBBBBg./..wbbbBBBg../..wbbbBBBg../...wbbBBg.../....wbBg..../.....gg.....',
+    punch: '............/..ss.ss.ss../.sSssSssSss./.ssSssSssSs./.ssSssSssSss/.sssssssssSs/.SSSSsssssSs/.sssssSssss./.ssssssssSs./..sssssssS../..wwwwwwww../..gggggggg..',
+    melee: '.........nn./........nonn/.......nonnN/......nonnN./.....nonnN../.....onnN.../....onnN..../...onnN...../..onN......./.wwN......../wgw........./.w..........',
+    aim: '....rrrr..../..rrwwwwrr../.rwwwwwwwwr./.rwwrrrrwwr./rwwrwwwwrwwr/rwwrwyywrwwr/rwwrwyywrwwr/rwwrwwwwrwwr/.rwwrrrrwwr./.rwwwwwwwwr./..rrwwwwrr../....rrrr....',
+    hunger: '............/...oooooo.../..oyooyooo../.ooooyooyoo./.oooooooooo./GGGeGGGeGGGG/.NNNNNNNNNN./.NNnNNNnNNN./.yyyyyyyyyy./.oooooooooo./..nnnnnnnn../............',
+    hygiene: '.....cc...../.....cc...../....cbbc..../....cbbb..../...cwbbbb.../..cwbbbbbb../..cwbbbbbB../..cbbbbbbB../..bbbbbbBB../...bbbbBB.../....BBBB..../............',
+    sleep: '....yyyy..../..yyyy....../.yyyy..vvvv./.yyy.....vv./yyyy....vv../yyyy...vvvv./yyyy......../yyyyy......./.yyyyy....yy/.YyyyyyyyyY./..YYyyyyYY../....YYYY....',
+    food: '......nnnn../....nnonnnn./...nnonnnnn./...nonnnnnN./...nnnnnnnN./...nnnnnnN../....nnnNN.../...wwNN...../..ww......../www........./wgw........./.w..........',
+    medic: '....gggg..../....g..g..../.wwwwwwwwww./wwwwwrrwwwww/wwwwwrrwwwww/wwwrrrrrrwww/wwwrrrrrrwww/wwwwwrrwwwwg/wwwwwrrwwwwg/wwwwwwwwwwwg/.gggggggggg./............',
+    immune: '.......rrr../......rprrr./.....rprrrrr/....rprrrrrr/...rprrrrrr./..wwrrrrrr../.wwwwrrrr.../wwwwwwrr..../wwwwwwg...../wwwwwg....../.wwwg......./..gg........',
+    walk: '............/.....rrr..../cc...rrrr.../.....rwrr.../.cc..rrwrr../.....rrrwrrr/ccc.rrrrrrrr/....rrrrrrrR/....wwwwwwww/....ggggggg./............/............',
+    swim: '............/......ss..../....sss.ss../...ss...sss./...ss...sss./..ss.....s../.ccc.ccc.ccc/cbbbcbbbcbbb/bbbbbbbbbbbb/bbwwbbbwwbbb/BBBBBBBBBBBB/.BBBBBBBBBB.',
+    charm: '.wwwwwwwwww./wwwwwwwwwwww/wwwrrwwrrwww/wwrrrrrrrrww/wwrrrrrrrrww/wwwrrrrrrwww/wwwwrrrrwwww/wwwwwrrwwwww/.wwwwwwwwwg./...wwg....../..wwg......./..wg........',
+    study: '............/.wwww..wwww./wwwwwwwwwwww/wddwwggwwddw/wwwwwggwwwww/wdddwggwdddw/wwwwwggwwwww/wddwwggwwddw/wwwwwggwwwww/BwwwwggwwwwB/BBBBBBBBBBBB/............',
+    gym: '............/............/.dd......dd./.gd......dg./ggd......dgg/ggdwwwwwwdgg/ggdggggggdgg/ggd......dgg/.gd......dg./.dd......dd./............/............',
+    xp: '.....yy...../.....yy...../....ywyy..../....ywyy..../yyyywyyyyyyY/.yywwyyyyyY./..yyyyyyyY../...yyyyyy.../...yyyyyyY../..yyyYYyyY../..yyY..YyY../.yY......YY.',
+    shop: '.....GGGGGG./....GGGGGGGG/...GGGGGG..G/..GGGGGGG..G/.GGGwGGGGGGG/GGGwwwGGGGGG/GGwGGGGGGGe./GGGwwGGGGe../.GGGGwGGe.../..GwwGGe..../...GGGe...../....ee......',
+    sell: '....nnnn..../.....nn...../....yyyy..../...nnnnnn.../..nonnnnnn../.nonnyynnnn./.onnyynnnnn./.nnnnyynnnn./.nnnyynnnnN./.nnnnnnnnNN./..NNNNNNNN../............',
+    job: '....dddd..../....d..d..../.nnnnnnnnnn./.nnnnnnnnnn./nnnnnnnnnnnn/nnnnnyynnnnn/NNNNNyyNNNNN/nnnnnnnnnnnn/nnnnnnnnnnnn/nnnnnnnnnnnN/.NNNNNNNNNN./............',
+    police: '...NNNNNN.../..NnnnnnnN../..NnnnnnnN../..NyyyyyyN../NNNNNNNNNNNN/.NNNNNNNNNN./..ssssssss../..dddssddd../..dwdddwdd../..dddssddd../..ssssssss../...ssSSss...',
+    fine: '....NN....../...nnnN...../..nnnnnN..../.NnnnnnnN.../..NnnnnN..../...NnnNnn.../....NN.nnn../........nnn./.........nnn/..........nn/.NNNNNNN..../NNNNNNNNN...',
+    hotwire: '.yyyy......./yywyyy....../yy..yy....../yy..yy....../yyyyyY....../.yyyyyy...../...YYyyy..../.....Yyyy.../......Yyyy../.......yyyy./......yyYyy./.......Y.yy.',
+    car: '...rrrrrr.../..rccccccr../..rcwccccr../.rrccccccrr./rrrrrrrrrrrr/ryyrrrrrryyr/ryyrddddryyr/rrrrrrrrrrrr/gggggggggggg/gwwwwwwwwwwg/.dd......dd./.dd......dd.',
+    fuel: '..rrrrrr..../..rwwwwr.g../..rwwwwr..g./..rwwwwr..g./..rrrrrr.gg./..rrrrrrg.g./..rryyrrg.g./..rryyrrg.g./..rrrrrrg.g./..rrrrrrggg./..RRRRRR..../.dddddddd...',
+    fish: '............/............/....oooo..../..oooyyooo.o/.oooooyooooo/oowdooooooo./owwooooooooo/oooooyoooo.o/.ooooyyoo..o/..oooooo..../....oo....../............',
+    scuba: '............/.yyyyyyyyyy./yyccccccccyy/ycwccccccccy/ycccccccccby/yccccyycccby/.yccy..yccy./..yy....yy../..........w./.......w..../.........w../............',
+    pets: '............/...nn..nn.../...nn..nn.../nn...nn...nn/nn.nnnnnn.nn/...nnnnnn.../..nnonnnnn../..nonnnnnn../..nnnnnnnn../...nnNNnn.../............/............',
+    garden: '............/.GGG....GGG./GGGGG..GGGGG/GGeGGGGGGeGG/.GGGeGGeGGG./..GGGeeGGG../.....ee...../.....ee...../.....ee...../..NNNNNNNN../.NnNNNNnNNN./.NNNNNNNNNN.',
+  };
+  const PERK_IMG = {};
+  /** A perk's icon, 14 x 14 with its outline. */
+  function perkImg(id) {
+    if (PERK_IMG[id]) return PERK_IMG[id];
+    const R = PERK_ART[id].split('/'), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 14;
+    const put = (dx, dy, col) => R.forEach((r, y) => { for (let x = 0; x < 12; x++) if (PERK_PAL[r[x]]) { g.fillStyle = col || PERK_PAL[r[x]]; g.fillRect(x + 1 + dx, y + 1 + dy, 1, 1); } });
+    for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(x, y, '#181428');
+    put(0, 0);
+    return (PERK_IMG[id] = c);
+  }
+  // ---- points and the three on offer
+  const perkOpen = () => PERKS.filter((p) => pkL(p.id) < PERK_MAX);
+  const perkMine = () => PERKS.filter((p) => pkL(p.id) > 0);
+  const perkLevels = () => PERKS.reduce((a, p) => a + pkL(p.id), 0);
+  const perkPoints = () => Math.max(0, levelOf(STATS.xp).lv - 1 - perkLevels());
+  const perkReady = () => perkPoints() > 0 && perkOpen().length > 0;
+  /** The three to choose from: the ones already drawn, or a new draw. */
+  function perkOffer() {
+    const open = perkOpen(), want = Math.min(3, open.length), was = (Array.isArray(STATS.pkO) ? STATS.pkO : []).filter((id, i, L) => open.includes(PERK_BY[id]) && L.indexOf(id) === i);
+    if (was.length === want) return was;
+    if (!STATS.pkS || typeof STATS.pkS !== 'object') STATS.pkS = {};
+    const S = STATS.pkS, most = PERKS.filter((p) => S[p.id]).length >= PERKS.length * PERK_MOST;
+    const fresh = open.filter((p) => !S[p.id]), old = open.filter((p) => S[p.id]), out = [];
+    while (out.length < want) {
+      const L = !fresh.length || (most && old.length && Math.random() < PERK_BACK) ? old : fresh;
+      out.push(L.splice(Math.floor(Math.random() * L.length), 1)[0].id);
+    }
+    for (const id of out) S[id] = 1;
+    STATS.pkO = out; saveStats();
+    return out;
+  }
+  const PERKUI = { pick: false, auto: false, sel: 0, top: 0, vis: 5, rh: 24, t0: 0, wait: 0, glow: null, glowT: 0 };
+  function perkPick(auto) { Object.assign(PERKUI, { pick: true, auto: !!auto, sel: 0, t0: STATUS.t }); }
+  /** Spend a point on perk id. */
+  function perkTake(id) {
+    const p = PERK_BY[id]; if (!p || !perkReady() || !perkOffer().includes(id) || STATUS.t - PERKUI.t0 < 0.45) return;   // (a moment first, so a button you were already pressing doesn't choose)
+    if (!STATS.perks || typeof STATS.perks !== 'object') STATS.perks = {};
+    const m = maxHealth(); STATS.perks[id] = pkL(id) + 1; STATS.pkO = null; STATS.pkA = levelOf(STATS.xp).lv; saveStats();
+    if (player.health > 0) player.health = Math.min(maxHealth(), player.health + Math.max(0, maxHealth() - m));
+    PERKUI.glow = id; PERKUI.glowT = STATUS.t; SFX.play('mission_complete'); try { taskDone('perk'); as2Want('perk'); } catch (e) { /* no tasks */ }
+    if (perkReady()) { perkPick(PERKUI.auto); return; }
+    if (PERKUI.auto) { closeStatus(); floatText(p.name + (pkL(id) > 1 ? ' LEVEL ' + pkL(id) : '') + '!', player.x - 24, player.y - 26, 'gold'); return; }
+    PERKUI.pick = false; PERKUI.top = Math.max(0, perkMine().findIndex((q) => q.id === id) - PERKUI.vis + 1);
+  }
+  function perkLater() { STATS.pkA = levelOf(STATS.xp).lv; saveStats(); if (PERKUI.auto) closeStatus(); else { PERKUI.pick = false; SFX.play('menu_move'); } }
+  // ---- the tab
+  STATUS_TAB_NAME.perks = 'PERKS'; STATUS_TABS.splice(1, 0, 'perks');
+  function perkPips(x, y, n, next) { for (let i = 0; i < PERK_MAX; i++) { ctx.fillStyle = '#181428'; ctx.fillRect(x + i * 8, y, 7, 5); ctx.fillStyle = i < n ? '#f8d038' : i < next ? (((T * 3) | 0) % 2 ? '#78e070' : '#2c8040') : '#3a3468'; ctx.fillRect(x + 1 + i * 8, y + 1, 5, 3); } }
+  function perkIcon(id, x, y, on) { ctx.fillStyle = on ? '#f8d038' : '#5a6090'; ctx.fillRect(x, y, 20, 20); ctx.fillStyle = '#2a2650'; ctx.fillRect(x + 1, y + 1, 18, 18); ctx.drawImage(perkImg(id), x + 3, y + 3); }
+  function drawPerksTab(X, Y, W, H) {
+    const P = perkPoints(), pts = P + (P === 1 ? ' PERK POINT' : ' PERK POINTS');
+    if (PERKUI.pick && !perkReady()) PERKUI.pick = false;
+    if (PERKUI.pick) {
+      const O = perkOffer(), rh = Math.min(40, Math.floor((H - 50) / 3)), x = X + 5, w = W - 10;
+      drawText('gold', 'PICK A PERK', X + 6, Y + 18); drawText('pager', pts, X + W - 6 - textW('pager', pts), Y + 18);
+      O.forEach((id, i) => {
+        const y = Y + 29 + i * rh, on = i === PERKUI.sel, p = PERK_BY[id], n = pkL(id);
+        ctx.fillStyle = on ? '#34305c' : '#24203e'; ctx.fillRect(x, y, w, rh - 2);
+        if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + rh - 3, w, 1); ctx.fillRect(x, y, 1, rh - 2); ctx.fillRect(x + w - 1, y, 1, rh - 2); }
+        perkIcon(id, x + 5, y + ((rh - 22) >> 1), on);
+        drawText(on ? 'gold' : 'white', p.name, x + 31, y + 3); perkPips(x + w - 28, y + 5, n, n + 1);
+        const s = n ? 'LEVEL ' + (n + 1) : 'NEW'; drawText(n ? 'aqua' : 'green', s, x + w - 33 - textW('aqua', s), y + 3);
+        twrap('pager', p.d(n + 1), w - 36).slice(0, 2).forEach((l, k) => drawText('pager', l, x + 31, y + 13 + k * 9));
+        STATUS.rects.push({ kind: 'perk', i, r: [x, y, w, rh - 1] });
+      });
+      const by = Y + H - 18, a = ctl('E TAKE IT', 'TAKE IT', 'A TAKE IT'), B = drawActBtn(X + W - 6, by, a); STATUS.rects.push({ kind: 'perktake', r: [B[0] - 2, by - 2, B[2] + 5, 18] });
+      const l = ctl('ESC LATER', 'LATER', 'B LATER'), lw = textW('white', l) + 10; drawPanel(X + 6, by, lw, 13); drawText('white', l, X + 11, by + 2); STATUS.rects.push({ kind: 'perklater', r: [X + 3, by - 2, lw + 6, 18] });
+      return;
+    }
+    const L = perkMine(), n = L.length, rh = PERKUI.rh, L0 = Y + 31, x = X + 5, full = !perkOpen().length;
+    if (perkReady()) {
+      drawText('gold', pts, X + 6, Y + 19); const s = ctl('E PICK A PERK', 'PICK A PERK', 'A PICK A PERK'), B = drawActBtn(X + W - 6, Y + 17, s); STATUS.rects.push({ kind: 'perkgo', r: [B[0] - 2, B[1] - 1, B[2] + 5, 15] });
+    } else {
+      const V = levelOf(STATS.xp), s = full ? 'EVERY PERK IS AT ITS BEST' : 'NEXT POINT: XP ' + V.into + '/' + V.need;
+      drawText('pager', 'PERKS ' + n + '/' + PERKS.length, X + 6, Y + 19); drawText('pager', s, X + W - 6 - textW('pager', s), Y + 19);
+    }
+    PERKUI.vis = Math.max(1, Math.floor((H - 34) / rh)); PERKUI.top = clamp(PERKUI.top, 0, Math.max(0, n - PERKUI.vis));
+    const more = n > PERKUI.vis, w = W - (more ? 15 : 10);
+    if (!n) { let y = L0 + 14; for (const q of ['EVERY TIME YOU LEVEL UP YOU GET A PERK POINT.', 'A POINT BUYS ONE OF THREE PERKS. PICK THE SAME PERK AGAIN LATER TO MAKE IT STRONGER, UP TO LEVEL ' + PERK_MAX + '.']) { for (const l of twrap('white', q, W - 28)) { drawText('white', l, X + 14, y); y += 10; } y += 5; } }
+    L.slice(PERKUI.top, PERKUI.top + PERKUI.vis).forEach((p, i) => {
+      const y = L0 + i * rh, lit = PERKUI.glow === p.id && STATUS.t - PERKUI.glowT < 2.5, v = pkL(p.id);
+      ctx.fillStyle = lit ? '#34305c' : (i + PERKUI.top) % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x, y, w, rh - 2);
+      perkIcon(p.id, x + 1, y + 1, v >= PERK_MAX); drawText('gold', p.name, x + 26, y + 2); perkPips(x + w - 27, y + 4, v, 0);
+      const s = 'LEVEL ' + v; const f = v >= PERK_MAX ? 'green' : 'pager'; drawText(f, s, x + w - 32 - textW(f, s), y + 2);
+      drawTextFit('pager', p.s(v), x + 26, y + 12, w - 29);
+    });
+    if (more) { const xr = X + W - 8, th = PERKUI.vis * rh - 2, bh = Math.max(6, Math.round(th * PERKUI.vis / n)), by = L0 + Math.round((th - bh) * PERKUI.top / (n - PERKUI.vis)); ctx.fillStyle = '#24203e'; ctx.fillRect(xr, L0, 2, th); ctx.fillStyle = '#7884b0'; ctx.fillRect(xr, by, 2, bh); }
+  }
+  const perkScroll = (d) => { const t = clamp(PERKUI.top + d, 0, Math.max(0, perkMine().length - PERKUI.vis)); if (t !== PERKUI.top) { PERKUI.top = t; SFX.play('menu_move'); } };
+  updateStatus = ((f) => function () {
+    if (!STATUS.open || STATUS.tab !== 'perks' || STATUS.msg) return f.apply(this, arguments);
+    const go = pressed.has('act') || pressed.has('fire');
+    if (PERKUI.pick) {
+      const n = perkOffer().length;
+      if (pressed.has('pause')) { perkLater(); return; }
+      if (pressed.has('up') || pressed.has('down')) { PERKUI.sel = (PERKUI.sel + (pressed.has('up') ? n - 1 : 1)) % n; SFX.play('menu_move'); return; }
+      if (go) { perkTake(perkOffer()[PERKUI.sel]); return; }
+    } else {
+      if (go && perkReady()) { perkPick(); SFX.play('menu_move'); return; }
+      if (pressed.has('up')) perkScroll(-1);
+      if (pressed.has('down')) perkScroll(1);
+    }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  statusScroll = ((f) => function (d) { if (STATUS.tab === 'perks') { if (!PERKUI.pick) perkScroll(d); return; } return f.apply(this, arguments); })(statusScroll);
+  statusDrag = ((f) => function (D, gy) { if (STATUS.tab === 'perks') { if (PERKUI.pick) return; if (D.pktop === undefined) D.pktop = PERKUI.top; PERKUI.top = D.pktop; perkScroll(Math.round((D.y - gy) / PERKUI.rh)); return; } return f.apply(this, arguments); })(statusDrag);
+  tapStatus = ((f) => function (gx, gy) {
+    const q = STATUS.tab === 'perks' && !STATUS.msg && STATUS.rects.find((o) => inRect(o.r, gx, gy));
+    if (q && q.kind === 'perk') { if (PERKUI.sel !== q.i) { PERKUI.sel = q.i; SFX.play('menu_move'); } return; }   // (a tap only picks the row; TAKE IT takes it)
+    if (q && q.kind === 'perktake') { perkTake(perkOffer()[PERKUI.sel]); return; }
+    if (q && q.kind === 'perklater') { perkLater(); return; }
+    if (q && q.kind === 'perkgo') { perkPick(); SFX.play('menu_move'); return; }
+    return f.apply(this, arguments);
+  })(tapStatus);
+  closeStatus = ((f) => function () { if (PERKUI.pick) { PERKUI.pick = false; STATS.pkA = levelOf(STATS.xp).lv; saveStats(); } return f.apply(this, arguments); })(closeStatus);
+  // ---- it opens by itself after a level-up (and once for the points of the levels you already had), when nothing else is going on
+  function perkCalm() {
+    if (!statusBtnUp() || player.car || player.act || player.downT > 0 || state.wanted > 0 || state.fill || T - (player.hurtAt ?? -99) < 5 || player.punchT > 0 || player.aimT > 0 || HW || BLOCK.on || player.water === 2 || SKB.on || FS.st !== 'idle' || svWhyNot() || !blockOkPlace()) return false;
+    const near = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
+    return !near.some((p) => (p.mugger || lockHostile(p)) && dist(p.x, p.y, player.x, player.y) < 220);
+  }
+  /** Not in the middle of a game, a match or a flight. */
+  const blockOkPlace = () => !fsHeld() && !camHeld() && !DV.on && !gonDriving() && !ktDriving() && !pbPlaying() && !bxFighting() && !bwActive() && !JAIL.on && !cgLive() && !(BB.g && !BB.g.fin) && !roofActive() && !flyUp() && !mpRiding();
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    if (state.mode !== 'play' || STATUS.open || !(levelOf(STATS.xp).lv > (STATS.pkA || 0)) || !perkReady()) { PERKUI.wait = 0; return r; }
+    let ok = false; try { ok = perkCalm(); } catch (e) { ok = false; }
+    if ((PERKUI.wait = ok ? PERKUI.wait + dt : 0) < 2) return r;
+    PERKUI.wait = 0; STATUS.open = true; STATUS.t = 0; STATUS.tab = 'perks'; STATUS.msg = null; try { petTabs(); skTab(); } catch (e) { /* the tabs as they are */ }
+    perkPick(true); pressed.clear(); SFX.play('mission_complete', { vol: 0.6 });
+    return r;
+  })(update);
+  // ---- the mechanics that are easiest to reach from here
+  openStore = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (r !== false && pkL('shop') && STORE.open && !STORE.steal && !STORE.closet && !STORE.sell && !STORE.holdup && !/^PRIZES/.test(STORE.title))   // (carnival prizes cost tickets)
+      for (const q of STORE.rows) if (q.kind !== 'lotto' && q.price > 0) {
+        const I = ITEMS[q.id], least = q.kind === 'item' && I && I.pawn ? Math.min(q.price, pawnPay(q.id, I.buyN || 1)) : 1;   // (never under what the pawn shop gives for it)
+        q.price = Math.max(least, Math.round(q.price * pkDn('shop', 0.05)));
+      }
+    return r;
+  })(openStore);
+  damageCar = ((f) => function (c, d, ...a) { return f.call(this, c, c && c === player.car ? d * pkDn('car', 0.1) : d, ...a); })(damageCar);
+  dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['LEVEL UP', () => { svResume(); const V = levelOf(STATS.xp); STATS.xp += V.need - V.into; saveStats(); floatText('LEVEL UP!', player.x - 18, player.y - 20, 'gold'); }]); return L; })(dbgRows);
+  window.HH_PERKS = { PERKS, UI: PERKUI, points: perkPoints, offer: perkOffer, take: perkTake, img: perkImg, calm: perkCalm };
+  // ==== end HH-PERKS ====
 
   // ==== HH-FOOD25 (4.0, user): everything you eat or drink fills 25% more hunger than its number in the lists above. Runs last, once all the
   // food is in ITEMS. Cooked dishes, home appliances and set meals too; pet food isn't touched. ====
