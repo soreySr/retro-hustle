@@ -45597,7 +45597,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.1.1', date: 'DEC 29 2026', items: [
-      'FAST TRAVEL IN A VEHICLE BRINGS IT WITH YOU. YOU ARRIVE BEHIND THE WHEEL, ON THE ROAD BY YOUR HOME.',
+      'FAST TRAVEL IN A VEHICLE BRINGS IT WITH YOU. YOU ARRIVE BEHIND THE WHEEL, ON THE ROAD BY YOUR HOME, OR OUTSIDE THE DOOR ON THE ISLANDS.',
     ] },
     { v: '4.1', date: 'DEC 29 2026', items: [
       'PAWS + CLAWS SELLS DOG LEASHES NOW. ASK AT THE COUNTER.',
@@ -47688,10 +47688,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function ftSay(text) { if (state.map && state.map.hm) { state.map.hm.msg = text; state.map.hm.msgT = 3; } SFX.play('deny'); }
   // ==== HH-FTCAR (4.1.1, user): fast travel in a vehicle brings it along: you arrive at the wheel, stopped on the road by the home's door. Left
-  // behind as before (you arrive on foot): boats, a friend's car or a taxi you ride in, one on fire, and any where no road is near the home (a helicopter lands by the door there). ====
+  // behind as before (you arrive on foot): boats, a friend's car or a taxi you ride in, one on fire, and one with no room by the home. Where no road is near (the islands) it stands outside the front door. ====
   const FT_REACH = 420;                                            // px from the door to the furthest spot on the road
   const ftBrings = (c) => !!c && SC === CITY && !c.mp && !isBoat(c) && c !== CAB.c && !c.dead && !c.gone && !(c.burn > 0);
-  /** Where c stops for a front door: [x, y, a], the nearest free kerb space, else a clear bit of lane. Null: no road near it. */
+  /** Where c stops for a front door: [x, y, a], the nearest free kerb space, else a clear bit of lane, else in front of the door. Null: no room. */
   function ftSpot(c, door) {
     const [ox, oy] = door.out, L = [];
     ROAD_SAMPLES.forEach((S, k) => {
@@ -47707,9 +47707,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const clear = (p) => !carHitsWorld(c, p.x, p.y, p.a) && curbFree(p.x, p.y, c, p.a) && !peds.some((q) => dist(q.x, q.y, p.x, p.y) < c.hl + 5);
     const p = L.find((p) => (p.kerb ? curbOk(p.x, p.y) : p.s > 46 && p.s < RE[p.k].len - 46) && clear(p)) || L.find((p) => !p.kerb && !carHitsWorld(c, p.x, p.y, p.a) && curbFree(p.x, p.y, c, p.a));
     if (p) return [p.x, p.y, p.a];
-    if (isHeli(c)) for (let r = 48; r <= 200; r += 8) for (let i = 0; i < 24; i++) {   // (an island has no road: the helicopter lands on open ground by the door)
-      const t = i / 24 * TAU, x = ox + Math.cos(t) * r, y = oy + Math.sin(t) * r;
-      if (!flyHitsFlat(c, x, y, 0) && !carHitsWorld(c, x, y, 0) && carPoints(c, x, y, 0).every((q) => cellAt(q[0], q[1]) !== 3) && curbFree(x, y, c, 0) && canStand(x, y)) return [x, y, 0];
+    // (user) no road, as on the islands: on open ground in front of the door, nose to the house as if you'd driven up to it (back: room to reverse out)
+    const out = door.out[2], a = Math.atan2(Math.sin(out + Math.PI), Math.cos(out + Math.PI));
+    for (const back of [28, 0]) for (const w of [0.5, 1.1, 1.7, Math.PI]) for (let r = c.hl + 22; r <= 200; r += 6) for (let i = 0; i <= 12; i++) {
+      const t = out + w * (i & 1 ? -1 : 1) * Math.ceil(i / 2) / 6, x = ox + hx(t) * r, y = oy + hy(t) * r;
+      if (carHitsWorld(c, x, y, a) || (back && [3, 6, 9, 12, 15, 18, 21, 24, 28].some((b) => carHitsWorld(c, x - hx(a) * b, y - hy(a) * b, a))) || (isHeli(c) && flyHitsFlat(c, x, y, a)) || !canStand(x, y) || !carPoints(c, x, y, a).every((q) => cellAt(q[0], q[1]) !== 3)) continue;
+      if (curbFree(x, y, c, a) && !peds.some((q) => dist(q.x, q.y, x, y) < c.hl + 5)) return [x, y, a];
     }
     return null;
   }
