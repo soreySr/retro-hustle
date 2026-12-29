@@ -8422,7 +8422,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     keep: (p) => p.state !== 'down' && !p.ems && peds.includes(p) && dist(player.x, player.y, p.x, p.y) <= LOCK_KEEP && LOCK.unseen <= 2.5,
     hostile: lockHostile,
   });
-  const lockReady = () => SC === CITY && state.mode === 'play' && !player.car && player.water !== 2 && !(player.downT > 0) && !player.act;
+  const lockReady = () => state.mode === 'play' && !player.car && !(player.downT > 0) && !player.act && (SC === CITY ? player.water !== 2 : !!state.inside && fightOk());   // (indoors since 4.0: HH-DODGE)
   /** Every frame on foot in the city (from updatePlayer), after moving and before the gun goes off. */
   function tickLock(dt) {
     if (CLOCK.t) lockDrop(CLOCK, true);                            // on foot: the car lock-on lets go
@@ -8631,7 +8631,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const swimming = player.water === 2;
       if (swimming) player.a += clamp(angDiff(player.a, Math.atan2(dx, -dy)), -6 * dt, 6 * dt);   // swimmers turn, not snap
       else if (!BLOCK.on) player.a = Math.atan2(dx, -dy);          // HH-FISTS: with your guard up you step without turning
-      const sp = (swimming ? 30 : player.water === 1 ? 40 : BLOCK.on ? 26 : 54) * (swimming ? pkUp('swim', 0.1) : pkUp('walk', 0.04)) * Math.min(1, Math.hypot(dx, dy) * 1.2);
+      const sp = (swimming ? 30 : player.water === 1 ? 40 : BLOCK.on ? 26 : dodging() ? 0 : 54) * (swimming ? pkUp('swim', 0.1) : pkUp('walk', 0.04)) * Math.min(1, Math.hypot(dx, dy) * 1.2);
       if (swimming) {
         const before = Math.floor(player.swimStep / (SWIM_PX * WD.swimFrames / 2));
         if (stepWalker(player, hx(player.a), hy(player.a), sp, dt)) player.swimStep += sp * dt;
@@ -9327,7 +9327,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (DECO) decoTick(dt);                                      // HH-DECO: B opens decor mode; a long press on furniture
     tickDoors(dt);                                               // HH-DOORS: dynamite fuses, blown doors, trespassing
     tickTasks(dt);                                               // tasks that tick themselves off (TASK_LIST)
-    if (SC !== CITY && LOCK.t) lockDrop(LOCK, true);             // indoors: the lock-on lets go
+    if (SC !== CITY && LOCK.t && !(lockReady() && LOCK.src.keep(LOCK.t))) lockDrop(LOCK, true);   // through a door: the lock-on lets go
     if ((SC !== CITY || !player.car) && CLOCK.t) lockDrop(CLOCK, true);   // HH-CARGUN: out of the car: the car lock-on lets go
     if (ZLOCK.t && !TVX.open) lockDrop(ZLOCK, true);             // DEAD SHIFT turned off: its lock-on lets go too
     if (SC !== CITY) { updateInterior(dt); tickTimers(dt); updateAudio(dt); pressed.clear(); return; }
@@ -22991,7 +22991,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function hintRows() {
     const c = player.car, city = SC === CITY, n = menu.list.length, act = menu.list.find((a) => a.id === menu.sel), gun = !!GUNS[player.weapon], out = [];
     const add = (...r) => out.push(r), use = (s) => { if (n) add('A', 'E', s || 'USE', 0); if (n > 1) add('DUD', 'R', 'PICK', 1); };
-    const lock = (t) => { if (gun) add('R3', 'T', t ? 'NEXT TARGET' : 'LOCK ON', 2); };
+    const lock = (t) => { if (gun || (DGE.on && (t || fistRival(90)))) add('R3', 'T', t ? 'NEXT TARGET' : 'LOCK ON', 2); };
     const pause = () => add('MENU', 'ESC', 'PAUSE', 1), bag = () => add('RB', 'I', 'BAG', 2), world = () => { add('DL', 'C', 'PHONE', 3); add('DR', 'M', 'MAP', 3); };
     const more = () => { bag(); world(); add('SELECT', 'V', 'STATUS', 4); add('L3', 'Z', mornLive() ? 'SUMMARY' : 'WAIT', 4); pause(); if (city && CAMF.ctrl) add('RS', null, 'CAMERA', 5); };
     if (JAIL.on) { if (!jailLock()) add('LS', 'WASD', 'MOVE', 0); pause(); return out; }
@@ -23066,8 +23066,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (camOk()) { if (!city) add('X', 'SPACE', 'SNAP', 0); add('LT', 'G', 'VIEW PHOTOS', 0); }   // HH-CAMERA
     if (blockOk()) add('LT', 'G', 'BLOCK', fistRival(90) ? 0 : 2);   // HH-FISTS
     if (hintGuns()) add('Y', 'Q', 'WEAPON', 1);
-    if (jumpCan()) add('RT', 'J', 'JUMP', 1);
-    if (city) lock(LOCK.t);
+    if (dodgeOn()) add('RT', 'J', 'DODGE', 0); else if (jumpCan()) add('RT', 'J', 'JUMP', 1);   // HH-DODGE
+    if (city || DGE.on) lock(LOCK.t);
     more(); return out;
   }
   const hintGuns = () => { const I = inv(); return [I.equip, ...I.slots].some((q) => q && (GUN_ORDER.includes(q) || MELEE_ORDER.includes(q))); };
@@ -30909,10 +30909,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP. EACH LEVEL-UP LETS YOU PICK A PERK.'] },
     { t: 'TROUBLE', hi: () => hudMap('R', [VW - 3 - 48 - 1, 13, 50, 10]), b: () => ['CRIMES THAT SOMEONE SEES EARN WANTED STARS, AND THE COPS COME. GET FAR AWAY AND OUT OF SIGHT TO LOSE THEM.',
-      ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'PUNCH HITS. WITH A GUN OUT IT TURNS TO FIRE, ALSO FROM A CAR. ' + (TLK.tap ? 'TAP SOMEONE TO LOCK ON, AGAIN TO LET GO.' : 'LOCK AIMS.'), 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
-      'KEEP PUNCHING FOR COMBOS. ' + ctl('HOLD G', 'HOLD BLOCK', 'HOLD LT') + ' TO BLOCK PUNCHES.',
       'IF THEY CATCH YOU, YOU PAY A FINE: $200 PER STAR. EVERY CRIME ADDS BAD KARMA (ON STATUS).',
       'CAR, FACE OR SHIRT ICON: THE COPS KNOW IT.'] },
+    { t: 'FIGHTING', b: () => [ctl('SPACE PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. T LOCKS ON.', 'PUNCH HITS. WITH A GUN OUT IT TURNS TO FIRE, ALSO FROM A CAR. ' + (TLK.tap ? 'TAP SOMEONE TO LOCK ON, AGAIN TO LET GO.' : 'LOCK AIMS.'), 'X PUNCHES OR SHOOTS, ALSO FROM A CAR WITH A GUN OUT. R3 LOCKS ON.'),
+      'KEEP PUNCHING FOR COMBOS. ' + (DGE.on ? 'LOCKED ON, ' + ctl('J DODGES AND G BLOCKS.', 'YOU CAN DODGE AND BLOCK.', 'RT DODGES AND LT BLOCKS.') : 'BOX A MATCH AT LAST BELL TO LEARN TO DODGE AND BLOCK.')] },   // HH-DODGE
     { t: 'SAVING', b: () => ['IT SAVES BY ITSELF EVERY 5 MINUTES, AFTER A TASK OR JOB, IN YOUR HOMES AND WHEN YOU CLOSE IT.',
       ctl('ESC OR P PAUSES.', 'PAUSE (UNDER MAP) PAUSES.', 'MENU PAUSES.') + ' QUICK SAVE THERE KEEPS YOUR EXACT SPOT AND THE CAR YOU\'RE IN.',
       'MANAGE SAVE BACKS UP YOUR GAME TO A FILE YOU CAN LOAD LATER, OR STARTS OVER.'] },
@@ -45310,6 +45310,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'SETTINGS HAS VOLUMES FOR EFFECTS, MUSIC AND ENGINES.',
       'WHEN THE GAME RUNS SLOWLY, THE PIXEL SCALE GOES DOWN BY ITSELF AND TELLS YOU. AUTO SCALE IN SETTINGS TURNS THAT OFF.',
       'ON TOUCH: TAP SOMEONE TO LOCK ON, OR PICK THE LOCK BUTTON IN SETTINGS. MAP AND PAUSE ARE UNDER WAIT, AND ITEM AND BLOCK TRADED PLACES.',
+      'BOX A MATCH AT LAST BELL AND YOU CAN DODGE AND BLOCK IN ANY FIGHT, WHILE YOU\'RE LOCKED ON TO SOMEONE. YOU CAN LOCK ON INDOORS TOO.',
       'BUY OR SELL SEVERAL OF A THING AT ONCE.',
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
@@ -63459,7 +63460,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if ((o.wind -= dt) > 0) return;
       o.punchAnim = 0.32; o.cd = rnd(0.6, 1.1);
       SFX.play('punch', { x: o.x, y: o.y });
-      if (d < 14 && !player.car && blockStops(o.x, o.y)) { blockHit(o.x, o.y); hurtPlayer(rnd(4, 7), 0.35); }   // HH-FISTS
+      if (dodgeBeat(o, d)) o.stun = 0.7;                           // HH-DODGE
+      else if (d < 14 && !player.car && blockStops(o.x, o.y)) { blockHit(o.x, o.y); hurtPlayer(rnd(4, 7), 0.35); }   // HH-FISTS
       else if (d < 14 && !player.car) { hurtPlayer(rnd(11, 17), 0.35, true); if (!o.inside) bleed(player.x, player.y, o.a); else hdFxBlood(player.x, player.y, o.a); }
       return;
     }
@@ -77280,7 +77282,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
     'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
   const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_insure', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
-  const MPV_EXT = ['ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
+  const MPV_EXT = ['streetfight', 'ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   const mpvReal = (k) => { try { return REAL_LS.getItem(k); } catch (e) { return null; } };
   const MPX = { ents: new Map(), pre: Math.random().toString(36).slice(2, 5), n: 0, lead: true, leadT: 0, boss: 0, chk: 0, upAt: 0, city: 0, sent: new Set(), big: null, ask: null, world: null, car: null, facts: new Set(), log: [], dn: 0, dk: new Map(), pg: new Map(), off: null, offN: 0, gets: [],
@@ -77693,6 +77695,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   MPX_ON.hit = (m) => {
     if (!MPX.pvp) return;
     const d = mpNum(m.d, 0, 90), x = mpNum(m.x, -20000, 40000), y = mpNum(m.y, -20000, 40000);
+    if (m.h === 'punch' && dodgeBeat(null, dist(player.x, player.y, x, y))) return;   // HH-DODGE
     if (m.h !== 'punch' || !blockStops(x, y)) SFX.play(m.h === 'shot' ? 'bullet_flesh' : 'body_hit', { x: player.x, y: player.y }); if (m.h === 'shot') bleed(player.x, player.y, Math.atan2(player.y - y, player.x - x), 4);
     const held = m.h === 'punch' && blockStops(x, y); if (held) blockHit(x, y);   // HH-FISTS
     hurtPlayer(held ? d * 0.05 : m.h === 'punch' ? d * 0.5 : d, 0.25, m.h !== 'punch');
@@ -86490,7 +86493,7 @@ if (GDN.page) gdnDrawPage();
       return;
     }
     o.cd -= dt; if (o.reload > 0 && (o.reload -= dt) <= 0) { o.shells = XCP_SHELLS; SFX.play('ammo', { x: o.x, y: o.y }); }
-    if (d < 15 && o.cd < 0.8 && !(o.shove > T)) { o.shove = T + 1.6; o.kickT = 0.14; SFX.play('punch', { x: o.x, y: o.y }); if (blockStops(o.x, o.y)) { blockHit(o.x, o.y); hurtPlayer(rnd(2, 4), 0.35); } else hurtPlayer(rnd(7, 11), 0.35); }   // the butt of the gun
+    if (d < 15 && o.cd < 0.8 && !(o.shove > T)) { o.shove = T + 1.6; o.kickT = 0.14; SFX.play('punch', { x: o.x, y: o.y }); if (dodgeBeat(o, d)) { /* missed you */ } else if (blockStops(o.x, o.y)) { blockHit(o.x, o.y); hurtPlayer(rnd(2, 4), 0.35); } else hurtPlayer(rnd(7, 11), 0.35); }   // the butt of the gun
     if (!o.goal || (o.turn -= dt) <= 0 || dist(o.x, o.y, o.goal[0], o.goal[1]) < 5) { o.goal = xcpRing(o); o.turn = rnd(1.4, 2.4); }
     if (o.goal && !(o.cd <= 0 && los && d < 92) && !(o.reload > 0 && d > 40)) { const x0 = o.x, y0 = o.y; seek(o, o.goal[0], o.goal[1], 34, dt); const m = dist(x0, y0, o.x, o.y); o.step += m; o.mv = m > 0.02; }
     else if (!o.goal && !los) { const x0 = o.x, y0 = o.y; seek(o, player.x, player.y, 34, dt); const m = dist(x0, y0, o.x, o.y); o.step += m; o.mv = m > 0.02; }
@@ -87127,7 +87130,7 @@ if (GDN.page) gdnDrawPage();
     const t0 = B.t; B.t += dt;
     if (B.t < B.W) { o.a += clamp(angDiff(o.a, want), -4 * dt, 4 * dt); if (d > 14 && d < 34 && seek(o, player.x, player.y, 20, dt)) { o.step += 20 * dt; o.a = want; } return true; }
     if (t0 < B.W) SFX.play('bat_swing', { x: o.x, y: o.y });
-    if (!B.hit && B.t >= B.W + 0.05) { B.hit = 1; if (d < C.reach && (d < 8 || Math.abs(angDiff(o.a, want)) < 1.15) && lineOfSight(o.x, o.y, player.x, player.y) && !player.jump) rgBatHits(o, C); if (!o.bt) return true; }
+    if (!B.hit && B.t >= B.W + 0.05) { B.hit = 1; if (!dodgeBeat(o, d) && d < C.reach && (d < 8 || Math.abs(angDiff(o.a, want)) < 1.15) && lineOfSight(o.x, o.y, player.x, player.y) && !player.jump) rgBatHits(o, C); if (!o.bt) return true; }
     if (B.t >= B.W + 0.42) { o.bt = B.n > 0 && d < 34 ? { t: 0.08, W: B.W * 0.75, n: B.n - 1 } : null; if (!o.bt) o.cd = rnd(C.cd[0], C.cd[1]); }
     return true;
   }
@@ -92726,7 +92729,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   //    FIST.MV: f = the drawn frames [pose, seconds], cd = seconds to the next punch, dmg, at = when it lands (sound), reach.
   //  - All fists go through fistStart() (throws the next punch), fistDmg() (its damage) and, on a person, fistOn(p) (their
   //    guard, the sound, the flash): punch() on the street, opPunch, hdPunch, and the fight at the killer's home.
-  //  - Block: hold G, LT, or the touch BLOCK button, with nothing but fists (or food) in hand. You turn to whoever is
+  //  - Block (4.0: only locked on, and once you've boxed: HH-DODGE): hold G, LT, or the touch BLOCK button, with nothing but fists (or food) in hand. You turn to whoever is
   //    fighting you and walk slower. Punches from the front (FIST.ARC) do nothing, a hook gets a little through. Raise it
   //    within FIST.PARRY s of the punch landing and they're dazed, and your next punch does half as much again. It doesn't stop bullets,
   //    cars or teeth; a knife gets through at less than half.
@@ -92850,13 +92853,15 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   }
 
   // ---- the block
-  /** Could you block right now (hands free, on your feet)? */
-  function blockOk() {
-    return !!player && !!state && state.mode === 'play' && !player.car && !player.act && !(player.downT > 0) && !state.fill && player.weapon === 'fist' && !(SC === CITY && player.water === 2)
+  /** On your feet, somewhere a fight can happen? */
+  function fightOk() {
+    return !!player && !!state && state.mode === 'play' && !player.car && !player.act && !(player.downT > 0) && !state.fill && !(SC === CITY && player.water === 2)
       && !state.talk && !state.trans && !fsHeld() && !camHeld() && !DV.on && !gonDriving() && !ktDriving() && !pbPlaying() && !bxFighting() && !bwActive() && !JAIL.on && !cgLive() && !(typeof zgActive === 'function' && zgActive()) && !(BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice)) && !roofActive() && !flyUp() && !mpRiding();
   }
+  /** Could you block right now (locked on, hands free)? */
+  function blockOk() { return fightOk() && player.weapon === 'fist' && dodgeOn(); }
   function blockTick() {
-    const want = keys.has('block') && blockOk() && !overlayUp() && !(player.punchT > 0.1);
+    const want = keys.has('block') && blockOk() && !overlayUp() && !(player.punchT > 0.1) && !dodging();
     if (want && !BLOCK.on) { BLOCK.on = true; BLOCK.fresh = T - BLOCK.off > 0.4; BLOCK.t0 = T; }
     else if (!want && BLOCK.on) { BLOCK.on = false; BLOCK.off = T; }
   }
@@ -92902,7 +92907,8 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (!F.done && d > 11 && d < 26 && seek(p, player.x, player.y, 22, dt)) p.step += 22 * dt;   // stepping in with it
     if (!F.done && F.t >= M.w) {
       F.done = true; SFX.play('punch', { x: p.x, y: p.y });
-      if (d < 14 && lineOfSight(p.x, p.y, player.x, player.y)) fistAtYou(p, M);
+      if (dodgeBeat(p, d)) { p.swing = null; p.punchT = rnd(0.8, 1.2); }   // HH-DODGE
+      else if (d < 14 && lineOfSight(p.x, p.y, player.x, player.y)) fistAtYou(p, M);
       if (!p.swing) return;
     }
     if (F.t < M.w + 0.17) return;
@@ -92926,6 +92932,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function fistFrame() {
     if (BLOCK.on) return T - BLOCK.hit < 0.13 ? POSE.block1 : POSE.block0;
     if (player.weapon !== 'fist') return -1;
+    if (dodging()) return POSE.guard;                              // HH-DODGE
     const S = FIST, k = T - S.t0;
     if (whamFist() && k > S.cur.at) return POSE[S.cur.f[S.cur.f.length - 1][0]];   // HH-WHAM: a comic book hit is held out a moment
     if (S.cur && k >= 0) { let u = 0; for (const [n, t] of S.cur.f) if (k < (u += t)) return POSE[n]; }
@@ -97272,6 +97279,96 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   }
   window.HH_MORNING = { MORN, open: mornOpen, rows: mornRows, earned: mornEarned, events: mornEvents, jobs: mornJobs, live: mornLive };
   // ==== end HH-MORNING ====
+
+  // ==== HH-DODGE (4.0, user): a quick sidestep in street fights, as in the boxing ring. Dodge and block have to be learned: once you've ended a
+  // boxing match at Last Bell and left the building, a prompt says you have them (DGE.on, saved as 'streetfight'). Saves with an old match on
+  // Augie's books get the prompt too, without boxing again. Both work, and their touch buttons show, only while you're locked on to
+  // somebody (LOCK.t; not an animal): DODGE takes JUMP's place, BLOCK goes above PUNCH, the spots they have in the ring. Dodge works with
+  // anything in hand, block needs your hands free (HH-FISTS). J, RT.
+  //  - You go the way you push the stick, or to the side with room. A blow that lands within DODGE.SAFE s of the start misses, and your next
+  //    punch does half as much again (FIST.bonus). It doesn't stop bullets, cars or teeth. dodgeBeat() is asked wherever somebody swings at you.
+  //  - Lock-on works indoors as well since then (roomFoes), or there'd be no guard in a fight in a building. ====
+  const DODGE = { T: 0.24, SAFE: 0.35, CD: 0.6, V: 128, WAIT: 2.5 };
+  var DGE = { on: false, due: false, wait: 0, t0: -99, vx: 0, vy: 0, q: -99, hit: false, beat: true };
+  function dodging() { return !!DGE && T >= DGE.t0 && T - DGE.t0 < DODGE.T; }
+  /** Learned, locked on to somebody and on your feet? */
+  function dodgeOn() { return DGE.on && !!LOCK.t && !LOCK.t.wild && !SKB.on && fightOk(); }
+  /** Somebody's blow is due, d px away. True: you got out of its way. */
+  function dodgeBeat(o, d) {
+    if (!(T >= DGE.t0 && T - DGE.t0 < DODGE.SAFE) || d > 34) return false;
+    if (!DGE.beat) { DGE.beat = true; FIST.bonus = T + 1.6; floatText('DODGED!', player.x - 16, player.y - 20, 'aqua'); }
+    return true;
+  }
+  function dodgeGo() {
+    const P = LOCK.t, to = angTo(player.x, player.y, P.x, P.y), R = to + Math.PI / 2;
+    let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0), a;
+    if (joy.active && Math.hypot(joy.x, joy.y) > 0.2) { dx = joy.x; dy = joy.y; }
+    if (dx || dy) {
+      [dx, dy] = turnVec(dx, dy); a = Math.atan2(dx, -dy); const off = angDiff(to, a);
+      if (dist(player.x, player.y, P.x, P.y) < 30 && Math.abs(off) < 0.7) a = to + (off < 0 ? -1 : 1) * Math.PI / 2;   // not straight into them: past them
+    } else {
+      const room = (s) => { let n = 0; while (n < 22 && canStand(player.x + hx(R) * s * (n + 2), player.y + hy(R) * s * (n + 2))) n += 2; return n; }, r = room(1), l = room(-1);
+      a = r === l ? R + (Math.random() < 0.5 ? Math.PI : 0) : r > l ? R : R + Math.PI;
+    }
+    Object.assign(DGE, { t0: T, vx: hx(a), vy: hy(a), q: -99, hit: false, beat: false });
+    if (BLOCK.on) { BLOCK.on = false; BLOCK.off = T; }
+    player.punchT = Math.min(player.punchT, 0); FIST.t0 = -99; FIST.q = false;
+    SFX.play('jump', { x: player.x, y: player.y, vol: 0.5, rate: 1.25 });
+  }
+  jumpCan = ((f) => function () { return !dodgeOn() && f.apply(this, arguments); })(jumpCan);
+  updatePlayer = ((f) => function (dt) {
+    if (dodgeOn()) {
+      if (pressed.has('jump')) { pressed.delete('jump'); DGE.q = T; }
+      if (T - DGE.q < 0.25 && T >= DGE.q && (T - DGE.t0 > DODGE.CD || T < DGE.t0) && !(player.punchT > (meleeOf() ? 0 : 0.12))) dodgeGo();   // (pressed a little early: it's kept)
+    }
+    const on = dodging() && !player.car && !(player.downT > 0);
+    if (on && !GUNS[player.weapon] && pressed.has('fire')) { pressed.delete('fire'); DGE.hit = true; }   // a punch during it comes right after
+    else if (!on && DGE.hit) { DGE.hit = false; if (T - DGE.t0 < 0.5 && fightOk()) pressed.add('fire'); }
+    const r = f.apply(this, arguments);
+    if (on && state.mode === 'play') stepWalker(player, DGE.vx, DGE.vy, DODGE.V * (1 - (T - DGE.t0) * 2.4), dt);
+    return r;
+  })(updatePlayer);
+  drawPlayer = ((f) => function () {
+    if (dodging()) {                                                 // a faint copy where you were, as in the ring
+      const x = player.x, y = player.y; ctx.save(); ctx.globalAlpha = 0.35; player.x -= DGE.vx * 7; player.y -= DGE.vy * 7;
+      try { f.apply(this, arguments); } finally { player.x = x; player.y = y; ctx.restore(); }
+    }
+    const r = f.apply(this, arguments), P = LOCK.t;
+    if (SC !== CITY && P && state.mode === 'play') drawLockMark(LOCK, Math.round(P.x - CX), Math.round(P.y - CY));
+    return r;
+  })(drawPlayer);
+
+  // ---- lock-on indoors: anybody on their feet in the room
+  const roomFoe = (p) => { const ins = state.inside; if (!ins || p.love || p.patient) return false; if (ins.npcs.includes(p)) return hdUp(p) && p.state !== 'down'; const op = opHere(), R = op && opRun(op); return !!R && (R.crew.includes(p) || R.king === p) && opAlive(p); };
+  const roomFoes = () => { const ins = state.inside; if (!ins) return []; const op = opHere(), R = op && opRun(op); return ins.npcs.concat(R ? R.crew.concat(R.king || []) : []).filter((p) => roomFoe(p) && dist(player.x, player.y, p.x, p.y) < LOCK_RANGE && onScreen(p.x, p.y, 6) && lineOfSight(player.x, player.y, p.x, p.y)); };
+  LOCK.src.cands = ((f) => () => (SC === CITY ? f() : roomFoes()))(LOCK.src.cands);
+  LOCK.src.keep = ((f) => (p) => (SC === CITY ? f(p) : roomFoe(p) && dist(player.x, player.y, p.x, p.y) <= LOCK_KEEP && LOCK.unseen <= 2.5))(LOCK.src.keep);
+
+  // ---- learning it
+  bxResults = ((f) => function () { const G = BX.g; if (G && !G.done && BXC.id === 'boxing' && !DGE.on) { DGE.due = true; DGE.wait = 0; } return f.apply(this, arguments); })(bxResults);
+  const dodgeHow = () => ctl('T LOCKS ON. J DODGES, HOLD G TO BLOCK.', (TLK.tap ? 'TAP SOMEONE' : 'TAP LOCK') + ' TO LOCK ON.', 'R3 LOCKS ON. RT DODGES, HOLD LT TO BLOCK.');
+  update = ((f) => function (dt) {
+    const r = f.apply(this, arguments);
+    if (!DGE.on && state.mode === 'play' && !state.paused && !state.trans && !state.talk && !overlayUp() && !bxFighting() && !(state.inside && state.inside.it.id === 'boxing')) {
+      if (!DGE.due && BXCL.boxing.S.w + BXCL.boxing.S.l > 0) DGE.due = true;   // (boxed before 4.0)
+      if (DGE.due && (DGE.wait += dt) > DODGE.WAIT) {
+        Object.assign(DGE, { on: true, due: false, wait: 0 }); as2Want('streetfight');
+        pqPush({ key: 'dodge', len: 9, rows: (p) => { const w = pqMaxT() - p.tw - 6; return [...twrap('gold', 'YOU CAN NOW DODGE AND BLOCK WHEN YOU LOCK ON TO SOMEONE.', w).map((s) => ['gold', s]), ...twrap('white', dodgeHow(), w).map((s) => ['white', s])]; } });
+        SFX.play('bx_bell', { vol: 0.4 });
+      }
+    }
+    return r;
+  })(update);
+  saveAdd('streetfight', { save: () => ({ on: DGE.on, due: DGE.due }), load: (o) => { Object.assign(DGE, { on: !!(o && o.on === true), due: !!(o && o.due === true), wait: 0, t0: -99, q: -99, hit: false }); } });
+
+  // ---- the touch button: JUMP is DODGE while it works
+  syncPadVis = ((f) => function () {
+    const r = f.apply(this, arguments), b = document.getElementById('btn-jump');
+    if (b && !bxFighting()) { const l = dodgeOn() ? 'Dodge' : 'Jump'; if (b.textContent !== l) { b.textContent = l; b.setAttribute('aria-label', l); } }
+    return r;
+  })(syncPadVis);
+  window.HH_DODGE = { DODGE, DGE, dodgeOn, dodgeGo, dodgeBeat, roomFoes };   // (for tests)
+  // ==== end HH-DODGE ====
 
   // ==== HH-FOOD25 (4.0, user): everything you eat or drink fills 25% more hunger than its number in the lists above. Runs last, once all the
   // food is in ITEMS. Cooked dishes, home appliances and set meals too; pet food isn't touched. ====
