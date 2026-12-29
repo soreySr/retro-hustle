@@ -6979,8 +6979,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   const isCopUnit = (c) => !c.gone && !c.dead && c.K.cop && (c.driver === 'cop' || c.driver === 'npc');
   /** The first police officer, car or helicopter that can see (x, y), if any. */
-  function copWhoSees(x, y, r = 110) {
-    for (const p of peds) if (p.cop && p.state !== 'down' && dist(p.x, p.y, x, y) < r * 0.8 && lineOfSight(p.x, p.y, x, y)) return p;
+  function copWhoSees(x, y, r = 110, ok = null) {                // ok(p): false = this officer doesn't count
+    for (const p of peds) if (p.cop && p.state !== 'down' && (!ok || ok(p)) && dist(p.x, p.y, x, y) < r * 0.8 && lineOfSight(p.x, p.y, x, y)) return p;
     for (const c of cars) if (isCopUnit(c) && dist(c.x, c.y, x, y) < r && lineOfSight(c.x, c.y, x, y)) return c;
     if (heli && dist(heli.sx, heli.sy, x, y) < 34 && !(hideCovered() && dist(x, y, target().x, target().y) < 16)) return heli;   // HH-HELIHIDE
     return null;
@@ -6989,12 +6989,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (state.mode !== 'play' || SC !== CITY) return;
     if (mugExcuse(kind, victim)) return;                          // HH-MUG: fighting off a mugger is self-defence
     const stars = CRIME_STARS[kind] || 1;
-    const cop = copWhoSees(x, y, Math.max(radius, 80) + 10);
+    const safe = kind === 'shots' ? homeSafe : () => false;        // HH-HOMESAFE: your live-in partner doesn't report your gunfire
+    const cop = copWhoSees(x, y, Math.max(radius, 80) + 10, (p) => !safe(p));
     if (cop) { copSaw(stars, x, y, cop); return; }
     let n = 0;
     for (const p of peds) {
       if (n >= 2) break;
-      if (p.cop || (p.state === 'down' && p !== victim) || (p.witT || 0) > T) continue;
+      if (p.cop || (p.state === 'down' && p !== victim) || (p.witT || 0) > T || safe(p)) continue;
       if (dist(p.x, p.y, x, y) > radius || (!heard && !lineOfSight(p.x, p.y, x, y))) continue;
       p.witT = T + 20;
       if (Math.random() < 0.75 && !calls.some((c) => c.who === p)) {
@@ -7576,7 +7577,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const s of swimmers) if (dist(s.x, s.y, x, y) < r * 1.5) { s.scareT = T; s.threat = { x, y }; s.tgt = null; s.wait = 0; }
     for (const p of peds) {
       if (p.cop || p === except || p.ems || p.state === 'down' || p.state === 'fight' || p.state === 'gun' || p.dizzyT > 0) continue;
-      if (dist(p.x, p.y, x, y) >= r) continue;
+      if (dist(p.x, p.y, x, y) >= r || (gun && homeSafe(p))) continue;   // (gun: only ever yours. HH-HOMESAFE)
       if (gun && gunOf(p) && Math.random() < 0.35) { p._kmProv = true; startGunfight(p); continue; }   // HH-KARMAFOE: you started it
       p.state = 'flee'; p.timer = rnd(3, 5); p.threat = { x, y };
     }
@@ -8229,7 +8230,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const PM = fistStart();                                        // HH-FISTS: the next punch of the combo
     const a = player.a, fx = player.x + hx(a) * 7, fy = player.y + hy(a) * 7;
     let hit = null, bd = PM.reach;
-    for (const p of peds) { if (p.state === 'down' || p.ems) continue; const d = dist(p.x, p.y, fx, fy); if (d < bd) { bd = d; hit = p; } }
+    for (const p of peds) { if (p.state === 'down' || p.ems || homeSafe(p)) continue; const d = dist(p.x, p.y, fx, fy); if (d < bd) { bd = d; hit = p; } }
     if (!hit) { SFX.play('punch', { x: player.x, y: player.y }); return; }
     fistOn(hit);
     const down = hurtPed(hit, fistDmg(), 'punch', player.x, player.y);
@@ -8272,7 +8273,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     SFX.play(G.sound, { x: player.x, y: player.y, vol: G.vol, rate: G.pitch });
     const Q = G.quiet ? 0.3 : 1;                                                     // a silenced gun is heard over a far smaller area
     scare(player.x, player.y, Math.round(90 * Q), null, true);
-    if (peds.some((p) => p.cop && p.state !== 'down' && dist(p.x, p.y, player.x, player.y) < (G.quiet ? 60 : 140) && lineOfSight(p.x, p.y, player.x, player.y))) state.copShotT = T;
+    if (peds.some((p) => p.cop && p.state !== 'down' && !homeSafe(p) && dist(p.x, p.y, player.x, player.y) < (G.quiet ? 60 : 140) && lineOfSight(p.x, p.y, player.x, player.y))) state.copShotT = T;
     crime('shots', player.x, player.y, null, G.quiet ? 40 : 130);
   }
   // ---- lock-on: stay aimed at one target through a gun battle. T / the touch pad's LOCK button / R3 on a
@@ -8480,7 +8481,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
             hurtPlayer(b.dmg, 0.2, true); b.life = 0; break;
           }
         } else for (const p of peds) {
-          if (p.state === 'down' && p.down === 'dead') continue;
+          if ((p.state === 'down' && p.down === 'dead') || homeSafe(p)) continue;
           if (dist(p.x, p.y, b.x, b.y) < 5) {
             hurtPed(p, b.dmg, 'shot', b.x - b.vx, b.y - b.vy, Math.atan2(b.vy, b.vx));
             if (p.who && T - (p.relT || -99) > 5) { p.relT = T; changeRel(p.who, -35, p); }
@@ -19704,6 +19705,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const venueOpen = (v, h) => (v.kind === 'park' ? ((h % 24) + 24) % 24 >= 7 && ((h % 24) + 24) % 24 <= 21 : isOpen(v.door, ((h % 24) + 24) % 24) && isOpen(v.door, (((h + 1.25) % 24) + 24) % 24));
   const dateLive = () => LOVE.date && ['set', 'here', 'talk', 'done', 'leaving'].includes(LOVE.date.state);
   const dateNpc = () => (LOVE.date ? NPC_BY[LOVE.date.npc] : null);
+  // HH-HOMESAFE (4.0, user): a partner who has moved in with you can't be hurt by you: punches, melee weapons and
+  // bullets go past them as if they weren't there (no damage, hearts, karma, fear or call to the police). Only your own attacks:
+  // other people still can, and cars and blasts are as before. Not while they're out to get you in a story fight.
+  function homeSafe(p) {
+    return !!p && LOVE.living && isPartner(p.who) && !p.kc && !p.fbFoe && !p.rg && KC.duel !== p && !(kcIs(p.who) && K.found);
+  }
   /** The partner's body is the dating code's to move: following you, riding with you, or on a date. */
   function loveHeld(n) {
     if (!isPartner(n)) return false;
@@ -28737,7 +28744,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     staff.forEach((n, k) => later(0.1 + k * 0.5, () => { if (state.inside === ins && !n.knocked) { n.a = angTo(n.x, n.y, player.x, player.y); say(n, line(HD_STAFF_SEE), 2.4); } }));
     let k = 0;
     for (const q of ins.npcs) {
-      if (!hdUp(q) || q.cop || hdIsStaff(q) || q.patient) continue;
+      if (!hdUp(q) || q.cop || hdIsStaff(q) || q.patient || (how === 'shot' && homeSafe(q))) continue;
       if (dist(q.x, q.y, player.x, player.y) > 170 || !lineOfSight(q.x, q.y, player.x, player.y)) continue;
       const kk = k++;
       if (kk < 3) later(0.4 + kk * 0.6, () => { if (state.inside === ins && !q.knocked) say(q, line(HD_CUSTOMER_SEE), 2); });
@@ -28751,7 +28758,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     hd.fight = true;
     if (hdHome(ins)) return;
     if (!quiet) hmAlarm(ins); else hmNoise(0.3);                   // HH-HOMENIGHT: a shot wakes the house
-    const near = ins.npcs.filter((q) => hdUp(q) && !q.cop && !q.hdGun && (!quiet || !q.hm || q.hm.st !== 'nap') && (!quiet || dist(q.x, q.y, player.x, player.y) < 70));
+    const near = ins.npcs.filter((q) => hdUp(q) && !homeSafe(q) && !q.cop && !q.hdGun && (!quiet || !q.hm || q.hm.st !== 'nap') && (!quiet || dist(q.x, q.y, player.x, player.y) < 70));
     if (!near.length) return;
     if (!hd.screamT || T - hd.screamT > 2.5) {
       hd.screamT = T;
@@ -28832,7 +28839,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
             hurtPlayer(b.dmg, 0.2, true); b.life = 0; break;
           }
         } else for (const n of ins.npcs) {
-          if (!hdUp(n) || dist(n.x, n.y, b.x, b.y) >= 5) continue;
+          if (!hdUp(n) || homeSafe(n) || dist(n.x, n.y, b.x, b.y) >= 5) continue;
           hdHit(ins, n, b); b.life = 0; break;
         }
       }
@@ -28855,8 +28862,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (MW) meleeBegin(MW); else fistStart();                      // HH-FISTS
     const a = player.a, fx = player.x + hx(a) * 7, fy = player.y + hy(a) * 7;
     let hit = null, bd = 8;
-    if (MW) hit = meleeTargets(ins.npcs, MW, (n) => hdUp(n) && !n.love && !n.patient)[0] || null;
-    else for (const n of ins.npcs) { if (!hdUp(n) || n.love || n.patient) continue; const d = dist(n.x, n.y, fx, fy); if (d < bd) { bd = d; hit = n; } }
+    if (MW) hit = meleeTargets(ins.npcs, MW, (n) => hdUp(n) && !n.love && !n.patient && !homeSafe(n))[0] || null;
+    else for (const n of ins.npcs) { if (!hdUp(n) || n.love || n.patient || homeSafe(n)) continue; const d = dist(n.x, n.y, fx, fy); if (d < bd) { bd = d; hit = n; } }
     if (!hit) { if (!MW) SFX.play('punch', { x: player.x, y: player.y }); return; }
     if (MW) SFX.play(MW.impact, { x: hit.x, y: hit.y, delay: meleeHitAt(MW) }); else fistOn(hit);
     if (hit.hdHp == null) hit.hdHp = hit.cop ? (hit.swat ? 120 : 70) : 100;
@@ -44797,6 +44804,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.0', date: 'DEC 29 2026', items: [
+      'YOU CAN\'T HURT A PARTNER WHO LIVES WITH YOU: PUNCHES, MELEE WEAPONS AND BULLETS DO NOTHING TO THEM.',
     ] },
     { v: '3.9.2', date: 'DEC 27 2026', items: [
       'SKATEBOARDING: A SLOWER RIDE, FLIPS THAT GO ALL THE WAY ROUND, AND DEX TEACHES THE NEXT MOVE ONCE YOU LAND THE LAST ONE.',
@@ -50997,7 +51005,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function meleeSwingCity(M) {
     meleeBegin(M);
     const at = meleeHitAt(M);
-    meleeTargets(peds, M, (p) => p.state !== 'down' && !p.ems).forEach((hit, k) => {
+    meleeTargets(peds, M, (p) => p.state !== 'down' && !p.ems && !homeSafe(p)).forEach((hit, k) => {
       SFX.play(M.impact, { x: hit.x, y: hit.y, delay: at + k * 0.025 });
       const down = hurtPed(hit, meleeDmg(M), 'melee', player.x, player.y);
       if (hit.who && T - (hit.relT || -99) > 5) { hit.relT = T; changeRel(hit.who, -15, hit); }
