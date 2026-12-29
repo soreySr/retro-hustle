@@ -4091,6 +4091,14 @@ window.RetroSFX = (() => {
         ...INST.thud(0.004, 160, 60, 0.15, 0.95),
       ],
     },
+    crowbar_hit: {                                       // HH-MELEE: a short iron clank and a body thud
+      label: 'Crowbar hit', group: 'World', dur: 0.3, vol: 0.55, echo: 0.1, variants: 3, pitchVar: 1.5, maxVoices: 3, chip: { drive: 2 },
+      layers: [
+        { type: 'osc', wave: 'square', freq: [[0, 1480], [0.05, 1390]], filter: { type: 'bandpass', freq: 1500, q: 4 }, env: hit(0.001, 0.09), gain: 0.4 },
+        { type: 'noise', color: 'white', filter: { type: 'bandpass', freq: 3100, q: 3 }, env: hit(0.001, 0.03), gain: 0.5 },
+        ...INST.thud(0.004, 155, 58, 0.15, 0.95),
+      ],
+    },
     interior_hum: {
       label: 'Room tone (loop)', group: 'Ambience', dur: 2.0, loop: true, vol: 0.22, echo: 0,
       layers: [
@@ -8250,8 +8258,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const MELEE = {
     bat: { dmg: [30, 40], reach: 18, arc: 1.05, cd: 0.42, hits: 2, push: 4, len: 11, t: [0.055, 0.09, 0.08, 0.19],
       sound: 'bat_swing', impact: 'bat_hit', col: { barrel: '#d0a060', hi: '#f0c888', lo: '#986830', grip: '#3c3048', knob: '#5c4838' } },
+    // (4.0, user) also the tool for PRY OPEN, only while it's in your hand: toolReady in HH-DOORS. parts: see HH-LOTUS; the hook leads the swing
+    crowbar: { hands: 1, dmg: [28, 36], reach: 17, arc: 1.05, cd: 0.4, hits: 2, push: 4, len: 11, t: [0.055, 0.09, 0.08, 0.17], sound: 'bat_swing', impact: 'crowbar_hit', col: {},
+      parts: [[-3.4, -2.2, 1.7, '#969caa', 0.2, 0], [-2.2, 8.4, 1.4, '#c4302c', 0, 0, '#f46e60'], [7.6, 9.2, 1.2, '#969caa', -2.4, 0], [8.8, 10.4, 3.4, '#969caa', -1, 0, '#c8ccd8']] },
   };
-  const MELEE_ORDER = ['bat'];
+  const MELEE_ORDER = ['bat', 'crowbar'];
   const meleeOf = () => (player && (MELEE[player.weapon] || skSmack())) || null;   // (HH-SKATE: or a skateboard you're carrying)
   // Guns the player can hold: pistol (one shot per press) and assault rifle (automatic while Fire is held).
   const GUNS = {
@@ -13375,7 +13386,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const ITEMS = {
     pistol: { name: 'PISTOL', icon: 'icon_pistol', weapon: 'pistol' },
     rifle: { name: 'ASSAULT RIFLE', icon: 'icon_rifle', weapon: 'rifle' },
-    crowbar: { name: 'CROWBAR', icon: 'icon_crowbar', tool: true },
+    crowbar: { name: 'CROWBAR', icon: 'icon_crowbar', tool: true, weapon: 'crowbar', melee: true, info: ['MELEE WEAPON'], about: 'EQUIP IT TO PRY.' },
     pack_s: { name: 'SMALL BACKPACK', icon: 'icon_pack_s', pack: 2, col: ['#46704a', '#28422c'] },
     pack_m: { name: 'MEDIUM BACKPACK', icon: 'icon_pack_m', pack: 4, col: ['#3c60a8', '#223468'] },
     pack_l: { name: 'LARGE BACKPACK', icon: 'icon_pack_l', pack: 6, col: ['#b05c30', '#70361e'] },
@@ -15835,7 +15846,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // The label's words are matched against what each item is (a type word like AMMO or GUN, or else the item's name /
   // weapon); a label with no such word (BROWSE SHELVES), or one that matches nothing in stock, keeps the whole stock.
   const BROWSE_SKIP = new Set(['BROWSE', 'THE', 'ALL', 'OUR', 'AND', 'SECTION', 'SHELF', 'SHELVES', 'RACK', 'RACKS', 'CASE', 'CASES', 'COUNTER', 'AISLE', 'ITEMS', 'STUFF']);
-  const BROWSE_KIND = { GUN: (i) => i.weapon, WEAPON: (i) => i.weapon, FIREARM: (i) => i.weapon, ARM: (i) => i.weapon,
+  const BROWSE_KIND = { GUN: (i) => i.weapon && !i.tool, WEAPON: (i) => i.weapon, FIREARM: (i) => i.weapon && !i.tool, ARM: (i) => i.weapon && !i.tool,
     AMMO: (i) => i.ammo, AMMUNITION: (i) => i.ammo, ROUND: (i) => i.ammo, BULLET: (i) => i.ammo, SHELL: (i) => i.ammo, CARTRIDGE: (i) => i.ammo,
     FOOD: (i) => i.food, SNACK: (i) => i.food, TOOL: (i) => i.tool || i.carTier, BAG: (i) => i.pack, BACKPACK: (i) => i.pack, PACK: (i) => i.pack,
     DECOR: (i) => i.decor, FURNITURE: (i) => i.decor };
@@ -22197,7 +22208,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ===================================================================
   // ---- HH-DOORS: forcing locked doors. Every locked door has a security level by building (DOOR_LV):
-  // 1 basic (homes, most shops): PRY OPEN with a CROWBAR; 2 secure (city hall, courthouse, pawn, ...): PICK LOCK
+  // 1 basic (homes, most shops): PRY OPEN with a CROWBAR in your hand (4.0, user); 2 secure (city hall, courthouse, pawn, ...): PICK LOCK
   // with a LOCK PICK KIT; 3 advanced (the bank, vaults): BLAST DOOR with DYNAMITE. A stronger tool also opens a
   // weaker door. The action for the door's own level always shows, in red naming the missing tool when you lack
   // it; stronger tools you carry show as extra rows. Prying and picking are instant; dynamite is stuck on the door,
@@ -22256,14 +22267,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
 
   // ---- the menu rows for a locked door of level `lv` at (x, y): run(how) forces it
+  /** You have the tool, and one that is also a weapon (the crowbar) is in your hand. */
+  const toolReady = (t) => (ITEMS[t.tool].weapon ? inv().equip === t.tool : hasItem(t.tool));
   function forceActions(key, lv, x, y, r, run) {
     const out = [], T0 = DOOR_TOOLS[lv];
     const busy = () => (DR.dyn ? 'ONE THING AT A TIME.' : true);
     const row = (t, have) => ({ id: 'force' + t.tool + key, x, y, r, pri: -1, mark: 6, red: !have,
       label: t.verb + (have ? ' (' + t.name + ')' : ''),
-      can: () => (!hasItem(t.tool) ? 'I NEED ' + (t.tool === 'dynamite' ? 'DYNAMITE' : 'A ' + t.name) + '.' : busy()),
+      can: () => (!hasItem(t.tool) ? 'I NEED ' + (t.tool === 'dynamite' ? 'DYNAMITE' : 'A ' + t.name) + '.' : !toolReady(t) ? 'I NEED TO EQUIP MY ' + t.name + ' FIRST.' : busy()),
       run: () => run(t.tool) });
-    out.push(row(T0, hasItem(T0.tool)));
+    out.push(row(T0, toolReady(T0)));
     for (let k = lv + 1; k <= 3; k++) if (hasItem(DOOR_TOOLS[k].tool)) out.push(row(DOOR_TOOLS[k], true));
     return out;
   }
@@ -29897,7 +29910,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['mugged', 'GET STOPPED BY A MUGGER', 'WALK THE STREETS LATE AT NIGHT. A STRANGER MAY DEMAND CASH: PAY, REFUSE OR FIGHT.', true],
     ['mugscare', 'SCARE OFF A MUGGER', 'CARRY A LOADED GUN AT NIGHT. IF A MUGGER STOPS YOU, TELL THEM YOU\'RE ARMED.'],
     ['fortune', 'GET YOUR FORTUNE TOLD', 'MADAME ORLA\'S HUT IS IN THE WOODS WEST OF TOWN. OPEN 12 AM TO 1 AM. $25 CASH. IT COMES TRUE.'],
-    ['breakin', 'BREAK INTO A HOUSE', 'PRY OPEN SOMEONE\'S DOOR WITH A CROWBAR. NEIGHBORS MAY CALL THE COPS.', true],
+    ['breakin', 'BREAK INTO A HOUSE', 'EQUIP A CROWBAR AND PRY OPEN SOMEONE\'S DOOR. NEIGHBORS MAY CALL THE COPS.', true],
     ['pickdoor', 'PICK A LOCK', 'USE A LOCK PICK KIT ON A SECURE DOOR, LIKE CITY HALL AFTER HOURS.', true],
     ['trespass', 'GO WHERE YOU SHOULDN\'T', 'GET INTO A PLACE THAT\'S OFF LIMITS. A RED TRESPASSING TAB SHOWS.', true, () => DR.trespass],
     ['snoop', 'LOOK SUSPICIOUS', 'WANDER INTO A KITCHEN OR STOCKROOM WHILE STAFF ARE THERE. A YELLOW ? SHOWS.', true],
@@ -41192,7 +41205,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const s of NJ_THEMES[th].stores) {
       const S = STORES[s];
       if (!S || !S.items) continue;
-      for (const r of S.items) if (typeof r[0] === 'string' && ITEMS[r[0]] && !ITEMS[r[0]].weapon && !ITEMS[r[0]].jobPkg) out.push([r[0], s, +r[1] || 5]);
+      for (const r of S.items) if (typeof r[0] === 'string' && ITEMS[r[0]] && (!ITEMS[r[0]].weapon || ITEMS[r[0]].tool) && !ITEMS[r[0]].jobPkg) out.push([r[0], s, +r[1] || 5]);
     }
     return out.length ? njR(out) : null;
   }
@@ -44698,7 +44711,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** What kind of gift this is for them: 'no' (won't take it), 'fav', 'gen', or their taste (love / ok / hate). */
   function giftKind(n, id) {
     const it = ITEMS[id];
-    if (!it || it.weapon || it.ammo || it.drug || it.money || it.carTier || id === 'dynamite' || id === 'lockpick') return 'no';
+    if (!it || (it.weapon && !it.tool) || it.ammo || it.drug || it.money || it.carTier || id === 'dynamite' || id === 'lockpick') return 'no';
     if (giftIsFav(n, id)) return 'fav';
     if (GIFT_GENERIC.has(id)) return 'gen';
     try { return giftTaste(n, id); } catch (e) { return 'ok'; }
@@ -44805,6 +44818,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const CHANGELOG = [
     { v: '4.0', date: 'DEC 29 2026', items: [
       'YOU CAN\'T HURT A PARTNER WHO LIVES WITH YOU: PUNCHES, MELEE WEAPONS AND BULLETS DO NOTHING TO THEM.',
+      'THE CROWBAR IS A MELEE WEAPON TOO, AND YOU NEED IT IN YOUR HAND TO PRY A DOOR OPEN.',
     ] },
     { v: '3.9.2', date: 'DEC 27 2026', items: [
       'SKATEBOARDING: A SLOWER RIDE, FLIPS THAT GO ALL THE WAY ROUND, AND DEX TEACHES THE NEXT MOVE ONCE YOU LAND THE LAST ONE.',
