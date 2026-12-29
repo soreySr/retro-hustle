@@ -4585,7 +4585,7 @@ window.RetroSFX = (() => {
       ],
     },
     talk: {
-      // a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
+      // (HH-VOX: never played any more, everybody has a voice of their own) a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
       label: 'Talk', group: 'Interface', dur: 0.5, vol: 0.34, echo: 0.08, variants: 4, pitchVar: 3, cooldown: 0.3, chip: { drive: 1.4 },
       layers: [[0, 160, 900], [0.11, 175, 1300], [0.21, 150, 700], [0.32, 168, 1100]].map(([t, f, fm]) => ({
         type: 'osc', wave: 'pulse', duty: 0.3, freq: [[0, f], [0.08, f * 0.92]], start: t,
@@ -45462,6 +45462,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'THE BAG BOX IS AT THE VERY TOP LEFT NOW. STATUS, WAIT, MAP, A NEW PHONE BUTTON AND PAUSE LINE UP UNDER IT. ONLY THE STATUS BUTTON OPENS STATUS.',
       'REPLIES IN CONVERSATIONS HAVE NO NUMBERS NEXT TO THEM ANYMORE.',
       'PACKAGES AT YOUR DOOR FLOAT AND SPARKLE LIKE OTHER THINGS YOU CAN PICK UP.',
+      'EVERYBODY HAS A VOICE OF THEIR OWN NOW, AND KEEPS TALKING UNTIL THE LINE IS DONE.',
     ] },
     { v: '4.0', date: 'DEC 29 2026', items: [
       'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
@@ -98291,6 +98292,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function voxTalk(t) {
     const n = t.n || {}, N = NPC_BY[n.id]; if (N) return voxOf({ who: N });
     let w = null; try { w = pfWho(t); } catch (e) { /* no face */ }
+    if (!w && !t.kcEv && n.id !== 'ho' && t.who && t.who.kind && !PF_THINGS.test(n.name || '')) return voxOf(t.who);   // somebody whose looks aren't made yet
     if (!w) return t.phone ? voxMake(n.id || n.name, n.id === 'vz911' || femName(n.name), 38, 'proper') : null;
     const K = NPC_BY[w.key.split('|')[0]]; if (K) return voxOf({ who: K });
     if (n.name === 'STRANGER' || !n.name) return voxOf(t.who);       // a mugger, a dealer you haven't met
