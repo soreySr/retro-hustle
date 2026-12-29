@@ -4585,7 +4585,7 @@ window.RetroSFX = (() => {
       ],
     },
     talk: {
-      // a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
+      // (HH-VOX: never played any more, everybody has a voice of their own) a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
       label: 'Talk', group: 'Interface', dur: 0.5, vol: 0.34, echo: 0.08, variants: 4, pitchVar: 3, cooldown: 0.3, chip: { drive: 1.4 },
       layers: [[0, 160, 900], [0.11, 175, 1300], [0.21, 150, 700], [0.32, 168, 1100]].map(([t, f, fm]) => ({
         type: 'osc', wave: 'pulse', duty: 0.3, freq: [[0, f], [0.08, f * 0.92]], start: t,
@@ -5007,6 +5007,17 @@ window.RetroSFX = (() => {
     return v;
   }
 
+  /** HH-VOX: a buffer made by the game, played like a one-shot. o: {x, y, vol, rate, at (audio clock), phone, echo}. */
+  function clip(buf, o = {}) {
+    if (!ac) return null;
+    const sp = spatial(o.x, o.y), vol = (o.vol ?? 1) * sp.vol; if (vol < 0.01) return null;
+    const src = ac.createBufferSource(), g = ac.createGain(), at = Math.max(ac.currentTime, o.at || 0); let last = g;
+    src.buffer = buf; src.playbackRate.value = o.rate ?? 1; g.gain.value = vol; src.connect(g);
+    if (o.phone) for (const [type, f] of [['highpass', 500], ['lowpass', 2800]]) { const q = ac.createBiquadFilter(); q.type = type; q.frequency.value = f; last.connect(q); last = q; }
+    route({ echo: o.echo || 0 }, last, 'fx').pan.value = sp.pan; src.start(at);
+    return { end: at + buf.duration / src.playbackRate.value, stop() { const t = ac.currentTime; g.gain.setTargetAtTime(0, t, 0.012); try { src.stop(t + 0.06); } catch (e) { /* over */ } } };
+  }
+
   /** A looping sound. Call handle.set({gain, rate, x, y}) every frame; gain 0 silences it.
    *  HH-RAINSND: o.offset starts it that far into the loop (0-1); set() also takes pan (fixed, in place of x) and
    *  lp (a low-pass in Hz that muffles it: through a wall, from inside a car; null opens it up again). */
@@ -5046,7 +5057,7 @@ window.RetroSFX = (() => {
   function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.02); }
 
   return { node,
-    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, loop, setListener, setMuted, setVol, VOLS, catOf,
+    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, clip, loop, setListener, setMuted, setVol, VOLS, catOf,
     get muted() { return muted; },
     /** For tooling/tests: rendered sample data per sound. */
     rendered: (name) => raw[name],
@@ -22646,7 +22657,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (!home.length) { say(voice, who.length ? 'NO ANSWER.' : '...NOBODY SEEMS TO LIVE HERE.', 2); return; }
       const up = home.filter((q) => !hmAsleepAt(q) || Math.random() < 0.6);                      // HH-HOMENIGHT: fast asleep, they may not hear it
       if (!up.length) { say(voice, 'NO ANSWER.', 2); return; }
-      const n = up.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel;
+      const n = up.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel; voice.vox = n; SFX.play('talk', { x: voice.x, y: voice.y });   // HH-VOX
       n.hmUp = Math.max(n.hmUp || 0, nowH() + 1);                                                // up to answer it, and for an hour after
       learn(n, 'home');
       if (r >= 60) {
@@ -41481,7 +41492,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // HH-SAFEFRAME (3.4.3, user): an error in one frame used to stop the game for good. Now that frame is dropped, the error
     // goes to the console, and if it keeps coming back whatever menu or conversation is open closes.
     let ok = true;
-    try { fitCheck(); update(dt); } catch (e) { ok = false; frameErr('update', e); }   // HH-FITBOOT
+    try { fitCheck(); update(dt); voxStep(); } catch (e) { ok = false; frameErr('update', e); }   // HH-FITBOOT
     try {
       ctx.setTransform(RS, 0, 0, RS, 0, 0);                       // HH-HIRES: draw in game pixels
       // the full map covers the whole picture, so the city under it is only drawn now and then (it also lays out the HUD)
@@ -45452,6 +45463,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'THE BAG BOX IS AT THE VERY TOP LEFT NOW. STATUS, WAIT, MAP, A NEW PHONE BUTTON AND PAUSE LINE UP UNDER IT. ONLY THE STATUS BUTTON OPENS STATUS.',
       'REPLIES IN CONVERSATIONS HAVE NO NUMBERS NEXT TO THEM ANYMORE.',
       'PACKAGES AT YOUR DOOR FLOAT AND SPARKLE LIKE OTHER THINGS YOU CAN PICK UP.',
+      'EVERYBODY HAS A VOICE OF THEIR OWN NOW, AND KEEPS TALKING UNTIL THE LINE IS DONE.',
     ] },
     { v: '4.0', date: 'DEC 29 2026', items: [
       'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
@@ -98294,6 +98306,121 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['BREAK A RENTAL', () => { const id = Object.keys(RENT.homes)[0], r = id && RENT.homes[id], k = r && RENT_K.find((q) => r.parts[q] > 0); if (k) { r.parts[k] = 0; rnSave(); } svSay(k ? RENT_PARTS[k][0] + ' BROKE' : 'NO RENTAL', k ? 'green' : 'red'); }]); return L; })(dbgRows);
   window.HH_RENT = { RENT, RNU, PARTS: RENT_PARTS, start: rnStart, stop: rnStop, hour: rnHour, tick: rnTick, app: rnMakeApp, offer: rnOffer, evict: rnEvict, furnish: rnFurnish, fix: rnFix, whyNot: rnWhyNot, open: rnOpen, chance: rnChance, base: rnBase, save: rnSave };
   // ==== end HH-RENT ====
+
+  // ==== HH-VOX (4.1, user): everybody has a voice of their own, and it goes on until they are done talking. ====
+  // The old 'talk' sound (one half-second mumble for everybody) is never played any more: a call to SFX.play('talk') only says "whoever stands
+  // here is talking". voxStep (once a frame) then says the line syllable by syllable: a conversation as long as its text is being typed out, a
+  // speech bubble for as long as the line takes to say. Skipping the text, or walking off, cuts the voice short. No words, only vowels and
+  // consonants picked by the letters. Loudness: the effects slider (SFX.clip goes through the same mixer).
+  // Who sounds how (voxMake): gender and age set pitch and throat size, personality sets speed, melody and roughness, and their id the rest, so
+  // the same person always has the same voice. A stranger in the street has one for as long as they are around.
+  const VOX_RATE = 16000, VOX_V = { A: [730, 1090, 2440], E: [530, 1840, 2480], I: [300, 2250, 2950], O: [520, 880, 2410], U: [330, 950, 2250] };
+  // personality: speed, melody (how far the pitch moves), pitch, breath, roughness, nose, loudness (added to or times the middle)
+  const VOX_P = { sunny: [1.08, 1.5, 1.06, 0, 0, 0, 1], grumpy: [0.88, 0.6, 0.9, 0, 0.4, 0, 1.05], shy: [1, 0.7, 1.05, 0.35, 0, 0, 0.75], smooth: [0.86, 0.9, 0.93, 0.15, 0, 0, 0.95],
+    nerdy: [1.16, 0.9, 1.05, 0, 0, 0.8, 0.95], tough: [0.94, 0.5, 0.88, 0, 0.3, 0, 1.08], gentle: [0.88, 0.9, 1, 0.25, 0, 0, 0.88], wild: [1.24, 1.8, 1.08, 0, 0.15, 0, 1.1],
+    proper: [0.94, 1.05, 1, 0, 0, 0.2, 0.95], dreamy: [0.78, 1.3, 1, 0.3, 0, 0, 0.88] };
+  const VOX = { by: new Map(), ent: new WeakMap(), n: 0, marks: [], talk: null, bub: new Map(), log: null };
+  /** A voice: key (the same key is always the same voice), fem, age in years, personality (none: one picked by the key), how: { ghost }. */
+  function voxMake(key, fem, age, pers, how = {}) {
+    const id = [key, fem ? 'F' : 'M', age < 16 ? 'k' : ''].join('|'); let v = VOX.by.get(id); if (v) { VOX.by.delete(id); VOX.by.set(id, v); return v; }
+    const h = hashStr('vox' + key), r = (i) => { let a = (h + i * 0x9E3779B9) | 0; a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d); a = Math.imul(a ^ (a >>> 12), 0x297a2d39); return ((a ^ (a >>> 15)) >>> 0) / 4294967296; };
+    const kinds = Object.keys(VOX_P), P = VOX_P[pers] || VOX_P[kinds[Math.floor(r(9) * kinds.length)]], old = clamp((age - 55) / 25, 0, 1), kid = age < 16;
+    v = { key, f0: (kid ? 290 + 70 * r(1) : fem ? 172 + 72 * r(1) - 22 * old : 88 + 56 * r(1) + 14 * old) * P[2], tract: kid ? 1.34 + 0.1 * r(2) : fem ? 1.1 + 0.15 * r(2) : 0.86 + 0.16 * r(2),
+      rate: (7.6 + 1.8 * r(3)) * P[0] * (1 - 0.18 * old), mel: (0.7 + 0.6 * r(4)) * P[1], breath: 0.05 + 0.15 * r(5) + P[3] + 0.12 * old + (how.ghost ? 0.7 : 0), rough: clamp(P[4] + 0.35 * old + (r(6) > 0.8 ? 0.25 : 0), 0, 0.75),
+      nose: P[5] + (r(7) > 0.8 ? 0.4 : 0), bright: 0.35 + 0.5 * r(8), open: 0.45 + 0.25 * r(10), vol: P[6] * (how.ghost ? 0.8 : 1), seed: h, syl: {} };
+    VOX.by.set(id, v); if (VOX.by.size > 60) VOX.by.delete(VOX.by.keys().next().value);
+    return v;
+  }
+  /** One syllable of a voice as an audio buffer: vowel A E I O U, on: 't' a hard start (T, K, P, S), 'm' a soft one (M, N, L, B), '' none. */
+  function voxSyl(v, vow, on) {
+    const k = vow + on; if (v.syl[k]) return v.syl[k];
+    const R = VOX_RATE, len = Math.floor(R * clamp(1.06 / v.rate, 0.09, 0.17)), lead = on === 't' ? Math.floor(R * 0.02) : 0, x = new Float32Array(len), F = VOX_V[vow].map((f) => f * v.tract), amp = [1, 0.9 + 0.6 * v.bright, 0.5 + 0.7 * v.bright];
+    let e1 = 0, s = (v.seed ^ hashStr(k)) | 1, ph = 0, cyc = 0, jit = 1, soft = 1; const nz = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 2147483648 - 1; };
+    const z = [[0, 0], [0, 0], [0, 0], [0, 0]], res = (q, i, f, bw) => { const c = Math.exp(-Math.PI * bw / R), y = q * (1 - c) * 2 + 2 * c * Math.cos(TAU * f / R) * z[i][0] - c * c * z[i][1]; z[i][1] = z[i][0]; z[i][0] = y; return y; };
+    for (let i = 0; i < len; i++) {
+      const t = (i - lead) / (len - lead), on_ = Math.max(0, i - lead) / R, glide = Math.min(1, on_ / 0.035), shut = clamp((t - 0.72) / 0.28, 0, 1);
+      let e = 0;
+      if (i >= lead) {
+        ph += v.f0 * (1 + 0.03 * Math.sin(Math.PI * t)) * jit / R; if (ph >= 1) { ph -= 1; cyc++; jit = 1 + nz() * (0.008 + 0.05 * v.rough); soft = cyc % 2 ? 1 - 0.6 * v.rough : 1; }
+        const p = ph / v.open; e = (p < 1 ? (2 * p - 3 * p * p) * soft : 0) + nz() * v.breath * (p < 1 ? 0.5 : 0.2);
+      }
+      const e0 = e; e -= (0.8 + 0.17 * v.bright) * e1; e1 = e0;       // (lifts the high end, or every vowel is the same hum)
+      const f1 = (on === 'm' ? 260 + (F[0] - 260) * glide : F[0] * (0.75 + 0.25 * glide)) * (1 - 0.35 * shut), f2 = F[1] + (1500 * v.tract - F[1]) * (1 - glide) * 0.6;
+      let y = res(e, 0, f1, 80 + 60 * v.breath) * amp[0] - res(e, 1, f2, 110) * amp[1] + res(e, 2, F[2], 170) * amp[2];
+      y += res(e, 3, 270 * v.tract, 60) * (v.nose * 0.5 + (on === 'm' ? 0.7 * (1 - glide) : 0));
+      const env = i < lead ? 0 : Math.min(1, on_ / 0.012) * (on === 'm' ? 0.5 + 0.5 * glide : 1) * (1 - shut * shut);
+      x[i] = y * env;
+    }
+    let e2 = 0; for (const q of x) e2 += q * q; const g = 0.2 / Math.sqrt(e2 / len + 1e-12); let q1 = 0;
+    for (let i = 0; i < len; i++) { let y = x[i] * g; if (i < lead * 1.6) { const n = nz(); y += (n - q1) * 0.09 * Math.sin(Math.PI * i / (lead * 1.6)); q1 = n; } x[i] = Math.round(Math.tanh(y * 1.1) * 96) / 96; }   // (coarse steps, like the game's other sounds)
+    const b = new AudioBuffer({ length: len, sampleRate: R, numberOfChannels: 1 }); b.copyToChannel(x, 0); return (v.syl[k] = b);
+  }
+  /** The voice of somebody in the world (a speech bubble has no name). */
+  function voxOf(who) {
+    if (!who) return null; const N = who.vox || (who.who && who.who.id && who.who.gender ? who.who : null);
+    if (N) return voxMake(N.id, N.gender === 'F', N.age, N.personality);
+    let v = VOX.ent.get(who); if (v) return v;
+    const nm = (who.pan && who.pan.per && who.pan.per.name) || (who.dealer && who.dealer.name) || '', row = PF_NAMED[nm], o = pfLook(who), old = o && /^(silver|grey_crop)$/.test(o.hair);
+    v = voxMake(nm || 'ped' + (++VOX.n), row && row.fem !== undefined ? !!row.fem : !row && !!((o && o.fem) || who.kind === 'woman' || (nm && femName(nm))), who.kid ? 9 : row ? [27, 42, 54, 70][row.a || 0] : old ? 66 : 35, { thug: 'tough', redgang: 'tough', redbat: 'tough', cop: 'tough' }[who.kind]);
+    VOX.ent.set(who, v); return v;
+  }
+  /** The voice of whoever a conversation is with; null for a thing (a board, a wallet). */
+  function voxTalk(t) {
+    const n = t.n || {}, N = NPC_BY[n.id]; if (N) return voxOf({ who: N });
+    let w = null; try { w = pfWho(t); } catch (e) { /* no face */ }
+    if (!w && !t.kcEv && n.id !== 'ho' && t.who && t.who.kind && !PF_THINGS.test(n.name || '')) return voxOf(t.who);   // somebody whose looks aren't made yet
+    if (!w) return t.phone ? voxMake(n.id || n.name, n.id === 'vz911' || femName(n.name), 38, 'proper') : null;
+    const K = NPC_BY[w.key.split('|')[0]]; if (K) return voxOf({ who: K });
+    if (n.name === 'STRANGER' || !n.name) return voxOf(t.who);       // a mugger, a dealer you haven't met
+    const q = w.q(), v = voxMake(n.id === 'gs' ? 'gs' : w.key.split('|')[0], !!q.fem || n.id === 'gs', /^TRICK/.test(n.name) || (t.who && t.who.kid) ? 9 : [27, 42, 54, 70][q.a || 0], n.id === 'rg' ? 'tough' : n.personality, w.how);
+    if (t.who && !t.phone && typeof t.who === 'object') VOX.ent.set(t.who, v);
+    return v;
+  }
+  const voxNew = (v, s, src) => ({ v, s, src, pos: 0, next: 0, n: 0, live: [], sung: -1, least: Math.min(2, (s.match(/[AEIOUY]+/g) || (/[A-Z0-9]/.test(s) ? [1] : [])).length) });
+  /** Say what is due of a line that has been said up to character pos. */
+  function voxSay(L, pos, x, y, phone) {
+    const N = SFX.node(); if (!N || !L.v || !L.least) return; const now = N.ac.currentTime, v = L.v, s = L.s, done = pos >= s.length;
+    L.pos = pos; if (now + 0.03 < L.next || (done && L.n >= L.least)) return;
+    const at = Math.min(s.length - 1, Math.floor(pos)); let i = at; while (i < s.length && !/[AEIOUY0-9]/.test(s[i])) i++; if (i >= s.length) { i = at; while (i > 0 && !/[AEIOUY0-9]/.test(s[i])) i--; }
+    // a breath where a sentence ended since the last syllable
+    if (L.sung >= 0 && !done && /[.?!,]/.test(s.slice(L.sung, at)) && !L.gap) { L.gap = true; L.next = Math.max(now, L.next) + 0.07; return; }
+    L.gap = false; L.sung = at;
+    const c = s[i] || 'U', b = s[i - 1] || ' ', vow = c === 'Y' ? 'I' : /\d/.test(c) ? 'EIUOA'[+c % 5] : VOX_V[c] ? c : 'U', on = /[PTKSFCXQ]/.test(b) ? 't' : /[A-Z]/.test(b) && !/[AEIOUY]/.test(b) ? 'm' : '';
+    // the melody: a wander of their own, up at the end of a question, down at the end of anything else
+    const m = /[.?!]/.exec(s.slice(i)), left = m ? m.index : s.length - i, end = clamp(1 - left / 9, 0, 1), q = m && m[0] === '?', loud = m && m[0] === '!';
+    const semi = v.mel * (1.5 * Math.sin(L.n * 1.9 + v.seed % 7) + (((hashStr(s.slice(0, i + 1)) >>> 5) % 100) / 100 - 0.5) * 1.6 + (loud ? 1 : 0)) + end * (q ? 3.2 : -2.2) * (0.6 + 0.4 * Math.min(1.5, v.mel));
+    const rate = Math.pow(2, clamp(semi, -4, 5) / 12), t0 = Math.max(now + 0.005, L.next < now - 0.1 ? 0 : L.next), P = SFX.clip(voxSyl(v, vow, on), { x, y, vol: 0.3 * v.vol * (loud ? 1.12 : 1) * (0.88 + 0.12 * ((L.n + 1) % 2)), rate, at: t0, phone, echo: 0.08 });
+    L.next = t0 + (0.94 + 0.12 * (hashStr(s + i) % 100) / 100) / v.rate; L.n++; if (P) { L.live = L.live.filter((o) => o.end > now); L.live.push(P); }
+    if (VOX.log) VOX.log.push([+t0.toFixed(3), v.key, vow + on, +rate.toFixed(2), at, s.length]);
+  }
+  const voxCut = (L) => { for (const o of L.live) o.stop(); L.live = []; };
+  /** Once a frame, after everything has moved. */
+  function voxStep() {
+    const t = state.talk, M = VOX.marks; VOX.marks = [];
+    let L = VOX.talk;
+    if (L && (L.src !== t || L.s !== t.text || t.shown < L.shown)) { if (!t || L.src !== t || L.shown < L.s.length) voxCut(L); L = VOX.talk = null; }
+    if (t && t.text && !L) { let v = null; try { v = voxTalk(t); } catch (e) { if (!VOX.err) console.warn('voices', VOX.err = e); } L = VOX.talk = voxNew(v, t.text, t); L.shown = 0; }
+    if (L) {
+      if (t.shown - L.shown > 12 && t.shown >= t.text.length) { voxCut(L); L.least = 0; }          // skipped to the end
+      if (t.shown > L.shown || t.shown >= t.text.length) voxSay(L, t.shown, t.phone ? null : t.who && t.who.x, t.phone ? null : t.who && t.who.y, t.phone);   // (paused: it waits)
+      L.shown = t.shown;
+    }
+    for (const m of M) {
+      if (t && t.who && (t.phone || dist(t.who.x, t.who.y, m.x, m.y) < 14)) continue;                 // the conversation speaks for itself
+      let b = speech.find((q) => q.who && q.who !== player && q.t < 0.3 && dist(q.who.x, q.who.y, m.x, m.y) < 3);
+      if (!b) { const near = (SC === CITY ? peds : (state.inside && state.inside.npcs) || []).find((p) => dist(p.x, p.y, m.x, m.y) < 3); if (!near) continue; b = { who: near, s: 'HEY THERE.', t: 0, life: 0.8, own: T }; }
+      if (!VOX.bub.has(b)) { const q = voxNew(voxOf(b.who), b.s, b); q.len = clamp((b.s.match(/[AEIOUY]+/g) || [1]).length / (q.v ? q.v.rate : 8), 0.25, Math.max(0.3, b.life - 0.2)); VOX.bub.set(b, q); }
+    }
+    for (const [b, q] of VOX.bub) {
+      const bt = b.own !== undefined ? T - b.own : b.t, pos = bt / q.len * b.s.length;
+      if (b.own === undefined && !speech.includes(b)) { voxCut(q); VOX.bub.delete(b); continue; }
+      if (pos >= b.s.length && q.n >= q.least) { VOX.bub.delete(b); continue; }
+      if (bt !== q.bt) voxSay(q, pos, b.who.x, b.who.y); q.bt = bt;
+    }
+  }
+  SFX.play = ((f) => function (name, o) { if (name === 'talk') { if (o && o.x != null && VOX.marks.length < 8) VOX.marks.push({ x: o.x, y: o.y }); return null; } return f.apply(this, arguments); })(SFX.play);
+  window.HH_VOX = { VOX, make: voxMake, syl: voxSyl, of: voxOf, talk: voxTalk, step: voxStep };   // (for tests)
+  // ==== end HH-VOX ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
