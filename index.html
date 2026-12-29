@@ -5622,10 +5622,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   for (const [id, it] of Object.entries(D.interiors)) {
     INTERIORS[id] = Object.assign({}, it, { kind: 'interior', oob: 2, mask: decodeRLE(it.mask, it.w * it.h), surf: decodeRLE(it.surf, it.w * it.h) });
   }
+  // the cells of the seasonal stands that are up (HH-XMASLOT, HH-HOLIDAYS), as postKey: solid (5) for you too, and off the old map (the big city) as well
+  const SEASON5 = new Set(), onSeason5 = (x, y) => SEASON5.size > 0 && SC === CITY && SEASON5.has(postKey(x, y));
   let SC = CITY, MASK = CITY.mask, SURF = CITY.surf;
   function useScene(sc) { SC = sc; MASK = sc.mask; SURF = sc.surf; WW = sc.w; WH = sc.h; const E = sc.ex; WX0 = E ? E.x0 : 0; WY0 = E ? E.y0 : 0; WX1 = E ? E.x1 : WW; WY1 = E ? E.y1 : WH; }
   // collision: 0 open, 2 solid, 3 water (off-map counts as open in the city, solid indoors)
-  const cellAt = (x, y) => { if (x < 0 || y < 0 || x >= WW || y >= WH) return SC === CITY ? isleCell(x, y) : SC.oob; x |= 0; y |= 0; return MASK[y * WW + x]; };
+  const cellAt = (x, y) => { if (x < 0 || y < 0 || x >= WW || y >= WH) return SC === CITY ? (onSeason5(x, y) ? 5 : isleCell(x, y)) : SC.oob; x |= 0; y |= 0; return MASK[y * WW + x]; };
   const blocked = (x, y) => cellAt(x, y) >= 2;
   // walkable surface under each pixel (drives the footstep sound)
   const surfaceAt = (x, y) => { if (x < 0 || y < 0 || x >= WW || y >= WH) return SC === CITY ? D.surfaces[isleSurf(x, y)] : 'asphalt'; x |= 0; y |= 0; if (SC === CITY && MASK[y * WW + x] === 4 && !dtIn(x, y)) return terrH(x, y) > 5 && terrH(x + 3, y) - terrH(x - 3, y) > 8 ? 'gravel' : 'grass'; return D.surfaces[SURF[y * WW + x]]; };
@@ -7827,7 +7829,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // cars, knockbacks) uses this one test, so a body is never put somewhere walking can't leave.
   const BODY_R = 3;
   function canStand(x, y, r = BODY_R, swim = false) {
-    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && ((px >= 2076 && px < 2324 && py >= 1116 && py < 1404) || (px >= 924 && px < 1336 && py >= 4652 && py < 5030))); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE, and all that stands on the fairground, HH-CARNIVAL)
+    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && ((px >= 2076 && px < 2324 && py >= 1116 && py < 1404) || (px >= 924 && px < 1336 && py >= 4652 && py < 5030) || onSeason5(px, py))); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE, all that stands on the fairground, HH-CARNIVAL, and the seasonal stands)
     const b = (px, py) => b0(px, py) && !onLampPost(px, py) && !onPostThru(px, py);                            // HH-LAMPWALK: lamp posts don't stop people
     return !b(x, y) && !b(x - r, y) && !b(x + r, y) && !b(x, y - r) && !b(x, y + r) &&
       !b(x - d, y - d) && !b(x + d, y - d) && !b(x - d, y + d) && !b(x + d, y + d);
@@ -45459,7 +45461,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.1', date: 'DEC 29 2026', items: [
-      'EVERYTHING AT THE CARNIVAL IS SOLID NOW, AND THE TABLES, STAGES, GAMES AND SNACK STANDS STAND UP IN 3D.',
+      'EVERYTHING AT THE CARNIVAL IS SOLID NOW, AND THE TABLES, STAGES, GAMES AND SNACK STANDS STAND UP IN 3D. THE SEASONAL STANDS ARE SOLID TOO.',
       'THE BAG BOX IS AT THE VERY TOP LEFT NOW. STATUS, WAIT, MAP, A NEW PHONE BUTTON AND PAUSE LINE UP UNDER IT. ONLY THE STATUS BUTTON OPENS STATUS.',
       'REPLIES IN CONVERSATIONS HAVE NO NUMBERS NEXT TO THEM ANYMORE.',
       'PACKAGES AT YOUR DOOR FLOAT AND SPARKLE LIKE OTHER THINGS YOU CAN PICK UP.',
@@ -83311,6 +83313,7 @@ if (GDN.page) gdnDrawPage();
   }
   const cnHit = (S, x, y, m) => S.R.some((r) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m) || S.D_.some((d) => dist(x, y, d[0], d[1]) < d[2] + m);
 
+  jumpObsAt = ((f) => function (x, y) { return onSeason5(x, y) ? 40 : f.apply(this, arguments); })(jumpObsAt);   // (the seasonal stands: too high to jump)
   /** Jumping: how high the carnival's thing at (x, y) is (40: a wall in the air too). */
   jumpObsAt = ((f) => function (x, y) {
     if (!CN.up || !CN.sol || SC !== CITY || x < CNB.x0 || x >= CNB.x1 || y < CNB.y0 || y >= CNB.y1 || cellAt(x, y) !== 5) return f.apply(this, arguments);
@@ -83823,6 +83826,7 @@ if (GDN.page) gdnDrawPage();
   };
   // ---- every frame (cnTick), the timetable once a second, the crowd twice
   function cnTick(dt) {
+    if (SC === CITY && onSeason5(player.x, player.y) && !player.car && !player.act && !player.layer && !roofActive() && !canStand(player.x, player.y, BODY_R, true)) { const q = findFreeSpot(player.x, player.y, 60); if (q) { player.x = q.x; player.y = q.y; } }   // (an old save, from inside a seasonal stand)
     if ((CN.chk -= dt) <= 0) { CN.chk = 1; cnClock(); }
     const F = focus(), d = dist(F.x, F.y, CN_RIDE.horses.x, CN_RIDE.horses.y), on = cnOpen() && SC === CITY && d < 520;
     if (on && !LOOPS.calliope) LOOPS.calliope = SFX.loop('calliope'); if (LOOPS.calliope) LOOPS.calliope.set(on ? { gain: 0.5 * clamp(1.15 - d / 420, 0, 1), x: CN_RIDE.horses.x, y: CN_RIDE.horses.y } : { gain: 0 });
@@ -84891,13 +84895,13 @@ if (GDN.page) gdnDrawPage();
     if (on === XM.up) return;
     const M = CITY.mask, W = CITY.w; XM.up = on; XM.staff = null; XM.fresh = true;
     if (!on) {
-      if (XM.old) for (const [q, v] of XM.old) M[q] = v; XM.old = null;
+      if (XM.old) for (const [q, v] of XM.old) { M[q] = v; SEASON5.delete(postKey(q % W, q / W)); } XM.old = null;
       for (const p of peds) if (p.xm) xmLet(p);
       const k = META.landmarks.indexOf(XM_MARK); if (k >= 0) META.landmarks.splice(k, 1);
       return;
     }
     const S = XM.sol = xmSolids(); XM.old = [];
-    const put = (x, y) => { const q = y * W + x; if (M[q] === 0) { XM.old.push([q, 0]); M[q] = 5; } };
+    const put = (x, y) => { const q = y * W + x; if (M[q] === 0) { XM.old.push([q, 0]); M[q] = 5; SEASON5.add(postKey(x, y)); } };
     for (const r of S.R) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) put(x, y);
     for (const [cx, cy, r] of S.D_) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) put(x, y);
     if (!META.landmarks.includes(XM_MARK)) META.landmarks.push(XM_MARK);
@@ -89367,8 +89371,8 @@ if (GDN.page) gdnDrawPage();
   const hoSeen = (S, m = 60) => SC === CITY && !state.inside && player && CX + VW > S.x0 - m && CX < S.x1 + m && CY + VH > S.y0 - m && CY < S.y1 + m;
   function hoPut(S, on) {
     if (on === !!S.up) return; const M = CITY.mask, W = CITY.w; S.up = on; S.fresh = true; S.box = null;
-    if (!on) { if (S.old) for (const [q, v] of S.old) M[q] = v; S.old = null; for (const p of peds) if (p.ho && p.ho.s === S.id) hoLet(p); const k = META.landmarks.indexOf(S.mark); if (k >= 0) META.landmarks.splice(k, 1); return; }
-    S.old = []; const put = (x, y) => { const q = y * W + x; if (M[q] === 0) { S.old.push([q, 0]); M[q] = 5; } };
+    if (!on) { if (S.old) for (const [q, v] of S.old) { M[q] = v; SEASON5.delete(postKey(q % W, q / W)); } for (const k of S.far || []) SEASON5.delete(k); S.far = null; S.old = null; for (const p of peds) if (p.ho && p.ho.s === S.id) hoLet(p); const k = META.landmarks.indexOf(S.mark); if (k >= 0) META.landmarks.splice(k, 1); return; }
+    S.old = []; S.far = []; S.chgAt = S.chg && S.chg(); const put = (x, y) => { if (x >= W || y >= CITY.h || x < 0 || y < 0) { if (cellAt(x, y) === 0) { S.far.push(postKey(x, y)); SEASON5.add(postKey(x, y)); } return; } const q = y * W + x; if (M[q] === 0) { S.old.push([q, 0]); M[q] = 5; SEASON5.add(postKey(x, y)); } };
     for (const r of S.R) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) put(x, y);
     for (const [cx, cy, r] of S.D_ || []) for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) put(x, y);
     if (!META.landmarks.includes(S.mark)) META.landmarks.push(S.mark);
@@ -89377,7 +89381,8 @@ if (GDN.page) gdnDrawPage();
   function hoSites() {                                             // once a second. Not before your eyes, unless you stay for two hours
     const n0 = HO.siteH; HO.siteH = nowH(); if (n0 === undefined || Math.abs(HO.siteH - n0) > 3) for (const S of Object.values(HO_SITE)) S.first = true;      // time jumped: slept, or came to a friend's town
     for (const S of Object.values(HO_SITE)) {
-      const on = S.due(), h = nowH(); if (on === !!S.up) { S.wait = null; S.first = false; continue; }
+      const on = S.due(), h = nowH(); if (on && S.up && S.chg && S.chg() !== S.chgAt) { hoPut(S, false); hoPut(S, true); } if (on === !!S.up) {   // (chg: what is solid there changes)
+        S.wait = null; S.first = false; continue; }
       if (S.wait === null || S.wait === undefined || Math.abs(h - S.wait) > 100) S.wait = h; if (hoSeen(S, 0) && state.mode === 'play' && !S.first && h - S.wait < 2 && h >= S.wait) continue; S.wait = null; S.first = false; hoPut(S, on);
     }
   }
@@ -96537,7 +96542,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   // Christmas: the tree, the rink and the market on the plaza by the Exchange. The rink stays all winter
   const CDGP = PLACES.cd_plaza.spot, GR = [CDGP[0] + 4, CDGP[1] + 52, 66, 25], GT = [CDGP[0] + 112, CDGP[1] + 18], GS = [{ x: CDGP[0] - 132, y: CDGP[1] - 4, w: 36 }, { x: CDGP[0] - 132, y: CDGP[1] + 40, w: 36 }], cdWinter = () => { const m = gameDate().month; return m === 11 || m < 2; }, cdXm = () => gameDate().month === 11 && gameDate().date <= 27, cdRinkOn = () => cdWinter() && clock >= 10 && clock < 23;
   const cdSkP = (i) => { const u = T * (0.5 + (i * 7 % 5) * 0.09) * (i % 4 === 3 ? 0.7 : 1) + i * 0.9, k = 0.55 + (i * 13 % 10) / 26; return [GR[0] + Math.cos(u) * GR[2] * k, GR[1] + Math.sin(u) * GR[3] * k, Math.atan2(-Math.sin(u) * GR[2], -Math.cos(u) * GR[3])]; };
-  cdSite('cdxm', { x0: CDGP[0] - 145, y0: CDGP[1] - 60, x1: CDGP[0] + 145, y1: CDGP[1] + 90, cx: CDGP[0], cy: CDGP[1] + 40, due: () => cdOpen() && cdWinter(), mark: { get name() { return cdXm() ? 'PLAZA CHRISTMAS MARKET' : 'THE PLAZA ICE RINK'; }, icon: 'mm_cdrink' }, open: () => cdRinkOn(), want: () => (cdXm() ? (clock > 16 ? 14 : 9) : 5), spots: cdFree([[GS[0].x + 18, GS[0].y + 36, 0], [GS[1].x + 10, GS[1].y + 36, 0], [GS[1].x + 28, GS[1].y + 38, 0], ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU + 0.2; return [GR[0] + Math.cos(a) * (GR[2] + 9), GR[1] + Math.sin(a) * (GR[3] + 9)]; }), [GT[0] - 26, GT[1] + 20], [GT[0] - 10, GT[1] + 29], [GT[0] + 10, GT[1] + 28]]), look: [GR[0], GR[1]], exits: () => [[CDGP[0] - 100, CDGP[1] + 95], [CDGP[0] + 90, CDGP[1] + 95]],
+  cdSite('cdxm', { x0: CDGP[0] - 145, y0: CDGP[1] - 60, x1: CDGP[0] + 145, y1: CDGP[1] + 90, cx: CDGP[0], cy: CDGP[1] + 40, R: GS.flatMap((s) => yrStR(s.x, s.y, s.w)), get D_() { return cdXm() ? [[...GT, 9]] : []; }, chg: () => cdXm(), due: () => cdOpen() && cdWinter(), mark: { get name() { return cdXm() ? 'PLAZA CHRISTMAS MARKET' : 'THE PLAZA ICE RINK'; }, icon: 'mm_cdrink' }, open: () => cdRinkOn(), want: () => (cdXm() ? (clock > 16 ? 14 : 9) : 5), spots: cdFree([[GS[0].x + 18, GS[0].y + 36, 0], [GS[1].x + 10, GS[1].y + 36, 0], [GS[1].x + 28, GS[1].y + 38, 0], ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU + 0.2; return [GR[0] + Math.cos(a) * (GR[2] + 9), GR[1] + Math.sin(a) * (GR[3] + 9)]; }), [GT[0] - 26, GT[1] + 20], [GT[0] - 10, GT[1] + 29], [GT[0] + 10, GT[1] + 28]]), look: [GR[0], GR[1]], exits: () => [[CDGP[0] - 100, CDGP[1] + 95], [CDGP[0] + 90, CDGP[1] + 95]],
     get staff() { return [[GS[0].x + 18, GS[0].y + 17, Math.PI, { hair: 'yr_elf', top: 'apron', bottom: 'jeans', shoes: 'boots' }], [GS[1].x + 18, GS[1].y + 17, Math.PI, { hair: 'beanie', top: 'cd_puff', bottom: 'jeans', shoes: 'boots' }]]; }, hat: () => (cdXm() && Math.random() < 0.35 ? { hair: pick(['yr_santa', 'beanie', 'yr_elf']) } : null),
     boxes: () => [...hoStall(GS[0].x, GS[0].y, 36, '#1c6c34', '#f8f0dc', 'COCOA', '#c82830', ['#d83838', '#f8f8fc', '#d8a058', '#38a048', '#d83838']), ...hoStall(GS[1].x, GS[1].y, 36, '#2850b0', '#f8f8fc', 'SKATES', '#2850b0', ['#f8f8fc', '#58c8f8', '#f8f8fc', '#58c8f8', '#f8d038'])],
     ground() {
@@ -96557,7 +96562,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function cdSkate(dt) { if (!CDSK.t) return; CDSK.t -= dt; const s = 13 - CDSK.t, u = s * 1.05 - 1.6, k = 0.84; if (CDSK.t <= 0 || player.car || !player.act || player.act.kind !== 'cdskate') { CDSK.t = 0; if (player.act && player.act.kind === 'cdskate') player.act = null; player.x = GR[0]; player.y = GR[1] + GR[3] + 10; player.moving = false; xpReward(12); cdSay(pick(['TWO LAPS! ZERO BROKEN BONES!', 'I\'M BASICALLY A SWAN.', 'MY ANKLES HAVE FILED A COMPLAINT.'])); return; } const x = GR[0] + Math.cos(u) * GR[2] * k, y = GR[1] + Math.sin(u) * GR[3] * k; player.a = angTo(player.x, player.y, x, y); player.x = x; player.y = y; player.moving = false; if ((CDSK.s = (CDSK.s || 0) - dt) < 0) { CDSK.s = 0.8; SFX.play('tread', { vol: 0.2 }); } }
   // Harbor Lights
   const CDHP = PLACES.cd_prom.spot, HS = [{ x: CDHP[0] - 62, y: CDHP[1] - 66, w: 36 }, { x: CDHP[0] - 62, y: CDHP[1] + 16, w: 36 }];
-  cdSite('cdhar', { x0: CDHP[0] - 80, y0: CDHP[1] - 130, x1: CDHP[0] + 60, y1: CDHP[1] + 130, cx: CDHP[0] - 10, cy: CDHP[1], due: () => { const [a] = HO_DAYS.find((q) => q.id === 'cdhar').on(gameDate().year); return a > 0 && nowH() >= a * 24 + 6 && nowH() < a * 24 + 27; }, mark: { name: 'HARBOR LIGHTS', icon: 'mm_cdhar', x: CDHP[0] }, open: () => hoIs('cdhar') && clock >= 17 && clock < 23.5, want: () => (clock > 20 ? 20 : 12), look: [CDHP[0] + 200, CDHP[1]], spots: cdFree(Array.from({ length: 26 }, (_, i) => [CDHP[0] - 22 + (i % 3) * 20 + (i % 2) * 5, CDHP[1] - 118 + i * 9.4])), exits: () => [[CDHP[0] - 40, CDHP[1] - 170], [CDHP[0] - 40, CDHP[1] + 170]],
+  cdSite('cdhar', { x0: CDHP[0] - 80, y0: CDHP[1] - 130, x1: CDHP[0] + 60, y1: CDHP[1] + 130, cx: CDHP[0] - 10, cy: CDHP[1], R: HS.flatMap((s) => yrStR(s.x, s.y, s.w)), due: () => { const [a] = HO_DAYS.find((q) => q.id === 'cdhar').on(gameDate().year); return a > 0 && nowH() >= a * 24 + 6 && nowH() < a * 24 + 27; }, mark: { name: 'HARBOR LIGHTS', icon: 'mm_cdhar', x: CDHP[0] }, open: () => hoIs('cdhar') && clock >= 17 && clock < 23.5, want: () => (clock > 20 ? 20 : 12), look: [CDHP[0] + 200, CDHP[1]], spots: cdFree(Array.from({ length: 26 }, (_, i) => [CDHP[0] - 22 + (i % 3) * 20 + (i % 2) * 5, CDHP[1] - 118 + i * 9.4])), exits: () => [[CDHP[0] - 40, CDHP[1] - 170], [CDHP[0] - 40, CDHP[1] + 170]],
     get staff() { return HS.map((s, i) => [s.x + 18, s.y + 17, Math.PI, { hair: i ? 'cap_red' : 'cd_bucket', top: 'apron', bottom: 'jeans' }]); }, boxes: () => [...hoStall(HS[0].x, HS[0].y, 36, '#d83838', '#f8f0dc', 'EATS', '#c86820', ['#e8b050', '#d83838', '#f8d038', '#58a048', '#f8f8fc']), ...hoStall(HS[1].x, HS[1].y, 36, '#2850b0', '#f8f0dc', 'BANG', '#d82838', ['#d82838', '#f8d038', '#58c8f8', '#d83890', '#3a7a48'])], ground() { for (const s of HS) yrStG(s.x, s.y, s.w); if (clock > 21 || clock < 6) hoLitter(this.x0 + 20, this.y0 + 10, 90, 240, 70); },
     above() { const x = CDHP[0] + 42, L = []; for (let y = this.y0; y < this.y1; y += 65) { L.push([x, y]); v3dLine(x, y, 0, x, y, 26, '#c8ccd8', 1.4); } hoWires(L.slice(1).map((p, i) => [[...L[i], 26], [...p, 26]]), 4, ['#f05050', '#ffffff', '#58a8f8'], !bkDark() && clock > 17); }, say: () => (hoShowOn('cdhar') ? pick(['OOOOH!', 'AAAAH!', 'THAT ONE WAS SHAPED LIKE A TUESDAY.', 'LOOK AT IT ON THE WATER!', 'BIGGER! BIGGER!']) : pick(['IS IT NINE YET?', 'I BROUGHT A CHAIR. NO, YOU CAN\'T.', 'BEST FREE SHOW IN THE CITY.', 'WHO HAS THE BLANKET?'])) });
   IMG.mm_cdhar = suIcon(5, 5, (F) => { F(2, 0, '#58a8f8'); F(0, 2, '#58a8f8'); F(4, 2, '#58a8f8'); F(2, 4, '#58a8f8'); F(1, 1, '#f8d038'); F(3, 1, '#f8d038'); F(1, 3, '#f8d038'); F(3, 3, '#f8d038'); F(2, 2, '#ffffff'); });
@@ -96567,7 +96572,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   // Jazz on the Common
   const JZ = CDP.shell, jzFest = () => hoIs('cdjaz') && clock >= 12 && clock < 22, jzSpots = []; for (let r = 0; r < 3; r++) for (let c = -3; c < 4; c++) jzSpots.push([JZ[0] + c * 24 + 9, JZ[1] + 73 + r * 20, 0]); for (const [a, b] of [[-88, 60], [-94, 84], [92, 62], [96, 88], [-70, 132], [-40, 136], [0, 134], [44, 137], [74, 130]]) jzSpots.push([JZ[0] + a, JZ[1] + b, 0, 1]);
   const JZS = { x: JZ[0] - 132, y: JZ[1] + 10, w: 36 };
-  cdSite('cdjaz', { x0: JZ[0] - 140, y0: JZ[1] - 40, x1: JZ[0] + 110, y1: JZ[1] + 145, cx: JZ[0], cy: JZ[1] + 70, due: () => { const [a, b] = HO_DAYS.find((q) => q.id === 'cdjaz').on(gameDate().year); return a > 0 && nowH() >= a * 24 + 5 && nowH() < b * 24 + 26; }, mark: { name: 'JAZZ ON THE COMMON', icon: 'mm_cdjaz' }, open: jzFest, want: () => (clock > 17 ? 22 : 15), look: [JZ[0], JZ[1] + 10], spots: cdFree(jzSpots), exits: () => [[JZ[0] - 110, JZ[1] + 150], [JZ[0] + 100, JZ[1] + 150]],
+  cdSite('cdjaz', { x0: JZ[0] - 140, y0: JZ[1] - 40, x1: JZ[0] + 110, y1: JZ[1] + 145, cx: JZ[0], cy: JZ[1] + 70, R: yrStR(JZS.x, JZS.y, JZS.w), due: () => { const [a, b] = HO_DAYS.find((q) => q.id === 'cdjaz').on(gameDate().year); return a > 0 && nowH() >= a * 24 + 5 && nowH() < b * 24 + 26; }, mark: { name: 'JAZZ ON THE COMMON', icon: 'mm_cdjaz' }, open: jzFest, want: () => (clock > 17 ? 22 : 15), look: [JZ[0], JZ[1] + 10], spots: cdFree(jzSpots), exits: () => [[JZ[0] - 110, JZ[1] + 150], [JZ[0] + 100, JZ[1] + 150]],
     get staff() { return [[JZS.x + 18, JZS.y + 17, Math.PI, { hair: 'cd_bucket', top: 'apron', bottom: 'jeans' }], ...[['cd_beret', 'cd_turtle', 'gtr'], ['cd_fedora', 'suit_grey', 'sax'], ['afro', 'cd_turtle', 'drum'], ['long_black', 'cd_sequin', 'mic']].map(([h, t, b], i) => [JZ[0] - 27 + i * 18, JZ[1] + 27, Math.PI, { hair: h, top: t, bottom: 'slacks', shoes: 'dress' }, b])]; },
     boxes: () => hoStall(JZS.x, JZS.y, 36, '#7848b0', '#f8f0dc', 'JAZZ', '#7848b0', ['#c888f0', '#f8d038', '#58c8f8', '#c888f0', '#d8a058']), ground() { yrStG(JZS.x, JZS.y, 36); }, above() { const on = !bkDark() && clock > 17; hoWires([[[JZ[0] - 90, JZ[1] + 30, 30], [JZ[0] - 90, JZ[1] + 130, 30]], [[JZ[0] + 92, JZ[1] + 30, 30], [JZ[0] + 92, JZ[1] + 130, 30]], [[JZ[0] - 90, JZ[1] + 130, 30], [JZ[0] + 92, JZ[1] + 130, 30]]], 5, ['#c890f0', '#f8d038', '#ffffff'], on); for (const [a, b] of [[-90, 30], [-90, 130], [92, 30], [92, 130]]) v3dLine(JZ[0] + a, JZ[1] + b, 0, JZ[0] + a, JZ[1] + b, 30, '#484058', 1.6); if (jzFest()) for (let i = 0; i < 4; i++) yrNote(JZ[0] - 30 + i * 20, JZ[1] + 18, i); }, say: () => pick(['PLAY IT AGAIN!', 'MMM. THAT BASS.', 'SHH. SOLO.', 'I DON\'T GET IT AND I LOVE IT.', 'WAS THAT A MISTAKE OR A CHOICE?']) });
   IMG.mm_cdjaz = suIcon(5, 5, (F) => { F(1, 0, '#c890f0', 4, 1); F(1, 1, '#c890f0', 1, 3); F(4, 1, '#c890f0', 1, 3); F(0, 3, '#ffffff', 2, 2); F(3, 3, '#ffffff', 2, 2); });
@@ -96594,7 +96599,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   })(drawDrops);
   // Valentine's Day at the Spire: a rose cart by the door, and hearts all the way up
   const VS = DOOR_BY.cd_spire, VC = { x: VS.out[0] + 34, y: VS.out[1] - 8, w: 36 };
-  cdSite('cdval', { x0: VC.x - 80, y0: VC.y - 60, x1: VC.x + 70, y1: VC.y + 50, cx: VC.x + 18, cy: VC.y + 20, due: () => cdOpen() && hoIs('val'), mark: { name: 'ROSES AT THE SPIRE', icon: 'mm_cdval' }, open: () => hoIs('val') && clock >= 8 && clock < 23, want: () => 6, spots: cdFree([[VC.x + 8, VC.y + 36, 0], [VC.x + 24, VC.y + 38, 0], [VC.x - 20, VC.y + 16, 1.2], [VC.x - 34, VC.y + 20, -1.2], [VC.x - 60, VC.y + 14, 1.4], [VC.x + 52, VC.y + 20, -1.4]]), exits: () => [[VC.x - 120, VC.y + 18], [VC.x + 120, VC.y + 18]], get staff() { return [[VC.x + 18, VC.y + 17, Math.PI, { hair: 'cd_beret', top: 'apron', bottom: 'slacks' }]]; }, boxes: () => hoStall(VC.x, VC.y, 36, '#d02850', '#f8d0dc', 'ROSES', '#a01838', ['#e02848', '#f8f0f4', '#e02848', '#f8a0b8', '#e02848']), ground() { yrStG(VC.x, VC.y, 36); }, above() { for (let i = 0; i < 9; i++) { const u = (T * 0.09 + i / 9) % 1; yrHeart(VS.out[0] - 20 + Math.sin(i * 4 + T) * 26, VS.out[1] - 14, 10 + u * 90, i % 2 ? '#f04870' : '#f8a0b8', 1.4 - u * 0.4); } }, say: () => pick(['EVERYBODY PROPOSES ON THE TOP FLOOR. IT\'S A LINE.', 'ARE THOSE FOR ME?', 'A DOZEN, PLEASE. NO, TWO. NO, ONE.', 'SHE SAID YES! THE ELEVATOR CLAPPED!']) });
+  cdSite('cdval', { x0: VC.x - 80, y0: VC.y - 60, x1: VC.x + 70, y1: VC.y + 50, cx: VC.x + 18, cy: VC.y + 20, safe: [VC.x + 18, VC.y + 38], R: yrStR(VC.x, VC.y, VC.w), due: () => cdOpen() && hoIs('val'), mark: { name: 'ROSES AT THE SPIRE', icon: 'mm_cdval' }, open: () => hoIs('val') && clock >= 8 && clock < 23, want: () => 6, spots: cdFree([[VC.x + 8, VC.y + 36, 0], [VC.x + 24, VC.y + 38, 0], [VC.x - 20, VC.y + 16, 1.2], [VC.x - 34, VC.y + 20, -1.2], [VC.x - 60, VC.y + 14, 1.4], [VC.x + 52, VC.y + 20, -1.4]]), exits: () => [[VC.x - 120, VC.y + 18], [VC.x + 120, VC.y + 18]], get staff() { return [[VC.x + 18, VC.y + 17, Math.PI, { hair: 'cd_beret', top: 'apron', bottom: 'slacks' }]]; }, boxes: () => hoStall(VC.x, VC.y, 36, '#d02850', '#f8d0dc', 'ROSES', '#a01838', ['#e02848', '#f8f0f4', '#e02848', '#f8a0b8', '#e02848']), ground() { yrStG(VC.x, VC.y, 36); }, above() { for (let i = 0; i < 9; i++) { const u = (T * 0.09 + i / 9) % 1; yrHeart(VS.out[0] - 20 + Math.sin(i * 4 + T) * 26, VS.out[1] - 14, 10 + u * 90, i % 2 ? '#f04870' : '#f8a0b8', 1.4 - u * 0.4); } }, say: () => pick(['EVERYBODY PROPOSES ON THE TOP FLOOR. IT\'S A LINE.', 'ARE THOSE FOR ME?', 'A DOZEN, PLEASE. NO, TWO. NO, ONE.', 'SHE SAID YES! THE ELEVATOR CLAPPED!']) });
   IMG.mm_cdval = suIcon(5, 5, (F) => { F(0, 0, '#f04870', 2, 2); F(3, 0, '#f04870', 2, 2); F(0, 1, '#f04870', 5, 2); F(1, 3, '#f04870', 3, 1); F(2, 4, '#f04870'); F(0, 1, '#ffffff'); });
   STORES.cdroses = { title: 'ROSES AT THE SPIRE', items: [['flowers', 18], ['roses', 24], ['bouquet', 22], ['chocolates', 16], ['cd_spirem', 26], ['cd_scent', 65], ['w:hair:yr_heart', 12]].filter(([k]) => /^w:/.test(k) || ITEMS[k]) };
 
