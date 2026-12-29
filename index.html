@@ -184,11 +184,16 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 </style>
 <style>/* HH-SYSBTN (4.0, user): the page's own PAUSE / MAP buttons look like STATUS and WAIT, and step aside while the game draws them under WAIT */
 body.hudsys .pad .sys { display: none; }
-.pad .sys button, body.touchui .pad .sys button { width: calc(var(--p) * 30); height: calc(var(--p) * 12); font-size: calc(var(--p) * 5.4); color: #f8d048;
+html body .pad .sys button, html body.touchui .pad .sys button { width: calc(var(--p) * 30); height: calc(var(--p) * 12); font-size: calc(var(--p) * 5.4); color: #f8d048;
   -webkit-clip-path: none; clip-path: none; background: rgba(20,22,44,0.72);
   box-shadow: inset var(--p) var(--p) 0 #7884b0, inset calc(var(--p) * -1) calc(var(--p) * -1) 0 #383c60, 0 0 0 var(--p) #181428; }
-.pad .sys button.down, body.touchui .pad .sys button.down { background: rgba(248,208,56,0.9); color: #181428; }
-.pad .sys, body.touchui .sys { gap: calc(var(--p) * 4); }
+html body .pad .sys button.down, html body.touchui .pad .sys button.down { background: rgba(248,208,56,0.9); color: #181428; }
+@media (orientation: landscape) {                                    /* the same spots as the drawn ones, in game pixels */
+  body.touchui .pad .pad-l .sys { left: calc(var(--gp, 2.5px) * var(--sysx, 4)); top: calc(var(--gp, 2.5px) * 32); bottom: auto; transform: none; display: block; width: calc(var(--gp, 2.5px) * 30); height: calc(var(--gp, 2.5px) * 26); --p: var(--gp, 2.5px); }
+  body.touchui .pad .sys button { position: absolute; left: 0; top: 0; }
+  body.touchui .pad .sys #btn-pause { top: calc(var(--p) * 14); }
+  body.touchui.hudsys .pad .pad-l .sys { display: none; }
+}
 </style>
 <title>Retro Hustle</title><meta name="claude:search" content="Retro Hustle, a top-down open-world city game in 16-bit pixel art. Walk and drive around town, meet people, shop, work jobs, buy homes and businesses, decorate, fish, scuba dive, bowl, play casino games and pickup basketball. A retro life sim and crime sandbox for keyboard, touch or controller.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -14137,8 +14142,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const btnTextK = () => clamp(24 / textW('gold', 'STATUS'), 0.5, 1);
   function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, btnTextK()); }
   // ==== HH-SYSBTN (4.0, user): on touch, MAP and PAUSE sit under WAIT, drawn like STATUS and WAIT; the bag box and the phone go side by side
-  // under them (moved in, clear of a notch). Games that draw their own screen (arcade, karts, the ring) keep the page's PAUSE button at the
-  // bottom, in the same look: body.hudsys, set by syncPadVis, hides those while the drawn ones are up. ====
+  // under them (moved in, clear of a notch). Games that draw their own screen (arcade, karts, the ring) keep the page's PAUSE button, in the
+  // same spot and look: body.hudsys, set by syncPadVis, hides those while the drawn ones are up. ====
   const MAP_BTN = [4, 31, 30, 14], PAUSE_BTN = [4, 45, 30, 14], SYSB = { drawn: false, on: false };
   const sysTouch = () => WIDE && INPUT === 'touch' && !INV.open;  // (the open bag needs the whole column)
   const sysBtnUp = () => SYSB.on && sysTouch() && state.mode === 'play' && !state.trans && !overlayUp();
@@ -14146,7 +14151,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function hudLay() {
     const on = sysTouch(), nx = on ? notchLeft() : 4;
     PANEL_EQ[0] = nx; PANEL_EQ[1] = on ? 60 : 32;
-    MAP_BTN[0] = PAUSE_BTN[0] = nx > 4 && NOTCH.px < 52 && /iPhone/.test(navigator.userAgent) ? 14 : 4;   // (a wide notch reaches up beside them; the small island doesn't)
+    MAP_BTN[0] = PAUSE_BTN[0] = nx > 4 && NOTCH.px < 52 && /iPhone/.test(navigator.userAgent) ? 14 : 4;
+    if (MAP_BTN[0] !== SYSB.x) { SYSB.x = MAP_BTN[0]; document.body.style.setProperty('--sysx', SYSB.x); }   // (a wide notch reaches up beside them; the small island doesn't)
   }
   function drawSysButtons() {
     if (!sysTouch()) return;
@@ -39502,7 +39508,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
   const SV_HELP = { scale: 'HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
     auto: 'ON: THE PIXEL SCALE GOES DOWN BY ITSELF WHEN THE GAME RUNS SLOWLY. OFF: IT ALWAYS STAYS WHERE YOU SET IT.',   // HH-AUTOSCALE
-    lock: 'TAP TO LOCK ON: TAP SOMEONE TO AIM AT THEM, TAP THEM AGAIN TO LET GO. LOCK-ON BUTTON: A BUTTON DOES IT. HOLD IT TO LET GO.',   // HH-TAPLOCK
+    lock: 'TAP: TAP SOMEONE TO LOCK ON, TAP THEM AGAIN TO LET GO. BUTTON: TAP LOCK TO LOCK ON, HOLD IT TO LET GO.',   // HH-TAPLOCK
     ctrl: 'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
     walk: 'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
     car: 'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.' };
@@ -41255,7 +41261,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function padRoom() {
     const sy = WIDE ? document.querySelector('.pad-l .sys') : null;           // HH-PILLS: game px from the bottom to the pills' top
     { const r = sy && sy.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-      PILL_ROOM = SYSB.on || document.body.classList.contains('menuup') ? 10 : r && r.height && c.height ? Math.max(18, Math.ceil((c.bottom - r.top) * VH / c.height) + 1) : 18; }
+      PILL_ROOM = WIDE ? 10 : r && r.height && c.height ? Math.max(18, Math.ceil((c.bottom - r.top) * VH / c.height) + 1) : 18; }
     const b = WIDE ? document.querySelector('.pad .btns') : null;
     if (!b) { PAD_TOP = VH; return; }
     const r = b.getBoundingClientRect(), c = canvas.getBoundingClientRect();
@@ -41274,8 +41280,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   syncPadVis = ((f) => function () {
     const r = f.apply(this, arguments);
     if (state.map) return r;                                      // (the HUD is drawn only now and then under the map)
-    const on = SYSB.drawn && !overlayUp(); SYSB.drawn = false;
-    if (on !== SYSB.on) { SYSB.on = on; document.body.classList.toggle('hudsys', on); padRoom(); }
+    const on = SYSB.drawn && !overlayUp() && !TVX.open; SYSB.drawn = false;
+    if (on !== SYSB.on) { SYSB.on = on; document.body.classList.toggle('hudsys', on); }
     return r;
   })(syncPadVis);
   let last = 0;
@@ -46859,7 +46865,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   });
   window.HH_AILMENT = { AIL, getSick, getWell, ailCard, ailTreat, ailInfoOpen, hurt: (n, i, w) => hurtPlayer(n, i, w), give: (id) => stackAdd(inv().slots, id, 1), tick: (h) => tickNeeds(h), wake: () => wakeUp(), use: (i) => useItem({ kind: 'slot', i }) };
   // ---- HH-JOYFLOAT: on foot with touch (landscape, the pad over the game), the stick floats: touch anywhere on the
-  // left side below the phone button (up to the PAUSE / MAP pills) and the stick jumps under your finger. Let go and it
+  // left side below the phone button and the stick jumps under your finger. Let go and it
   // disappears: nothing shows until the next touch in that area (HH-JOYHIDE). In a car the steering buttons take over as before (HH-CARPAD).
   const JF = { zone: null, on: false, rest: null };
   (function joyFloatInit() {
@@ -46901,8 +46907,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!on) return;
     const P = pad.getBoundingClientRect(), c = canvas.getBoundingClientRect(), k = c.height / VH;
     const top = c.top + (PHONE_BTN[1] + PHONE_BTN[3]) * k + 4;      // just under the phone button
-    const sy = document.querySelector('.pad-l .sys'), sr = sy && sy.getBoundingClientRect();
-    const right = Math.min(P.left + P.width * 0.45, sr && sr.width ? sr.left - 6 : 1e9);
+    const right = P.left + P.width * 0.45;
     z.style.left = '0px'; z.style.top = Math.round(top - P.top) + 'px';
     z.style.width = Math.max(0, Math.round(right - P.left)) + 'px'; z.style.height = Math.max(0, Math.round(P.bottom - top)) + 'px';
     if (!joy.active && stick.style.left) JF.reset();
