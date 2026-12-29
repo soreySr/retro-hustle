@@ -4585,7 +4585,7 @@ window.RetroSFX = (() => {
       ],
     },
     talk: {
-      // a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
+      // (HH-VOX: never played any more, everybody has a voice of their own) a few syllables of muffled speech: a voiced buzz through a mouth filter that opens and closes per syllable
       label: 'Talk', group: 'Interface', dur: 0.5, vol: 0.34, echo: 0.08, variants: 4, pitchVar: 3, cooldown: 0.3, chip: { drive: 1.4 },
       layers: [[0, 160, 900], [0.11, 175, 1300], [0.21, 150, 700], [0.32, 168, 1100]].map(([t, f, fm]) => ({
         type: 'osc', wave: 'pulse', duty: 0.3, freq: [[0, f], [0.08, f * 0.92]], start: t,
@@ -5007,6 +5007,17 @@ window.RetroSFX = (() => {
     return v;
   }
 
+  /** HH-VOX: a buffer made by the game, played like a one-shot. o: {x, y, vol, rate, at (audio clock), phone, echo}. */
+  function clip(buf, o = {}) {
+    if (!ac) return null;
+    const sp = spatial(o.x, o.y), vol = (o.vol ?? 1) * sp.vol; if (vol < 0.01) return null;
+    const src = ac.createBufferSource(), g = ac.createGain(), at = Math.max(ac.currentTime, o.at || 0); let last = g;
+    src.buffer = buf; src.playbackRate.value = o.rate ?? 1; g.gain.value = vol; src.connect(g);
+    if (o.phone) for (const [type, f] of [['highpass', 500], ['lowpass', 2800]]) { const q = ac.createBiquadFilter(); q.type = type; q.frequency.value = f; last.connect(q); last = q; }
+    route({ echo: o.echo || 0 }, last, 'fx').pan.value = sp.pan; src.start(at);
+    return { end: at + buf.duration / src.playbackRate.value, stop() { const t = ac.currentTime; g.gain.setTargetAtTime(0, t, 0.012); try { src.stop(t + 0.06); } catch (e) { /* over */ } } };
+  }
+
   /** A looping sound. Call handle.set({gain, rate, x, y}) every frame; gain 0 silences it.
    *  HH-RAINSND: o.offset starts it that far into the loop (0-1); set() also takes pan (fixed, in place of x) and
    *  lp (a low-pass in Hz that muffles it: through a wall, from inside a car; null opens it up again). */
@@ -5046,7 +5057,7 @@ window.RetroSFX = (() => {
   function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.02); }
 
   return { node,
-    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, loop, setListener, setMuted, setVol, VOLS, catOf,
+    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, clip, loop, setListener, setMuted, setVol, VOLS, catOf,
     get muted() { return muted; },
     /** For tooling/tests: rendered sample data per sound. */
     rendered: (name) => raw[name],
@@ -5974,7 +5985,6 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (inRect(STATUS.btn, gx, gy) && statusBtnUp()) { openStatus(); return; }   // HH-STATUSBTN
     if (inRect(WAIT_BTN, gx, gy) && statusBtnUp()) { openWait(); return; }   // HH-WAIT
     if (sysTap(gx, gy)) return;                                   // HH-SYSBTN
-    if (inRect(STATUS.bar, gx, gy) && canOpenStatus()) { openStatus(); return; }   // tap the stats row: the status screen
     if (INV.open) { canvas.setPointerCapture(e.pointerId); invPointer('down', gx, gy); return; }
     if (ATM.open) { narrowTap(tapAtm, gx, gy); return; }
     if (DL.open) { narrowTap(dlTap, gx, gy); return; }   // HH-DEAL
@@ -5984,7 +5994,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (PHONE.open) { canvas.setPointerCapture(e.pointerId); phonePointer('down', gx, gy); return; }
     if (state.talk) { const t = state.talk; canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'talk', x: gx, y: gy, scroll: t.scroll || 0, moved: false, slop: 8 * VW / r.width, v: 0, stop: Math.abs(t.vel || 0) > 40 }; t.vel = 0; return; }
     if (state.map) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'map', x: gx, y: gy, mx: state.map.x, my: state.map.y, moved: false }; return; }
-    if (phone() && !DV.on && phoneBtnUp() && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the phone icon
+    if (phone() && !DV.on && phoneBtnUp() && inRect(PHONE_BTN, gx, gy) && !state.map && !state.paused) { openPhone(); return; }    // the PHONE button
     if (inRect(PANEL_EQ, gx, gy) && !state.map && !state.paused) { openInventory(); return; }   // tap the weapon panel: inventory
     if (menuDragStart(e, gx, gy)) return;                       // HH-MENUSCROLL: a long list: a swipe scrolls it, a tap runs the row on release
     tapMenu(gx, gy);
@@ -7817,7 +7827,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // cars, knockbacks) uses this one test, so a body is never put somewhere walking can't leave.
   const BODY_R = 3;
   function canStand(x, y, r = BODY_R, swim = false) {
-    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && px >= 2076 && px < 2324 && py >= 1116 && py < 1404); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE)
+    const d = r * 0.7, b0 = swim ? (px, py) => { const v = cellAt(px, py); return v === 2 || v === 4 || (v === 5 && ((px >= 2076 && px < 2324 && py >= 1116 && py < 1404) || (px >= 924 && px < 1336 && py >= 4652 && py < 5030))); } : blocked;    // swimmers may go into water (5 here: the skate park's ramps and rails, HH-SKATE, and all that stands on the fairground, HH-CARNIVAL)
     const b = (px, py) => b0(px, py) && !onLampPost(px, py) && !onPostThru(px, py);                            // HH-LAMPWALK: lamp posts don't stop people
     return !b(x, y) && !b(x - r, y) && !b(x + r, y) && !b(x, y - r) && !b(x, y + r) &&
       !b(x - d, y - d) && !b(x + d, y - d) && !b(x - d, y + d) && !b(x + d, y + d);
@@ -12592,6 +12602,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } });
     for (const [i, c] of put) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
     g.putImageData(id, 0, 0);
+    return put;
+  }
+  /** (4.1, user) The bust once more over the arms, in the frames where they swing past it: put is what drawBust painted. */
+  function bustOverArms(g, put) {
+    const W = WS * WN, id = g.getImageData(0, 0, W, WS), d = id.data;
+    for (const [i, c] of put) if (/^walk/.test(WD.poses[((i / 4 % W) / WS) | 0])) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+    g.putImageData(id, 0, 0);
   }
   /** Stack one outfit's layers into a strip with a frame per pose, then outline each frame. Layers the pose
    * puts below the waterline (WD.under; with wade, the legs in every pose) are flattened to UNDERWATER. */
@@ -12617,9 +12634,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // HH-SMOOTH: put together on two CPU canvases kept for it, runs of frames at a time (it was a draw a frame and a read back off
     // the graphics chip: 5-10 ms a person as they came into view), then copied to the strip it returns.
     const [cv, wet] = coWork(), g = cv.getContext('2d', CPU2D), wg = wet.getContext('2d', CPU2D);
+    let bust = null;
     for (const [cat, part] of gearOrder(o)) {                  // HH-GEAR: masks, hats and armor slot in (o.gear)
+      if (bust && (cat === 'weapon' || (cat === 'skin' && part === 'head'))) { bustOverArms(g, bust); bust = null; }
       if (cat === 'gear') { gearLayer(part, o, g, wg, wade); continue; }
-      if (o.fem && cat === 'skin' && part === 'arms') drawBust(g, o);   // HH-TORSO: over the torso, under the arms
+      if (o.fem && cat === 'skin' && part === 'arms') bust = drawBust(g, o);   // HH-TORSO: over the torso, under the arms (walking: over them too)
       const c = WCAT[cat], it = c.items.find((i) => i.id === o[cat]);
       if (!it || it.rows[part] == null) continue;
       const key = cat + '.' + part;
@@ -13526,7 +13545,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function drawFuelGauge() {
     const c = player.car || (state.fill && state.fill.c) || (gonDriving() && GON.drv.c);
     if (!c || NO_FUEL.has(c.kind)) return;
-    const x = MAP_BTN[0] + 32, y = 43, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
+    const x = MAP_BTN[0] + 32, y = 43, ic = IMG.icon_fuel;                       // right of the buttons
     drawPanel(x, y, 46, 13);
     ctx.drawImage(ic, x + 3, y + 2);
     const bx = x + 14, bw = 28, f = clamp(c.fuel, 0, 1);
@@ -13810,13 +13829,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the inventory screen
   const INV = { open: false, drag: null, tip: null, snap: null, last: null, store: null, menu: null, cur: null, carry: null };   // store: 'fridge' (a second grid)
-  const PANEL_EQ = [4, 32, 30, 24] /* moved by hudLay on touch (HH-SYSBTN) */, PANEL_PACK = [4, 59, 30, 24];       // (under the STATUS and WAIT buttons, HH-WAIT)
+  const PANEL_EQ = [4, 4, 30, 24] /* the very top left (HH-HUDCOL) */, PANEL_PACK = [4, 59, 30, 24];       // (the open bag's others sit under the STATUS and WAIT buttons)
   const PANEL_FACE = [4, 86, 30, 24], PANEL_BODY = [4, 113, 30, 24];    // HH-GEAR: masks + hats, body armor
   // ===================================================================
-  // status screen: tap the stats row (or V). Needs, mood, level / XP and the three attributes
+  // status screen: the STATUS button (or V). Needs, mood, level / XP and the three attributes
   // (strength, intelligence, charisma: what they do is in HH-STATS below, saved in localStorage hh_stats)
   // ===================================================================
-  const STATUS = { open: false, bar: [34, 0, 130, 15], btn: [4, 0, 30, 17], t: 0 };   // btn: the STATUS button's tap area (HH-STATUSBTN), up to the screen's top edge
+  const STATUS = { open: false, bar: [34, 0, 130, 15], btn: [4, 29, 30, 14], t: 0 };   // btn: the STATUS button's tap area (HH-STATUSBTN); bar: where the stats row is drawn (no tap area any more, HH-HUDCOL)
   let STATS = { xp: 0, str: 10, int: 10, cha: 10 };
   try { STATS = Object.assign(STATS, JSON.parse(localStorage.getItem('hh_stats') || '{}')); } catch (e) { /* private mode */ }
   function saveStats() { try { localStorage.setItem('hh_stats', JSON.stringify(STATS)); } catch (e) { /* private mode */ } }
@@ -14145,41 +14164,45 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return state.mode === 'play' && !state.map && !state.paused && !state.trans && !state.talk && !state.profile &&
       !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open && !WAITP.open && !(MORN && MORN.open);   // HH-BACK: DL, TVSHOP
   }
-  // ==== HH-STATUSBTN (3.7.3, user): a STATUS button at the top left, above the bag box. The stats row still opens it too. ====
+  // ==== HH-STATUSBTN (3.7.3, user): a STATUS button at the top left, under the bag box (HH-HUDCOL). ====
   const statusBtnUp = () => canOpenStatus() && !overlayUp() && !(DECO && DECO.open);
   function drawStatusButton() {
-    drawPanel(4, 4, 30, 12);
-    textMidK('gold', 'STATUS', 19, 7, btnTextK());                 // (4.0: whole at 3X too, where it was cut to STATU)
+    drawHudBtn(STATUS.btn, 'STATUS');                              // (4.0: whole at 3X too, where it was cut to STATU)
   }
   // ==== HH-WAIT (4.0, user): a WAIT button under STATUS lets the hours pass. It opens a small panel (the world waits): pick how long, or a
   // time of day; then the screen fades to black, the hours go by as they do in bed (the whole town runs), and it fades back in where you
   // were. Waiting makes you tired like any other hour. player.act.kind 'wait'; getting hurt, spotted or spoken to ends it early. ====
-  const WAITP = { open: false, h: 1, rects: [], pick: -1 }, WAIT_BTN = [4, 17, 30, 14], WAIT_MAX = 24;
+  const WAITP = { open: false, h: 1, rects: [], pick: -1 }, WAIT_BTN = [4, 43, 30, 14], WAIT_MAX = 24;
   const WAIT_AT = [['MORNING', 8], ['NOON', 12], ['EVENING', 18], ['MIDNIGHT', 0]];
   /** Text centred on cx, shrunk by k (so labels side by side are all one size). */
   function textMidK(f, s, cx, y, k) { ctx.save(); ctx.translate(cx - textW(f, s) * k / 2, y + 3.5 * (1 - k)); ctx.scale(k, k); drawText(f, s, 0, 0); ctx.restore(); }
   const btnTextK = () => clamp(24 / textW('gold', 'STATUS'), 0.5, 1);
-  function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, btnTextK()); }
-  // ==== HH-SYSBTN (4.0, user): on touch, MAP and PAUSE sit under WAIT, drawn like STATUS and WAIT; the bag box and the phone go side by side
-  // under them (moved in, clear of a notch). Games that draw their own screen (arcade, karts, the ring) keep the page's PAUSE button, in the
+  /** One of the buttons down the left side: b = its tap area, the drawn box a pixel in at the top and bottom. */
+  function drawHudBtn(b, s) { drawPanel(b[0], b[1] + 1, 30, 12); textMidK('gold', s, b[0] + 15, b[1] + 4, btnTextK()); }
+  function drawWaitButton() { drawHudBtn(WAIT_BTN, 'WAIT'); }
+  // ==== HH-HUDCOL (4.1, user): the left side from the top: the bag box, STATUS, WAIT, MAP, PHONE, PAUSE, all one style. With keys or a
+  // controller MAP and PAUSE aren't there and PHONE sits under WAIT. Only STATUS opens the status screen; the stats row takes no taps. ====
+  // ==== HH-SYSBTN (4.0, user): on touch, MAP and PAUSE are drawn like STATUS and WAIT. Games that draw their own screen (arcade, karts, the ring) keep the page's PAUSE button, in the
   // same spot and look: body.hudsys, set by syncPadVis, hides those while the drawn ones are up. ====
-  const MAP_BTN = [4, 31, 30, 14], PAUSE_BTN = [4, 45, 30, 14], SYSB = { drawn: false, on: false };
+  const MAP_BTN = [4, 57, 30, 14], PAUSE_BTN = [4, 85, 30, 14], SYSB = { drawn: false, on: false };
   const sysTouch = () => WIDE && INPUT === 'touch' && !INV.open;  // (the open bag needs the whole column)
   const sysBtnUp = () => SYSB.on && sysTouch() && state.mode === 'play' && !state.trans && !overlayUp();
   const sysMenu = () => bxFighting();                              // (in the ring MAP is MENU)
   function hudLay() {
     const on = sysTouch(), nx = on ? notchLeft() : 4;
-    PANEL_EQ[0] = nx; PANEL_EQ[1] = on ? 60 : 32;
-    MAP_BTN[0] = PAUSE_BTN[0] = nx > 4 && NOTCH.px < 52 && /iPhone/.test(navigator.userAgent) ? 14 : 4;
-    if (MAP_BTN[0] !== SYSB.x) { SYSB.x = MAP_BTN[0]; document.body.style.setProperty('--sysx', SYSB.x); }   // (a wide notch reaches up beside them; the small island doesn't)
+    const wide = nx > 4 && NOTCH.px < 52 && /iPhone/.test(navigator.userAgent), px = wide ? 14 : 4;
+    STATUS.btn[0] = WAIT_BTN[0] = MAP_BTN[0] = PHONE_BTN[0] = PAUSE_BTN[0] = wide ? 14 : Math.min(nx, 26);   // (clear of a notch or cut-out; the bag box is above it, in the corner)
+    PHONE_BTN[1] = on ? 71 : 57;
+    if (px !== SYSB.x) { SYSB.x = px; document.body.style.setProperty('--sysx', px); }   // (the page's own: a wide notch reaches up beside them; the small island doesn't)
   }
+  const hudTalkUp = () => !!state.talk && sysTouch();             // in a conversation PHONE and PAUSE make room for the portrait (HH-HUDCOL)
   function drawSysButtons() {
     if (!sysTouch()) return;
-    for (const [b, s] of [[MAP_BTN, sysMenu() ? 'MENU' : 'MAP'], [PAUSE_BTN, 'PAUSE']]) { drawPanel(b[0], b[1] + 1, 30, 12); textMidK('gold', s, b[0] + 15, b[1] + 4, btnTextK()); }
+    for (const [b, s] of [[MAP_BTN, sysMenu() ? 'MENU' : 'MAP'], [PAUSE_BTN, 'PAUSE']]) if (b === MAP_BTN || !hudTalkUp()) drawHudBtn(b, s);
     SYSB.drawn = true;
   }
   function sysTap(gx, gy) {
-    const k = !sysBtnUp() ? null : inRect(MAP_BTN, gx, gy) ? 'map' : inRect(PAUSE_BTN, gx, gy) ? 'pause' : null;
+    const k = !sysBtnUp() ? null : inRect(MAP_BTN, gx, gy) ? 'map' : inRect(PAUSE_BTN, gx, gy) && !hudTalkUp() ? 'pause' : null;
     if (k) pressed.add(k);
     return !!k;
   }
@@ -15657,8 +15680,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     rrect(cx - 10, S[1] + S[3] - 22, 20, 14, 7, '#e03838');                     // hang up
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 5, S[1] + S[3] - 16, 10, 2);
   }
-  /** The phone icon on the HUD (bottom left) once you own one; tap it (or C) to bring the phone up. */
-  const PHONE_BTN = [4, 126, 16, 26];
+  /** The PHONE button on the HUD once you own one (HH-HUDCOL; hudLay places it); tap it (or C) to bring the phone up. */
+  const PHONE_BTN = [4, 57, 30, 14];
   /** HH-NOTCH: on a sideways phone the phone icon keeps clear of a notch or camera cut-out on the left edge. It reads the
    *  phone's own safe area (env(safe-area-inset-left), 0 where there is none) and sits just past it. Inside a page frame
    *  that gets no safe area but fills a long (2:1 or longer) screen turned notch-left, it allows 48 CSS px. Game px. */
@@ -15691,20 +15714,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   { const again = () => { NOTCH.at = -1e9; };
     window.addEventListener('resize', again); window.addEventListener('hh-input', again);
     window.addEventListener('orientationchange', () => { again(); setTimeout(again, 200); }); }
-  /** Is the phone icon up? In a conversation it makes room for the talk box (user); the wide touch view keeps it higher up, clear of the box. */
-  const phoneBtnUp = () => WIDE || !state.talk;
+  /** Is the PHONE button up? (The open bag needs the whole column.) */
+  const phoneBtnUp = () => !INV.open && !hudTalkUp();
   function drawPhoneButton() {
-    PHONE_BTN[1] = WIDE ? 60 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: beside the bag box, clear of the stick
-    PHONE_BTN[0] = !WIDE ? 4 : INPUT === 'touch' ? notchLeft() + 34 : notchLeft();   // HH-NOTCH: clear of a notch on the left edge (HH-SYSBTN: beside the bag box)
-    const P = PHONES[PH.tier] || null;
-    if (!P || state.mode !== 'play' || player.car && false) return;
+    if (!PHONES[PH.tier] || state.mode !== 'play') return;
     if (DV.on) return;                                          // (2.8.3, user: no phone under water)
     if (!phoneBtnUp()) return;
-    const [x, y, w, h] = PHONE_BTN;
-    rrect(x - 1, y - 1, w + 2, h + 2, 3, '#08080c'); rrect(x, y, w, h, 3, P.body1);
-    ctx.fillStyle = P.ui === 'lcd' ? '#9cbc84' : '#3a5ab0'; ctx.fillRect(x + 2, y + (P.ui === 'lcd' ? 5 : 3), w - 4, P.ui === 'lcd' ? 11 : h - 7);
-    if (signalBars() > 0) drawSignal(x + 4, y + 7, signalBars(), '#ffffff', 'rgba(255,255,255,0.3)');
-    if (P.ui === 'lcd') { ctx.fillStyle = '#5a5a66'; ctx.fillRect(x + 6, y + 19, 4, 4); }
+    drawHudBtn(PHONE_BTN, 'PHONE');
   }
 
   // ---- BYTEZONE: the phone counter in the mall's tech shop
@@ -17091,7 +17107,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   });
   function drawJobHud() {                                     // parcels still to drop, next to the phone icon
     if (!JOB || JOB.stage !== 'deliver' || state.mode !== 'play') return;
-    const im = IMG.icon_package, left = JOB.drops.length - JOB.i, x = PHONE_BTN[0] + PHONE_BTN[2] + 4, y = PHONE_BTN[1] + 8;
+    const im = IMG.icon_package, left = JOB.drops.length - JOB.i, x = PHONE_BTN[0] + PHONE_BTN[2] + 4, y = PHONE_BTN[1] + 1;
     ctx.drawImage(im, x, y);
     drawText('gold', 'x' + left, x + im.width + 2, y + 1);
     const s = Math.max(0, Math.ceil(JOB.deadline - T)), txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -22641,7 +22657,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (!home.length) { say(voice, who.length ? 'NO ANSWER.' : '...NOBODY SEEMS TO LIVE HERE.', 2); return; }
       const up = home.filter((q) => !hmAsleepAt(q) || Math.random() < 0.6);                      // HH-HOMENIGHT: fast asleep, they may not hear it
       if (!up.length) { say(voice, 'NO ANSWER.', 2); return; }
-      const n = up.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel;
+      const n = up.sort((a, b) => soc(b).rel - soc(a).rel)[0], r = soc(n).rel; voice.vox = n; SFX.play('talk', { x: voice.x, y: voice.y });   // HH-VOX
       n.hmUp = Math.max(n.hmUp || 0, nowH() + 1);                                                // up to answer it, and for an hour after
       learn(n, 'home');
       if (r >= 60) {
@@ -23941,14 +23957,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.save(); ctx.beginPath(); ctx.rect(0, tk, Math.ceil(VW / pk), rows * hk); ctx.clip();
       for (let i = Math.floor(t.scroll / RH); i < Math.min(N, Math.ceil((t.scroll + rows * RH) / RH)); i++) {
         const label = talkLabel(t, t.opts[i][0]), y = Math.round(top + i * RH - t.scroll);
-        const wk = textW('pager', label) + 18, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
+        const wk = textW('pager', label) + 10, w = Math.ceil(wk * pk), x = Math.max(3, VW - 3 - w), isSel = i === t.sel;
         const xk = Math.round(x / pk), yk = Math.round(y / pk);
         const vk = Math.min(hk, TALK_BH), vy = yk + Math.round((hk - vk) / 2);   // HH-SNUGROWS (1.8): the box fits the reply, the tap row keeps its height
         const ty = vy + Math.floor((vk - 7) / 2) - 1;    // HH-TALKBOX: the 7 px tall letters (drawn at ty + 1) in the middle of the box
         drawPanel(xk, vy, wk, vk);
         if (isSel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(xk + 0.5, vy + 0.5, wk - 1, vk - 1); }
-        if (i < 9) drawText(isSel ? 'gold' : 'white', String(i + 1), xk + 3, ty + 1);
-        drawText('pager', label, xk + 12, ty + 1);
+        drawText('pager', label, xk + 5, ty + 1);                   // (4.1, user: no numbers; keys 1-9 still pick)
         const y0 = Math.max(y, top), y1 = Math.min(y + RH, bot);
         if (y1 - y0 >= Math.min(4, RH / 2)) t.rects.push({ x, y: y0, w, h: y1 - y0, i });   // a sliver at the edge isn't a target
       }
@@ -25755,7 +25770,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     stat('icon_hygiene', 'aqua', player.hygiene, hx1);
     const hx2 = hx1 + IMG.icon_hygiene.width + 3 + textW('aqua', '000');
     if (player.sleep >= 10 || ((T * 3) | 0) % 2) stat('icon_sleep', 'violet', player.sleep, hx2);
-    STATUS.bar = hudMap('L', [34, 0, HUDS.barW = hx2 + IMG.icon_sleep.width + 2 + textW('violet', '000') - 32, 15]);   // (HH-HUDSIZE: the drawn size)   // tap here: the status screen
+    STATUS.bar = hudMap('L', [34, 0, HUDS.barW = hx2 + IMG.icon_sleep.width + 2 + textW('violet', '000') - 32, 15]);   // (HH-HUDSIZE: the drawn size)
     if (player.armor > 0) {                                         // armor shows only while you have some
       ctx.drawImage(IMG.icon_armor, 36, 16);
       drawText('blue', String(Math.ceil(player.armor)).padStart(3, '0'), 48, 18);
@@ -30173,7 +30188,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const TASK_LIST = [
     // the basics: at home
     ['status', 'OPEN YOUR STATUS SCREEN', 'YOU DID IT! YOUR MOOD, LEVEL, THE DATE AND THESE TASKS LIVE HERE.'],
-    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP THE BOX UNDER THE STATUS BUTTON', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
+    ['bag', 'OPEN YOUR BAG', () => ctl('PRESS I', 'TAP THE BOX AT THE TOP LEFT', 'PRESS RB') + ' TO SEE WHAT YOU CARRY.'],
     ['fridge', 'OPEN THE FRIDGE AT HOME', 'WALK UP TO THE FRIDGE IN YOUR KITCHEN AND USE OPEN FRIDGE. FOOD KEEPS THERE.'],
     ['drawer', 'USE YOUR BEDROOM DRAWER', 'PUT SOMETHING IN THE DRAWER IN YOUR BEDROOM. ITEMS THERE ARE SAVED AND SAFE.', false, () => drawerItems().length > 0],
     ['eat', 'EAT OR DRINK SOMETHING', 'OPEN YOUR BAG, PICK SOME FOOD AND CHOOSE EAT. IT FILLS HUNGER.'],
@@ -31027,12 +31042,12 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'FOR A FULL CLEAN, TURN ON A SHOWER (AT HOME OR AT THE BEACH) AND STAND UNDER IT. WET WIPES FROM SHOPS HELP TOO.'] },
     { t: 'SLEEP', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS, AND A SUMMARY OF YOUR DAY WAITS WHEN YOU WAKE UP.',
       'UNDER 10, YOUR MAX HEALTH SHRINKS. COFFEE AND ENERGY DRINKS PERK YOU UP.',
-      ctl('NOT TIRED? PRESS Z (OR CLICK WAIT) TO LET THE HOURS PASS.', 'NOT TIRED? TAP WAIT AT THE TOP LEFT TO LET THE HOURS PASS.', 'NOT TIRED? PRESS THE LEFT STICK TO LET THE HOURS PASS.')] },
+      ctl('NOT TIRED? PRESS Z (OR CLICK WAIT) TO LET THE HOURS PASS.', 'NOT TIRED? TAP WAIT ON THE LEFT TO LET THE HOURS PASS.', 'NOT TIRED? PRESS THE LEFT STICK TO LET THE HOURS PASS.')] },
     { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS, BULLETS AND LONG FALLS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
-    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE PAUSE BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
-      ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT. LOCK IT AND IT CAN\'T BE SOLD OR DROPPED.',
+    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX AT THE TOP LEFT TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
+      ctl('THE BOX AT THE TOP LEFT', 'THAT BOX', 'THE BOX AT THE TOP LEFT') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT. LOCK IT AND IT CAN\'T BE SOLD OR DROPPED.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM. DRAWERS AT HOME AND THE TRUNK OF A CAR YOU KEEP HOLD MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
     { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return hudMap('R', [VW - 3 - w - 2, 2, w + 4, 12]); }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
@@ -31042,9 +31057,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, WEATHER. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
       'INSURANCE REPLACES A WRECKED CAR. RIDES TAKES YOU ANYWHERE.'] },
-    { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE PLACES LIST. Q SHOWS THE MAP. E MARKS A PLACE.', 'TAP MAP, THEN TAP A PLACE TO MARK IT. PLACES SHOWS OR HIDES THE LIST.', 'RIGHT ON THE D-PAD OPENS THE PLACES LIST. Y SHOWS THE MAP. A MARKS A PLACE.'),
+    { t: 'MAP AND STATUS', hi: () => [STATUS.btn[0], STATUS.btn[1] + 1, 30, INPUT === 'touch' && WIDE ? 40 : 12], b: () => [ctl('M OPENS THE PLACES LIST. Q SHOWS THE MAP. E MARKS A PLACE.', 'TAP MAP, THEN TAP A PLACE TO MARK IT. PLACES SHOWS OR HIDES THE LIST.', 'RIGHT ON THE D-PAD OPENS THE PLACES LIST. Y SHOWS THE MAP. A MARKS A PLACE.'),
       'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE LIST HAS FILTERS AND FAVORITES.',
-      ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
+      ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS ON THE LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
       'THE GYM BUILDS STRENGTH. THE GYM, TASKS AND JOBS EARN XP. EACH LEVEL-UP LETS YOU PICK A PERK.'] },
@@ -41477,7 +41492,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // HH-SAFEFRAME (3.4.3, user): an error in one frame used to stop the game for good. Now that frame is dropped, the error
     // goes to the console, and if it keeps coming back whatever menu or conversation is open closes.
     let ok = true;
-    try { fitCheck(); update(dt); } catch (e) { ok = false; frameErr('update', e); }   // HH-FITBOOT
+    try { fitCheck(); update(dt); voxStep(); } catch (e) { ok = false; frameErr('update', e); }   // HH-FITBOOT
     try {
       ctx.setTransform(RS, 0, 0, RS, 0, 0);                       // HH-HIRES: draw in game pixels
       // the full map covers the whole picture, so the city under it is only drawn now and then (it also lays out the HUD)
@@ -43734,16 +43749,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     try { ordTick(dt); } catch (e) { /* orders never stop the game */ }
     return r;
   })(tickShowers);
-  /** A cardboard box on the ground at (x, y) (world), the tape and the label on top. */
+  /** The package at (x, y) (world): it floats and glints like everything else you can pick up (4.1, user). */
   function ordDrawBox(x, y) {
-    const X = Math.round(x - CX) - 5, Y = Math.round(y - CY) - 6;
-    if (X < -12 || Y < -12 || X > VW + 12 || Y > VH + 12) return;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(X + 1, Y + 8, 11, 2);
-    ctx.fillStyle = '#3a2414'; ctx.fillRect(X, Y, 11, 9);
-    ctx.fillStyle = '#c08a50'; ctx.fillRect(X + 1, Y + 1, 9, 7);
-    ctx.fillStyle = '#d8a468'; ctx.fillRect(X + 1, Y + 1, 9, 3);              // the lid, lit from above
-    ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X + 5, Y + 1, 1, 7);              // tape
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 2, Y + 5, 2, 2);              // the shipping label
+    const im = IMG.icon_package, X = Math.round(x - CX - im.width / 2), Y = Math.round(y - CY - im.height / 2);
+    if (X < -20 || Y < -20 || X > VW + 20 || Y > VH + 20) return;
+    drawFloating(im, X, Y, T + (x % 7) * 0.61);                     // (a few side by side don't bob in step)
   }
   drawDoorArrows = ((f) => function () {
     try { if (state.mode === 'play' && SC === CITY) for (const o of ORD.list) if (o.st === 'porch') { const p = ordSpot(o); if (p) ordDrawBox(p[0], p[1]); } } catch (e) { /* never break the frame */ }
@@ -43775,14 +43785,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     return out.slice(0, 1);
   });
-  // ---- the prompts: A PACKAGE WAS DELIVERED (bottom left, above the phone icon) and the opened box's card
+  // ---- the prompts: A PACKAGE WAS DELIVERED (on the left, by the PHONE button) and the opened box's card
   function ordDrawHud() {
     if (state.mode !== 'play') return;
     const t = ORDU.toast;
     if (t) {
       const w = textW('white', t.text) + 16, el = 4.5 - t.t;
       const k = clamp(Math.min(el / 0.25, t.t / 0.35), 0, 1), e = k * k * (3 - 2 * k);
-      const X = Math.round(-w - 2 + (w + 6) * e), Y = WIDE ? PHONE_BTN[1] + PHONE_BTN[3] + 4 : PHONE_BTN[1] - 19;
+      const side = sysTouch(), X = Math.round(-w - 2 + (w + (side ? PHONE_BTN[0] + 36 : 6)) * e), Y = side ? PHONE_BTN[1] : PHONE_BTN[1] + PHONE_BTN[3] + 4;
       drawPanel(X, Y, w, 15);
       ctx.fillStyle = '#c08a50'; ctx.fillRect(X + 4, Y + 4, 5, 6); ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X + 6, Y + 4, 1, 6);
       drawText('white', t.text, X + 12, Y + 4);
@@ -45449,6 +45459,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // Every release pushed to GitHub adds an entry here first. ====
   const CHANGELOG = [
     { v: '4.1', date: 'DEC 29 2026', items: [
+      'EVERYTHING AT THE CARNIVAL IS SOLID NOW, AND THE TABLES, STAGES, GAMES AND SNACK STANDS STAND UP IN 3D.',
+      'THE BAG BOX IS AT THE VERY TOP LEFT NOW. STATUS, WAIT, MAP, A NEW PHONE BUTTON AND PAUSE LINE UP UNDER IT. ONLY THE STATUS BUTTON OPENS STATUS.',
+      'REPLIES IN CONVERSATIONS HAVE NO NUMBERS NEXT TO THEM ANYMORE.',
+      'PACKAGES AT YOUR DOOR FLOAT AND SPARKLE LIKE OTHER THINGS YOU CAN PICK UP.',
+      'EVERYBODY HAS A VOICE OF THEIR OWN NOW, AND KEEPS TALKING UNTIL THE LINE IS DONE.',
     ] },
     { v: '4.0', date: 'DEC 29 2026', items: [
       'PERKS: EVERY LEVEL-UP LETS YOU PICK ONE OF THREE RANDOM PERKS. LEVELS YOU ALREADY HAVE COUNT TOO. SEE THE NEW PERKS TAB IN STATUS.',
@@ -47103,7 +47118,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (on !== JF.on) { JF.on = on; document.body.classList.toggle('joyfloat', on); if (on) stick.classList.add('idle'); else { stick.classList.remove('idle'); stick.style.left = ''; stick.style.bottom = ''; } }
     if (!on) return;
     const P = pad.getBoundingClientRect(), c = canvas.getBoundingClientRect(), k = c.height / VH;
-    const top = c.top + (PHONE_BTN[1] + PHONE_BTN[3]) * k + 4;      // just under the phone button
+    const top = c.top + (PAUSE_BTN[1] + PAUSE_BTN[3]) * k + 4;      // just under the PAUSE button
     const right = P.left + P.width * 0.45;
     z.style.left = '0px'; z.style.top = Math.round(top - P.top) + 'px';
     z.style.width = Math.max(0, Math.round(right - P.left)) + 'px'; z.style.height = Math.max(0, Math.round(P.bottom - top)) + 'px';
@@ -47119,7 +47134,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   (() => {
     const ok = () => CAMF.ctrl && SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans && !(DECO && DECO.open);   // HH-CAMCTRL: off: no swipe turning
     const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
-    const onHud = CAMSW.onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(WAIT_BTN, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) || (SYSB.on && (inR(MAP_BTN, x, y) || inR(PAUSE_BTN, x, y))) ||
+    const onHud = CAMSW.onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(WAIT_BTN, x, y) || (DECO && inR(DECO.btn, x, y)) || (SYSB.on && (inR(MAP_BTN, x, y) || inR(PAUSE_BTN, x, y))) ||
       (menu.box && menuIn(menu.box, x, y)) || (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     canvas.addEventListener('pointerdown', (e) => {
@@ -52424,7 +52439,6 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const L = [];                                                   // the HUD
     if (sysBtnUp()) L.push(MAP_BTN, PAUSE_BTN);                    // HH-SYSBTN
     if (statusBtnUp()) L.push(STATUS.btn, WAIT_BTN);                         // HH-STATUSBTN
-    if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
     if (phone() && !DV.on && phoneBtnUp()) L.push(PHONE_BTN);
     L.push(PANEL_EQ);
     if (DECO && DECO.btn) L.push(DECO.btn);
@@ -52458,9 +52472,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   window.HH_TAPFIT = { snap: tapfitSnap, targets: tapfitTargets, cfg: TAPFIT };
   // ==== end HH-TAPFIT ====
-  // ==== HH-TOPTAP (1.7.1): the stats row's tap area reaches the top edge of the screen ====
+  // ==== HH-TOPTAP (1.7.1): the bag box's tap area reaches the top edge of the screen (the stats row's did until HH-HUDCOL) ====
   // A touch above the game picture (the strip some phones and browsers leave between the picture's top and the screen's
-  // top edge), straight above the stats row, opens the status screen like a tap on the row: it is handed to the game as a
+  // top edge), straight above the bag box, opens the bag like a tap on the box: it is handed to the game as a
   // tap on the row's top line. The picture's own top rows were already part of the row. Only while the HUD takes taps
   // (HH-TAPFIT's HUD list holds the row), only touches (a mouse is exact), and only on the page behind the game, never on
   // a pad button or anything else on top. The phone button, weapon panel and other HUD taps are unchanged.
@@ -52468,8 +52482,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Page px on the stats row's top line for a touch at (cx, cy) off the picture above it, or null. */
   function topTapAt(cx, cy) {
     const b = canvas.getBoundingClientRect();
-    let bar = STATUS.bar;
-    if (b.width && (cx - b.left) / b.width * VW < STATUS.btn[0] + STATUS.btn[2]) bar = STATUS.btn;   // HH-STATUSBTN: above the button
+    const bar = PANEL_EQ;
     if (!bar || !b.width || !b.height) return null;
     const T = tapfitTargets();
     if (!T || T.L.indexOf(bar) < 0) return null;                 // another screen is up: the HUD isn't taking taps
@@ -52966,7 +52979,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function flyHud() {
     FLY.rects = null;
     if (!flyHudOn()) return;
-    const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 72;
+    const x0 = PHONE_BTN[0] + PHONE_BTN[2] + 4, y0 = 60;
     const up = [x0, y0, 22, 13], dn = [x0, y0 + 27, 22, 13], s = 'Z ' + Math.round(FLY.z), f = FLY.z > 0 ? 'gold' : 'white';
     const cw = Math.max(22, textW(f, s) + 7);
     FLY.rects = { up, dn };
@@ -58778,7 +58791,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const r = f.apply(this, arguments);
     try {
       if (heliPiloting() && state.mode === 'play' && !state.paused && !state.map && !state.trans && !state.talk && !overlayUp() && !PHONE.open && !INV.open && !STATUS.open) {
-        const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 72;
+        const x0 = PHONE_BTN[0] + PHONE_BTN[2] + 4, y0 = 60;
         const s = HELI.phase === 'spool' ? 'STARTING' : 'ALT ' + Math.round(FLY.z), fnt = HELI.phase === 'spool' ? 'white' : FLY.z > 0 ? 'gold' : 'white';
         const cw = textW(fnt, s) + 7;
         drawPanel(x0, y0, cw, 12); drawText(fnt, s, x0 + 4, y0 + 3);
@@ -62499,7 +62512,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       drawText(f, s, X + bw + 5, y + 4); drawText('white', tm, x + w - 4 - textW('white', tm), y + 4);
     });
     if (!DV.on) return;
-    const x0 = PHONE_BTN[0], y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1] + 14, VH - 38)) : 72, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
+    const x0 = PHONE_BTN[0] + (sysTouch() ? 34 : 0), y0 = WIDE ? (INPUT === 'touch' ? 60 : Math.min(74, VH - 38)) : 72, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
     const cw = Math.max(textW(f, 'DEPTH -000'), textW('white', s2)) + 8;
     let y = y0;
     if (INPUT !== 'touch') { const up = [x0, y0 - 14, 24, 13], dn = [x0, y0 + 1 + Math.ceil(21 * promptK()), 24, 13]; FLY.rects = { up, dn }; flyArrow(up, -1, dvInput() > 0); flyArrow(dn, 1, dvInput() < 0); }
@@ -80503,7 +80516,7 @@ if (GDN.page) gdnDrawPage();
   decoPointer = ((f) => function (kind, gx, gy, e) {
     if (gdnOn()) return gdnPointer(kind, gx, gy, e);
     if (kind === 'down' && !DECO.open && SC === CITY && state.mode === 'play' && !player.car && !state.talk && !state.trans && !overlayUp() && dist(player.x, player.y, GDN.X + 72, GDN.Y + 56) < 170) {   // a ripe plant near you: a tap picks it
-      const hud = [DECO.btn, STATUS.btn, WAIT_BTN, SYSB.on && MAP_BTN, SYSB.on && PAUSE_BTN, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
+      const hud = [DECO.btn, STATUS.btn, WAIT_BTN, SYSB.on && MAP_BTN, SYSB.on && PAUSE_BTN, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
       if (!hud) { const [wx, wy] = gdnWorld(gx, gy), i = gdnAt(wx, wy), q = i >= 0 && gdnXY(i); if (q && gdnRipe(GDN.cells[i]) && dist(player.x, player.y, q[0] + 8, q[1] + 8) < 44) { gdnPick(i); return true; } }
     }
     return f.apply(this, arguments);
@@ -83275,6 +83288,8 @@ if (GDN.page) gdnDrawPage();
   //    own tickets and toys (part 'carnival', in MPV_EXT). The timetable is the host's; 'cnv' tells visitors.
   //  - The field is clear, with worn paths and a small lot, all the time (cnField); everything else is only there while CN.up (cnSet): solid
   //    cells (5, put back afterwards), the map mark, stalls (CN_STALLS, boxes through V3D.extra), rides (CN_RIDE) and acts drawn by cnAbove.
+  //  - What stands about is solid cells (cnSolids, with heights for jumping onto) and tvVox models (cnThings, cnLive for what moves); people on the
+  //    stages and benches are drawn over them (cnLift, cnRaised).
   //  - People: ordinary peds with p.cn = { role }, run by whoever leads the area. Visitors walk CN_NODES from one thing to the next (cnSpots).
   //  - Rides run on the world's clock (cnRideAt), so every friend sees the same turn of the same wheel.
   //  - The games: CGM[id] = { name, how, go(G), up(G, dt, hit, tap), draw(G, A), look }, one window (CNW). A new one: a row there and a stall
@@ -83310,15 +83325,28 @@ if (GDN.page) gdnDrawPage();
     [1206, 4856], [1264, 4856], [1318, 4856], [1206, 4774], [1264, 4774], [1318, 4774], [1160, 4968], [1210, 4970], [1262, 4970], [1316, 4972], [1160, 5010], [1262, 5012], [1320, 5012]];
   const CN_EXITS = [[1110, 5025], [1326, 5016], [1332, 4768], [1160, 5026]];
   let cnGraph = null;
-  /** The solid parts of this visit: rectangles and discs. */
+  const CN_UP = 5;                                                 // how high the acts' round stages and the benches are
+  const CN_POLES = [[1052, 4826], [1052, 4896], [1168, 4826], [1168, 4896], [1086, 4964], [1134, 4964], [932, 4840], [1322, 4826], [1322, 4934], [932, 4908]];   // the strings of lights hang between these
+  /** The solid parts of this visit: rectangles [x0, y0, x1, y1, h] and discs [x, y, r, h]. h: how high you stand on top of it (none: too high to jump on). */
   function cnSolids() {
-    const R = CN_STALLS.map((s) => [s.x, s.y, s.x + s.w, s.y + s.h]), D_ = [[CN_TENT.x, CN_TENT.y, CN_TENT.r]];
+    const R = CN_STALLS.map((s) => [s.x, s.y, s.x + s.w, s.y + s.h]), D_ = [[CN_TENT.x, CN_TENT.y, CN_TENT.r]], box = (x, y, a, b, c, d, h) => R.push([x + a, y + b, x + c, y + d, h]);
     for (const r of Object.values(CN_RIDE)) { if (r.solid) R.push(...r.solid); if (r.r) D_.push([r.x, r.y, r.r]); }
-    R.push([CN_GATE.x - 32, CN_GATE.y - 4, CN_GATE.x - 24, CN_GATE.y + 4], [CN_GATE.x + 24, CN_GATE.y - 4, CN_GATE.x + 32, CN_GATE.y + 4]); R.push([CN_STRIKE.x - 5, CN_STRIKE.y - 6, CN_STRIKE.x + 6, CN_STRIKE.y + 3], [CN_STRONG.x - 9, CN_STRONG.y - 4, CN_STRONG.x + 9, CN_STRONG.y + 5]); for (const [x, y] of CN_TABLES) R.push([x - 8, y - 4, x + 8, y + 4]);
-    const S = CN_SPEC, sp = cnShow().sp; if (sp === 'cannon') R.push([1178, 4804, 1204, 4822], [1290, 4802, 1320, 4824]); else if (sp === 'dunk') R.push([S.x - 24, S.y - 16, S.x + 20, S.y + 10]); else if (sp === 'frogs') R.push([S.x - 34, S.y - 12, S.x + 34, S.y + 10]); else R.push([S.x - 14, S.y - 14, S.x + 14, S.y - 6]);
+    for (const u of [-32, 24]) box(CN_GATE.x, CN_GATE.y, u, -4, u + 8, 4);
+    box(CN_STRIKE.x, CN_STRIKE.y, -6, -8, 6, 4); box(CN_STRONG.x, CN_STRONG.y, -9, -4, 9, 5, 8); box(CN_STRONG.x, CN_STRONG.y, 11, -10, 29, 0, 8);
+    for (const [x, y] of CN_TABLES) { box(x, y, -8, -10, 8, -5, 5); box(x, y, -8, -5, 8, 5, 8); box(x, y, -8, 5, 8, 10, 5); }
+    for (const [x, y] of CN_ACTS) D_.push([x, y, 12, CN_UP]);
+    for (const [x, y] of CN_POLES) box(x, y, -2, -2, 3, 3);
+    const S = CN_SPEC, sp = cnShow().sp; if (sp === 'cannon') R.push([1177, 4803, 1213, 4823], [1290, 4802, 1320, 4824]); else if (sp === 'dunk') box(S.x, S.y, -24, -16, 20, 10), box(S.x, S.y, 20, -8, 37, 1); else if (sp === 'frogs') box(S.x, S.y, -34, -12, 34, 10, 8); else box(S.x, S.y, -14, -14, 14, -6);
     return { R, D_ };
   }
   const cnHit = (S, x, y, m) => S.R.some((r) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m) || S.D_.some((d) => dist(x, y, d[0], d[1]) < d[2] + m);
+
+  /** Jumping: how high the carnival's thing at (x, y) is (40: a wall in the air too). */
+  jumpObsAt = ((f) => function (x, y) {
+    if (!CN.up || !CN.sol || SC !== CITY || x < CNB.x0 || x >= CNB.x1 || y < CNB.y0 || y >= CNB.y1 || cellAt(x, y) !== 5) return f.apply(this, arguments);
+    let h = 0; for (const r of CN.sol.R) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) h = Math.max(h, r[4] || 40); for (const d of CN.sol.D_) if (dist(x, y, d[0], d[1]) <= d[2]) h = Math.max(h, d[3] || 40);
+    return h || 40;
+  })(jumpObsAt);
 
   // ---- coming and going
   /** Puts the carnival up or takes it down here (the prompts are cnTick's). */
@@ -83326,14 +83354,14 @@ if (GDN.page) gdnDrawPage();
     if (on === CN.up) return;
     const M = CITY.mask, W = CITY.w; LOC.delete('carnival');
     if (!on) {
-      if (CNW.open) cnwClose(); cnOff(true); cnBackAll(true); CN.up = false; CN.want = null; CN.boxes = null;
+      if (CNW.open) cnwClose(); cnOff(true); cnBackAll(true); CN.up = false; CN.want = null; CN.boxes = CN.things = null;
       if (CN.old) { for (const [q, v] of CN.old) M[q] = v; CN.old = null; }
       for (const p of peds) if (p.cn) cnLet(p);
       for (const c of cars) if (c.cnCar && c !== player.car && !onScreen(c.x, c.y, 30)) c.gone = 1;
       CN.cars = false; const k = META.landmarks.indexOf(CN_MARK); if (k >= 0) META.landmarks.splice(k, 1);
       return;
     }
-    CN.up = true; WILD.list = WILD.list.filter((a) => onScreen(a.x, a.y, 20) || dist(a.x, a.y, CNB.cx, CNB.cy) > 290); CN.rid = {}; CN.rig = {}; cnGraph = null; CN.boxes = null; CN.pic = {}; cnSpotL = null; CN.cast = null; CN.staff = null; CN.actP = null; CN.fresh = true; for (const k of [...V3D_POSTS.keys()]) if (CN_STALLS.some((s) => k.endsWith(',' + (s.y + 22) + ',22') && (k.startsWith(s.x + ',') || k.startsWith((s.x + s.w - 2) + ',')))) V3D_POSTS.delete(k);
+    CN.up = true; WILD.list = WILD.list.filter((a) => onScreen(a.x, a.y, 20) || dist(a.x, a.y, CNB.cx, CNB.cy) > 290); CN.rid = {}; CN.rig = {}; cnGraph = null; CN.boxes = null; CN.things = null; CN.pic = {}; cnSpotL = null; CN.cast = null; CN.staff = null; CN.actP = null; CN.fresh = true; for (const k of [...V3D_POSTS.keys()]) if (CN_STALLS.some((s) => k.endsWith(',' + (s.y + 22) + ',22') && (k.startsWith(s.x + ',') || k.startsWith((s.x + s.w - 2) + ',')))) V3D_POSTS.delete(k);
     const S = cnSolids(); CN.sol = S; CN.old = [];
     const put = (x, y) => { const q = y * W + x; if (M[q] === 0) { CN.old.push([q, 0]); M[q] = 5; } };
     for (const r of S.R) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) put(x, y);
@@ -83413,7 +83441,7 @@ if (GDN.page) gdnDrawPage();
       }
       const id = g.getImageData(X0 - ox, Y0 - oy, w, h), a = id.data, lot = LOTS.find((L) => L.id === 'carnival');
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        const x = X0 + i, y = Y0 + j; if (cellAt(x, y) === 2 || ![3, 13].includes(CITY.surf[y * CITY.w + x]) || (lot && lot.pave.some((r) => lotIn(r, x, y)))) continue;
+        const x = X0 + i, y = Y0 + j; if (CITY.mask[y * CITY.w + x] === 2 || ![3, 13].includes(CITY.surf[y * CITY.w + x]) || (lot && lot.pave.some((r) => lotIn(r, x, y)))) continue;
         let k = 0; for (const r of CN_PATHS) { const d = Math.min(x - r[0], r[2] - x, y - r[1], r[3] - y); if (d > -5) k = Math.max(k, clamp((d + 5) / 11, 0, 1)); }
         for (const c of [CN_RIDE.horses, CN_RIDE.swing, CN_TENT]) { const d = c.r + 5 - dist(x, y, c.x, c.y); if (d > 0) k = Math.max(k, clamp(d / 8, 0, 0.8)); }
         if (!k) continue; const n = cnMix(x, y) % 100, q = (j * w + i) * 4; if (n < k * 88) { const c = n % 7 === 0 ? [136, 104, 72] : n % 5 === 0 ? [184, 152, 104] : [164, 130, 90]; a[q] = c[0]; a[q + 1] = c[1]; a[q + 2] = c[2]; }
@@ -83423,6 +83451,7 @@ if (GDN.page) gdnDrawPage();
   })(smashChunk);
   // the old signboard by the road, there all year
   const CN_BOARD = { x: 1072, y: 5012 };
+  for (let y = CN_BOARD.y - 3; y < CN_BOARD.y; y++) CITY.mask.fill(5, y * CITY.w + CN_BOARD.x - 9, y * CITY.w + CN_BOARD.x + 9);
   addActionSource((px, py) => (SC !== CITY || player.car || player.act || dist(px, py, CN_BOARD.x, CN_BOARD.y) > 20 ? [] : [{ id: 'cnboard', label: 'READ THE SIGN', x: CN_BOARD.x, y: CN_BOARD.y, r: 18, pri: 4, mark: 12, run: () => {
     const d = CNS.from !== null ? Math.ceil((CNS.from * 24 + CN_HOUR - nowH()) / 24) : 99;
     cnSay(CN.up ? 'THE ' + cnShow().name + '. ' + (cnDaysLeft() === 1 ? 'LAST DAY!' : cnDaysLeft() + ' DAYS LEFT.') + ' OPEN 10 AM TO MIDNIGHT.' : d <= 3 ? 'FRESH POSTER: THE CARNIVAL COMES IN ' + (d <= 1 ? 'A DAY!' : d + ' DAYS!') : 'OLD FAIRGROUND. THE POSTER IS FADED: "WE WILL BE BACK. SOMEDAY."', 7); SFX.play('menu_move'); } }]));
@@ -83487,7 +83516,7 @@ if (GDN.page) gdnDrawPage();
   }
   V3D.extra.push((C, ops) => {
     if (!cnNear()) return;
-    const L = cnBoxes(); if (!CN.up) { v3dBoxOps(C, ops, L.board || (L.board = L.find((b) => b.x === CN_BOARD.x - 9)), null, null); return; }
+    const L = cnBoxes(); if (CN.up) { for (const [V, x, y] of cnThings()) tvVoxOps(C, ops, V, x, y); cnLive(ops); } if (!CN.up) { v3dBoxOps(C, ops, L.board || (L.board = L.find((b) => b.x === CN_BOARD.x - 9)), null, null); return; }
     for (const b of L) v3dBoxOps(C, ops, b, null, null);
     const S = cnShow(), t = CN_TENT, W = cnWedge('tw' + CNS.n, 12, S.a, S.b, -0.12), A = cnWedge('ta' + CNS.n, 12, S.a, S.b, 0);   // the big top: a round wall, then a cone
     if (t.x + 90 > CX && t.x - 90 < CX + VW && t.y + 90 > CY && t.y - 100 < CY + VH) {
@@ -83495,6 +83524,76 @@ if (GDN.page) gdnDrawPage();
       for (let k = 0; k <= 22; k++) { const r = Math.round(t.r * (1 - k / 23) ** 1.15) + (k ? 0 : 1), h = 18 + k * 1.5; ops.push([h, 1, { x: t.x - r, y: t.y - r }, cnDisc(r, A), null]); }
     }
   });
+  // ---- what stands about, in with the buildings (as the city's other things, tvVox): cnThings = what stands still, made once a visit; cnLive = what moves on it.
+  // A new one: a row in cnThings, its place in cnSolids, its shadow in cnGround.
+  const cnWheelCut = (r, z) => (Math.abs(z - r) > r ? 0 : Math.round(Math.sqrt(r * r - (z - r) ** 2)));   // half the width of an upright disc, z px up
+  function cnThings() {
+    if (CN.things) return CN.things;
+    const S = cnShow(), L = [], add = (x, y, w, h, H, fn, o) => L.push([Object.assign(tvFull(w, h, H, fn), o), x, y]), wood = '#a87038';
+    const stripe = (F, x, y, w, h, n, k = 1) => { for (let i = 0; i < w; i += n) F(x + i, y, Math.min(n, w - i), h, tvMul((i / n) % 2 ? S.b : S.a, k)); };
+    for (const [n, [x, y]] of CN_TABLES.entries()) add(x - 8, y - 10, 16, 20, 11, (F, z) => {
+      if (z < 5) for (const v of [0, 16]) { if (z < 3) { F(1, v + 1, 2, 2, '#6a4426'); F(13, v + 1, 2, 2, '#6a4426'); } else tvSlab(F, 0, v, 16, 4, z === 4 ? '#c08850' : wood); }
+      if (z < 3) { F(2, 7, 2, 6, '#6a4426'); F(12, 7, 2, 6, '#6a4426'); } else if (z < 8) { stripe(F, 0, 5, 16, 10, 2, z === 7 ? 1 : 0.8); if (z === 7) F(0, 5, 16, 1, '#ffffff'); }
+      if (z > 7) { const u = [3, 10, 6][n], w = [11, 4, 12][n]; F(u, 8, 3, 3, z === 10 ? '#f8f0c0' : z % 2 ? '#d83030' : '#f8f4f0'); if (z < 10) F(w, 10, 2, 2, z === 9 ? '#f8f070' : '#78c8e8'); }   // popcorn and a drink
+    });
+    for (const [x, y] of CN_ACTS) add(x - 12, y - 12, 25, 25, CN_UP, (F, z, g) => { tvDrum(g, 12, 12, 12, z === 3 ? S.l : S.d); if (z === CN_UP - 1) { tvDisc(g, 12, 12, 12, S.l); g.drawImage(cnDisc(11, cnWedge('ac' + CNS.n, 8, S.a, S.b, 0)), 1, 1); } });
+    { const s = CN_STRIKE; add(s.x - 6, s.y - 8, 12, 12, 48, (F, z, g) => {               // the high striker: a pad to hit, a tower with marks, a bell
+      if (z < 4) tvSlab(F, 0, 0, 12, 12, z === 3 ? tvMul(S.d, 1.3) : S.d); else if (z < 6) tvDisc(g, 6, 8, 3, z === 5 ? '#d8dce8' : '#8890a0');
+      if (z > 3 && z < 44) { F(2, 0, 8, 3, (z / 6 | 0) % 2 ? S.a : S.b); F(5, 2, 2, 1, '#30343f'); if (z % 6 === 0) F(2, 2, 8, 1, S.l); } else if (z >= 44) tvDrum(g, 6, 2, z < 47 ? 3 : 1, '#f8d038', 2); }); }
+    { const s = CN_STRONG; add(s.x - 9, s.y - 4, 18, 9, 10, (F, z) => { if (z < 6) { F(2, 1, 2, 7, '#6a4426'); F(14, 1, 2, 7, '#6a4426'); } else if (z < 8) { tvSlab(F, 0, 0, 18, 9, z === 7 ? '#c89050' : wood); if (z === 7) F(8, 1, 2, 7, S.a); } else for (const u of [3, 12]) tvSlab(F, u, 3, 3, 3, S.a); });
+      add(s.x + 11, s.y - 10, 18, 10, 10, (F, z) => { for (const [u, r] of [[0, 3.5], [2, 4.5], [13, 4.5], [16, 3.5]]) { const q = cnWheelCut(r, z - (4.5 - r)); if (q) F(u, 5 - q, 2, q * 2, z > 6 ? '#6c7488' : u % 4 ? '#3c4250' : '#4a5060'); } if (z === 4 || z === 5) F(3, 4, 11, 2, z === 5 ? '#c8d0e0' : '#8890a0'); }); }
+    { const r = CN_RIDE.horses, top = cnDisc(30, cnWedge('cp' + CNS.n, 14, '#c89860', '#b08048', 0)); add(r.x - 31, r.y - 31, 63, 63, 4, (F, z, g) => { tvDrum(g, 31, 31, 31, z === 2 ? S.l : S.a); if (z === 3) { tvDisc(g, 31, 31, 31, S.l); g.drawImage(top, 1, 1); tvDisc(g, 31, 31, 9, S.d); } }); }
+    { const r = CN_RIDE.swing; add(r.x - 13, r.y - 13, 27, 27, 5, (F, z, g) => { tvDrum(g, 13, 13, 13, z === 3 ? S.l : S.d); if (z === 4) g.drawImage(cnDisc(12, cnWedge('sp' + CNS.n, 8, S.a, S.d, 0)), 1, 1); });
+      add(r.x - 39, r.y - 39, 79, 79, 9, (F, z) => { for (let i = 0; i < 240; i++) { const a = i * TAU / 240; if (Math.abs(a - Math.PI / 2) < 0.2) continue; const post = i % 8 === 4, x = Math.round(39 + Math.cos(a) * 37), y = Math.round(39 + Math.sin(a) * 37); if (post) F(x - 1, y - 1, 2, 2, z === 8 ? S.l : (i >> 3) % 2 ? S.a : S.b); else if (z === 3 || z === 6) F(x, y, 1, 1, z === 6 ? '#f0f0f8' : '#b0b4c4'); } }, { bare: true }); }   // a fence, open in front
+    { const r = CN_RIDE.wheel; add(r.x - 36, r.y - 10, 73, 19, 6, (F, z) => { if (z < 5) { tvSlab(F, 0, 0, 73, 16, z === 4 ? S.l : z % 2 ? '#6c7288' : '#7c8298'); F(1, 15, 71, 1, z === 4 ? S.l : S.a); } else { tvSlab(F, 0, 0, 73, 16, '#a0a6b8'); for (let x = 6; x < 72; x += 6) F(x, 1, 1, 14, '#7c8298'); F(28, 8, 17, 8, '#c8a050'); } if (z < 3) tvSlab(F, 28, 16, 17, 3, z === 2 ? '#e0c070' : '#a88040'); }); }   // the platform and its step
+    // on the stalls' shelves, either side of whoever is selling
+    for (const s of CN_STALLS) { const X = s.x, Y = s.y + 12, at = (u, w, h, H, fn) => add(X + u, Y, w, h, H, fn);
+      if (s.id === 'ducks') for (const u of [3, 33]) at(u, 16, 7, 6, (F, z) => { tvSlab(F, 0, 0, 16, 7, z === 5 ? '#e8f0f8' : z === 2 ? S.l : '#4078b8'); if (z === 5) F(1, 1, 14, 5, '#3888d0'); });
+      else if (s.id === 'bottles') for (const u of [3, 35]) at(u, 14, 6, 14, (F, z) => { if (z < 4) { tvSlab(F, 0, 0, 14, 6, z === 3 ? '#c08850' : wood); return; } const n = z < 9 ? 3 : 2, k = (z - 4) % 5; for (let i = 0; i < n; i++) { const x = (n === 3 ? 1 : 3) + i * 4; if (k < 3) { F(x, 1, 3, 3, k === 1 ? '#d84040' : '#e8f0f0'); F(x + 2, 1, 1, 3, k === 1 ? '#a02828' : '#b0bcc8'); } else F(x + 1, 2, 1, 1, '#ffffff'); } });
+      else if (s.id === 'race') at(3, 54, 4, 5, (F, z) => { for (let i = 0; i < 5; i++) if (i !== 2) { if (z < 3) tvSlab(F, 2 + i * 11, 0, 5, 4, S.d); else F(4 + i * 11, 1, 1, 1, '#c8d0e0'); } });
+      else if (s.id === 'moles') for (const u of [2, 28]) at(u, 16, 8, 6, (F, z) => { tvSlab(F, 0, 0, 16, 8, z === 4 ? S.l : z === 5 ? '#58a848' : S.d); if (z === 5) { F(2, 2, 5, 4, '#181428'); F(9, 2, 5, 4, '#181428'); } });
+      else if (s.id === 'food') { at(5, 12, 8, 11, (F, z) => { if (z < 4) { tvSlab(F, 0, 0, 12, 8, z === 3 ? S.l : '#c82830'); return; } if (z < 10) F(0, 7, 12, 1, '#a8d0e0'); for (const [x, y] of [[0, 0], [11, 0], [0, 7], [11, 7]]) F(x, y, 1, 1, '#c82830'); if (z === 10) { F(0, 0, 12, 1, '#c82830'); F(0, 7, 12, 1, '#c82830'); F(0, 0, 1, 8, '#c82830'); F(11, 0, 1, 8, '#c82830'); } if (z < 9) for (let y = 1; y < 8; y++) for (let x = 1; x < 11; x++) F(x, y, 1, 1, (x * 3 + y * 5 + z) % 4 ? '#f8f0c0' : '#f0c850'); });
+        at(33, 11, 9, 11, (F, z, g) => { if (z < 5) tvDrum(g, 5, 4, 5, z === 4 ? '#d8dce8' : '#98a0b4', 4); else tvDrum(g, 5, 4, [3, 4, 4, 3, 2, 1][z - 5], z % 2 ? '#f8a8d0' : '#f8c0e0', [2, 3, 3, 2, 1, 1][z - 5]); }); }
+      else if (s.id === 'food2') { at(4, 15, 8, 11, (F, z) => { if (z < 6) { tvSlab(F, 0, 0, 15, 8, z === 3 ? S.a : z === 5 ? '#c0c8d8' : '#707890'); if (z === 5) F(1, 1, 13, 6, '#a86828'); } else for (let k = 0; k < 4; k++) F(2 + k * 3, 3, z < 10 ? 2 : 1, z < 10 ? 2 : 1, z < 10 ? (z === 8 ? '#e8b060' : '#c88038') : '#f0e0c0'); });
+        at(35, 7, 7, 12, (F, z, g) => { if (z < 3) tvSlab(F, 0, 0, 7, 7, '#58607a'); else if (z < 10) tvDrum(g, 3, 3, 3, z < 8 ? '#f8e850' : '#c8e8f0'); else tvDrum(g, 3, 3, z === 10 ? 3 : 1, '#e8b820'); }); }
+      else for (const [k, u] of [2, 10, 31, 39].entries()) at(u, 7, 7, 11, (F, z, g) => { const c = CN_TOYC[k]; if (z < 5) { tvDrum(g, 3, 3, z ? 3 : 2, c); if (z > 1 && z < 4) F(2, 5, 3, 2, '#f8f0e0'); } else if (z < 9) { tvDrum(g, 3, 3, z === 8 ? 2 : 3, tvMul(c, 1.08)); if (z === 7) { F(2, 6, 1, 1, '#181428'); F(4, 6, 1, 1, '#181428'); } } else { F(0, 2, 2, 2, c); F(5, 2, 2, 2, c); } });
+    }
+    const { x, y } = CN_SPEC, sp = S.sp;
+    if (sp === 'cannon') {
+      add(1177, 4803, 36, 20, 21, (F, z) => {                     // a cart, two wheels and the barrel, muzzle up
+        const q = cnWheelCut(5, z); if (q) for (const v of [0, 17]) { F(9 - q, v, q * 2, 3, z === 5 ? S.l : '#8a5a30'); F(8 - q, v, 1, 3, '#5a3818'); }
+        if (z > 2 && z < 8) tvSlab(F, 1, 4, 24, 12, z === 7 ? tvMul(S.d, 1.25) : S.d);
+        for (let u = 2; u < 35; u++) { const c = 8 + (u - 2) * 0.24, r = u > 30 ? 5 : 4.4, d = z - c; if (Math.abs(d) >= r) continue; const w = Math.round(Math.sqrt(r * r - d * d)); F(u, 10 - w, 1, w * 2, u > 33 && Math.abs(d) < 3 ? '#181428' : u > 30 || u === 8 ? S.l : tvMul(S.a, 0.8 + (d + r) * 0.06)); if (u < 31 && d > 1) F(u, 10 - w, 1, 1, tvMul(S.a, 1.45)); }
+      });
+      add(1290, 4802, 30, 22, 11, (F, z) => { if (z < 9) { for (const [u, v] of [[0, 0], [28, 0], [0, 20], [28, 20]]) F(u, v, 2, 2, z % 4 < 2 ? S.a : S.b); return; } if (z === 9) { F(0, 0, 30, 1, S.d); F(0, 21, 30, 1, S.d); F(0, 0, 1, 22, S.d); F(29, 0, 1, 22, S.d); return; } F(0, 0, 30, 22, S.a); F(1, 1, 28, 20, '#e8f0f8'); for (let i = 1; i < 29; i += 4) F(i, 1, 1, 20, '#98a8c0'); for (let j = 1; j < 21; j += 4) F(1, j, 28, 1, '#98a8c0'); F(11, 7, 8, 8, S.a); F(13, 9, 4, 4, S.l); });
+    } else if (sp === 'dunk') {
+      add(x - 24, y - 16, 44, 26, 14, (F, z) => { const c = z < 2 ? S.d : z === 13 ? '#e8f4f8' : z > 9 ? '#a8c8d8' : '#5898c8'; F(0, 0, 44, 1, c); F(0, 25, 44, 1, tvMul(c, 0.8)); F(0, 0, 1, 26, c); F(43, 0, 1, 26, tvMul(c, 0.8)); if (z < 10) F(1, 1, 42, 24, z === 9 ? '#3888d0' : '#2868a8'); if (z % 13 === 0) for (const u of [14, 29]) F(u, 25, 1, 1, S.l); });
+      add(x + 20, y - 8, 17, 9, 17, (F, z) => { if (z === 11) F(0, 3, 9, 2, '#4a5060'); if (z < 7) { F(11, 3, 2, 2, '#4a5060'); if (z < 2) F(9, 1, 6, 6, '#30343f'); } else { const q = cnWheelCut(5, z - 7), m = cnWheelCut(3, z - 9), n = cnWheelCut(1, z - 11); if (q) F(12 - q, 3, q * 2, 2, '#f8f0dc'); if (m) F(12 - m, 4, m * 2, 1, '#c82830'); if (n) F(11, 4, 2, 1, '#f8d038'); } });   // the target on its arm
+    } else if (sp === 'frogs') add(x - 34, y - 12, 68, 22, 9, (F, z) => { if (z < 6) { for (const u of [2, 32, 62]) { F(u, 2, 4, 4, S.d); F(u, 16, 4, 4, S.d); } if (z > 2) stripe(F, 0, 21, 68, 1, 4); return; } tvSlab(F, 0, 0, 68, 22, z === 8 ? S.l : S.a); if (z > 6) { F(1, 1, 66, 20, '#58a848'); for (let k = 1; k < 4; k++) F(1, 1 + k * 5, 66, 1, '#f8f0dc'); F(60, 1, 2, 20, '#f8f0dc'); } });
+    else add(x - 14, y - 14, 28, 8, 32, (F, z) => {               // the knife thrower's board, with the wheel painted on it
+      if (z < 2) { F(1, 0, 4, 8, '#6a4426'); F(23, 0, 4, 8, '#6a4426'); return; } tvSlab(F, 0, 1, 28, 4, z === 31 ? '#c89050' : wood); for (const [r, c] of [[12, S.a], [9, S.b], [6, S.a], [3, S.l]]) { const q = cnWheelCut(r, z - 16 + r); if (q) F(14 - q, 4, q * 2, 1, c); }
+      for (const [u, v] of [[3, 24], [6, 9], [20, 26], [23, 13], [14, 29]]) if (z === v) F(u, 5, 1, 3, '#e8ecf4'); });
+    for (const [px, py] of CN_POLES) add(px - 2, py - 2, 5, 5, 27, (F, z) => { if (z < 3) tvSlab(F, 0, 0, 5, 5, z === 2 ? S.l : S.d); else F(1, 1, 2, 2, z > 24 ? S.l : (z / 4 | 0) % 2 ? '#e8e8f0' : S.a); });
+    return (CN.things = L);
+  }
+  /** What moves on them. */
+  function cnLive(ops) {
+    const S = cnShow(), open = cnOpen(), o = (h, x, y, w, hh, c) => { if (x > CX - 30 && x < CX + VW + 30 && y > CY - 30 && y < CY + VH + 30) { const k = 'b' + w + ',' + hh + c; ops.push([h, 1, { x: Math.round(x), y: Math.round(y) }, CN.pic[k] || (CN.pic[k] = cnBar(w, hh, c)), null]); } }, tall = (h, n, ...a) => { for (let k = 0; k < n; k++) o(h + k, ...a); };
+    for (const s of CN_STALLS) {
+      const X = s.x, Y = s.y + 12;
+      if (s.id === 'ducks') for (const [n, u] of [3, 33].entries()) for (let i = 0; i < 2; i++) { const v = open ? (T * 6 + i * 6 + n * 3) % 12 : i * 6 + 1, d = X + u + 1 + Math.min(10, v), y = Y + 2 + i; if (v > 10.5) continue; tall(6, 2, d, y, 4, 3, '#f8d038'); tall(8, 2, d + 2, y, 2, 2, '#f8e068'); o(8.5, d + 4, y + 1, 1, 1, '#f08028'); }
+      else if (s.id === 'race') for (let i = 0; i < 5; i++) { if (i === 2) continue; const q = open ? (T * (0.10 + i * 0.013) + i * 0.3) % 1 : 0.1, r = 1 + Math.round(q * 2), x = X + 7 + i * 11, y = Y + 1; if (x > CX - 20 && x < CX + VW + 20 && y > CY - 20 && y < CY + VH + 20) for (let k = 0; k <= r * 2; k++) { const R = Math.max(0, Math.round(Math.sqrt(Math.max(0, r * r - (k - r) ** 2 + 0.5)))); ops.push([5 + k, 1, { x: x - R, y: y - R }, cnDisc(R, k === r * 2 ? furnShade(CN_TOYC[i], 0.25) : CN_TOYC[i]), null]); } }
+      else if (s.id === 'moles') for (let i = 0; i < 4; i++) { if (!open || Math.sin(T * 2.3 + i * 2.4) <= 0.3) continue; const x = X + [4, 11, 30, 37][i], y = Y + 2; tall(6, 4, x, y, 5, 4, '#a07048'); o(8.5, x + 1, y + 3, 1, 1, '#181428'); o(8.5, x + 3, y + 3, 1, 1, '#181428'); o(10, x + 1, y, 3, 3, '#b88860'); }
+    }
+    const { x, y } = CN_SPEC;
+    if (S.sp === 'frogs') for (let k = 0; k < 4; k++) { const v = open ? ((T * 0.22 + k * 0.31) % 1) * 8 : 0, u = Math.floor(v) * 7, up = open && v % 1 > 0.75 ? 2 : 0, c = ['#205828', '#c88828', '#b83838', '#6a38a0'][k]; tall(9 + up, 2, x - 32 + u, y - 10 + k * 5, 5, 3, c); for (const e of [0, 2]) o(11 + up, x - 29 + u, y - 10 + k * 5 + e, 1, 1, '#f8f8f8'); }
+    else if (S.sp === 'dunk') {
+      for (let k = 0; k < 4; k++) o(10, x - 22 + ((k * 11 + T * 3) % 34), y - 12 + k * 5, 5, 1, '#88c8f0');
+      const dn = CN.dunk && T - CN.dunk < 3; if (!dn) { tall(12, 2, x - 12, y - 5, 22, 5, '#8a5a30'); } if (!open && !dn) return;
+      const h = dn ? 6 + Math.min(4, (T - CN.dunk) * 3) : 14; if (dn) o(10.5, x - 7, y - 8, 14, 11, '#c8e8f8');
+      if (!dn) { tall(h, 3, x - 5, y - 2, 3, 5, S.a); tall(h, 3, x + 1, y - 2, 3, 5, S.a); } tall(h, 7, x - 5, y - 6, 9, 6, S.a); o(h + 7, x - 5, y - 6, 9, 6, S.l); tall(h + 8, 4, x - 6, y - 6, 2, 5, '#f05038'); tall(h + 8, 4, x + 3, y - 6, 2, 5, '#f05038'); tall(h + 8, 5, x - 4, y - 7, 7, 7, '#f8f0e8'); o(h + 11, x - 1, y - 1, 2, 2, '#f03030');
+    }
+  }
   // ---- the rides, on the world's clock: 36 seconds going round, 12 to get on and off
   const CNR = { L: 48, R: 36 };
   function cnRideAt(k) {
@@ -83520,7 +83619,7 @@ if (GDN.page) gdnDrawPage();
   const cnBulb = (x, y, h, c, on = true) => { const [X, Y] = v3dAt(x, y, h); if (X < 0 || Y < 0 || X > VW || Y > VH) return; ctx.fillStyle = on ? c : furnShade(c, -0.45); ctx.fillRect(Math.round(X * 2) / 2, Math.round(Y * 2) / 2, 1.5, 1.5); if (on) CN.bulbs.push([X, Y, c]); };
   const cnFlag = (x, y, h) => { const S = cnShow(), f = Math.sin(T * 5 + x) * 1.2; v3dLine(x, y, h, x, y, h + 7, '#181428', 1); for (let k = 0; k < 4; k++) cnH(x + 1 + k * 1.5, y - 3 + f * k / 4, h + 6, 2, 3 - k * 0.6, S.l); };
   // strings of lights between poles
-  const CN_POLES = [[1052, 4826], [1052, 4896], [1168, 4826], [1168, 4896], [1086, 4964], [1134, 4964], [932, 4840], [1322, 4826], [1322, 4934], [932, 4908]], CN_WIRE = [[6, 0], [0, 2], [2, 7], [9, 1], [1, 3], [3, 8], [0, 1], [1, 4], [3, 5], [4, 5]];
+  const CN_WIRE = [[6, 0], [0, 2], [2, 7], [9, 1], [1, 3], [3, 8], [0, 1], [1, 4], [3, 5], [4, 5]];
   function cnAbove() {
     CN.bulbs = []; if (!CN.up || !cnNear()) return;
     const S = cnShow(), open = cnOpen(), Q = [], add = (h, fn) => Q.push([h, fn]), cols = [S.l, '#f86858', '#78e8f8', '#a0f078'], blink = (i) => open && (((T * 3) | 0) + i) % 3 !== 0;
@@ -83535,18 +83634,17 @@ if (GDN.page) gdnDrawPage();
         const [X, Y] = v3dAt(x, y, h), s = V3D.C.cam / (V3D.C.cam - h); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.scale(s, s); const F = (u, v, w, hh, cc) => { ctx.fillStyle = cc; ctx.fillRect(u, v, w, hh); }; F(-3, -7, 6, 14, '#181428'); F(-2, -9, 4, 4, '#181428'); F(-2, -6, 4, 12, c); F(-1.5, -8.5, 3, 4, c); F(-0.5, -8, 1, 6, S.a); F(-2, -1, 4, 4, S.l); F(-0.5, 6, 1, 3, S.a); ctx.restore();
         if (L) cnMan(L.spr, POSE.sit, x, y, h + 3, a); }); add(h + 12, () => { v3dLine(x, y, h + 4, x, y, 25, S.l, 0.75); v3dLine(x, y, 25, r.x, r.y, 27, '#c8d0e0', 0.75); }); }
       add(25.5, () => { for (let i = 0; i < 24; i++) { const a = i * TAU / 24, b = a + TAU / 24; v3dLine(r.x + Math.cos(a) * 31, r.y + Math.sin(a) * 31, 25, r.x + Math.cos(b) * 31, r.y + Math.sin(b) * 31, 25, i % 2 ? S.a : S.b, 2.5); cnBulb(r.x + Math.cos(a) * 31, r.y + Math.sin(a) * 31, 26, cols[i % 4], blink(i)); } });
+      for (let h = 4; h < 27; h += 1.5) add(h, () => v3dPut(cnDisc(6, (h / 1.5 | 0) % 6 < 3 ? S.a : S.b), r.x - 6, r.y - 6, h));
       for (let k = 0; k < 8; k++) { const R = 11 - k; add(27 + k * 1.4, () => v3dPut(cnDisc(R, cnWedge('ca' + CNS.n, 8, S.a, S.b, 0)), r.x - R, r.y - R, 27 + k * 1.4)); } }
     { const q = cnRideAt('swing'), r = q.r;                        // the swing ride: a tower, its hat, chairs on chains
       for (let i = 0; i < r.n; i++) { const [x, y, h, a] = cnSeat(q, i), th = q.a + i * TAU / r.n; add(h, () => { const L = CN.ride && CN.ride.k === 'swing' && CN.ride.seat === i ? { spr: PLAYER_SPR } : cnRider(q, i); cnH(x - 3, y - 3, h, 6, 6, '#181428'); cnH(x - 2, y - 2, h, 4, 4, CN_TOYC[i % 6]); if (L) cnMan(L.spr, POSE.sit, x, y, h + 1, a); }); add(h + 14, () => v3dLine(x, y, h + 2, r.x + Math.cos(th) * 15, r.y + Math.sin(th) * 15, 42, '#d8dce8', 0.5)); }
       for (let h = 2; h < 40; h += 3) add(h, () => v3dPut(cnDisc(4, h % 2 ? S.a : S.b), r.x - 4, r.y - 4, h));
       for (let k = 0; k < 4; k++) add(41 + k * 1.5, () => { const R = 17 - k * 4; v3dPut(cnDisc(R, cnWedge('sw' + CNS.n, 10, S.b, S.a, 0)), r.x - R, r.y - R, 41 + k * 1.5); }); add(43, () => { for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + q.a; cnBulb(r.x + Math.cos(a) * 17, r.y + Math.sin(a) * 17, 42, cols[i % 4], blink(i)); } }); }
     { const s = CN_STRIKE;                                         // the high striker's tower, its puck and bell
-      for (const u of [-3, 2]) add(20, () => v3dLine(s.x + u, s.y - 5, 0, s.x + u, s.y - 5, 44, u < 0 ? S.a : S.d, 1.5)); add(22, () => { for (let h = 4; h < 42; h += 5) v3dLine(s.x - 2, s.y - 5, h, s.x + 2, s.y - 5, h, S.b, 1); });
-      const at = CN.puck && T - CN.puck.t < 1.6 ? Math.max(0, Math.sin((T - CN.puck.t) / 1.6 * Math.PI)) * CN.puck.h : 0; add(at * 40 + 3, () => cnH(s.x - 2, s.y - 6, 3 + at * 38, 4, 2, '#f8d038')); add(45, () => { cnH(s.x - 4, s.y - 8, 45, 8, 6, '#181428'); cnH(s.x - 3, s.y - 7, 45, 6, 4, '#f8d038'); }); }
+      const at = CN.puck && T - CN.puck.t < 1.6 ? Math.max(0, Math.sin((T - CN.puck.t) / 1.6 * Math.PI)) * CN.puck.h : 0; add(at * 40 + 3, () => cnH(s.x - 2, s.y - 6, 3 + at * 38, 4, 2, '#f8d038')); }
     add(56, () => { for (const [x, y, h] of [[CN_TENT.x, CN_TENT.y, 50], [CN_GATE.x - 28, CN_GATE.y, 36], [CN_GATE.x + 28, CN_GATE.y, 36]]) cnFlag(x, y, h); });
-    add(24, () => { for (const [x, y] of CN_POLES) v3dLine(x, y, 0, x, y, 27, '#4a5060', 1); });
     add(28, () => { CN_WIRE.forEach(([a, b], w) => { const A = CN_POLES[a], B = CN_POLES[b], n = Math.max(6, Math.round(dist(...A, ...B) / 9)); let o = null; for (let i = 0; i <= n; i++) { const t = i / n, p = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, 27 - 4 * 5 * t * (1 - t)]; if (o) v3dLine(...o, ...p, '#303040', 0.5); o = p; if (i && i < n) cnBulb(p[0], p[1], p[2] - 1, cols[(i + w) % 4], open); } }); });
-    cnActsAbove(add, S);
+    cnRaised(add); cnActsAbove(add, S);
     Q.sort((a, b) => a[0] - b[0]); for (const q of Q) q[1]();
   }
   drawLayersAbove = ((f) => function () { const r = f.apply(this, arguments); try { cnAbove(); } catch (e) { cnOops(e); } return r; })(drawLayersAbove);
@@ -83563,48 +83661,32 @@ if (GDN.page) gdnDrawPage();
     ctx.globalAlpha = 0.28; D2(cnDisc(CN_TENT.r, '#100c28'), CN_TENT.x - CN_TENT.r + 9, CN_TENT.y - CN_TENT.r + 12); ctx.globalAlpha = 1;
     for (const s of CN_STALLS) {
       cnShade(s.x + 5, s.y + 6, s.w + 1, s.h + 3); cnR(s.x, s.y, s.w, s.h, '#181428'); cnR(s.x + 1, s.y + 1, s.w - 2, s.h - 2, '#5a4030'); for (let x = s.x + 1; x < s.x + s.w - 1; x += 6) cnR(x, s.y + 12, 1, 12, '#46302a');
-      const X = s.x, Y = s.y;
-      if (s.id === 'ducks') { cnR(X + 2, Y + 13, s.w - 4, 5, '#3070c8'); cnR(X + 2, Y + 13 + ((T * 2) | 0) % 2, s.w - 4, 1, '#68a8e8'); for (let i = 0; i < 5; i++) { const u = (((T * (open ? 9 : 0) + i * 10) % 48) + 48) % 48; cnR(X + 2 + u, Y + 13, 3, 3, '#f8d038'); cnR(X + 4 + u, Y + 12, 2, 2, '#f8d038'); cnR(X + 5 + u, Y + 13, 1, 1, '#f08028'); } }
-      else if (s.id === 'bottles') for (const u of [10, 40]) { cnR(X + u - 6, Y + 17, 13, 2, '#8a5a30'); for (let k = 0; k < 3; k++) cnR(X + u - 4 + k * 3, Y + 14, 2, 4, '#e8f0f0'); cnR(X + u - 2, Y + 12, 2, 3, '#ffffff'); cnR(X + u + 1, Y + 12, 2, 3, '#ffffff'); }
-      else if (s.id === 'race') for (let i = 0; i < 5; i++) { const q = open ? (T * (0.10 + i * 0.013) + i * 0.3) % 1 : 0.1, r = 2 + Math.round(q * 3); cnR(X + 7 + i * 11 - (r >> 1), Y + 18 - r, r, r, CN_TOYC[i]); cnR(X + 7 + i * 11, Y + 18, 1, 3, '#c8d0e0'); }
-      else if (s.id === 'moles') for (let i = 0; i < 5; i++) { const x = X + 5 + i * 8, y = Y + 15 + (i % 2) * 3; cnR(x - 1, y, 6, 3, '#181428'); if (open && Math.sin(T * 2.3 + i * 2.4) > 0.55) { cnR(x, y - 2, 4, 4, '#a07048'); cnR(x + 1, y - 1, 1, 1, '#181428'); cnR(x + 3, y - 1, 1, 1, '#181428'); } }
-      else if (s.id === 'food') { cnR(X + 6, Y + 13, 11, 8, '#c82830'); cnR(X + 7, Y + 14, 9, 6, '#f8f0c0'); for (let k = 0; k < 6; k++) cnR(X + 7 + (k * 5 + ((T * 6) | 0)) % 9, Y + 14 + k % 5, 1, 1, '#f8d870'); cnR(X + 33, Y + 14, 7, 7, '#f8a8d0'); cnR(X + 34, Y + 15, 3, 3, '#f8d0e8'); }
-      else if (s.id === 'food2') { cnR(X + 6, Y + 14, 14, 7, '#58607a'); for (let k = 0; k < 4; k++) cnR(X + 7 + k * 3, Y + 15, 2, 5, '#c88038'); cnR(X + 34, Y + 14, 4, 6, '#f8f070'); }
-      else for (let k = 0; k < 5; k++) { cnR(X + 4 + k * 9, Y + 13, 5, 5, CN_TOYC[k]); cnR(X + 4 + k * 9, Y + 12, 1, 1, CN_TOYC[k]); cnR(X + 8 + k * 9, Y + 12, 1, 1, CN_TOYC[k]); cnR(X + 5 + k * 9, Y + 15, 1, 1, '#181428'); cnR(X + 7 + k * 9, Y + 15, 1, 1, '#181428'); }
     }
-    { const r = CN_RIDE.horses; ctx.globalAlpha = 0.28; D2(cnDisc(31, '#100c28'), r.x - 27, r.y - 25); ctx.globalAlpha = 1; D2(cnDisc(31, '#181428'), r.x - 31, r.y - 31); D2(cnDisc(30, cnWedge('cp' + CNS.n, 14, '#c89860', '#b08048', 0)), r.x - 30, r.y - 30); D2(cnDisc(9, S.d), r.x - 9, r.y - 9); for (let i = 0; i < 10; i++) { const [x, y] = cnSeat(cnRideAt('horses'), i); cnShade(x - 2, y - 2, 6, 6); } }
-    { const r = CN_RIDE.swing, q = cnRideAt('swing'); D2(cnDisc(13, '#181428'), r.x - 13, r.y - 13); D2(cnDisc(12, cnWedge('sp' + CNS.n, 8, S.a, S.d, 0)), r.x - 12, r.y - 12); for (let i = 0; i < 10; i++) { const [x, y, h] = cnSeat(q, i); cnShade(x + h * 0.25 - 3, y + h * 0.35 - 3, 6, 6); } for (let i = 0; i < 30; i++) { const a = i * TAU / 30; if (Math.abs(a - Math.PI / 2) > 0.25) { cnR(r.x + Math.cos(a) * 38 - 1, r.y + Math.sin(a) * 38 - 1, 2, 3, i % 2 ? S.b : S.a); } } }
-    { const r = CN_RIDE.wheel; cnShade(r.x - 28, r.y - 6, 66, 22); cnR(r.x - 36, r.y - 10, 73, 19, '#181428'); cnR(r.x - 35, r.y - 9, 71, 17, '#8a90a4'); for (let x = -35; x < 36; x += 6) cnR(r.x + x, r.y - 9, 1, 17, '#6c7288'); cnR(r.x - 35, r.y + 5, 71, 3, S.a); cnR(r.x - 8, r.y - 2, 16, 11, '#c8a050'); }
-    { const s = CN_STRIKE; cnShade(s.x - 2, s.y - 3, 16, 8); cnR(s.x - 5, s.y - 8, 11, 11, '#181428'); cnR(s.x - 4, s.y - 7, 9, 4, S.d); cnR(s.x - 3, s.y - 2, 7, 4, '#8890a0'); cnR(s.x - 2, s.y - 1, 5, 2, '#d8dce8'); }
-    { const s = CN_STRONG; cnShade(s.x - 6, s.y - 1, 18, 9); cnR(s.x - 9, s.y - 4, 18, 9, '#181428'); cnR(s.x - 8, s.y - 3, 16, 7, '#a87038'); cnR(s.x - 8, s.y - 3, 16, 1, '#d09858'); cnR(s.x - 1, s.y - 2, 2, 5, S.a); cnR(s.x + 14, s.y - 6, 12, 2, '#4a5060'); cnR(s.x + 12, s.y - 9, 4, 8, '#30343f'); cnR(s.x + 24, s.y - 9, 4, 8, '#30343f'); }
-    for (const [x, y] of CN_TABLES) { cnShade(x - 5, y - 1, 16, 9); cnR(x - 8, y - 4, 16, 8, '#181428'); cnR(x - 7, y - 3, 14, 6, S.b); for (let k = 0; k < 14; k += 4) cnR(x - 7 + k, y - 3, 2, 6, S.a); for (const v of [-9, 7]) { cnR(x - 8, y + v, 16, 3, '#181428'); cnR(x - 7, y + v, 14, 2, '#a87038'); } }
-    CN_ACTS.forEach(([x, y]) => { const k = cnDisc(11, cnWedge('ac' + CNS.n, 8, S.a, S.b, -0.05)); D2(cnDisc(12, '#181428'), x - 12, y - 12); D2(k, x - 11, y - 11); });
-    cnSpecGround(S, open);
+    { const r = CN_RIDE.horses; ctx.globalAlpha = 0.28; D2(cnDisc(31, '#100c28'), r.x - 26, r.y - 24); ctx.globalAlpha = 1; }
+    { const r = CN_RIDE.swing, q = cnRideAt('swing'); cnShade(r.x - 8, r.y - 7, 24, 24); for (let i = 0; i < 10; i++) { const [x, y, h] = cnSeat(q, i); cnShade(x + h * 0.25 - 3, y + h * 0.35 - 3, 6, 6); } }
+    { const r = CN_RIDE.wheel; cnShade(r.x - 31, r.y - 5, 73, 19); }
+    cnShade(CN_STRIKE.x - 2, CN_STRIKE.y - 4, 13, 12); cnShade(CN_STRONG.x - 6, CN_STRONG.y - 1, 19, 10); cnShade(CN_STRONG.x + 14, CN_STRONG.y - 7, 18, 10);
+    for (const [x, y] of CN_TABLES) { cnShade(x - 5, y - 1, 17, 9); for (const v of [-7, 9]) cnShade(x - 5, y + v, 16, 4); }
+    ctx.globalAlpha = 0.28; for (const [x, y] of CN_ACTS) D2(cnDisc(12, '#100c28'), x - 9, y - 8); ctx.globalAlpha = 1; for (const [x, y] of CN_POLES) cnShade(x, y, 7, 4);
+    { const { x, y } = CN_SPEC; if (S.sp === 'cannon') { cnShade(1181, 4808, 34, 18); cnShade(1294, 4807, 30, 22); } else if (S.sp === 'dunk') { cnShade(x - 19, y - 11, 44, 26); cnShade(x + 25, y - 4, 16, 5); } else if (S.sp === 'frogs') cnShade(x - 29, y - 7, 68, 22); else cnShade(x - 10, y - 9, 30, 9); }
     // the small lot's cars throw no light; the last bits of paper and popcorn on the paths
     for (let i = 0; i < 26; i++) { const h = lotHash('lit' + i + ':' + CNS.n), r = CN_PATHS[h % CN_PATHS.length], x = r[0] + (h >> 4) % (r[2] - r[0]), y = r[1] + (h >> 12) % (r[3] - r[1]); if (!CN.sol || !cnHit(CN.sol, x, y, 1)) cnR(x, y, 1 + h % 2, 1, ['#f8f0dc', S.a, '#f8d870'][h % 3]); }
   }
-  function cnSpecGround(S, open) {
-    const { x, y } = CN_SPEC, sp = S.sp;
-    if (sp === 'cannon') {
-      cnShade(1180, 4810, 28, 16); cnR(1178, 4804, 26, 18, '#181428'); cnR(1179, 4805, 24, 16, S.d); cnR(1181, 4803, 5, 4, '#8a5a30'); cnR(1181, 4819, 5, 4, '#8a5a30');
-      cnR(1186, 4808, 26, 10, '#181428'); cnR(1187, 4809, 24, 8, S.a); cnR(1187, 4809, 24, 2, furnShade(S.a, 0.35)); cnR(1207, 4807, 4, 12, S.l); cnR(1211, 4810, 1, 6, '#181428');
-      cnShade(1294, 4806, 30, 22); cnR(1290, 4802, 30, 22, '#181428'); cnR(1291, 4803, 28, 20, '#e8f0f8'); for (let i = 0; i < 28; i += 4) cnR(1291 + i, 4803, 1, 20, '#98a8c0'); for (let j = 0; j < 20; j += 4) cnR(1291, 4803 + j, 28, 1, '#98a8c0'); cnR(1301, 4809, 8, 8, S.a); cnR(1303, 4811, 4, 4, S.l);
-    } else if (sp === 'dunk') {
-      cnShade(x - 18, y - 10, 42, 26); cnR(x - 24, y - 16, 44, 26, '#181428'); cnR(x - 23, y - 15, 42, 24, '#a8c8d8'); cnR(x - 21, y - 13, 38, 20, '#3080d0'); for (let k = 0; k < 4; k++) cnR(x - 20 + ((k * 11 + T * 3) % 34), y - 10 + k * 4, 5, 1, '#88c8f0'); cnR(x + 20, y - 4, 10, 2, '#4a5060'); cnR(x + 27, y - 8, 9, 9, '#181428'); cnR(x + 28, y - 7, 7, 7, '#f8f0dc'); cnR(x + 30, y - 5, 3, 3, '#c82830');
-      const dn = CN.dunk && T - CN.dunk < 3; if (dn) { cnR(x - 6, y - 7, 12, 10, '#c8e8f8'); cnR(x - 3, y - 5, 6, 5, '#f05038'); } else if (open) { cnR(x - 10, y - 5, 20, 5, '#8a5a30'); cnR(x - 4, y - 7, 8, 8, '#181428'); cnR(x - 3, y - 6, 6, 6, '#f8f0e8'); cnR(x - 5, y - 6, 2, 4, '#f05038'); cnR(x + 3, y - 6, 2, 4, '#f05038'); cnR(x - 1, y - 4, 2, 2, '#f03030'); cnR(x - 4, y, 8, 3, S.a); }
-    } else if (sp === 'frogs') {
-      cnShade(x - 29, y - 7, 70, 24); cnR(x - 34, y - 12, 68, 22, '#181428'); cnR(x - 33, y - 11, 66, 20, '#58a848'); for (let k = 1; k < 4; k++) cnR(x - 33, y - 11 + k * 5, 66, 1, '#f8f0dc'); cnR(x + 26, y - 11, 2, 20, '#f8f0dc'); for (let k = 0; k < 4; k++) { const u = open ? Math.floor(((T * 0.22 + k * 0.31) % 1) * 8) * 7 : 0; cnR(x - 31 + u, y - 10 + k * 5, 4, 3, ['#205828', '#c88828', '#b83838', '#6a38a0'][k]); cnR(x - 28 + u, y - 10 + k * 5, 1, 1, '#f8f8f8'); }
-    } else {
-      cnShade(x - 10, y - 9, 30, 10); cnR(x - 14, y - 14, 28, 8, '#181428'); cnR(x - 13, y - 13, 26, 6, '#a87038'); cnR(x - 8, y - 13, 16, 6, S.a); cnR(x - 3, y - 13, 6, 6, S.l); for (const u of [-12, -9, 9, 12]) cnR(x + u, y - 9, 1, 4, '#d8dce8');
-    }
-  }
   drawDrops = ((f) => function () { const r = f.apply(this, arguments); if (SC === CITY && state.mode !== 'title') try { cnGround(); } catch (e) { cnOops(e); } return r; })(drawDrops);
-  /** The acts: a person on each round mat (a ped, if one is there) with what they do drawn round them. */
+  const cnHigh = cnH, cnLineUp = (...a) => v3dLine(...a);
+  /** Someone up on a stage or sitting on a bench: how high (0: on the ground). They're drawn over it, by cnRaised. */
+  const cnLift = (p) => {
+    if (!CN.up || SC !== CITY || p.state === 'down' || p.x < CNB.x0 || p.x > CNB.x1 || p.y < CNB.y0 || p.y > CNB.y1) return 0;
+    if (p.sit) return CN_TABLES.some(([x, y]) => Math.abs(p.x - x) < 9 && Math.abs(Math.abs(p.y - y) - 8) < 3) ? CN_UP : 0;
+    return CN_ACTS.some(([x, y]) => dist(p.x, p.y, x, y) < 7) ? CN_UP : 0;
+  };
+  function cnRaised(add) { for (const p of peds) { const h = cnLift(p); if (!h) continue; const L = pedLook(p); if (L) add(h + 1, () => cnMan(L.spr, p.sit ? POSE.sit : POSE.idle, p.x, p.y, h, p.a)); if (p.cn && p.cn.hold) add(h + 6, () => cnHold(p, h)); } }
+  /** The acts: a person on each round stage (a ped, if one is there) with what they do drawn round them. */
   function cnActsAbove(add, S) {
     if (!cnOpen()) return;
     S.acts.forEach((k, i) => {
       const [x, y] = CN_ACTS[i], p = CN.actP && CN.actP[i]; if (!(p && peds.includes(p) && p.state === 'idle') && !peds.some((q) => q.pup && dist(q.x, q.y, x, y) < 5)) return;
-      const a = p ? p.a : Math.PI, fx = Math.sin(a), fy = -Math.cos(a);
+      const a = p ? p.a : Math.PI, fx = Math.sin(a), fy = -Math.cos(a), cnH = (X, Y, h, ...o) => cnHigh(X, Y, h + CN_UP, ...o), v3dLine = (x0, y0, h0, x1, y1, h1, ...o) => cnLineUp(x0, y0, h0 + CN_UP, x1, y1, h1 + CN_UP, ...o);   // (up on the stage)
       if (k === 'juggle') for (let b = 0; b < 5; b++) { const t = (T * 0.9 + b / 5) % 1; add(20, () => { const u = Math.cos(t * TAU) * 7, h = 12 + Math.max(0, Math.sin(t * TAU)) * 16; cnH(x + u * fy + fx * 4 - 1.5, y - u * fx + fy * 4 - 1.5, h, 3, 3, '#181428'); cnH(x + u * fy + fx * 4 - 1, y - u * fx + fy * 4 - 1, h, 2, 2, CN_TOYC[b]); }); }
       if (k === 'hoops') for (let b = 0; b < 3; b++) add(8 + b * 3, () => { const o = T * 7 + b * 2, X = x + Math.cos(o) * 1.6, Y = y + Math.sin(o) * 1.6; for (let j = 0; j < 14; j++) { const t = j * TAU / 14; cnH(X + Math.cos(t) * 8, Y + Math.sin(t) * 8, 6 + b * 4, 1.5, 1.5, CN_TOYC[b * 2]); } });
       if (k === 'fire') { const t = (T + i) % 4.2; if (t < 1.3) for (let j = 0; j < 16; j++) add(13, () => { const u = (j / 16 + T * 2.4) % 1, d = 6 + u * 24 * Math.min(1, t * 2), w = 1.5 + u * 6, s = Math.sin(j * 7 + T * 20) * u * 4; ctx.globalAlpha = 0.85 * (1 - u * 0.7); cnH(x + fx * d - fy * s - w / 2, y + fy * d + fx * s - w / 2, 12 + u * 4, w, w, u < 0.3 ? '#fff4b0' : u < 0.65 ? '#f8a028' : '#d84020'); ctx.globalAlpha = 1; }); else add(12, () => { v3dLine(x + fy * 5, y - fx * 5, 9, x + fy * 5 + fx * 5, y - fx * 5 + fy * 5, 14, '#6a4426', 1); cnH(x + fy * 5 + fx * 5 - 1, y - fx * 5 + fy * 5 - 1, 14, 3, 3, ((T * 10) | 0) % 2 ? '#f8a028' : '#fff4b0'); }); }
@@ -83614,14 +83696,19 @@ if (GDN.page) gdnDrawPage();
     for (const p of peds) if (p.cn && p.cn.role === 'stilts' && p.state !== 'down') { const L = pedLook(p); add(17, () => { const w = p.state === 'walk' ? Math.sin(p.step * 0.35) * 5 : 0, cx = Math.cos(p.a) * 2.5, cy = Math.sin(p.a) * 2.5, fx = Math.sin(p.a), fy = -Math.cos(p.a); for (const s of [-1, 1]) v3dLine(p.x + cx * s + fx * w * s, p.y + cy * s + fy * w * s, 0, p.x + cx * s, p.y + cy * s, 15, S.a, 1.5); if (L) cnMan(L.spr, p.state === 'walk' ? POSE.walk0 + (Math.floor(p.step / WALK_PX) + 2) % WD.walkFrames : POSE.idle, p.x, p.y, 17, p.a); }); }
     if (CN.fly) add(90, () => { const f = CN.fly; cnMan(PLAYER_SPR, POSE.lie !== undefined ? POSE.swim0 : POSE.idle, player.x, player.y, f.h, Math.PI / 2 + (f.spin || 0)); });
   }
+  /** What a visitor carries, standing z px up. */
+  function cnHold(p, z) {
+      const k = p.cn.hold, R = z ? (x, y, w, h, c) => cnH(x, y, z + 6, w, h, c) : cnR; if (!k || p.x < CX - 10 || p.x > CX + VW + 10 || p.y < CY - 10 || p.y > CY + VH + 10) return;
+      const x = p.x + Math.cos(p.a) * 5 + Math.sin(p.a) * 2, y = p.y + Math.sin(p.a) * 5 - Math.cos(p.a) * 2;
+      if (k === 'balloon') { const c = CN_TOYC[p.cn.c % 6]; v3dLine(x, y, z + 6, x + 1, y - 1, z + 24, '#e8e8f0', 0.5); const [X, Y] = v3dAt(x + 1, y - 1, z + 25), q = CN.pic['bal' + c] || (CN.pic['bal' + c] = v3dMk(9, 11, (g) => { const D = (r, cc) => { for (let j = -6; j <= 6; j++) for (let i = -5; i <= 5; i++) if ((i / r) ** 2 + (j / (r + 1)) ** 2 <= 1.06) { g.fillStyle = cc; g.fillRect(4 + i, 5 + j, 1, 1); } }; D(4, '#181428'); D(3, c); g.fillStyle = furnShade(c, -0.2); g.fillRect(5, 7, 1, 1); g.fillRect(6, 5, 1, 2); g.fillStyle = '#ffffff'; g.fillRect(2, 3, 2, 1); g.fillRect(2, 4, 1, 1); })); ctx.drawImage(q, Math.round(X * RS) / RS - 4.5, Math.round(Y * RS) / RS - 5.5); }
+      else if (k === 'candy') { R(x - 2, y - 2, 4, 4, '#f8a8d0'); R(x - 2, y - 2, 2, 1, '#f8d8ec'); } else if (k === 'popcorn') { R(x - 1, y - 1, 3, 3, '#d83030'); R(x - 1, y - 2, 3, 1, '#f8f0c0'); }
+      else { R(x - 2, y - 2, 5, 5, '#181428'); R(x - 1, y - 1, 3, 3, CN_TOYC[p.cn.c % 6]); R(x - 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); R(x + 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); }
+  }
   drawPed = ((f) => function (p) {
+    if (cnLift(p)) return;
     if (p.cn && p.state !== 'down') {
       if (p.cn.role === 'stilts') { cnShade(p.x + 3, p.y + 4, 6, 5); return; }
-      f.apply(this, arguments); const k = p.cn.hold; if (!k || p.x < CX - 10 || p.x > CX + VW + 10 || p.y < CY - 10 || p.y > CY + VH + 10) return;
-      const x = p.x + Math.cos(p.a) * 5 + Math.sin(p.a) * 2, y = p.y + Math.sin(p.a) * 5 - Math.cos(p.a) * 2;
-      if (k === 'balloon') { const c = CN_TOYC[p.cn.c % 6]; v3dLine(x, y, 6, x + 1, y - 1, 24, '#e8e8f0', 0.5); const [X, Y] = v3dAt(x + 1, y - 1, 25), q = CN.pic['bal' + c] || (CN.pic['bal' + c] = v3dMk(9, 11, (g) => { const D = (r, cc) => { for (let j = -6; j <= 6; j++) for (let i = -5; i <= 5; i++) if ((i / r) ** 2 + (j / (r + 1)) ** 2 <= 1.06) { g.fillStyle = cc; g.fillRect(4 + i, 5 + j, 1, 1); } }; D(4, '#181428'); D(3, c); g.fillStyle = furnShade(c, -0.2); g.fillRect(5, 7, 1, 1); g.fillRect(6, 5, 1, 2); g.fillStyle = '#ffffff'; g.fillRect(2, 3, 2, 1); g.fillRect(2, 4, 1, 1); })); ctx.drawImage(q, Math.round(X * RS) / RS - 4.5, Math.round(Y * RS) / RS - 5.5); }
-      else if (k === 'candy') { cnR(x - 2, y - 2, 4, 4, '#f8a8d0'); cnR(x - 2, y - 2, 2, 1, '#f8d8ec'); } else if (k === 'popcorn') { cnR(x - 1, y - 1, 3, 3, '#d83030'); cnR(x - 1, y - 2, 3, 1, '#f8f0c0'); }
-      else { cnR(x - 2, y - 2, 5, 5, '#181428'); cnR(x - 1, y - 1, 3, 3, CN_TOYC[p.cn.c % 6]); cnR(x - 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); cnR(x + 2, y - 3, 1, 1, CN_TOYC[p.cn.c % 6]); }
+      f.apply(this, arguments); cnHold(p, 0);
       return;
     }
     return f.apply(this, arguments);
@@ -83636,7 +83723,7 @@ if (GDN.page) gdnDrawPage();
     add('strike', CN_STRIKE.x, CN_STRIKE.y + 13, 0, 7, 12, 1.6); add('strong', CN_STRONG.x, CN_STRONG.y + 11, 0, 8, 13, 1.2); add('watch', CN_STRIKE.x + 16, CN_STRIKE.y + 16, -0.8, 6, 12); add('watch', CN_STRONG.x + 18, CN_STRONG.y + 14, -0.9, 6, 12);
     for (const [x, y] of CN_ACTS) for (const u of [0.25, 0.9, 1.57, 2.24, 2.9]) { const X = x + Math.cos(u) * 25, Y = y + Math.sin(u) * 25; if (!cnHit(CN.sol, X, Y, 6)) add('watch', X, Y, angTo(X, Y, x, y), 8, 20, 0.9); }
     for (const [k, r] of Object.entries(CN_RIDE)) for (let i = 0; i < 4; i++) add('ride', r.q[0] - 20 + i * 13, r.q[1] + 5, 0, 60, 70, 1.3, { r: k });
-    for (const [x, y] of CN_TABLES) { add('sit', x - 4, y - 8, Math.PI, 14, 30, 0.8); add('sit', x + 4, y + 8, 0, 14, 30, 0.8); }
+    for (const [x, y] of CN_TABLES) { add('sit', x - 4, y - 8, Math.PI, 14, 30, 0.8, { gx: x - 4, gy: y - 17 }); add('sit', x + 4, y + 8, 0, 14, 30, 0.8, { gx: x + 4, gy: y + 17 }); }   // (g: where they get on and off the bench)
     for (let i = 0; i < 5; i++) add('watch', 1218 + i * 17, 4850 + (i % 2) * 5, angTo(1218 + i * 17, 4850, CN_SPEC.x, CN_SPEC.y), 8, 18, 1, { sp: 1 });
     add('tent', 1110, 4760, 0, 16, 26, 2.2); add('tent', 1104, 4766, 0, 16, 26, 1.5); add('hello', 1106, 4994, -0.9, 4, 7, 0.6); add('photo', 1080, 4806, 2.4, 5, 8, 0.7); add('photo', 1142, 4798, 1.2, 5, 8, 0.7);
     return (cnSpotL = L.filter((s) => s.k === 'sit' || !cnHit(CN.sol, s.x, s.y, 5)));
@@ -83656,14 +83743,14 @@ if (GDN.page) gdnDrawPage();
     sit: ['MY FEET HURT.', 'BEST NIGHT IN YEARS.'], tent: ['THE SHOW\'S STARTING!'], hello: ['TWO, PLEASE!', 'WE FINALLY MADE IT!'], photo: ['SAY CHEESE!', 'LOOK AT THOSE LIGHTS!'], bye: ['SEE YOU NEXT TIME!', 'WORTH EVERY PENNY.'],
   };
   const cnCry = (p, k, c = 0.3) => { if (Math.random() < c && onScreen(p.x, p.y, -6) && !speech.some((b) => b.who !== p && dist(b.who.x, b.who.y, p.x, p.y) < 40)) say(p, pick(CN_SAY[k]), 2.2); };
-  function cnFree(p) { const C = p.cn; if (C && C.spot) { if (C.spot.by === p) C.spot.by = null; C.spot = null; } p.sit = false; }
+  function cnFree(p) { const C = p.cn; if (C && C.spot) { if (p.sit && C.spot.gx) { p.x = C.spot.gx; p.y = C.spot.gy; } if (C.spot.by === p) C.spot.by = null; C.spot = null; } p.sit = false; }
   function cnGoTo(p, x, y) { const C = p.cn; C.path = cnPath(p.x, p.y, x, y); C.path.push([x, y]); C.st = 'go'; C.goT = 0; p.nav = null; p.state = 'walk'; }
   function cnNext(p) {
     const C = p.cn; cnFree(p);
     if (C.todo-- <= 0 || !cnOpen()) { const E = CN_EXITS.slice(0, 3).sort((a, b) => dist(p.x, p.y, ...a) - dist(p.x, p.y, ...b)); const e = Math.random() < 0.6 ? E[0] : E[1]; cnGoTo(p, ...e); C.st = 'leave'; cnCry(p, 'bye', 0.25); return; }
     const L = cnSpots().filter((s) => !s.by && s !== C.last && !(youOn(s.x, s.y)) && !(s.r && C.did === s.r) && !(s.k === 'tent' && C.show)); if (!L.length) { C.st = 'do'; C.t = 3; return; }
     let k = L.reduce((q, s) => q + s.w / (1 + dist(p.x, p.y, s.x, s.y) / 160), 0) * Math.random(), s = L[0]; for (const q of L) { k -= q.w / (1 + dist(p.x, p.y, q.x, q.y) / 160); if (k <= 0) { s = q; break; } }
-    s.by = p; C.spot = C.last = s; cnGoTo(p, s.x, s.y);
+    s.by = p; C.spot = C.last = s; cnGoTo(p, s.gx || s.x, s.gy || s.y);
   }
   function cnVisit(p, dt) {
     const C = p.cn;
@@ -83704,7 +83791,7 @@ if (GDN.page) gdnDrawPage();
     if (CN.show) { for (const o of CN.show) if ((o.t -= 0.5) <= 0 || all) { o.done = true; cnBack(o.p, 1110, 4764); if (!all) cnCry(o.p, 'watch', 0.5); } CN.show = CN.show.filter((o) => !o.done); }
   }
   /** Done here: an ordinary passer-by from now on, gone once out of sight. */
-  function cnLet(p) { cnFree(p); p.cn = { role: 'gone' }; if (p.who) p.who.ov = null; if (p.kind !== 'named') { p.path = nearestPedPath(p.x, p.y); resumePath(p); } if (p.state === 'idle') p.state = 'walk'; p.nav = null; }
+  function cnLet(p) { cnFree(p); if (cnLift(p)) p.y += 18; p.cn = { role: 'gone' }; if (p.who) p.who.ov = null; if (p.kind !== 'named') { p.path = nearestPedPath(p.x, p.y); resumePath(p); } if (p.state === 'idle') p.state = 'walk'; p.nav = null; }
   function cnDrop(p) { cnFree(p); peds = peds.filter((q) => q !== p); if (p.who && p.who.ent === p) { p.who.ent = null; p.who.ov = null; } }
   function cnAdd(kind, x, y, cn, set, who) {
     let p; if (who) { p = namedPed(who, x, y); who.ov = { st: { kind: 'at', loc: placeLoc('carnival'), via: 'walk', t0: nowH(), t1: nowH() + 6 }, until: nowH() + 6 }; }
@@ -83715,7 +83802,7 @@ if (GDN.page) gdnDrawPage();
   const CN_ACTOR = { fire: ['thug', { top: 'tank_red', hair: 'bald', bottom: 'jeans_black' }], juggle: ['civilian', { top: 'polo_yellow', hair: 'bandana', bottom: 'trackpants' }], statue: ['civilian', { top: 'suit_grey', hair: 'grey_crop', bottom: 'slacks_grey', skin: 'light' }], hoops: ['woman', { top: 'blouse_pink', hair: 'pigtails', bottom: 'shorts_red' }], mime: ['civilian', { top: 'sailor', hair: 'short_black', bottom: 'slacks', skin: 'light' }] };
   function cnCast() {
     const S = cnShow(), L = CN_STALLS.map((s, i) => [s.id, s.px, s.sy, Math.PI, i % 2 ? 'woman' : 'civilian', { top: s.game ? 'jersey' : 'apron', hair: ['straw_hat', 'visor', 'cap_red', 'bucket_hat'][(i + CNS.n) % 4] }]);
-    L.push(['boss', 1092, 4982, Math.PI, 'suit', { top: 'cn_coat', hair: 'cn_tophat', bottom: 'slacks', skin: 'light' }], ['strike', CN_STRIKE.x - 14, CN_STRIKE.y + 6, 2, 'civilian', { top: 'flannel', hair: 'cap_back' }], ['strong', CN_STRONG.x, CN_STRONG.y - 9, Math.PI, 'thug', { top: 'shirtless', hair: 'bald', bottom: 'trunks_red', skin: 'tan' }], ['spec', S.sp === 'cannon' ? 1172 : CN_SPEC.x - 42, S.sp === 'cannon' ? 4832 : 4822, 2.6, S.sp === 'knives' ? 'woman' : 'suit', { top: S.sp === 'knives' ? 'leather' : 'hawaiian', hair: S.sp === 'knives' ? 'long_black' : 'straw_hat' }]);
+    L.push(['boss', 1092, 4982, Math.PI, 'suit', { top: 'cn_coat', hair: 'cn_tophat', bottom: 'slacks', skin: 'light' }], ['strike', CN_STRIKE.x - 14, CN_STRIKE.y + 6, 2, 'civilian', { top: 'flannel', hair: 'cap_back' }], ['strong', CN_STRONG.x, CN_STRONG.y - 9, Math.PI, 'thug', { top: 'shirtless', hair: 'bald', bottom: 'trunks_red', skin: 'tan' }], ['spec', S.sp === 'cannon' ? 1177 : CN_SPEC.x - 42, S.sp === 'cannon' ? 4836 : 4822, 2.6, S.sp === 'knives' ? 'woman' : 'suit', { top: S.sp === 'knives' ? 'leather' : 'hawaiian', hair: S.sp === 'knives' ? 'long_black' : 'straw_hat' }]);
     S.acts.forEach((k, i) => L.push(['act' + i, CN_ACTS[i][0], CN_ACTS[i][1], Math.PI, ...CN_ACTOR[k]])); L.push(['stilts', 1110, 4900, 0, 'civilian', { top: 'tank_red', hair: 'cowboy', bottom: 'slacks' }]);
     return L;
   }
@@ -83772,6 +83859,7 @@ if (GDN.page) gdnDrawPage();
     if (!CN.up) { if (peds.some((p) => p.cn)) { for (const p of peds) if (p.cn && p.state !== 'down' && !p.pup && !onScreen(p.x, p.y, 16)) cnDrop(p); } return; }
     if ((CN.t -= dt) <= 0) { CN.t = 0.5; cnCrowd(); }
     if (SC !== CITY) return;
+    if (!player.car && !player.act && !player.layer && !roofActive() && player.x > CNB.x0 && player.x < CNB.x1 && player.y > CNB.y0 && player.y < CNB.y1 && !canStand(player.x, player.y, BODY_R, true)) { const q = findFreeSpot(player.x, player.y, 90); if (q) { player.x = q.x; player.y = q.y; } }   // (an old save, from when you could walk into things here)
     if (d < 330 && cnOpen() && CNM.seen !== CNS.n) { CNM.seen = CNS.n; chDid('cnvisit'); xpReward(10); }
     if (cnOpen() && (CN.sayT -= dt) <= 0) { CN.sayT = rnd(3.5, 7); const L = (CN.cast || []).filter((c) => (CN_BARK[c[0]] || c[0] === 'spec') && dist(c[1], c[2], player.x, player.y) < 105 && onScreen(c[1], c[2], -4)); if (L.length) { const c = pick(L), p = cnAt(c[0]); if (p && !(state.talk && state.talk.who === p)) say(p, pick(CN_BARK[c[0] === 'spec' ? cnShow().sp : c[0]]), 2.6); } }
     if (CN.want) { const q = cnRideAt(CN.want), [x, y] = q.r.q; if (dist(player.x, player.y, x, y) > 60 || player.car || !cnOpen()) CN.want = null; else if (!q.go) { const k = CN.want; CN.want = null; cnRideOn(k); } }
@@ -83798,7 +83886,7 @@ if (GDN.page) gdnDrawPage();
       return true;
     }
     if (A && A.kind === 'cnfly') {
-      const Y = CN.fly; if (!Y) { player.act = null; return false; } Y.t += dt; const u = clamp(Y.t / Y.d, 0, 1); player.x = Y.x0 + (Y.x1 - Y.x0) * u; player.y = Y.y0 + (Y.y1 - Y.y0) * u + (Y.t > Y.d && Y.net ? 0 : 0); Y.h = Math.sin(u * Math.PI) * 62 + (Y.net && u >= 1 ? Math.abs(Math.sin((Y.t - Y.d) * 6)) * 12 * Math.max(0, 1 - (Y.t - Y.d)) : 0); Y.spin = u < 1 ? Y.t * (Y.net ? 0 : 6) : 0;
+      const Y = CN.fly; if (!Y) { player.act = null; return false; } Y.t += dt; const u = clamp(Y.t / Y.d, 0, 1); player.x = Y.x0 + (Y.x1 - Y.x0) * u; player.y = Y.y0 + (Y.y1 - Y.y0) * u + (Y.t > Y.d && Y.net ? 0 : 0); Y.h = Math.sin(u * Math.PI) * 62 + (Y.net && u >= 1 ? Math.abs(Math.sin((Y.t - Y.d) * 6)) * 12 * Math.max(0, 1 - (Y.t - Y.d)) : 0) + (Y.net ? u * 10 : 0); Y.spin = u < 1 ? Y.t * (Y.net ? 0 : 6) : 0;
       if (u >= 1 && !Y.hit) { Y.hit = true; SFX.play(Y.net ? 'cn_cheer' : 'body_hit', { x: player.x, y: player.y }); if (!Y.net) shake = Math.max(shake, 0.3); }
       if (Y.t > Y.d + (Y.net ? 1.1 : 0.15)) { const net = Y.net; if (!net) A.stand = [clamp(player.x, 1210, 1326), 4846]; cnOff(true); if (net) say(player, 'I CAN FLY!', 2); else { player.downT = Math.max(player.downT || 0, 1.5); player.downA = player.a; say(player, 'OOF. MISSED THE NET.', 2.4); } }
       return true;
@@ -98248,6 +98336,121 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['BREAK A RENTAL', () => { const id = Object.keys(RENT.homes)[0], r = id && RENT.homes[id], k = r && RENT_K.find((q) => r.parts[q] > 0); if (k) { r.parts[k] = 0; rnSave(); } svSay(k ? RENT_PARTS[k][0] + ' BROKE' : 'NO RENTAL', k ? 'green' : 'red'); }]); return L; })(dbgRows);
   window.HH_RENT = { RENT, RNU, PARTS: RENT_PARTS, start: rnStart, stop: rnStop, hour: rnHour, tick: rnTick, app: rnMakeApp, offer: rnOffer, evict: rnEvict, furnish: rnFurnish, fix: rnFix, whyNot: rnWhyNot, open: rnOpen, chance: rnChance, base: rnBase, save: rnSave };
   // ==== end HH-RENT ====
+
+  // ==== HH-VOX (4.1, user): everybody has a voice of their own, and it goes on until they are done talking. ====
+  // The old 'talk' sound (one half-second mumble for everybody) is never played any more: a call to SFX.play('talk') only says "whoever stands
+  // here is talking". voxStep (once a frame) then says the line syllable by syllable: a conversation as long as its text is being typed out, a
+  // speech bubble for as long as the line takes to say. Skipping the text, or walking off, cuts the voice short. No words, only vowels and
+  // consonants picked by the letters. Loudness: the effects slider (SFX.clip goes through the same mixer).
+  // Who sounds how (voxMake): gender and age set pitch and throat size, personality sets speed, melody and roughness, and their id the rest, so
+  // the same person always has the same voice. A stranger in the street has one for as long as they are around.
+  const VOX_RATE = 16000, VOX_V = { A: [730, 1090, 2440], E: [530, 1840, 2480], I: [300, 2250, 2950], O: [520, 880, 2410], U: [330, 950, 2250] };
+  // personality: speed, melody (how far the pitch moves), pitch, breath, roughness, nose, loudness (added to or times the middle)
+  const VOX_P = { sunny: [1.08, 1.5, 1.06, 0, 0, 0, 1], grumpy: [0.88, 0.6, 0.9, 0, 0.4, 0, 1.05], shy: [1, 0.7, 1.05, 0.35, 0, 0, 0.75], smooth: [0.86, 0.9, 0.93, 0.15, 0, 0, 0.95],
+    nerdy: [1.16, 0.9, 1.05, 0, 0, 0.8, 0.95], tough: [0.94, 0.5, 0.88, 0, 0.3, 0, 1.08], gentle: [0.88, 0.9, 1, 0.25, 0, 0, 0.88], wild: [1.24, 1.8, 1.08, 0, 0.15, 0, 1.1],
+    proper: [0.94, 1.05, 1, 0, 0, 0.2, 0.95], dreamy: [0.78, 1.3, 1, 0.3, 0, 0, 0.88] };
+  const VOX = { by: new Map(), ent: new WeakMap(), n: 0, marks: [], talk: null, bub: new Map(), log: null };
+  /** A voice: key (the same key is always the same voice), fem, age in years, personality (none: one picked by the key), how: { ghost }. */
+  function voxMake(key, fem, age, pers, how = {}) {
+    const id = [key, fem ? 'F' : 'M', age < 16 ? 'k' : ''].join('|'); let v = VOX.by.get(id); if (v) { VOX.by.delete(id); VOX.by.set(id, v); return v; }
+    const h = hashStr('vox' + key), r = (i) => { let a = (h + i * 0x9E3779B9) | 0; a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d); a = Math.imul(a ^ (a >>> 12), 0x297a2d39); return ((a ^ (a >>> 15)) >>> 0) / 4294967296; };
+    const kinds = Object.keys(VOX_P), P = VOX_P[pers] || VOX_P[kinds[Math.floor(r(9) * kinds.length)]], old = clamp((age - 55) / 25, 0, 1), kid = age < 16;
+    v = { key, f0: (kid ? 290 + 70 * r(1) : fem ? 172 + 72 * r(1) - 22 * old : 88 + 56 * r(1) + 14 * old) * P[2], tract: kid ? 1.34 + 0.1 * r(2) : fem ? 1.1 + 0.15 * r(2) : 0.86 + 0.16 * r(2),
+      rate: (7.6 + 1.8 * r(3)) * P[0] * (1 - 0.18 * old), mel: (0.7 + 0.6 * r(4)) * P[1], breath: 0.05 + 0.15 * r(5) + P[3] + 0.12 * old + (how.ghost ? 0.7 : 0), rough: clamp(P[4] + 0.35 * old + (r(6) > 0.8 ? 0.25 : 0), 0, 0.75),
+      nose: P[5] + (r(7) > 0.8 ? 0.4 : 0), bright: 0.35 + 0.5 * r(8), open: 0.45 + 0.25 * r(10), vol: P[6] * (how.ghost ? 0.8 : 1), seed: h, syl: {} };
+    VOX.by.set(id, v); if (VOX.by.size > 60) VOX.by.delete(VOX.by.keys().next().value);
+    return v;
+  }
+  /** One syllable of a voice as an audio buffer: vowel A E I O U, on: 't' a hard start (T, K, P, S), 'm' a soft one (M, N, L, B), '' none. */
+  function voxSyl(v, vow, on) {
+    const k = vow + on; if (v.syl[k]) return v.syl[k];
+    const R = VOX_RATE, len = Math.floor(R * clamp(1.06 / v.rate, 0.09, 0.17)), lead = on === 't' ? Math.floor(R * 0.02) : 0, x = new Float32Array(len), F = VOX_V[vow].map((f) => f * v.tract), amp = [1, 0.9 + 0.6 * v.bright, 0.5 + 0.7 * v.bright];
+    let e1 = 0, s = (v.seed ^ hashStr(k)) | 1, ph = 0, cyc = 0, jit = 1, soft = 1; const nz = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 2147483648 - 1; };
+    const z = [[0, 0], [0, 0], [0, 0], [0, 0]], res = (q, i, f, bw) => { const c = Math.exp(-Math.PI * bw / R), y = q * (1 - c) * 2 + 2 * c * Math.cos(TAU * f / R) * z[i][0] - c * c * z[i][1]; z[i][1] = z[i][0]; z[i][0] = y; return y; };
+    for (let i = 0; i < len; i++) {
+      const t = (i - lead) / (len - lead), on_ = Math.max(0, i - lead) / R, glide = Math.min(1, on_ / 0.035), shut = clamp((t - 0.72) / 0.28, 0, 1);
+      let e = 0;
+      if (i >= lead) {
+        ph += v.f0 * (1 + 0.03 * Math.sin(Math.PI * t)) * jit / R; if (ph >= 1) { ph -= 1; cyc++; jit = 1 + nz() * (0.008 + 0.05 * v.rough); soft = cyc % 2 ? 1 - 0.6 * v.rough : 1; }
+        const p = ph / v.open; e = (p < 1 ? (2 * p - 3 * p * p) * soft : 0) + nz() * v.breath * (p < 1 ? 0.5 : 0.2);
+      }
+      const e0 = e; e -= (0.8 + 0.17 * v.bright) * e1; e1 = e0;       // (lifts the high end, or every vowel is the same hum)
+      const f1 = (on === 'm' ? 260 + (F[0] - 260) * glide : F[0] * (0.75 + 0.25 * glide)) * (1 - 0.35 * shut), f2 = F[1] + (1500 * v.tract - F[1]) * (1 - glide) * 0.6;
+      let y = res(e, 0, f1, 80 + 60 * v.breath) * amp[0] - res(e, 1, f2, 110) * amp[1] + res(e, 2, F[2], 170) * amp[2];
+      y += res(e, 3, 270 * v.tract, 60) * (v.nose * 0.5 + (on === 'm' ? 0.7 * (1 - glide) : 0));
+      const env = i < lead ? 0 : Math.min(1, on_ / 0.012) * (on === 'm' ? 0.5 + 0.5 * glide : 1) * (1 - shut * shut);
+      x[i] = y * env;
+    }
+    let e2 = 0; for (const q of x) e2 += q * q; const g = 0.2 / Math.sqrt(e2 / len + 1e-12); let q1 = 0;
+    for (let i = 0; i < len; i++) { let y = x[i] * g; if (i < lead * 1.6) { const n = nz(); y += (n - q1) * 0.09 * Math.sin(Math.PI * i / (lead * 1.6)); q1 = n; } x[i] = Math.round(Math.tanh(y * 1.1) * 96) / 96; }   // (coarse steps, like the game's other sounds)
+    const b = new AudioBuffer({ length: len, sampleRate: R, numberOfChannels: 1 }); b.copyToChannel(x, 0); return (v.syl[k] = b);
+  }
+  /** The voice of somebody in the world (a speech bubble has no name). */
+  function voxOf(who) {
+    if (!who) return null; const N = who.vox || (who.who && who.who.id && who.who.gender ? who.who : null);
+    if (N) return voxMake(N.id, N.gender === 'F', N.age, N.personality);
+    let v = VOX.ent.get(who); if (v) return v;
+    const nm = (who.pan && who.pan.per && who.pan.per.name) || (who.dealer && who.dealer.name) || '', row = PF_NAMED[nm], o = pfLook(who), old = o && /^(silver|grey_crop)$/.test(o.hair);
+    v = voxMake(nm || 'ped' + (++VOX.n), row && row.fem !== undefined ? !!row.fem : !row && !!((o && o.fem) || who.kind === 'woman' || (nm && femName(nm))), who.kid ? 9 : row ? [27, 42, 54, 70][row.a || 0] : old ? 66 : 35, { thug: 'tough', redgang: 'tough', redbat: 'tough', cop: 'tough' }[who.kind]);
+    VOX.ent.set(who, v); return v;
+  }
+  /** The voice of whoever a conversation is with; null for a thing (a board, a wallet). */
+  function voxTalk(t) {
+    const n = t.n || {}, N = NPC_BY[n.id]; if (N) return voxOf({ who: N });
+    let w = null; try { w = pfWho(t); } catch (e) { /* no face */ }
+    if (!w && !t.kcEv && n.id !== 'ho' && t.who && t.who.kind && !PF_THINGS.test(n.name || '')) return voxOf(t.who);   // somebody whose looks aren't made yet
+    if (!w) return t.phone ? voxMake(n.id || n.name, n.id === 'vz911' || femName(n.name), 38, 'proper') : null;
+    const K = NPC_BY[w.key.split('|')[0]]; if (K) return voxOf({ who: K });
+    if (n.name === 'STRANGER' || !n.name) return voxOf(t.who);       // a mugger, a dealer you haven't met
+    const q = w.q(), v = voxMake(n.id === 'gs' ? 'gs' : w.key.split('|')[0], !!q.fem || n.id === 'gs', /^TRICK/.test(n.name) || (t.who && t.who.kid) ? 9 : [27, 42, 54, 70][q.a || 0], n.id === 'rg' ? 'tough' : n.personality, w.how);
+    if (t.who && !t.phone && typeof t.who === 'object') VOX.ent.set(t.who, v);
+    return v;
+  }
+  const voxNew = (v, s, src) => ({ v, s, src, pos: 0, next: 0, n: 0, live: [], sung: -1, least: Math.min(2, (s.match(/[AEIOUY]+/g) || (/[A-Z0-9]/.test(s) ? [1] : [])).length) });
+  /** Say what is due of a line that has been said up to character pos. */
+  function voxSay(L, pos, x, y, phone) {
+    const N = SFX.node(); if (!N || !L.v || !L.least) return; const now = N.ac.currentTime, v = L.v, s = L.s, done = pos >= s.length;
+    L.pos = pos; if (now + 0.03 < L.next || (done && L.n >= L.least)) return;
+    const at = Math.min(s.length - 1, Math.floor(pos)); let i = at; while (i < s.length && !/[AEIOUY0-9]/.test(s[i])) i++; if (i >= s.length) { i = at; while (i > 0 && !/[AEIOUY0-9]/.test(s[i])) i--; }
+    // a breath where a sentence ended since the last syllable
+    if (L.sung >= 0 && !done && /[.?!,]/.test(s.slice(L.sung, at)) && !L.gap) { L.gap = true; L.next = Math.max(now, L.next) + 0.07; return; }
+    L.gap = false; L.sung = at;
+    const c = s[i] || 'U', b = s[i - 1] || ' ', vow = c === 'Y' ? 'I' : /\d/.test(c) ? 'EIUOA'[+c % 5] : VOX_V[c] ? c : 'U', on = /[PTKSFCXQ]/.test(b) ? 't' : /[A-Z]/.test(b) && !/[AEIOUY]/.test(b) ? 'm' : '';
+    // the melody: a wander of their own, up at the end of a question, down at the end of anything else
+    const m = /[.?!]/.exec(s.slice(i)), left = m ? m.index : s.length - i, end = clamp(1 - left / 9, 0, 1), q = m && m[0] === '?', loud = m && m[0] === '!';
+    const semi = v.mel * (1.5 * Math.sin(L.n * 1.9 + v.seed % 7) + (((hashStr(s.slice(0, i + 1)) >>> 5) % 100) / 100 - 0.5) * 1.6 + (loud ? 1 : 0)) + end * (q ? 3.2 : -2.2) * (0.6 + 0.4 * Math.min(1.5, v.mel));
+    const rate = Math.pow(2, clamp(semi, -4, 5) / 12), t0 = Math.max(now + 0.005, L.next < now - 0.1 ? 0 : L.next), P = SFX.clip(voxSyl(v, vow, on), { x, y, vol: 0.3 * v.vol * (loud ? 1.12 : 1) * (0.88 + 0.12 * ((L.n + 1) % 2)), rate, at: t0, phone, echo: 0.08 });
+    L.next = t0 + (0.94 + 0.12 * (hashStr(s + i) % 100) / 100) / v.rate; L.n++; if (P) { L.live = L.live.filter((o) => o.end > now); L.live.push(P); }
+    if (VOX.log) VOX.log.push([+t0.toFixed(3), v.key, vow + on, +rate.toFixed(2), at, s.length]);
+  }
+  const voxCut = (L) => { for (const o of L.live) o.stop(); L.live = []; };
+  /** Once a frame, after everything has moved. */
+  function voxStep() {
+    const t = state.talk, M = VOX.marks; VOX.marks = [];
+    let L = VOX.talk;
+    if (L && (L.src !== t || L.s !== t.text || t.shown < L.shown)) { if (!t || L.src !== t || L.shown < L.s.length) voxCut(L); L = VOX.talk = null; }
+    if (t && t.text && !L) { let v = null; try { v = voxTalk(t); } catch (e) { if (!VOX.err) console.warn('voices', VOX.err = e); } L = VOX.talk = voxNew(v, t.text, t); L.shown = 0; }
+    if (L) {
+      if (t.shown - L.shown > 12 && t.shown >= t.text.length) { voxCut(L); L.least = 0; }          // skipped to the end
+      if (t.shown > L.shown || t.shown >= t.text.length) voxSay(L, t.shown, t.phone ? null : t.who && t.who.x, t.phone ? null : t.who && t.who.y, t.phone);   // (paused: it waits)
+      L.shown = t.shown;
+    }
+    for (const m of M) {
+      if (t && t.who && (t.phone || dist(t.who.x, t.who.y, m.x, m.y) < 14)) continue;                 // the conversation speaks for itself
+      let b = speech.find((q) => q.who && q.who !== player && q.t < 0.3 && dist(q.who.x, q.who.y, m.x, m.y) < 3);
+      if (!b) { const near = (SC === CITY ? peds : (state.inside && state.inside.npcs) || []).find((p) => dist(p.x, p.y, m.x, m.y) < 3); if (!near) continue; b = { who: near, s: 'HEY THERE.', t: 0, life: 0.8, own: T }; }
+      if (!VOX.bub.has(b)) { const q = voxNew(voxOf(b.who), b.s, b); q.len = clamp((b.s.match(/[AEIOUY]+/g) || [1]).length / (q.v ? q.v.rate : 8), 0.25, Math.max(0.3, b.life - 0.2)); VOX.bub.set(b, q); }
+    }
+    for (const [b, q] of VOX.bub) {
+      const bt = b.own !== undefined ? T - b.own : b.t, pos = bt / q.len * b.s.length;
+      if (b.own === undefined && !speech.includes(b)) { voxCut(q); VOX.bub.delete(b); continue; }
+      if (pos >= b.s.length && q.n >= q.least) { VOX.bub.delete(b); continue; }
+      if (bt !== q.bt) voxSay(q, pos, b.who.x, b.who.y); q.bt = bt;
+    }
+  }
+  SFX.play = ((f) => function (name, o) { if (name === 'talk') { if (o && o.x != null && VOX.marks.length < 8) VOX.marks.push({ x: o.x, y: o.y }); return null; } return f.apply(this, arguments); })(SFX.play);
+  window.HH_VOX = { VOX, make: voxMake, syl: voxSyl, of: voxOf, talk: voxTalk, step: voxStep };   // (for tests)
+  // ==== end HH-VOX ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
