@@ -53026,8 +53026,15 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const RH = new Map();                                            // map piece 'i_j' -> { h: Uint8Array S*S | null, used }
   /** Roof heights of one map piece (null: no buildings on it), labelled exactly as v3dChunk does. */
   function roofLevels(i, j) {
-    const S = CHUNKS.size, b = bldChunk(i, j);
+    const k = i + '_' + j, J = RHW.job;
+    if (J && J.k === k) { RHW.job = null; return v3dRun(J.g); }     // HH-JUMPLAG: half done already: just the rest of it
+    return v3dRun(roofLevelsJob(i, j));
+  }
+  /** HH-JUMPLAG: roofLevels a slice at a time; same result. */
+  function* roofLevelsJob(i, j) {
+    const S = CHUNKS.size, b = yield* bldChunkJob(i, j);
     if (!b.lv) return null;
+    yield;
     const ox = i * S, oy = j * S, lv = b.lv.slice(), out = new Uint8Array(S * S);
     let flat = [], any = false;
     try { flat = v3dFlatRects(); } catch (e) { /* not set up yet */ }
@@ -53039,7 +53046,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const p of SMASH_CHUNK.get('g' + i + '_' + j) || []) { const x = p.x - ox, y = p.y - oy; if (x >= 0 && y >= 0 && x < S && y < S) prop[y * S + x] = 1; }
     const inW = v3dInB(flat);                                       // (HH-3DSMOOTH: building and not flat, as before)
     const seen = new Uint8Array(S * S), q = [];
+    yield;
     for (let s0 = 0; s0 < S * S; s0++) {
+      if (s0 && !(s0 & 32767)) yield;
       if (!lv[s0] || seen[s0]) continue;
       seen[s0] = 1; q.length = 0; q.push(s0);
       let x0 = S, y0 = S, x1 = -1, y1 = -1, edge = false, skip = false;
@@ -53047,6 +53056,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         const c = q[h], x = c % S, y = (c - x) / S;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         if (prop[c]) skip = true;
+        if (h % 5000 === 4999) yield;
         if (x === 0 || y === 0 || x === S - 1 || y === S - 1) edge = true;
         if (x > 0 && lv[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q.push(c - 1); }
         if (x < S - 1 && lv[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; q.push(c + 1); }
@@ -53055,7 +53065,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       }
       let H = V3D.HLOW;
       if (!skip && q.length >= 12) {
-        const B = edge ? v3dWhole(ox + s0 % S, oy + ((s0 / S) | 0), inW)
+        const B = edge ? yield* v3dWholeJob(ox + s0 % S, oy + ((s0 / S) | 0), inW)
           : { w: x1 - x0 + 1, h: y1 - y0 + 1, a: (oy + ((s0 / S) | 0)) * CITY.w + ox + s0 % S };
         H = Math.min(B.w, B.h) < V3D.LOWMAX ? V3D.HLOW : v3dHeight(B);
       }
@@ -53063,6 +53073,35 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       any = true;
     }
     return any ? out : null;
+  }
+  // HH-JUMPLAG (4.1, user): the roofs round you used to be worked out in the frame you jumped, which froze the picture for a
+  // moment, and were forgotten 20 s later, so the next jump froze again. The pieces within RHW.NEAR px of you are now made
+  // ahead of time, a slice a frame (HH-SMOOTH's shared allowance), and kept while you're near (indoors: near the door you came in by).
+  const RHW = { NEAR: 200, BUDGET: 3, job: null, barn: false };
+  function roofWarm() {
+    const city = SC === CITY && !state.inside, o = !city && state.inside && state.inside.door && state.inside.door.out;
+    if (!player || state.mode === 'title' || !(city || o) || (player.car && Math.abs(player.car.speed || 0) > 40)) return;
+    const S = CHUNKS.size, p = o ? { x: o[0], y: o[1] } : player.car || player, t0 = performance.now();
+    let near = null, nd = 1e9;                                       // the nearest piece still to make
+    const want = (i, j, d) => {
+      if (i < 0 || j < 0 || i >= CHUNKS.cols || j >= CHUNKS.rows) return;
+      const k = i + '_' + j, e = RH.get(k);
+      if (e) e.used = T; else if (d < nd) { nd = d; near = [i, j, k]; }
+    };
+    for (let j = Math.floor((p.y - RHW.NEAR) / S); j <= Math.floor((p.y + RHW.NEAR) / S); j++) for (let i = Math.floor((p.x - RHW.NEAR) / S); i <= Math.floor((p.x + RHW.NEAR) / S); i++) {
+      want(i, j, Math.hypot(p.x - clamp(p.x, i * S, i * S + S), p.y - clamp(p.y, j * S, j * S + S)));
+    }
+    if (!near && !RHW.barn && city) {                                        // the barn's garage takes its roof height from the barn (rzcH)
+      const i = Math.floor((BG.x + BG.w + 3) / S), j = Math.floor((BG.y + BG.h - 6) / S);
+      if (RH.has(i + '_' + j)) { RHW.barn = true; rzcH(RZC.by.get(BG)); } else want(i, j, 0);
+    }
+    if (!near) { RHW.job = null; if (!JMP.props) jumpProps(); return; }
+    if (!RHW.job || RHW.job.k !== near[2]) RHW.job = { k: near[2], g: roofLevelsJob(near[0], near[1]) };
+    const J = RHW.job, ms = bgLeft(RHW.BUDGET);
+    let r;
+    do r = J.g.next(); while (!r.done && performance.now() - t0 < ms);
+    if (r.done) { RHW.job = null; RH.set(J.k, { h: r.value, used: T }); }
+    bgDone(t0);
   }
   /** Roof height in world px of the building at city pixel (x, y): 0 = open ground (or not the city). */
   function roofH(x, y) {
@@ -53243,6 +53282,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const r = f.apply(this, arguments);
     try {
       if (player) roofMark();
+      roofWarm();                                                  // HH-JUMPLAG
       if (T - RZ.sweep > 2) { RZ.sweep = T; for (const [k, e] of RH) if (T - e.used > 20) RH.delete(k); }
     } catch (e) { /* never break the frame */ }
     return r;
@@ -53418,7 +53458,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     let h = 0;
     for (const c of cars) {
       if (c.gone || c === player.car || layerOf(c) > 0) continue;
-      const dx = x - c.x, dy = y - c.y;
+      const dx = x - c.x, dy = y - c.y, far = c.hw + c.hl + pad * 2;
+      if (dx > far || dx < -far || dy > far || dy < -far) continue;   // HH-JUMPLAG: nowhere near (a board in the air asks about every car 200 times a frame)
       if (Math.abs(dx * Math.cos(c.a) + dy * Math.sin(c.a)) < c.hw + pad && Math.abs(dx * hx(c.a) + dy * hy(c.a)) < c.hl + pad) h = Math.max(h, c.hl > 18 ? JMP_TRUCK : JMP_CAR);
     }
     return h;
@@ -53748,30 +53789,20 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!job) return false;
     const { W, bx0, by0, bw, bh, mk } = job;
     // your pixels as they are before the dark goes over (only when a light from another height reaches your box)
+    // HH-JUMPLAG (4.1, user): all of this is drawn canvas to canvas. It used to read the picture back (getImageData, four
+    // times a frame), which made the game wait for the graphics chip on every frame of a jump at night.
     let S = null;
-    if (job.pd) { try { S = ctx.getImageData(bx0, by0, bw, bh); } catch (e) { S = null; } }
+    if (job.pc) { try { S = zrCanvas('s', bw, bh); S[1].drawImage(ctx.canvas, bx0, by0, bw, bh, 0, 0, bw, bh); } catch (e) { S = null; } }
     ctx.drawImage(NIGHT, 0, 0, VW, VH, 0, 0, VW, VH);
     ZR.last = job;                                                 // (tests)
     if (S) {
       // on you: the dark as it would be with only the lights at your height (P); everywhere else: as drawn
       try {
-        const R = ctx.getImageData(bx0, by0, bw, bh), r = R.data, s = S.data, md = job.md, pd = job.pd, Wi = job.Wi;
-        const [nx0, ny0] = job.nb, nw = job.nw, nh = job.nh;
-        let any = false;
-        for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
-          const k4 = (j * bw + i) * 4, m = md[k4 + 3] / 255;
-          if (m <= 0) continue;
-          const dx = bx0 + i + 0.5, dy = by0 + j + 0.5;
-          const qx = Math.floor(Wi.a * dx + Wi.c * dy + Wi.e) - nx0, qy = Math.floor(Wi.b * dx + Wi.d * dy + Wi.f) - ny0;
-          if (qx < 0 || qy < 0 || qx >= nw || qy >= nh) continue;
-          const n4 = (qy * nw + qx) * 4, ap = pd[n4 + 3] / 255;
-          for (let c = 0; c < 3; c++) {
-            const want = pd[n4 + c] * ap + s[k4 + c] * (1 - ap);
-            r[k4 + c] = Math.round(r[k4 + c] + m * (want - r[k4 + c]));
-          }
-          any = true;
-        }
-        if (any) ctx.putImageData(R, bx0, by0);
+        const [sc, sg] = S, [nx0, ny0] = job.nb, { nw, nh } = job;
+        sg.setTransform(W.a, W.b, W.c, W.d, W.e - bx0, W.f - by0); sg.drawImage(job.pc, 0, 0, nw, nh, nx0, ny0, nw, nh);
+        sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'destination-in'; sg.drawImage(mk, 0, 0);
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(sc, 0, 0, bw, bh, bx0, by0, bw, bh); ctx.restore();
       } catch (e) { /* leave it as drawn */ }
     }
     // the added glows and dots: the ones from other heights near you stay off your pixels
@@ -53844,7 +53875,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       mg.drawImage(r.img, r.sx, r.sy, r.sw, r.sh, lx, ly, r.sw, r.sh);
     }
     mg.setTransform(1, 0, 0, 1, 0, 0);
-    const job = { W, Wi, bx0, by0, bw, bh, mk, nb: [nx0, ny0, nx1, ny1], nw, nh, pd: null, md: null };
+    const job = { W, Wi, bx0, by0, bw, bh, mk, nb: [nx0, ny0, nx1, ny1], nw, nh, pc: null };
     // does a light from another height reach your box at all? (no: the dark goes over as usual)
     const hits = (x, y, rx, ry) => { const X = x - CX, Y = y - CY; return X + rx > nx0 && X - rx < nx1 && Y + ry > ny0 && Y - ry < ny1; };
     let need = false;
@@ -53852,7 +53883,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!need) for (const [x, y, rx, ry, , , add] of glows) if (!add && hits(x, y, rx, ry) && !zrLit(x, y, air, pz)) { need = true; break; }
     if (!need) return job;
     // P: the dark with only the lights that reach you (same steps as drawNight, the others left out)
-    const [, pg] = zrCanvas('p', nw, nh);
+    const [pc, pg] = zrCanvas('p', nw, nh);
     pg.setTransform(1, 0, 0, 1, -nx0, -ny0);
     pg.fillStyle = 'rgba(' + sky.c.join(',') + ',' + sky.a.toFixed(3) + ')'; pg.fillRect(nx0, ny0, nw, nh);
     pg.globalCompositeOperation = 'destination-out'; pg.fillStyle = '#000';
@@ -53864,8 +53895,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
     pg.globalAlpha = 1; pg.globalCompositeOperation = 'source-over';
     for (const [x, y, rx, ry, c, k, add] of glows) if (!add && zrLit(x, y, air, pz)) glowPool(pg, x, y, rx, ry, c, k, false);
-    job.pd = pg.getImageData(0, 0, nw, nh).data;
-    job.md = mg.getImageData(0, 0, bw, bh).data;
+    job.pc = pc;
     return job;
   }
   // record your sprite's draws while you're drawn up high (not the faint shadow passes)
@@ -83065,7 +83095,7 @@ if (GDN.page) gdnDrawPage();
   const FC_MARK = { id: 'fclub', name: 'FIGHT CLUB', x: 0, y: 0, icon: 'mm_fclub' };
   /** That map piece is made again: its picture (the door on it), which of it is building, and the 3D walls. */
   function fcRedo(x, y) {
-    const S = CHUNKS.size; for (const Y of new Set([Math.floor((y - 10) / S), Math.floor((y + 10) / S)])) { const k = Math.floor(x / S) + '_' + Y; LAZY.delete('g' + k); BLD.delete(k); V3D.B.delete(k); if (V3D.job && V3D.job.k === k) V3D.job = null; }
+    const S = CHUNKS.size; for (const Y of new Set([Math.floor((y - 10) / S), Math.floor((y + 10) / S)])) { const k = Math.floor(x / S) + '_' + Y; LAZY.delete('g' + k); BLD.delete(k); RH.delete(k); if (RHW.job && RHW.job.k === k) RHW.job = null; V3D.B.delete(k); if (V3D.job && V3D.job.k === k) V3D.job = null; }
     CURB_DOORS = null;
   }
   function fcPlace(i) {
