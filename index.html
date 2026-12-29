@@ -4906,6 +4906,16 @@ window.RetroSFX = (() => {
   const buffers = {};
   const raw = {};
   let ac = null, master = null, echoIn = null, muted = false;
+  // ==== HH-SOUNDSET (4.0, user): three volumes (SETTINGS > SOUND). Every sound goes to the mixer through one of three gains,
+  // bus.fx, bus.music or bus.eng, and its echo through the matching ebus. catOf picks which: the 'Music' group and the fair
+  // organ are music; car, boat and helicopter motors are engines; the rest are effects. ====
+  const VOLS = { fx: 1, music: 1, eng: 1 }, bus = {}, ebus = {}, volG = (v) => Math.pow(v, 1.5);
+  const catOf = (name) => { const r = SOUND_BANK[name]; return (r && r.group === 'Music') || name === 'calliope' ? 'music' : /^(eng_|engine$|boat$|heli$)/.test(name) ? 'eng' : 'fx'; };
+  function setVol(k, v) {
+    if (!(k in VOLS)) return;
+    VOLS[k] = Math.max(0, Math.min(1, v));
+    if (ac) for (const b of [bus[k], ebus[k]]) b.gain.setTargetAtTime(volG(VOLS[k]), ac.currentTime, 0.03);
+  }
   const listener = { x: 0, y: 0, a: 0 };                  // a: the way the camera faces (HH-CAMTURN)
   const voices = {}, lastPlay = {};
   const loops = [];
@@ -4939,6 +4949,7 @@ window.RetroSFX = (() => {
       const dl = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(), ret = ac.createGain();
       dl.delayTime.value = 0.112; fb.gain.value = 0.36; lp.type = 'lowpass'; lp.frequency.value = 2400; ret.gain.value = 0.55;
       echoIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(ret); ret.connect(master);
+      for (const k of Object.keys(VOLS)) { bus[k] = ac.createGain(); ebus[k] = ac.createGain(); bus[k].gain.value = ebus[k].gain.value = volG(VOLS[k]); bus[k].connect(master); ebus[k].connect(echoIn); }   // HH-SOUNDSET
     }
     if (ac.state === 'suspended') ac.resume();
   }
@@ -4950,10 +4961,10 @@ window.RetroSFX = (() => {
     return { vol: Math.max(0, Math.min(1, 1 - (d - 70) / 230)), pan: Math.max(-0.85, Math.min(0.85, sx / 150)) };
   }
 
-  function route(rec, gainNode) {
+  function route(rec, gainNode, cat = 'fx') {
     const p = ac.createStereoPanner();
-    gainNode.connect(p).connect(master);
-    if (rec.echo) { const e = ac.createGain(); e.gain.value = rec.echo; p.connect(e).connect(echoIn); }
+    gainNode.connect(p).connect(bus[cat]);
+    if (rec.echo) { const e = ac.createGain(); e.gain.value = rec.echo; p.connect(e).connect(ebus[cat]); }
     return p;
   }
 
@@ -4975,7 +4986,7 @@ window.RetroSFX = (() => {
     const g = ac.createGain();
     g.gain.value = vol;
     src.connect(g);
-    route(rec, g).pan.value = sp.pan;
+    route(rec, g, catOf(name)).pan.value = sp.pan;
     const t = now + (opts.delay || 0);
     src.start(t);
     const v = { src, end: t + src.buffer.duration / src.playbackRate.value };
@@ -5001,8 +5012,8 @@ window.RetroSFX = (() => {
           if (rec.muffle) {                              // HH-RAINSND
             this.f = ac.createBiquadFilter(); this.f.type = 'lowpass'; this.f.Q.value = 0.5;
             this.f.frequency.value = Math.min(20000, ac.sampleRate * 0.45);
-            this.g.connect(this.f); this.p = route(rec, this.f);
-          } else this.p = route(rec, this.g);
+            this.g.connect(this.f); this.p = route(rec, this.f, catOf(name));
+          } else this.p = route(rec, this.g, catOf(name));
           this.src.start(0, ((o.offset || 0) % 1) * this.src.buffer.duration);
         }
         const sp = spatial(x, y), now = ac.currentTime;
@@ -5018,11 +5029,11 @@ window.RetroSFX = (() => {
   }
 
   function setListener(x, y, a = 0) { listener.x = x; listener.y = y; listener.a = a; }
-  const node = () => (ac ? { ac, master } : null);              // HH-ARCADE: the arcade games make their own sounds and music
+  const node = () => (ac ? { ac, master: bus.fx, music: bus.music } : null);              // HH-ARCADE: the arcade games make their own sounds and music
   function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.85, ac.currentTime, 0.02); }
 
   return { node,
-    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, loop, setListener, setMuted,
+    SOUND_BANK, INST, NOTE, hit, held, ready, unlock, play, loop, setListener, setMuted, setVol, VOLS, catOf,
     get muted() { return muted; },
     /** For tooling/tests: rendered sample data per sound. */
     rendered: (name) => raw[name],
@@ -5757,6 +5768,27 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (btn) { btn.textContent = m ? 'Sound: off' : 'Sound: on'; btn.setAttribute('aria-pressed', String(!m)); }
     const sb = document.getElementById('btn-sound');
     if (sb) { sb.textContent = m ? 'Snd off' : 'Snd'; sb.setAttribute('aria-pressed', String(!m)); }
+    if (SNDS.up) setSave('mute', m ? 1 : 0);
+  }
+  /** One value in hh_settings. */
+  function setSave(k, v) { try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o[k] = v; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ } }
+  // HH-SOUNDSET (4.0, user): SETTINGS > SOUND. Volumes in steps of 10 (hh_settings.vol { fx, music, eng }, 0-100) and SOUND ON /
+  // OFF (hh_settings.mute, the same switch as the N key). A step plays a bit of what it changes.
+  const SNDS = { up: false, last: null };
+  try {
+    const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {};
+    for (const k of Object.keys(SFX.VOLS)) { const v = o.vol && o.vol[k]; if (typeof v === 'number' && v >= 0 && v <= 100) SFX.setVol(k, v / 100); }
+    if (o.mute) setMuted(true);
+  } catch (e) { /* all on */ }
+  SNDS.up = true;
+  const sndPct = (k) => Math.round(SFX.VOLS[k] * 100);
+  function sndStep(k, d) {
+    const v = clamp(sndPct(k) + d * 10, 0, 100);
+    if (v === sndPct(k)) { SFX.play('deny'); return; }
+    SFX.setVol(k, v / 100);
+    setSave('vol', { fx: sndPct('fx'), music: sndPct('music'), eng: sndPct('eng') });
+    if (SNDS.last) { try { SNDS.last.src.stop(); } catch (e) { /* over already */ } }
+    SNDS.last = k === 'fx' ? (SFX.play('cash'), null) : SFX.play(k === 'music' ? 'bk_beat' : 'eng_i4_on');
   }
 
   // ===================================================================
@@ -9741,9 +9773,39 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   try { const v = (JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}).scale; if (RS_OPTS.includes(v)) RS = v; } catch (e) { /* defaults */ }
   function setRenderScale(v) {
     if (!RS_OPTS.includes(v)) return;
-    RS = v;
+    RS = v; RSA.own = v; RSA.quiet = 4; RSA.sat = false; RSA.bad = RSA.was = 0; setSave('autoAt', 0);
     try { const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {}; o.scale = v; localStorage.setItem('hh_settings', JSON.stringify(o)); } catch (e) { /* private mode */ }
     fitView();
+  }
+  // ==== HH-AUTOSCALE (4.0, user): SETTINGS > AUTO SCALE, ON by default (hh_settings.auto 'off' when not). While it's on and the
+  // game runs under RSA_LOW frames a second for two stretches in a row, the pixel scale goes down one step and a prompt says so.
+  // The player's own scale (RSA.own, hh_settings.scale) is kept: turning AUTO SCALE off goes back to it and nothing but the
+  // player changes it after that. If a step down hardly helped, the picture isn't what's slow and it stops there (RSA.sat).
+  // The lowered scale is remembered (hh_settings.autoAt), so the next visit doesn't start slow. ====
+  const RSA = { on: true, own: RS, last: 0, t: 0, n: 0, bad: 0, was: 0, quiet: 4, sat: false }, RSA_LOW = 25, RSA_SPAN = 3;
+  try {
+    const o = JSON.parse(localStorage.getItem('hh_settings') || '{}') || {};
+    if (o.auto === 'off') RSA.on = false;
+    else if (RS_OPTS.includes(o.autoAt) && o.autoAt < RS) RS = o.autoAt;
+  } catch (e) { /* on */ }
+  function rsaSet(on) {
+    RSA.on = !!on; RSA.t = RSA.n = RSA.bad = RSA.was = 0; RSA.quiet = 4; RSA.sat = false; setSave('auto', on ? 'on' : 'off'); SFX.play('menu_move');
+    if (!on && RS !== RSA.own) setRenderScale(RSA.own);
+  }
+  /** Every frame, with the browser's own frame time (s). Only frames of play count, and none longer than 1/4 s (the tab slept). */
+  function rsaTick(now) {
+    const d = (now - RSA.last) / 1000; RSA.last = now;
+    if (!RSA.on || RSA.sat || state.mode !== 'play' || state.paused || state.trans || document.visibilityState === 'hidden' || !(d > 0) || d > 0.25) { RSA.t = RSA.n = 0; return; }
+    if (RSA.quiet > 0) { RSA.quiet -= d; return; }               // just started or just changed: let it settle
+    RSA.t += d; RSA.n++;
+    if (RSA.t < RSA_SPAN) return;
+    const fps = RSA.n / RSA.t; RSA.t = RSA.n = 0;
+    if (RSA.was) { if (fps < RSA.was * 1.12) { RSA.sat = true; return; } RSA.was = 0; }
+    RSA.bad = fps < RSA_LOW ? RSA.bad + 1 : 0;
+    if (RSA.bad < 2 || RS <= RS_OPTS[0]) return;
+    const from = RS; RS--; RSA.bad = 0; RSA.was = fps; RSA.quiet = 2;
+    setSave('autoAt', RS); fitView();
+    pqPush({ key: 'autoscale', text: 'THE GAME WAS SLOW, SO PIXEL SCALE WENT FROM ' + from + 'X TO ' + RS + 'X. TURN THIS OFF WITH AUTO SCALE IN SETTINGS.', len: 7 });
   }
   // ---- smooth camera. The camera moves in fractions of a pixel, but the art has to land on whole game pixels to stay crisp.
   // So the world is drawn at the whole-pixel camera (CX, CY, everything snapped to it the same way), copied to the #world
@@ -13955,7 +14017,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const statusBtnUp = () => canOpenStatus() && !overlayUp() && !(DECO && DECO.open);
   function drawStatusButton() {
     drawPanel(4, 4, 30, 12);
-    drawTextFit('gold', 'STATUS', 6, 7, 26, 0.5);
+    textMidK('gold', 'STATUS', 19, 7, btnTextK());                 // (4.0: whole at 3X too, where it was cut to STATU)
   }
   // ==== HH-WAIT (4.0, user): a WAIT button under STATUS lets the hours pass. It opens a small panel (the world waits): pick how long, or a
   // time of day; then the screen fades to black, the hours go by as they do in bed (the whole town runs), and it fades back in where you
@@ -13964,7 +14026,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const WAIT_AT = [['MORNING', 8], ['NOON', 12], ['EVENING', 18], ['MIDNIGHT', 0]];
   /** Text centred on cx, shrunk by k (so labels side by side are all one size). */
   function textMidK(f, s, cx, y, k) { ctx.save(); ctx.translate(cx - textW(f, s) * k / 2, y + 3.5 * (1 - k)); ctx.scale(k, k); drawText(f, s, 0, 0); ctx.restore(); }
-  function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, clamp(24 / textW('gold', 'STATUS'), 0.5, 1)); }
+  const btnTextK = () => clamp(24 / textW('gold', 'STATUS'), 0.5, 1);
+  function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, btnTextK()); }
   /** Why you can't wait here and now, or null. */
   function waitWhy() {
     if (MP.role) return 'NOT WITH FRIENDS AROUND.';
@@ -16038,14 +16101,76 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (STORE.sel < STORE.top) STORE.top = STORE.sel;
     while (STORE.sel >= STORE.top + storeVis(STORE.top) && STORE.top < STORE.sel) STORE.top++;   // HH-WARDWRAP
   }
+  // ==== HH-BULK (4.0, user): buy or sell several of a thing at once. - and + (left / right) by the BUY button set how many of the picked
+  // row, up to what fits, what you can pay for and what the shop takes; past either end it goes round. BUY and SELL then do that many. The
+  // sell counters also have SELL ALL (Q, or Y on a controller): everything on the list. Each one goes through buyRow, so tasks,
+  // gifts, sales and the day's limits count the same. Clothes, haircuts, furniture, tickets, trades and stealing stay one at a time. ====
+  const BULK = { key: null, n: 1 }, BULK_MAX = 99;
+  const bulkRow = (r) => !!r && r.kind === 'item' && !STORE.steal && !STORE.closet && !STORE.tix && !STORE.book && !(STORE.sell && STORE.sell.gdn);
+  function bulkMax(r) {
+    if (!bulkRow(r)) return 1;
+    if (STORE.sell) { const S = suToday(); return clamp(Math.min(countItem(r.id), S.cap - S.sold), 1, BULK_MAX); }
+    const each = ITEMS[r.id].buyN > 1 ? ITEMS[r.id].buyN : 1, most = r.price > 0 ? Math.min(BULK_MAX, Math.floor(player.money / r.price)) : 1;
+    let n = 1; while (n < most && canAdd(r.id, (n + 1) * each)) n++;
+    return n;
+  }
+  function bulkN(r) {
+    const key = r && STORE.id + ':' + (r.key || r.id) + ':' + STORE.sel;
+    if (BULK.key !== key) { BULK.key = key; BULK.n = 1; }
+    return (BULK.n = clamp(BULK.n, 1, bulkMax(r)));
+  }
+  function bulkStep(d) {
+    const r = STORE.rows[STORE.sel], m = bulkMax(r), n = bulkN(r) + d;
+    if (m < 2) { SFX.play('deny'); return; }
+    BULK.n = n < 1 ? m : n > m ? 1 : n; SFX.play('menu_move');
+  }
+  /** Run f with its sounds, but each sound only once. */
+  function bulkQuiet(f) {
+    const play = SFX.play, had = new Set();
+    SFX.play = function (s) { if (had.has(s)) return null; had.add(s); return play.apply(SFX, arguments); };
+    try { return f(); } finally { SFX.play = play; }
+  }
+  function storeBuy() {
+    const r = STORE.rows[STORE.sel], n = bulkRow(r) ? bulkN(r) : 1;
+    if (n < 2) { buyRow(r); return; }
+    const m0 = player.money, sell = !!STORE.sell; let k = 0;
+    bulkQuiet(() => { while (k < n && STORE.open) { const m = player.money, q = STORE.rows.find((x) => x.id === r.id); if (!q) break; buyRow(q); if (player.money === m) break; k++; } });
+    BULK.n = 1;
+    if (STORE.open && k > 1) storeMsg((sell ? 'SOLD ' : 'BOUGHT ') + k + ' X ' + ITEMS[r.id].name + (sell ? ' FOR $' : ', $') + Math.abs(player.money - m0) + '.', 3);
+  }
+  function storeSellAll() {
+    if (!STORE.sell) return;
+    const m0 = player.money;
+    bulkQuiet(() => { for (let i = 0; i < 400 && STORE.open && STORE.rows.length; i++) { const m = player.money; buyRow(STORE.rows[0]); if (player.money === m) break; } });
+    if (STORE.open && player.money > m0) storeMsg('SOLD FOR $' + (player.money - m0) + '.', 3);
+    else if (player.money > m0) floatText('+$' + (player.money - m0), player.x - 10, player.y - 30, 'green');
+  }
+  /** The bottom row's buttons, from the right: BUY / SELL, how many, SELL ALL. Returns where the room for the cash ends. */
+  function drawBulk(verb, y) {
+    const r = STORE.rows[STORE.sel], can = bulkRow(r) && !STORE.bk && bulkMax(r) > 1, n = can ? bulkN(r) : 1;
+    const lab = verb + (n > 1 ? ' ' + n + (STORE.sell ? '' : ': $' + n * r.price) : '');
+    const B = drawActBtn(VW - 8, y, ctl('E ' + lab, lab, 'A ' + lab)); STORE.rects.push({ r: B, kind: 'buy' });
+    let x = B[0] - 1;
+    if (can) {
+      const s = String(n), box = (bx, t, d) => { ctx.fillStyle = '#3a3a78'; ctx.fillRect(bx, y, 15, BK_H); ctx.fillStyle = '#7884b0'; ctx.fillRect(bx, y, 15, 1); ctx.fillRect(bx, y, 1, BK_H); drawText('gold', t, bx + 8 - Math.round(textW('gold', t) / 2), y + 3); STORE.rects.push({ r: [bx - 1, y - 3, 18, BK_H + 5], kind: 'n', d }); };
+      box(x - 15, '+', 1); drawText('white', s, x - 25 - Math.round(textW('white', s) / 2), y + 3); box(x - 50, '-', -1);
+      x -= 54;
+    }
+    if (STORE.sell) { const q = ctl('Q SELL ALL', 'SELL ALL', 'Y SELL ALL'), A = drawActBtn(x - 1, y, q); STORE.rects.push({ r: A, kind: 'all' }); x = A[0]; }
+    return x;
+  }
+  // ==== end HH-BULK ====
   function updateStore(dt) {
     if (giftInput(dt)) return;                                 // GIVE IT TO ...? over the shop
     if (SCR.open) { updateScratch(dt); return; }
     if (STORE.msgT > 0) { STORE.msgT -= dt; if (STORE.msgT <= 0) STORE.msg = null; }
     if (pressed.has('pause') || pressed.has('map') || pressed.has('inv')) { closeStore(); return; }
+    if (STORE.sell && pressed.has('swap')) { storeSellAll(); return; }            // HH-BULK
+    const many = !STORE.bk && bulkRow(STORE.rows[STORE.sel]);
+    if (many && (pressed.has('left') || pressed.has('right'))) { bulkStep(pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('up') || pressed.has('left')) storeMove(-1);                  // HH-BACK: past the ends: the BACK button
     if (pressed.has('down') || pressed.has('right') || pressed.has('next')) storeMove(1);
-    if (pressed.has('act') || pressed.has('fire')) { if (STORE.bk) { closeStore(); return; } buyRow(STORE.rows[STORE.sel]); }
+    if (pressed.has('act') || pressed.has('fire')) { if (STORE.bk) { closeStore(); return; } storeBuy(); }
   }
   function tapStore(gx, gy) {
     if (giftTap(gx, gy)) return;
@@ -16054,7 +16179,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (!q) return;                                                             // HH-CLOSEL: only BACK closes
     if (q.kind === 'close') { closeStore(); return; }
     STORE.bk = false;                                                           // HH-BACK: a tap anywhere else takes the highlight off BACK
-    if (q.kind === 'buy') { buyRow(STORE.rows[STORE.sel]); return; }
+    if (q.kind === 'n') { bulkStep(q.d); return; }                              // HH-BULK
+    if (q.kind === 'all') { storeSellAll(); return; }
+    if (q.kind === 'buy') { storeBuy(); return; }
     if (q.kind === 'up') { storeSel(Math.max(0, STORE.top - 1)); STORE.top = Math.max(0, STORE.top - 1); return; }
     if (q.kind === 'down') { storeSel(Math.min(STORE.rows.length - 1, STORE.top + storeVis(STORE.top))); return; }   // HH-WARDWRAP
     if (q.i !== STORE.sel) { storeSel(q.i); SFX.play('menu_move'); }            // HH-CLOSEL: a row only picks; BUY buys
@@ -16156,8 +16283,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (STORE.msg) { const mf = textW('gold', STORE.msg) <= VW - 12 ? 'gold' : 'pager', ml = fitWrap(mf, STORE.msg, VW - 12).slice(0, 2); ml.forEach((t, k) => drawText(mf, t, Math.round((VW - textW(mf, t)) / 2), fy - (ml.length - 1) * 9 + k * 9)); }   // HH-SHOPWRAP
     const cash = STORE.closet ? '' : STORE.tix ? CNM.tk + (CNM.tk === 1 ? ' TICKET' : ' TICKETS') : STORE.steal ? 'LOOT $' + ((state.inside && state.inside.loot) || 0) : 'CASH $' + player.money;
     const verb = STORE.closet ? (canBare(STORE.rows[STORE.sel]) && !STORE.bk ? 'TAKE OFF' : 'WEAR') : STORE.sell ? 'SELL' : STORE.tix ? (STORE.rows[STORE.sel] && ownsRow(STORE.rows[STORE.sel]) ? 'WEAR' : 'TRADE') : STORE.holdup ? 'TAKE' : STORE.steal ? 'STEAL' : 'BUY';   // HH-CLOSEL: a button, not 'TAP TO BUY'
-    if (cash) drawText(STORE.steal ? 'red' : 'green', cash, 8, fy + 11);
-    STORE.rects.push({ r: drawActBtn(VW - 8, fy + 8, ctl('E ' + verb, verb, 'A ' + verb)), kind: 'buy' });
+    const cashW = drawBulk(verb, fy + 8) - 12;                                  // HH-BULK
+    if (cash) drawTextFit(STORE.steal ? 'red' : 'green', textW('green', cash) > cashW ? cash.replace('CASH ', '') : cash, 8, fy + 11, cashW);
     drawGift();
     if (SCR.open) drawScratch();
   }
@@ -39116,13 +39243,20 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the pause menu: RESUME / QUICK SAVE / MANAGE SAVE (BACKUP, LOAD, RESET)
   function svMenuRows() {
-    if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1)],   // HH-HIRES
-      ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep()],   // HH-CAMCTRL
-      ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk')], ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car')]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
-      ['BUTTON HINTS: ' + (HINTS.on ? 'ON' : 'OFF'), () => hintsSet(!HINTS.on)],   // HH-HINTS
-      ['VERSION: ' + CHANGELOG[0].v, () => svSay('YOU ARE PLAYING VERSION ' + CHANGELOG[0].v + ', FROM ' + CHANGELOG[0].date + '.', 'gold')],   // HH-UPDCHECK
-      ['CHECK FOR UPDATES', () => updCheck()],
+    // Settings rows: [label, what a press does, what left / right (-1 / 1) does, its ? help, and true for a - value + row
+    // (a tap on its left or right half steps it down or up)]
+    if (SV.menu === 'settings') return [['PIXEL SCALE:  - ' + RS + 'X +', () => svScaleStep(1), svScaleStep, SV_HELP.scale, true],   // HH-HIRES
+      ['AUTO SCALE: ' + (RSA.on ? 'ON' : 'OFF'), () => rsaSet(!RSA.on), () => rsaSet(!RSA.on), SV_HELP.auto],   // HH-AUTOSCALE
+      ['CAMERA CONTROL: ' + (CAMF.ctrl ? 'ON' : 'OFF'), () => svCamCtrlStep(), () => svCamCtrlStep(), SV_HELP.ctrl],   // HH-CAMCTRL
+      ...(CAMF.ctrl ? [['PLAYER CAM: ' + CAMF.walk.toUpperCase(), () => svCamStep('walk'), () => svCamStep('walk'), SV_HELP.walk],
+        ['VEHICLE CAM: ' + CAMF.car.toUpperCase(), () => svCamStep('car'), () => svCamStep('car'), SV_HELP.car]] : []),   // HH-CAMFOLLOW (HH-CAMCTRL: only while on)
+      ['SOUND' + (muted ? ': OFF' : ''), () => { SV.menu = 'sound'; SV.sel = 0; }],   // HH-SOUNDSET
+      ['BUTTON HINTS: ' + (HINTS.on ? 'ON' : 'OFF'), () => hintsSet(!HINTS.on), () => hintsSet(!HINTS.on)],   // HH-HINTS
+      ['CHECK FOR UPDATES (' + CHANGELOG[0].v + ')', () => updCheck()],   // HH-UPDCHECK
       ['BACK', () => { SV.menu = 'main'; SV.sel = 4; }]];
+    if (SV.menu === 'sound') return [['SOUND: ' + (muted ? 'OFF' : 'ON'), () => { setMuted(!muted); SFX.play('menu_move'); }, () => { setMuted(!muted); SFX.play('menu_move'); }],   // HH-SOUNDSET
+      ...[['fx', 'EFFECTS'], ['music', 'MUSIC'], ['eng', 'ENGINES']].map(([k, n]) => [n + ':  - ' + sndPct(k) + '% +', () => sndStep(k, sndPct(k) < 100 ? 1 : -1), (d) => sndStep(k, d), null, true]),
+      ['BACK', () => svToSettings('SOUND')]];
     if (SV.menu === 'update') return updRows();                    // HH-UPDCHECK
     if (svPad()) return DBG_KEYS.map((k) => [k, () => svPadKey(k)]);   // HH-DEBUGMENU: the passcode keypad
     if (SV.menu === 'debug') return dbgRows();
@@ -39194,12 +39328,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function svCamStep(k) { setCamFollow(k, CAMF[k] === 'active' ? 'passive' : 'active'); SFX.play('menu_move'); }
   /** HH-CAMCTRL: CAMERA CONTROL flips ON / OFF (a tap, ENTER, or left / right on the row). */
   function svCamCtrlStep() { setCamCtrl(!CAMF.ctrl); SV.help = false; SFX.play('menu_move'); }
-  const svHelpN = () => (CAMF.ctrl ? SV_HELP.length : 2);         // (HH-3DALWAYS: no 3D VIEW row)         // HH-CAMCTRL: rows with a ? box (the cam rows hide when off)
+  /** Back to SETTINGS, on the row that starts with `at`. */
+  function svToSettings(at) { SV.menu = 'settings'; SV.sel = Math.max(0, svMenuRows().findIndex((r) => r[0].startsWith(at))); }
   // HH-CAMFOLLOW: the ? help for each settings row that has one (the pixel scale, then the two cameras)
-  const SV_HELP = ['HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
-    'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
-    'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
-    'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.'];
+  const SV_HELP = { scale: 'HOW SHARP THE GAME IS DRAWN. HIGHER IS SMOOTHER. LOWER IT IF THE GAME RUNS SLOWLY.',
+    auto: 'ON: THE PIXEL SCALE GOES DOWN BY ITSELF WHEN THE GAME RUNS SLOWLY. OFF: IT ALWAYS STAYS WHERE YOU SET IT.',   // HH-AUTOSCALE
+    ctrl: 'ON: TURN THE VIEW WITH A SWIPE OR THE RIGHT STICK. OFF: THE VIEW STAYS FACING NORTH.',   // HH-CAMCTRL
+    walk: 'ACTIVE: THE VIEW TURNS TO FOLLOW THE WAY YOU WALK. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.',
+    car: 'ACTIVE: THE VIEW TURNS WITH THE CAR AS YOU STEER. PASSIVE: IT ONLY TURNS WHEN YOU TURN IT.' };
   function svMenuOpen() { SV.menu = 'main'; SV.sel = 0; SV.msg = null; SFX.play('map_open'); }
   function svResume() { SV.help = false; state.paused = false; SV.menu = null; SV.conf = null; svCloseOverlay(); SFX.play('map_close'); }
   function svSay(t, f) { SV.msg = { t, f: f || 'white', at: performance.now() }; }
@@ -39219,12 +39355,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (SV.menu !== 'settings' || ['act', 'fire', 'pause', 'horn', 'swap', 'up', 'down', 'left', 'right'].some((k) => pressed.has(k))) { SV.help = false; SFX.play('menu_move'); }
       return;
     }
-    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = SV.sel < svHelpN() ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
-    if (SV.menu === 'settings' && SV.sel === 0 && (pressed.has('left') || pressed.has('right'))) { svScaleStep(pressed.has('left') ? -1 : 1); return; }
-    if (SV.menu === 'settings' && SV.sel === 1 && (pressed.has('left') || pressed.has('right'))) { svCamCtrlStep(); return; }   // HH-CAMCTRL (HH-3DALWAYS: row 1 now)
-    if (SV.menu === 'settings' && SV.sel === (CAMF.ctrl ? 4 : 2) && (pressed.has('left') || pressed.has('right'))) { hintsSet(!HINTS.on); return; }   // HH-HINTS
-    if (SV.menu === 'settings' && CAMF.ctrl && (SV.sel === 2 || SV.sel === 3) && (pressed.has('left') || pressed.has('right'))) { svCamStep(SV.sel === 2 ? 'walk' : 'car'); return; }   // HH-CAMFOLLOW
+    if (SV.menu === 'settings' && (pressed.has('horn') || pressed.has('swap'))) { SV.hrow = rows[SV.sel][3] ? SV.sel : 0; SV.sel = SV.hrow; SV.help = true; SFX.play('phone_tap'); return; }   // (HH-CAMFOLLOW: the selected row's help)
+    if (rows[SV.sel][2] && (pressed.has('left') || pressed.has('right'))) { rows[SV.sel][2](pressed.has('left') ? -1 : 1); return; }
     if (pressed.has('act') || pressed.has('fire')) { SFX.play('phone_tap'); rows[SV.sel][1](); return; }
+    if (pressed.has('pause') && SV.menu === 'sound') { svToSettings('SOUND'); SFX.play('menu_move'); return; }   // HH-SOUNDSET
     if (pressed.has('pause') && SV.menu === 'settings') { SV.menu = 'main'; SV.sel = 4; SFX.play('menu_move'); return; }
     if (pressed.has('pause') && SV.menu === 'update') { updBack(); SFX.play('menu_move'); return; }   // HH-UPDCHECK
     if (pressed.has('pause') && (SV.menu === 'mpcar' || SV.menu === 'mpgive')) { const r = svMenuRows(); r[r.length - 1][1](); SFX.play('menu_move'); return; }   // HH-MPCITY
@@ -39237,7 +39371,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? 22 : SV.menu === 'manage' ? 28 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = (SV.menu === 'main' || SV.menu === 'settings') && rows.length > 7 ? 13 : 15;
+    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? (rows.length > 8 ? 18 : 22) : SV.menu === 'manage' ? 28 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = (SV.menu === 'main' || SV.menu === 'settings') && rows.length > 7 ? (rows.length > 8 && SV.menu === 'settings' ? 12 : 13) : 15;
     const W = 176, X = Math.round((VW - W) / 2);
     if (svPad()) {                                      // HH-DEBUGMENU: a keypad, 3 across and 4 down
       const kt = 36, kh = 19, kw = (W - 24) / 3, H = kt + 4 * kh + 17, Y = Math.max(2, Math.round((VH - H) / 2));
@@ -39256,7 +39390,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const B = svMenuBox(), { X, Y, W, H } = B;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2);
     drawPanel(X, Y, W, H);
-    const title = /^mp/.test(SV.menu) ? mpTitle() : SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'update' ? 'UPDATES' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
+    const title = /^mp/.test(SV.menu) ? mpTitle() : SV.menu === 'settings' ? 'SETTINGS' : SV.menu === 'sound' ? 'SOUND' : SV.menu === 'update' ? 'UPDATES' : SV.menu === 'manage' ? 'MANAGE SAVE' : SV.menu === 'confirm' ? (SV.conf && SV.conf.kind === 'reset' ? 'RESET YOUR SAVE?' : 'LOAD THIS BACKUP?') : SV.menu === 'code' ? 'ENTER PASSCODE' : SV.menu === 'debug' ? 'DEBUG' : 'PAUSED';
     drawText('gold', title, X + (W - textW('gold', title)) / 2, Y + 6);
     let iy = Y + 18;
     if (SV.menu === 'confirm') {
@@ -39279,19 +39413,19 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         if (i < dbgIn.length) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x0 + i * 14 + 3, Y + 23, 4, 4); }
       }
     }
-    B.rows.forEach(([label], i) => {
+    B.rows.forEach(([label, , , help], i) => {
       const [rx, ry, rw, rh] = B.rect(i), on = i === SV.sel;
       ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(rx, ry, rw, rh);
       if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(rx, ry, rw, 1); ctx.fillRect(rx, ry + rh - 1, rw, 1); ctx.fillRect(rx, ry, 1, rh); ctx.fillRect(rx + rw - 1, ry, 1, rh); }
       const f = label.startsWith('YES, RESET') ? 'red' : on ? 'gold' : 'white';
-      if (SV.menu === 'settings' && i < svHelpN()) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
-        ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + 2, 9, 9); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + 2, 9, 1);
-        drawText('gold', '?', rx + 5, ry + 3);
-        drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + 3);
+      if (help) {          // HH-SCALEHELP: a little ? box at the left; the label fits in beside it (HH-CAMFOLLOW: on each row with help)
+        ctx.fillStyle = SV.help && (SV.hrow || 0) === i ? '#5a5098' : '#3a3468'; ctx.fillRect(rx + 3, ry + (rh > 10 ? 2 : 1), 9, rh > 10 ? 9 : 8); ctx.fillStyle = '#f8d038'; ctx.fillRect(rx + 3, ry + (rh > 10 ? 2 : 1), 9, 1);
+        drawText('gold', '?', rx + 5, ry + (rh > 10 ? 3 : 2));
+        drawText(f, label, rx + 14 + (rw - 14 - textW(f, label)) / 2, ry + (rh > 10 ? 3 : 2));
       } else drawTextFit(f, label, rx + 2, ry + ((rh - 7) >> 1), rw - 4, 0.5, SV.menu === 'debug' ? 0.5 : 1);
     });
     if (SV.menu === 'settings' && SV.help) {                       // HH-SCALEHELP: the explanation, as a hint under the ? box
-      const hr = SV_HELP[SV.hrow || 0] ? SV.hrow || 0 : 0, lines = svWrapText(SV_HELP[hr], W - 30, 'pager', 4);   // HH-CAMFOLLOW: that row's help
+      const hr = B.rows[SV.hrow || 0][3] ? SV.hrow || 0 : 0, lines = svWrapText(B.rows[hr][3], W - 30, 'pager', 5);   // HH-CAMFOLLOW: that row's help
       const [rx, ry, rw, rh] = B.rect(hr), hx_ = rx, hy_ = ry + rh + 1, hw = rw, hh = lines.length * 9 + 7;
       ctx.fillStyle = '#100e24'; ctx.fillRect(hx_, hy_, hw, hh);
       ctx.fillStyle = '#f8d038'; ctx.fillRect(hx_, hy_, hw, 1); ctx.fillRect(hx_, hy_ + hh - 1, hw, 1); ctx.fillRect(hx_, hy_, 1, hh); ctx.fillRect(hx_ + hw - 1, hy_, 1, hh);
@@ -39322,14 +39456,15 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const B = svMenuBox();
     if (SV.help) { SV.help = false; SFX.play('menu_move'); return; }  // HH-SCALEHELP: a tap anywhere closes the hint
     if (SV.menu === 'settings') {
-      for (let i = 0; i < svHelpN(); i++) {                        // (HH-CAMFOLLOW: each row's ? box)
+      for (let i = 0; i < B.rows.length; i++) {                    // (HH-CAMFOLLOW: each row's ? box)
+        if (!B.rows[i][3]) continue;
         const [x, y, , h] = B.rect(i);
         if (gx >= x && gx <= x + 14 && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SV.hrow = i; SV.help = true; SFX.play('phone_tap'); return; }
       }
     }
     for (let i = 0; i < B.rows.length; i++) {
       const [x, y, w, h] = B.rect(i);
-      if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); if (SV.menu === 'settings' && i === 0) { svScaleStep(gx < x + w / 2 ? -1 : 1); return; } B.rows[i][1](); return; }
+      if (gx >= x && gx <= x + w && gy >= y - 1 && gy <= y + h + 1) { SV.sel = i; SFX.play('phone_tap'); if (B.rows[i][4]) { B.rows[i][2](gx < x + w / 2 ? -1 : 1); return; } B.rows[i][1](); return; }
     }
     // HH-CLOSEL: RESUME closes the pause menu, a tap outside it doesn't
   }
@@ -40941,7 +41076,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   let last = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-    last = now;
+    last = now; rsaTick(now);
     BGW.used = 0; BGW.n++; cvDrain();                             // HH-SMOOTH
     // HH-SAFEFRAME (3.4.3, user): an error in one frame used to stop the game for good. Now that frame is dropped, the error
     // goes to the console, and if it keeps coming back whatever menu or conversation is open closes.
@@ -45905,7 +46040,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     UPC.st = ok ? 'new' : 'stuck'; SV.sel = 0;
     if (ok) updRestart('menu'); else SFX.play('deny');
   }
-  function updBack() { UPC.n++; SV.menu = 'settings'; SV.sel = CAMF.ctrl ? 6 : 4; SV.msg = null; }   // back on CHECK FOR UPDATES
+  function updBack() { UPC.n++; svToSettings('CHECK FOR'); SV.msg = null; }   // back on CHECK FOR UPDATES
   function updRows() {
     if (UPC.st === 'new') return [['SAVE AND RESTART', () => { if (!UPD.going) updGo(); }], ['NOT NOW', () => updBack()]];
     if (UPC.st === 'fail') return [['TRY AGAIN', () => updCheck()], ['BACK', () => updBack()]];
@@ -64008,7 +64143,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function aMusicTick() {
     const S = AMUS.song, N = SFX.node && SFX.node();
     if (!S || !N || N.ac.state !== 'running') return;
-    if (!AMUS.g) { AMUS.g = N.ac.createGain(); AMUS.g.gain.value = 0.8; AMUS.g.connect(N.master); AMUS.at = N.ac.currentTime + 0.06; }
+    if (!AMUS.g) { AMUS.g = N.ac.createGain(); AMUS.g.gain.value = 0.8; AMUS.g.connect(N.music); AMUS.at = N.ac.currentTime + 0.06; }
     const st = 15 / S.bpm;
     if (AMUS.at < N.ac.currentTime - 0.3) AMUS.at = N.ac.currentTime + 0.05;      // the tab slept
     const note = (deg) => { const L = S.scale.length; return 440 * 2 ** ((S.root + S.scale[((deg % L) + L) % L] + 12 * Math.floor(deg / L) - 69) / 12); };
@@ -88259,7 +88394,7 @@ if (GDN.page) gdnDrawPage();
     HOM.off = 0; const c = nowH() * 60, jump = HOM.src && Math.abs(c - HOM.c - dt) > 3; HOM.c = c; if (jump) homStop();      // slept, or came to a friend's town: join in where they are
     if (!HOM.src) {
       const a = N.ac, s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter(), p = a.createStereoPanner(); s.buffer = HOM.buf; s.loop = true; s.loopStart = 0.1; s.loopEnd = 0.1 + HOM.len;
-      let at = 0.2 + homPos(); if (at >= s.loopEnd) at -= HOM.len; g.gain.value = 0; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 3000; s.connect(f).connect(g).connect(p).connect(N.master); s.start(0, at);
+      let at = 0.2 + homPos(); if (at >= s.loopEnd) at -= HOM.len; g.gain.value = 0; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 3000; s.connect(f).connect(g).connect(p).connect(N.music); s.start(0, at);
       Object.assign(HOM, { src: s, g, f, p, k: 0, off: 0, at: now, from: homPos(), drift: 0 });
     }
     if (Math.abs(W.k - HOM.k) > 0.004) { HOM.k = W.k; HOM.g.gain.setTargetAtTime(W.k * HOM.vol, now, 0.2); HOM.f.frequency.setTargetAtTime(700 + 15000 * Math.pow(clamp(1 - (W.d - 40) / 420, 0, 1), 2), now, 0.2); }   // far off you mostly hear the bass and drums
@@ -95288,7 +95423,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   function cdJazz() {
     const N = SFX.node(); if (!N) return; const ac = N.ac, now = ac.currentTime; let v = 0; if (state.mode === 'play' && !state.paused && !state.trans && document.visibilityState !== 'hidden') { if (SC === CITY && CDW.side && jzFest() && !bkDark()) { const d = dist(focus().x, focus().y, JZ[0], JZ[1]); v = d < 460 ? Math.pow(1 - d / 460, 1.5) : 0; } else if (state.inside && state.inside.it.id === 'cd_note' && (clock >= 18 || clock < 2)) v = 0.55; if (overlayUp() || state.map) v *= 0.5; }
     if (!v) { if (JZM.g) { JZM.g.gain.setTargetAtTime(0, now, 0.12); const g = JZM.g; JZM.g = null; later(1.2, () => { try { g.disconnect(); } catch (e) { /* gone */ } }); } return; }
-    if (!JZM.g) { JZM.g = ac.createGain(); JZM.g.gain.value = 0; JZM.g.connect(N.master); JZM.next = now + 0.1; JZM.k = 0; if (!JZM.n) { const b = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; JZM.n = b; } }
+    if (!JZM.g) { JZM.g = ac.createGain(); JZM.g.gain.value = 0; JZM.g.connect(N.music); JZM.next = now + 0.1; JZM.k = 0; if (!JZM.n) { const b = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; JZM.n = b; } }
     if (Math.abs(v - JZM.k) > 0.01) { JZM.k = v; JZM.g.gain.setTargetAtTime(v * 0.42, now, 0.2); } if (JZM.next < now - 0.5) JZM.next = now + 0.05;
     const tone = (f, t, len, vol, type, cut) => { const o = ac.createOscillator(), g = ac.createGain(), q = ac.createBiquadFilter(); o.type = type; o.frequency.value = 440 * Math.pow(2, (f - 69) / 12); q.type = 'lowpass'; q.frequency.value = cut; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(q).connect(g).connect(JZM.g); o.start(t); o.stop(t + len + 0.05); };
     const brush = (t, len, vol, f) => { const s = ac.createBufferSource(), g = ac.createGain(), q = ac.createBiquadFilter(); s.buffer = JZM.n; q.type = 'highpass'; q.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(q).connect(g).connect(JZM.g); s.start(t); s.stop(t + len + 0.02); };
