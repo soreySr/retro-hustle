@@ -52315,14 +52315,15 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   /** The filters along the top of the panel; the picked one is lit. */
   function plDrawTabs(G) {
-    const W = PL_F.map(([t]) => (t === '*' ? 7 : textW('pager', t))), room = G.bw - 6, pad = Math.min(10, Math.floor((room - W.reduce((p, q) => p + q, 0)) / W.length / 2));
-    let x = G.bx + 3; PL.tabs = [];
+    // together they fill the row, 1 px apart, each as wide as its lit (wider) lettering needs; every word sits in the middle of its tab
+    const n = PL_F.length, W = PL_F.map(([t]) => (t === '*' ? 7 : Math.max(textW('gold', t), textW('pager', t)))), sum = W.reduce((p, q) => p + q, 0), spare = G.bw - 6 - (n - 1) - sum;
+    let x = G.bx + 3, used = 0; PL.tabs = [];
     PL_F.forEach(([t], i) => {
-      const w = W[i] + pad * 2, on = i === (PL.f || 0);
+      const add = Math.round(spare * (i + 1) / n) - used, w = W[i] + add, on = i === (PL.f || 0), font = on ? 'gold' : 'pager'; used += add;
       ctx.fillStyle = on ? '#5a4a18' : i % 2 ? '#26244a' : '#2c2a54'; ctx.fillRect(x, G.by + 2, w, 12);
-      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, G.by + 13, w, 1); }
-      if (t === '*') plDrawStar(x + pad, G.by + 5, true); else drawText(on ? 'gold' : 'pager', t, x + pad, G.by + 5);
-      PL.tabs.push([x, G.by, w, 15]); x += w;
+      if (t === '*') plDrawStar(x + ((w - 7) >> 1), G.by + 4, true); else drawTextFit(font, t, x, G.by + 4, w, 0.5);
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, G.by + 13, w, 1); }   // (over the letters' shadow, so it stays one line)
+      PL.tabs.push([x, G.by, w + 1, 15]); x += w + 1;
     });
   }
   // ==== end HH-PLACES2 ====
@@ -52457,7 +52458,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function plDrawBtn(M) {
     const [x, y, w, h] = plBtnRect();
-    ctx.fillStyle = '#181428'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = '#181428'; ctx.fillRect(x + 1, y + 2, w - 2, h - 4);   // (inside the bar's frame, which stays whole)
     ctx.fillStyle = M.pl ? '#5a4a18' : '#3a3a78'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
     drawText('gold', 'PLACES', x + 5, 4);
   }
