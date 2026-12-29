@@ -6595,7 +6595,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const P = ANIMAL[an.kind], duck = an.kind === 'duck', hen = an.kind === 'chicken', who = (duck && !(an.fl && an.z > 12)) || hen ? birdSpook(an, P.flee, hen ? 1 : 0.6) : null, threat = who || car;
       if (duck && who) duckUp(an, who);
       if (an.fl) { duckFly(an, P, dt); continue; }
-      an.z = hen && who ? Math.min(7, (an.z || 0) + 30 * dt) : Math.max(0, (an.z || 0) - 26 * dt);   // chickens only manage a low flutter
+      an.z = hen && who ? Math.min(7, (an.z || 0) + 30 * dt) : duck || hen ? Math.max(0, (an.z || 0) - 26 * dt) : 0;   // chickens only manage a low flutter
       let speed = 0, tx = an.tx, ty = an.ty;
       if (duck || hen ? who : state.mode === 'play' && dist(an.x, an.y, threat.x, threat.y) < P.flee) {
         tx = an.x + (an.x - threat.x); ty = an.y + (an.y - threat.y); speed = P.fleeSpeed; an.wait = rnd(1, 3);
@@ -9008,7 +9008,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const out = dist(P.x, P.y, h.x, h.y) - h.r, hidIn = out <= 0 && hideCovered();
     if (!hot && (out > 0 || hidIn) && !idInHotCar()) {    // HH-ID: not while you're still in the car they're after
       state.outT = (state.outT || 0) + dt;
-      if (state.outT > (out > 0 ? heatLinger(w) : policeHideSecs(w, true)) * pkDn('police', 0.1) + idLinger(w)) { loseCops(); return; }
+      if (state.outT > ((out > 0 ? heatLinger(w) : policeHideSecs(w, true)) + idLinger(w)) * pkDn('police', 0.1)) { loseCops(); return; }
     } else state.outT = 0;
     // units: patrol cars, trucks and SWAT vans by wanted level, plus reinforcements
     const units = cars.filter((c) => c.unit && !c.dead && !c.gone).length;
@@ -41300,7 +41300,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   })(syncPadVis);
   let last = 0;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000) || 0.016);   // (never backwards: cows took off)
     last = now; rsaTick(now);
     BGW.used = 0; BGW.n++; cvDrain();                             // HH-SMOOTH
     // HH-SAFEFRAME (3.4.3, user): an error in one frame used to stop the game for good. Now that frame is dropped, the error
@@ -61647,7 +61647,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
     if (m) { CAMF.ix = dx; CAMF.iy = dy; CAMF.mv = 1; }
     player.moving = m > 0;
-    const sp = K.suit.dspeed, e = Math.min(1, dt * 2.6);
+    const sp = K.suit.dspeed * pkUp('swim', 0.1), e = Math.min(1, dt * 2.6);
     if (m) player.a += clamp(angDiff(player.a, Math.atan2(dx, -dy)), -4 * dt, 4 * dt);
     const go = m ? Math.min(1, m * 1.2) * sp : 0;
     DV.vx += (hx(player.a) * go - DV.vx) * e; DV.vy += (hy(player.a) * go - DV.vy) * e;
@@ -77901,7 +77901,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const mpTell3 = (o, a, i) => { o.mX = mpXY(a[i]); o.mY = mpXY(a[i + 1]); o.mA = mpNum(a[i + 2], -1000, 1000); if (o.a === undefined) o.a = o.mA; o.mT = T; };
   updateAnimals = ((f) => function (dt) {
     if (!mpMir()) return f.apply(this, arguments);
-    const A = animals; for (const a of MPA.am.a.slice(0, 60)) if (MPA.fresh && Array.isArray(a) && A[a[0]]) { const q = A[a[0]]; mpTell3(q, a, 1); q.moving = !!a[4]; q.z = mpNum(a[5], 0, 90, 0); q.fl = q.z > 8 && q.kind === 'duck' ? q.fl || { t: 0 } : null; q.tx = q.mX; q.ty = q.mY; q.wait = 1; }
+    const A = animals; for (const a of MPA.am.a.slice(0, 60)) if (MPA.fresh && Array.isArray(a) && A[a[0]]) { const q = A[a[0]]; mpTell3(q, a, 1); q.moving = !!a[4]; q.z = q.kind === 'duck' || q.kind === 'chicken' ? mpNum(a[5], 0, 90, 0) : 0; q.fl = q.z > 8 && q.kind === 'duck' ? q.fl || { t: 0 } : null; q.tx = q.mX; q.ty = q.mY; q.wait = 1; }
     for (const q of A) if (T - (q.mT ?? -9) < 1.5) { q.step += mpEase(q, dt) || 0; q.soundT -= dt; if (q.soundT <= 0) { q.soundT = rnd(8, 20); const P = ANIMAL[q.kind]; if (P.sound && dist(q.x, q.y, player.x, player.y) < 260) SFX.play(P.sound, { x: q.x, y: q.y }); } }
     animals = A.filter((q) => !(T - (q.mT ?? -9) < 1.5)); try { return f.apply(this, arguments); } finally { animals = A; }
   })(updateAnimals);
