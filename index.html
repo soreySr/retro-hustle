@@ -8735,6 +8735,104 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     MARK = L ? markOf(L) : null;
   }
   function markTarget() { return MARK ? { x: MARK.x, y: MARK.y, kind: 'drop' } : null; }
+  // ==== HH-ROUTE (4.0, user): the way along the streets to the marked place: a dotted gold line on the map, and gold dots on the road
+  // ahead of you in the city (in the right-hand lane, moving the way to go). Worked out over the road graph from the nearest
+  // point of the nearest street at both ends, and again when you leave it or mark another place. None when there's no street
+  // near either end (the islands, open sea, the wilds): then it's the arrow alone, as before. ====
+  const ROUTE = { key: '', pts: null, cum: null, t: 0, i: 0 }, ROUTE_NEAR = 620;
+  /** The nearest point on any street: { e, i, k (how far along piece i), x, y, d, a, b (length to the street's two ends) }. */
+  function routeSnap(x, y) {
+    let B = null, bd = ROUTE_NEAR * ROUTE_NEAR;
+    for (let e = 0; e < RE.length; e++) {
+      const P = RE[e].pts;
+      for (let i = 1; i < P.length; i++) {
+        const ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, l = dx * dx + dy * dy || 1;
+        const k = clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1), qx = ax + dx * k, qy = ay + dy * k, d = (qx - x) ** 2 + (qy - y) ** 2;
+        if (d < bd) { bd = d; B = { e, i, x: qx, y: qy }; }
+      }
+    }
+    if (!B) return null;
+    const P = RE[B.e].pts; B.d = Math.sqrt(bd); B.a = dist(P[B.i - 1][0], P[B.i - 1][1], B.x, B.y); B.b = dist(P[B.i][0], P[B.i][1], B.x, B.y);
+    for (let i = 1; i < B.i; i++) B.a += dist(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);
+    for (let i = B.i + 1; i < P.length; i++) B.b += dist(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);
+    return B;
+  }
+  /** The two ends of street e as [node at its first point, node at its last]. */
+  function routeEnds(e) { for (let n = 0; n < RADJ.length; n++) for (const l of RADJ[n]) if (l.e === e && !l.rev) return [n, l.to]; return null; }
+  function routeFind(x, y, tx, ty) {
+    const A = routeSnap(x, y), B = routeSnap(tx, ty); if (!A || !B) return null;
+    const PA = RE[A.e].pts, PB = RE[B.e].pts;
+    if (A.e === B.e) {                                             // both on one street
+      const f = A.a <= B.a, mid = f ? PA.slice(A.i, B.i) : PA.slice(B.i, A.i).reverse();
+      return [[A.x, A.y], ...mid, [B.x, B.y], [tx, ty]];
+    }
+    const ea = routeEnds(A.e), eb = routeEnds(B.e); if (!ea || !eb) return null;
+    let best = null, bl = 1e12;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const N = nodePath(ea[i], eb[j]); if (!N) continue;
+      let L = (i ? A.b : A.a) + (j ? B.b : B.a); for (let k = 1; k < N.length; k++) { const l = linkBetween(N[k - 1], N[k]); L += l ? RE[l.e].len : 0; }
+      if (L < bl) { bl = L; best = [i, j, N]; }
+    }
+    if (!best) return null;
+    const [i, j, N] = best, out = [[A.x, A.y], ...(i ? PA.slice(A.i) : PA.slice(0, A.i).reverse())];
+    for (let k = 1; k < N.length; k++) { const l = linkBetween(N[k - 1], N[k]), P = RE[l.e].pts; out.push(...(l.rev ? P.slice().reverse() : P).slice(1)); }
+    out.push(...(j ? PB.slice(B.i).reverse() : PB.slice(0, B.i)), [B.x, B.y], [tx, ty]);
+    return out;
+  }
+  /** How far along the route you are, and how far off it: [s, d]. */
+  function routeAt(x, y) {
+    const P = ROUTE.pts, C = ROUTE.cum; let bs = 0, bd = 1e12;
+    for (let i = 1; i < P.length; i++) {
+      const ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, l = dx * dx + dy * dy || 1, k = clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1), d = (ax + dx * k - x) ** 2 + (ay + dy * k - y) ** 2;
+      if (d < bd) { bd = d; bs = C[i - 1] + Math.sqrt(l) * k; }
+    }
+    return [bs, Math.sqrt(bd)];
+  }
+  /** The route to the marked place from where you are, or null. Kept up to date here (at most twice a second). */
+  function routeNow() {
+    const g = state.mode === 'play' ? markTarget() : null; if (!g) { ROUTE.pts = null; ROUTE.key = ''; return null; }
+    const key = Math.round(g.x) + ',' + Math.round(g.y), f = SC === CITY ? focus() : mapFocus();
+    if (ROUTE.key === key && T < ROUTE.t + 0.5 && T >= ROUTE.t) return ROUTE.pts && ROUTE;
+    ROUTE.t = T;
+    if (ROUTE.key === key && ROUTE.pts) { const [s, d] = routeAt(f.x, f.y); if (d < ROUTE.off + 60) { ROUTE.s = s; ROUTE.off = Math.min(ROUTE.off, Math.max(d, 40)); return ROUTE; } }
+    ROUTE.key = key; ROUTE.pts = null;
+    const P = routeFind(f.x, f.y, g.x, g.y); if (!P) return null;
+    const Q = P.filter((p, i) => !i || dist(p[0], p[1], P[i - 1][0], P[i - 1][1]) > 0.5); if (Q.length < 2) return null;
+    ROUTE.pts = Q; ROUTE.cum = [0]; for (let i = 1; i < Q.length; i++) ROUTE.cum.push(ROUTE.cum[i - 1] + dist(Q[i - 1][0], Q[i - 1][1], Q[i][0], Q[i][1]));
+    [ROUTE.s, ROUTE.off] = routeAt(f.x, f.y); ROUTE.off = Math.max(ROUTE.off, 40);
+    return ROUTE;
+  }
+  /** Calls fn(x, y, tx, ty) at every `step` along the route from s0 on (tx, ty: the way it runs there). */
+  function routeWalk(R, s0, s1, step, fn) {
+    const P = R.pts, C = R.cum; let i = 1;
+    for (let s = s0; s < s1; s += step) {
+      while (i < P.length - 1 && C[i] < s) i++;
+      if (s > C[P.length - 1]) return;
+      const L = C[i] - C[i - 1] || 1, tx = (P[i][0] - P[i - 1][0]) / L, ty = (P[i][1] - P[i - 1][1]) / L, k = s - C[i - 1];
+      fn(P[i - 1][0] + tx * k, P[i - 1][1] + ty * k, tx, ty);
+    }
+  }
+  function drawRouteWorld() {
+    if (heli && player.act && player.act.kind === 'heli') return;
+    const R = routeNow(); if (!R) return;
+    const end = R.cum[R.cum.length - 1], F = 26, q = T * 22 % F, s0 = Math.ceil(Math.max(0, R.s + 14) / F) * F + q - F;
+    routeWalk(R, Math.max(0, s0), Math.min(end - 14, R.s + 420), F, (x, y, tx, ty) => {
+      const X = Math.round(x - ty * LANE - CX), Y = Math.round(y + tx * LANE - CY); if (X < -4 || X > VW + 4 || Y < -4 || Y > VH + 4) return;
+      ctx.fillStyle = 'rgba(24,20,40,0.55)'; ctx.fillRect(X - 2, Y - 2, 5, 5); ctx.fillStyle = '#f8d038'; ctx.fillRect(X - 1, Y - 1, 3, 3);
+    });
+  }
+  /** Where the arrow points: a bit further along the route, or sp (the place itself) when there's none or it's close. */
+  function routeAim(sp) {
+    const R = ROUTE.pts && ROUTE, end = R ? R.cum[R.cum.length - 1] : 0; if (!R || end - R.s < 260) return sp;
+    let q = null; routeWalk(R, R.s + (player.car ? 240 : 150), end, 1e9, (x, y) => { q = [x, y]; }); return q ? scrPt(q[0], q[1]) : sp;
+  }
+  function drawRouteMap(at, z, inView) {
+    const R = routeNow(); if (!R) return;
+    const end = R.cum[R.cum.length - 1];
+    routeWalk(R, R.s, end, z, (x, y) => { const [X, Y] = at(x, y); if (inView(X, Y, -2)) { ctx.fillStyle = '#181428'; ctx.fillRect(X - 1, Y - 1, 3, 3); } });
+    routeWalk(R, R.s, end, z, (x, y) => { const [X, Y] = at(x, y); if (inView(X, Y, -2)) { ctx.fillStyle = '#f8d038'; ctx.fillRect(X, Y, 1, 1); } });
+  }
+  // ==== end HH-ROUTE ====
   function checkMark() {
     if (!MARK || SC !== CITY) return;
     const c = player.car, x = c ? c.x : player.x, y = c ? c.y : player.y;
@@ -10005,6 +10103,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const tgt = state.mode === 'play' ? missionTarget() : null;
     const mtg = state.mode === 'play' ? markTarget() : null;     // the place marked on the map
     if (state.mode === 'play') drawParkSpots(CX, CY);
+    if (mtg) drawRouteWorld();                                     // HH-ROUTE
     for (const g of [tgt, mtg]) if (g && g.kind === 'drop') {
       const pulse = (Math.sin(T * 6) + 1) / 2, s = 12 + pulse * 3;
       ctx.strokeStyle = pulse > 0.5 ? '#f8d038' : '#e8a020'; ctx.lineWidth = 1;
@@ -10109,7 +10208,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       // middle of the screen), not on you, so it holds still while the camera looks ahead, leads the car or zooms.
       const sp = scrPt(g.x, g.y), ox = sp.x, oy = sp.y;            // HH-CAMTURN: on the real screen
       if (flat(() => ox < 0 || ox > VW || oy < 0 || oy > VH)) flat(() => {
-        const pp = arrowHome(), px = pp.x, py = pp.y, a = Math.atan2(ox - px, -(oy - py));
+        const pp = arrowHome(), px = pp.x, py = pp.y, to = g === mtg ? routeAim(sp) : sp, a = Math.atan2(to.x - px, -(to.y - py));   // (HH-ROUTE: the way to go, not the way it lies)
         const r = (player.car ? 30 : 22) + Math.sin(T * 5) * 1.5;
         const mx0 = WIDE ? 74 : 30, mx1 = WIDE ? 88 : 30;                     // clear of the stick / face buttons / phone
         const ex = clamp(px + Math.sin(a) * r, mx0, VW - mx1), ey = clamp(py - Math.cos(a) * r, 44, Math.min(VH - 40, PAGER_TOP - 8));
@@ -14500,7 +14599,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const B = L.sbox;
       ctx.fillStyle = 'rgba(200,230,255,0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
       ctx.fillStyle = '#7884b0'; ctx.fillRect(B[0], B[1], B[2], 1);
-      drawText('aqua', INV.store === 'cook' ? ckStation().name : INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? (INV.drawer === 'hotelfridge' ? 'MINI FRIDGE' : 'DRAWER') : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
+      drawText('aqua', INV.store === 'cook' ? ckStation().name : INV.store === 'bait' ? 'BAIT' : INV.store === 'loot' ? lootTitle() : INV.store === 'drawer' ? (INV.drawer === 'trunk' ? 'TRUNK' : INV.drawer === 'hotelfridge' ? 'MINI FRIDGE' : 'DRAWER') : 'FRIDGE', B[0] + 6, B[1] + 3);   // HH-LOOT
       L.sgrid.forEach((r, i) => { drawSlot(r); const id = storeSlots()[i]; if (id && !hide({ kind: 'store', i })) { drawItem(id, r); drawCount(stackN(storeSlots(), i), r); if (INV.store === 'drawer') mkSlotTag(i, r); } });
     }
     const x = L.box[0] + 6, y = L.box[1] + 4;                     // HH-CLOSEL: the X at the top left
@@ -18863,7 +18962,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const k of Object.keys(homes)) if (Array.isArray(homes[k])) DRAWERS[k] = homes[k].slice(0, DRAWER_SLOTS);
   } catch (e) { DRAWERS = {}; }
   const drawerRows = (a) => (drawersChecked ? stackPack(a).map((q) => (q && q[1] === 1 ? q[0] : q)) : a);   // HH-STACK: [id, n] for a stack
-  const saveDrawer = () => { try { const homes = {}; for (const k of Object.keys(DRAWERS)) homes[k] = drawerRows(DRAWERS[k]);
+  const saveDrawer = () => { try { if (INV.drawer === 'trunk') vehSave(); const homes = {}; for (const k of Object.keys(DRAWERS)) homes[k] = drawerRows(DRAWERS[k]);
     localStorage.setItem('hh_drawer', JSON.stringify({ v: 1, homes })); } catch (e) { /* private mode */ } };
   // a saved slot is kept if it's an item the game knows. If inventory slots ever hold something other than an item
   // id (stacks), accept that form here too, or drawers lose it on the next load.
@@ -18875,6 +18974,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const k of Object.keys(DRAWERS)) DRAWERS[k] = stackUnpack(DRAWERS[k].map((q) => (drawerItemOk(q) ? q : null)), DRAWER_SLOTS);   // HH-STACK: old saves merge into stacks
   }
   function drawerSlots(door) {
+    if (door === 'trunk') return INV.trunk ? trunkOf(INV.trunk) : [];   // HH-TRUNK
     checkDrawers();
     if (!door) return Array(DRAWER_SLOTS).fill(null);
     const a = DRAWERS[door] || (DRAWERS[door] = []);
@@ -18908,6 +19008,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (q < n) invSay(full, s);
     };
     if (s.kind === 'store') return { label: 'TAKE OUT', run: () => { fitSlots(); move(inv().slots, 'MY BAG IS FULL.'); } };
+    if (INV.drawer === 'trunk') return { label: 'PUT IN TRUNK', run: () => move(st, 'THE TRUNK IS FULL.') };   // HH-TRUNK
     const hf = INV.drawer === 'hotelfridge';                      // HH-HOTEL
     return { label: hf ? 'PUT IN FRIDGE' : 'PUT IN DRAWER', run: () => move(st, hf ? 'THE FRIDGE IS FULL.' : 'THE DRAWER IS FULL.') };
   }
@@ -24437,6 +24538,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctx.beginPath(); ctx.arc(hx_, hy_, h.r / z, 0, TAU); ctx.stroke();
     }
     // (HH-ATMMAP: the ATMs' green pips are map places now, drawn first in the loop below)
+    if (MARK && state.mode === 'play') drawRouteMap(at, z, inView);  // HH-ROUTE
     // landmarks; the one nearest the crosshair gets its name shown
     let hover = null, hd = 7;
     for (const L of mapPlaces()) {
@@ -30722,7 +30824,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
     { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE WAIT BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
       ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
-      'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM, AND A DRAWER AT HOME HOLDS 10 MORE.',
+      'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM. DRAWERS AT HOME AND THE TRUNK OF A CAR YOU KEEP HOLD MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
     { t: 'MONEY', hi: () => { const w = textW('gold', '$0000000'); return hudMap('R', [VW - 3 - w - 2, 2, w + 4, 12]); }, b: () => ['YOUR CASH IS AT THE TOP RIGHT. SHOPS TAKE CASH.',
       'GETTING BUSTED OR WASTED COSTS CASH, SO PUT IT IN THE BANK AT AN ATM. PHONE APPS PAY FROM THE BANK.',
@@ -30731,7 +30833,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
       'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.'] },
     { t: 'MAP AND STATUS', hi: () => [4, 4, 30, 12], b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
-      'AN ARROW THEN LEADS YOU TO THE MARK.',
+      'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE PLACES LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
     { t: 'PEOPLE', b: () => ['EVERYONE IN TOWN HAS A NAME, A JOB AND A HOME. TALK TO THEM OFTEN TO GET CLOSER.',
       'FRIENDS GIVE YOU THEIR NUMBER. CLOSE FRIENDS MIGHT GO ON A DATE, AND ONE DAY MOVE IN.',
@@ -38912,6 +39014,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (SV.ind) { SV.ind.t += dt; if (SV.ind.t > (SV.ind.ok ? 2.2 : 3.2)) SV.ind = null; }
     if (SV.refit && SV.refit.t < 99) SV.refit.t += dt;
     if (state.mode === 'title' || state.paused) return;
+    bkpTick(dt);                                                    // HH-SAFESAVE
     SV.autoT += dt; SV.syncT += dt;
     if (SV.syncT > 0.5) {
       SV.syncT = 0;
@@ -39148,7 +39251,33 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } catch (e) { /* below */ }
     svSay('THE BACKUP FILE COULDN\'T BE SAVED ON THIS DEVICE.', 'red');
   }
-  function svDone(msg) { svSay(msg, 'green'); SFX.play('phone_install'); taskDone('backup'); }
+  // ==== HH-SAFESAVE (4.0, user): a save lives in the browser, which may throw it away. After five minutes of play the game asks the browser to
+  // keep it (navigator.storage.persist; Firefox shows its own question for this, so there only once). And it reminds you to make a backup
+  // file: after 45 minutes of play without one, then when the last is over a week old, never twice within three days. MANAGE SAVE
+  // says how old the last one is. In rh_backup, not hh_: a reset or a loaded backup leaves it alone. ====
+  const BKUP = { at: 0, nag: 0, play: 0, asked: 0, t: 0, run: 0, tried: false };
+  try { const v = JSON.parse(localStorage.getItem('rh_backup') || '{}') || {}; for (const k of ['at', 'nag', 'play', 'asked']) if (Number.isFinite(v[k])) BKUP[k] = v[k]; } catch (e) { /* none */ }
+  const bkpSave = () => { try { localStorage.setItem('rh_backup', JSON.stringify({ at: BKUP.at, nag: BKUP.nag, play: Math.round(BKUP.play), asked: BKUP.asked })); } catch (e) { /* private mode */ } };
+  const bkpDays = () => Math.floor((Date.now() - BKUP.at) / 864e5);
+  function bkpText() { const d = bkpDays(); return !BKUP.at ? 'NO BACKUP FILE YET' : 'LAST BACKUP FILE: ' + (d < 1 ? 'TODAY' : d === 1 ? 'YESTERDAY' : d + ' DAYS AGO'); }
+  function bkpAsk() {
+    BKUP.tried = true;
+    try {
+      const S = navigator.storage; if (!S || !S.persist || !S.persisted || (BKUP.asked && /firefox/i.test(navigator.userAgent))) return;
+      S.persisted().then((y) => { if (y) return; BKUP.asked = Date.now(); bkpSave(); return S.persist(); }).catch(() => { /* not allowed here */ });
+    } catch (e) { /* an old browser */ }
+  }
+  function bkpTick(dt) {
+    if (state.mode !== 'play' || state.paused || !SV.ok) return;
+    BKUP.play += dt; BKUP.run += dt; BKUP.t += dt; if (BKUP.t < 30) return;
+    BKUP.t = 0; bkpSave();
+    if (!BKUP.tried && BKUP.run > 300) bkpAsk();
+    const now = Date.now(), due = BKUP.at ? now - BKUP.at > 7 * 864e5 : BKUP.play > 2700;
+    if (!due || now - BKUP.nag < 3 * 864e5 || state.wanted > 0 || state.talk || overlayUp() || MP.role) return;
+    BKUP.nag = now; bkpSave();
+    pqPush({ key: 'backup', text: (BKUP.at ? 'YOUR LAST BACKUP FILE IS ' + bkpDays() + ' DAYS OLD.' : 'YOU HAVE NO BACKUP OF YOUR GAME YET.') + ' PAUSE, THEN MANAGE SAVE, MAKES ONE.', len: 7 });
+  }
+  function svDone(msg) { BKUP.at = Date.now(); bkpSave(); svSay(msg, 'green'); SFX.play('phone_install'); taskDone('backup'); }
   /** HH-NOCODE: LOAD A BACKUP FILE opens a box with a real CHOOSE FILE button. The file input sits right under the
    *  finger (see-through, over the button), so the picker opens from the tap itself. A script click from the game's
    *  own tap didn't: iPhones only open a picker from a touch's end or click, never from a touch's start, and a key or
@@ -39371,7 +39500,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     }
   }
   function svMenuBox() {
-    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? (rows.length > 8 ? 18 : 22) : SV.menu === 'manage' ? 28 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = (SV.menu === 'main' || SV.menu === 'settings') && rows.length > 7 ? (rows.length > 8 && SV.menu === 'settings' ? 12 : 13) : 15;
+    const rows = svMenuRows(), top = SV.menu === 'confirm' || SV.menu === 'update' ? 50 : SV.menu === 'settings' ? (rows.length > 8 ? 18 : 22) : SV.menu === 'manage' ? 38 : /^mp/.test(SV.menu) ? 24 + 10 * mpInfo().length : 20, rh = (SV.menu === 'main' || SV.menu === 'settings') && rows.length > 7 ? (rows.length > 8 && SV.menu === 'settings' ? 12 : 13) : 15;
     const W = 176, X = Math.round((VW - W) / 2);
     if (svPad()) {                                      // HH-DEBUGMENU: a keypad, 3 across and 4 down
       const kt = 36, kh = 19, kw = (W - 24) / 3, H = kt + 4 * kh + 17, Y = Math.max(2, Math.round((VH - H) / 2));
@@ -39404,6 +39533,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } else if (SV.menu === 'manage') {
       const s = SV.ok ? svAgo() : 'THIS BROWSER WON\'T KEEP SAVES!';
       drawText(SV.ok ? 'pager' : 'red', svFit(s, W - 12), X + (W - textW('pager', svFit(s, W - 12))) / 2, iy - 2);
+      const b = bkpText(), bf = !BKUP.at || bkpDays() > 7 ? 'gold' : 'pager'; drawText(bf, b, X + (W - textW(bf, b)) / 2, iy + 8);   // HH-SAFESAVE
     }
     if (svPad()) {                                      // HH-DEBUGMENU: a box per number, filled in as you type
       const n = svPadN(), x0 = X + Math.round((W - (n * 14 - 4)) / 2);
@@ -40133,7 +40263,30 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const VEH = { list: {}, cur: null, prev: undefined, q: [], repo: null, kill: null, lostT: {}, spotT: 1, top: 0, rh: 23, vis: 4 };
   try { const v = JSON.parse(localStorage.getItem('hh_vehicles') || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) VEH.list = v; } catch (e) { VEH.list = {}; }
   for (const [d, r] of Object.entries(VEH.list)) if (!r || typeof r !== 'object' || typeof r.kind !== 'string') delete VEH.list[d];
-  const vehSave = () => { try { localStorage.setItem('hh_vehicles', JSON.stringify(VEH.list)); } catch (e) { /* private mode */ } };
+  // ==== HH-TRUNK (4.0, user): every car on your VEHICLES list (not motorcycles) has a trunk: walk up behind it for OPEN TRUNK. It's the drawer screen with
+  // INV.drawer = 'trunk' and INV.trunk = the car. A small car holds 5 things, most 8, a big one 10 (stacks as in the bag). What's in it is
+  // c.trunk while the car is out there and `tr` on its entry in hh_vehicles, so it goes where the car goes, and is lost with it. ====
+  const trunkSize = (kind) => { const b = String((CAR_KINDS[kind] || {}).body || kind); return /sports|exotic|hatch|tractor/.test(b) ? 5 : /suv|pickup|van|truck|bus|ambulance|swat|armored|delivery|work|snowplow/.test(b) ? 10 : 8; };
+  function trunkOf(c) {
+    if (!c.trunk) { const r = c.vehDoor && VEH.list[c.vehDoor]; c.trunk = stackUnpack(((r && Array.isArray(r.tr) && r.tr) || []).filter((q) => typeof (Array.isArray(q) ? q[0] : q) === 'string' && ITEMS[Array.isArray(q) ? q[0] : q]), trunkSize(c.kind)); }
+    return c.trunk;
+  }
+  /** What's in the trunks out there, onto the list (before it's saved, and before entries move from car to car). */
+  function trunkSync() {
+    if (!Array.isArray(cars)) return;
+    for (const c of cars) { const r = c.trunk && c.vehDoor && VEH.list[c.vehDoor]; if (!r) continue; if (c.trunk.some((q) => q != null)) r.tr = stackPack(c.trunk).filter((q) => q != null); else delete r.tr; }
+  }
+  addActionSource((px, py) => {
+    if (SC !== CITY || player.car || player.act || state.talk || VISIT || !Array.isArray(cars)) return [];
+    for (const c of cars) {
+      if (!c.vehDoor || !VEH.list[c.vehDoor] || /^(moto|mx|boat|heli)/.test(c.kind) || c.dead || c.gone || c.burn > 0 || c.driver || Math.abs(c.speed) > 5 || Math.abs(c.x - px) > 60 || Math.abs(c.y - py) > 60) continue;
+      const bx = c.x - hx(c.a) * (c.hl + 5), by = c.y - hy(c.a) * (c.hl + 5);
+      if (dist(px, py, bx, by) < 15) return [{ id: 'trunk' + c.id, label: 'OPEN TRUNK', x: bx, y: by, mx: c.x - hx(c.a) * (c.hl - 5), my: c.y - hy(c.a) * (c.hl - 5), r: 15, pri: 2, mark: 8, run: () => { INV.trunk = c; INV.drawer = 'trunk'; openInventory('drawer'); } }];
+    }
+    return [];
+  });
+  // ==== end HH-TRUNK ====
+  const vehSave = () => { try { trunkSync(); localStorage.setItem('hh_vehicles', JSON.stringify(VEH.list)); } catch (e) { /* private mode */ } };
   function vehBody(kind) {
     const K = CAR_KINDS[kind] || {};
     let b = K.body || kind, col = '';
@@ -40172,6 +40325,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   /** parkAtHome just stored `c` in a driveway: put it on the list (or move its entry to the new driveway). */
   function vehParked(c, pre) {
+    for (const o of cars) if (o.vehDoor) trunkOf(o);             // HH-TRUNK: each keeps its own when entries change hands
     const door = c.home;
     let r = pre.door && (pre.door === door || !GARAGE[pre.door]) && VEH.list[pre.door];   // (another car parked there since: that entry is its own)
     if (r && pre.door !== door) { delete VEH.list[pre.door]; }
@@ -40194,6 +40348,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Take a car off the list (and out of its driveway). */
   function vehDrop(door) {
     if (!VEH.list[door]) return;
+    trunkSync(); if (VEH.list[door].tr) VEH.q.push('WHAT WAS IN ITS TRUNK IS GONE.');   // HH-TRUNK
     delete VEH.list[door]; delete VEH.lostT[door];
     vehSave();
   }
@@ -45054,6 +45209,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { v: '4.0', date: 'DEC 29 2026', items: [
       'YOU CAN\'T HURT A PARTNER WHO LIVES WITH YOU: PUNCHES, MELEE WEAPONS AND BULLETS DO NOTHING TO THEM.',
       'THE CROWBAR IS A MELEE WEAPON TOO, AND YOU NEED IT IN YOUR HAND TO PRY A DOOR OPEN.',
+      'THE NEW WAIT BUTTON LETS THE HOURS PASS ANYWHERE SAFE.',
+      'SETTINGS HAS VOLUMES FOR EFFECTS, MUSIC AND ENGINES.',
+      'WHEN THE GAME RUNS SLOWLY, THE PIXEL SCALE GOES DOWN BY ITSELF AND TELLS YOU. AUTO SCALE IN SETTINGS TURNS THAT OFF.',
+      'BUY OR SELL SEVERAL OF A THING AT ONCE.',
+      'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
+      'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
+      'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
+      'THE GAME REMINDS YOU TO MAKE A BACKUP FILE NOW AND THEN.',
     ] },
     { v: '3.9.2', date: 'DEC 27 2026', items: [
       'SKATEBOARDING: A SLOWER RIDE, FLIPS THAT GO ALL THE WAY ROUND, AND DEX TEACHES THE NEXT MOVE ONCE YOU LAND THE LAST ONE.',
@@ -51591,7 +51754,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // shows: your homes first, then A to Z, each with its map icon and its area (the marked place in gold). Pick one (tap
   // it, or up / down and E / A) and the list closes, the map centres on that place, its name shows and gold rings pulse
   // round it (a white ring stays on it while the map is open). A drag or the mouse wheel scrolls the list; left / right
-  // page; Q / Esc / M / B, a tap outside the list or the PLACES button again close it back to the map. On touch the rows
+  // change the filter; Q / Esc / M / B, a tap outside the list or the PLACES button again close it back to the map. On touch the rows
   // are about a fingertip high on any screen, and the button and rows are HH-TAPFIT targets.
   const PL = { rects: [], box: null, rep: 0, repK: 0 };
   const plBtnRect = () => { const x = (state.map && state.map.dev ? 22 + devChipW() : 17) + textW('gold', 'MAP') + 5; return [x, 0, textW('gold', 'PLACES') + 10, MAP_TOP]; };   // after the title
@@ -51603,8 +51766,55 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       (L.own ? own : rest).push(L);
     }
     rest.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    return own.concat(rest);
+    const all = own.concat(rest.filter(plFav), rest.filter((L) => !plFav(L)));
+    return PL.f ? all.filter(PL_F[PL.f][1]) : all;
   }
+  // ==== HH-PLACES2 (4.0, user): filters across the top of the list (left / right, or a tap), a star on each row (tap it, or Space / X) that
+  // puts the place right under your homes and on the star filter, and OPEN / CLOSED on every place with hours. Stars are in hh_favs. ====
+  let PL_FAVS = new Set();
+  try { const v = JSON.parse(localStorage.getItem('hh_favs') || '[]'); if (Array.isArray(v)) PL_FAVS = new Set(v.filter((q) => typeof q === 'string')); } catch (e) { /* none yet */ }
+  const plFav = (L) => PL_FAVS.has(L.id);
+  const plDoor = (L) => (HOURS[L.door] ? L.door : HOURS[L.id] ? L.id : null);
+  /** 'OPEN', 'CLOSED', or null for a place without hours. */
+  const plOpenNow = (L) => { const d = plDoor(L); return d ? (isOpen(d) ? 'OPEN' : 'CLOSED') : null; };
+  const PL_SORT = new Map();
+  /** 'food', 'shop' or '' by what it sells: mostly things to eat, or anything else. */
+  function plSells(L) {
+    if (PL_SORT.has(L.id)) return PL_SORT.get(L.id);
+    const id = L.id.replace(':', '_'), S = Object.keys(STORES).filter((k) => k === id || k.startsWith(id + '_')).map((k) => STORES[k]);
+    const eat = (s) => s.food || (s.items || []).filter(([k]) => ITEMS[k] && ITEMS[k].food).length > (s.items || []).length / 2;
+    const r = L.atm || L.id === 'tv_air' ? '' : S.length ? (S.some(eat) ? 'food' : 'shop') : L.in || /^mm_(shop|mall|antique|garage|bodyshop)$/.test(L.icon || '') ? 'shop' : '';
+    PL_SORT.set(L.id, r); return r;
+  }
+  const PL_F = [['ALL', () => true], ['*', plFav], ['OPEN', (L) => plOpenNow(L) === 'OPEN'], ['FOOD', (L) => plSells(L) === 'food'], ['SHOPS', (L) => plSells(L) === 'shop'],
+    ['OUTDOORS', (L) => !plSells(L) && !L.own && !L.atm && !L.in && !plDoor(L) && !DOOR_BY[L.door || L.id]], ['ATM', (L) => !!L.atm]];
+  function plStar(L) {
+    if (!L || L.own) { SFX.play('deny'); return; }                // (your homes are always on top)
+    if (PL_FAVS.has(L.id)) PL_FAVS.delete(L.id); else PL_FAVS.add(L.id);
+    try { localStorage.setItem('hh_favs', JSON.stringify([...PL_FAVS])); } catch (e) { /* private mode */ }
+    SFX.play('menu_move');
+  }
+  function plFilter(M, i) {
+    PL.f = (i + PL_F.length) % PL_F.length; PL.tap = -1;
+    const list = plList(), k = MARK ? list.findIndex((l) => l.id === MARK.id) : -1;
+    M.pl = { list, sel: Math.max(0, k), sy: 0 }; plShow(M, plGeom()); SFX.play('menu_move');
+  }
+  function plDrawStar(x, y, on) {
+    for (const [dy, a, w] of [[0, 3, 1], [1, 3, 1], [2, 0, 7], [3, 1, 5], [4, 1, 5], [5, 1, 2], [5, 4, 2]]) { ctx.fillStyle = on ? '#f8d038' : '#4a4878'; ctx.fillRect(x + a, y + dy, w, 1); }
+  }
+  /** The filters along the top of the panel; the picked one is lit. */
+  function plDrawTabs(G) {
+    const W = PL_F.map(([t]) => (t === '*' ? 7 : textW('pager', t))), room = G.bw - 6, pad = Math.min(10, Math.floor((room - W.reduce((p, q) => p + q, 0)) / W.length / 2));
+    let x = G.bx + 3; PL.tabs = [];
+    PL_F.forEach(([t], i) => {
+      const w = W[i] + pad * 2, on = i === (PL.f || 0);
+      ctx.fillStyle = on ? '#5a4a18' : i % 2 ? '#26244a' : '#2c2a54'; ctx.fillRect(x, G.by + 2, w, 12);
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, G.by + 13, w, 1); }
+      if (t === '*') plDrawStar(x + pad, G.by + 5, true); else drawText(on ? 'gold' : 'pager', t, x + pad, G.by + 5);
+      PL.tabs.push([x, G.by, w, 15]); x += w;
+    });
+  }
+  // ==== end HH-PLACES2 ====
   function plGeom() {
     const top = MAP_TOP + 2, bot = VH - mapBot() - 2, bx = 4, bw = VW - 8, by = top, bh = bot - top;
     let ky = 2;
@@ -51644,16 +51854,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function plUpdate(M, dt) {
     const P = M.pl, n = P.list.length, G = plGeom();
     if (pressed.has('swap') || pressed.has('pause') || pressed.has('map') || pressed.has('back')) { plClose(M); return; }
+    if (pressed.has('left') || pressed.has('right')) { plFilter(M, (PL.f || 0) + (pressed.has('left') ? -1 : 1)); return; }
     if (!n) return;
+    if (pressed.has('fire')) { plStar(P.list[P.sel]); return; }
     const held = keys.has('up') || (joy.src === 'pad' && joy.y < -0.5) ? -1 : keys.has('down') || (joy.src === 'pad' && joy.y > 0.5) ? 1 : 0;
     let step = 0;
-    if (held !== PL.repK) { PL.repK = held; PL.rep = 0; step = held; }
-    else if (held) { PL.rep += dt; if (PL.rep > 0.38) { PL.rep = 0.38 - 0.09; step = held; } }
+    if (held !== PL.repK) { PL.repK = held; PL.rep = 0; PL.run = 0; step = held; }
+    else if (held) { PL.rep += dt; PL.run += dt; if (PL.rep > 0.38) { PL.rep = 0.38 - 0.09; step = held * (PL.run > 1.6 ? 5 : 1); } }   // (held a while: five at a time)
     if (!step) step = pressed.has('up') ? -1 : pressed.has('down') ? 1 : 0;
-    const page = pressed.has('left') ? -1 : pressed.has('right') ? 1 : 0;
     const was = P.sel;
     if (step) P.sel = (P.sel + step + n) % n;
-    if (page) P.sel = clamp(P.sel + page * G.vis, 0, n - 1);
     if (P.sel !== was) { SFX.play('menu_move'); plShow(M, G); }
     if (pressed.has('act')) plGo(M, P.list[P.sel]);
   }
@@ -51686,9 +51896,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(G.bx + 1, G.by + 1, G.bw - 2, G.bh - 2);
     drawPanel(G.bx, G.by, G.bw, G.bh);
     PL.box = [G.bx, G.by, G.bw, G.bh];
-    drawText('gold', 'PLACES', G.bx + 6, G.by + 4);
-    const cnt = n + (n === 1 ? ' PLACE' : ' PLACES');
-    drawText('pager', cnt, G.bx + G.bw - 7 - textW('pager', cnt), G.by + 4);
+    plDrawTabs(G); PL.stars = [];
+    if (!n) { const s = PL.f === 1 ? ctl('PRESS SPACE ON A PLACE TO STAR IT.', 'TAP THE STAR BY A PLACE TO KEEP IT HERE.', 'PRESS X ON A PLACE TO STAR IT.') : 'NOTHING RIGHT NOW.'; drawText('pager', s, Math.round((VW - textW('pager', s)) / 2), G.ly + (G.lh >> 1) - 4); }
     const bar = n * G.rh > G.lh, rw = G.bw - 6 - (bar ? 4 : 0);
     ctx.save(); ctx.beginPath(); ctx.rect(G.bx + 2, G.ly, G.bw - 4, G.lh); ctx.clip();
     const i0 = Math.max(0, Math.floor(P.sy / G.rh)), i1 = Math.min(n - 1, Math.floor((P.sy + G.lh) / G.rh));
@@ -51702,8 +51911,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const ty = y + ((G.rh - 7) >> 1), name = L.name;
       drawText(marked ? 'gold' : 'white', name, x + 15, ty);
       const area = districtAt(L.x, L.y + 8), aw = area ? textW('pager', area) : 0;
-      if (area && x + 15 + textW('white', name) + 10 + aw <= x + rw - 4) drawText('pager', area, x + rw - 4 - aw, ty);
+      const st = plOpenNow(L), sw = textW('pager', 'CLOSED') + 6; let rx = x + rw - 4;   // HH-PLACES2: from the right: the star, open or closed, the area
+      if (!L.own) { plDrawStar(rx - 8, ty, plFav(L)); rx -= 14; }
+      if (st) drawText(st === 'OPEN' ? 'green' : 'red', st, rx - textW('green', st), ty);
+      rx -= Math.max(sw, textW('red', 'CLOSED') + 6);
+      if (area && x + 15 + textW('white', name) + 10 + aw <= rx) drawText('pager', area, rx - aw, ty);
       const top = Math.max(y, G.ly), bot = Math.min(y + G.rh, G.ly + G.lh);
+      if (!L.own && bot - top >= 4) PL.stars.push({ i, r: [x + rw - 19, top, 19, bot - top] });
       if (bot - top >= 4) PL.rects.push({ i, r: [x, top, rw, bot - top] });
     }
     ctx.restore();
@@ -51716,7 +51930,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (touch || !mapBot()) return;
     ctx.fillStyle = '#1c1a34'; ctx.fillRect(0, VH - mapBot(), VW, mapBot());
     drawPanel(0, VH - mapBot(), VW, mapBot());                    // the hint bar, for the list
-    const hint = ctl('UP DOWN PICK  E GO  Q BACK', '', 'UP DOWN PICK  A GO  B BACK');
+    const hint = ctl('E GO  SPACE STAR  A D FILTER  Q BACK', '', 'A GO  X STAR  LEFT RIGHT FILTER  B BACK');
     drawText('pager', hint, Math.round((VW - textW('pager', hint)) / 2), VH - mapBot() + 3);
   }
   function plDrawBtn(M) {
@@ -51730,6 +51944,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const M = state.map;
     if (M && gy < MAP_TOP && inRect(plBtnRect(), gx, gy)) { if (M.pl) plClose(M); else plOpen(M); return; }
     if (M && M.pl && gy >= MAP_TOP) {
+      const tab = (PL.tabs || []).findIndex((r) => inRect(r, gx, gy)); if (tab >= 0) { plFilter(M, tab); return; }   // HH-PLACES2
+      const star = (PL.stars || []).find((h) => inRect(h.r, gx, gy)); if (star) { M.pl.sel = star.i; plStar(M.pl.list[star.i]); return; }
       const hit = PL.rects.find((h) => inRect(h.r, gx, gy));
       if (hit) { M.pl.sel = hit.i; plGo(M, M.pl.list[hit.i]); return; }
       if (!(PL.box && inRect(PL.box, gx, gy))) plClose(M);
@@ -51778,7 +51994,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const r = f.apply(this, arguments), M = state.map;
     if (r || !M || state.mode !== 'play' || state.paused || state.profile || PHONE.open || INV.open || STATUS.open || STORE.open || CAS.open || (DECO && DECO.open)) return r;
     const L = [[0, 0, 16, MAP_TOP], plBtnRect()];
-    if (M.pl) for (const h of PL.rects) L.push(h.r);
+    if (M.pl) { for (const h of PL.rects) L.push(h.r); for (const h of PL.stars || []) L.push(h.r); for (const r_ of PL.tabs || []) L.push(r_); }
     return { L, o: 0 };
   })(tapfitTargets);
   window.HH_TAPFIT.targets = tapfitTargets;
@@ -76717,7 +76933,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //  4. GIVING: walk up to a friend. The other one has to take it, or it comes back to you.
   //  5. With friends in the world the city doesn't stop for menus (mpKeepGoing). ====
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
-    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
+    'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
   const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
   const MPV_EXT = ['ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
