@@ -5899,7 +5899,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((typeof WAITP !== 'undefined' && WAITP && WAITP.open) || (KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
+  const overlayUp = () => !!((typeof WAITP !== 'undefined' && WAITP && WAITP.open) || (KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || (typeof INSU !== 'undefined' && INSU && INSU.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -9239,6 +9239,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       pressed.clear(); return;
     } else if (KTUI && KTUI.open) {                              // HH-KARTS: the kart track's menus
       ktUiUpdate(dt);
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if (INSU.open) {                                      // HH-INSURE: the insurance app, the world waits
+      insUpdate(dt);
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
     } else if (HBUY.open) {                                      // HH-HOMEBUY: the home listings, the world waits
@@ -14781,6 +14785,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     bank: { name: 'BANK', col: '#2a8a5a', desc: 'YOUR BALANCE, ANYWHERE.' },
     maps: { name: 'MAPS', col: '#e04848', desc: 'THE TOWN MAP.' },
     stocks: { name: 'STOCKS', col: '#1fb85a', desc: 'BUY AND SELL SHARES.' },
+    insure: { name: 'INSURANCE', col: '#3a70c8', desc: 'COVER YOUR CARS IN CASE THEY\'RE WRECKED.' },   // HH-INSURE
     tunes: { name: 'TUNES', col: '#a05cd8', desc: 'MUSIC. COMING SOON.', soon: true },
     chirp: { name: 'CHIRP', col: '#40a8f0', desc: 'SEE WHAT YOUR FRIENDS ARE UP TO.' },
     rides: { name: 'RIDES', col: '#303038', desc: 'RIDESHARE. COMING SOON.', soon: true },
@@ -14848,6 +14853,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function openApp(id) {
     if (pcSoon(id)) return;
     if (id === 'maps') { devMap(); return; }
+    if (id === 'insure') { insFromDevice(); return; }                   // HH-INSURE: its own full screen, like AUTOS
     PHONE.app = id; PHONE.sel = 0; PHONE.scroll = 0; PHONE.view = null; PHONE.sub = null;
     if (id === 'stocks') stkReset();
     if (id === 'photos') phoReset();
@@ -15431,6 +15437,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (id === 'bank') { f(-1, -3, 2, 1); f(-2, -2, 1, 2); f(-1, 0, 2, 1); f(1, 1, 1, 1); f(-2, 2, 3, 1); f(0, -4, 1, 7); }
     else if (id === 'stocks') { f(-3, 3, 7, 1); f(-3, 1, 1, 1); f(-2, 0, 1, 1); f(-1, 1, 1, 1); f(0, 0, 1, 1); f(1, -1, 1, 1); f(2, -2, 1, 1); f(1, -3, 3, 1); f(3, -3, 1, 3); }
     else if (id === 'maps') { f(-2, -3, 4, 3); f(-1, 0, 2, 2); f(0, 2, 1, 1); }
+    else if (id === 'insure') { f(-3, -3, 7, 4); f(-2, 1, 5, 1); f(-1, 2, 3, 1); f(0, 3, 1, 1); ctx.fillStyle = col; f(0, -2, 1, 3); f(-1, -1, 3, 1); }   // HH-INSURE: a shield
     else if (id === 'tunes') { f(0, -3, 1, 5); f(-2, 1, 3, 2); f(1, -3, 2, 1); }
     else if (id === 'chirp') { f(-2, -1, 4, 3); f(1, -2, 2, 1); f(-3, 0, 1, 1); }
     else if (id === 'rides') { f(-3, -1, 7, 3); f(-2, -2, 5, 1); ctx.fillStyle = col; f(-2, 1, 1, 1); f(2, 1, 1, 1); }
@@ -17024,7 +17031,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { id: 'pc3', pc: true, name: 'QUANTA 27', inch: 27, price: 3000, speed: 3, load: 0.1, slots: 99, body: [236, 158], screen: [228, 144], top: 3, stand: 6, body1: '#18181e', body2: '#0c0c10', ui: 'top', blurb: 'EDGE TO EDGE. PAGES OPEN AT ONCE.' },
   ];
   const PC_SITES = { photos: 'MYPHOTOS.COM', calendar: 'HHCALENDAR.COM', skyway: 'SKYWAYAIR.COM', contacts: 'CONTACTS.HH', droprun: 'DROPRUN.COM', bank: 'HARBORBANK.COM', maps: 'HHMAPS.COM', stocks: 'HHEXCHANGE.COM', tunes: 'TUNEWAVE.NET', chirp: 'CHIRP.NET', rides: 'HHRIDES.COM', weather: 'HHWEATHER.COM',
-    driver: 'RIDESHAREDRIVER.COM', courier: 'FOODCOURIER.COM', dogwalk: 'DOGWALKER.COM', clerk: 'STORECLERK.COM' };
+    insure: 'HARBORINSURE.COM', driver: 'RIDESHAREDRIVER.COM', courier: 'FOODCOURIER.COM', dogwalk: 'DOGWALKER.COM', clerk: 'STORECLERK.COM' };
   const PC_DESC = { photos: 'EVERY PHOTO YOU TOOK WITH YOUR CAMERA.', contacts: 'CALL ANYONE WHOSE NUMBER YOU HAVE.' };
   /** An app's website name; an app added later gets NAME.COM. */
   let pcSite = (id) => PC_SITES[id] || (APPS[id] ? APPS[id].name.replace(/[^A-Z0-9]/g, '') + '.COM' : String(id).toUpperCase());
@@ -30883,7 +30890,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'EARN MONEY WITH DROPRUN DELIVERIES OR STOCKS, OR TRY YOUR LUCK AT THE CASINO.'] },
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
-      'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.'] },
+      'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
+      'INSURANCE REPLACES A WRECKED CAR.'] },
     { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE MAP. PRESS E ON A PLACE TO MARK IT.', 'TAP MAP, THEN TAP A PLACE TO MARK IT.', 'RIGHT ON THE D-PAD OPENS THE MAP. A MARKS A PLACE.'),
       'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE PLACES LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
@@ -40334,6 +40342,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** What's in the trunks out there, onto the list (before it's saved, and before entries move from car to car). */
   function trunkSync() {
     if (!Array.isArray(cars)) return;
+    for (const c of cars) { const r = c.ins !== undefined && c.vehDoor && VEH.list[c.vehDoor]; if (r) { if (c.ins) r.ins = 1; else delete r.ins; } }   // HH-INSURE
     for (const c of cars) { const r = c.trunk && c.vehDoor && VEH.list[c.vehDoor]; if (!r) continue; if (c.trunk.some((q) => q != null)) r.tr = stackPack(c.trunk).filter((q) => q != null); else delete r.tr; }
   }
   addActionSource((px, py) => {
@@ -40346,6 +40355,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return [];
   });
   // ==== end HH-TRUNK ====
+  /** HH-INSURE: is this car insured? On the car while it's out there (c.ins) and on its list entry (`ins`), like the trunk, so it goes where the car goes. */
+  function insOf(c) {
+    if (c.ins === undefined) { const r = c.vehDoor && VEH.list[c.vehDoor]; if (!r) return false; c.ins = r.st === 'owned' && r.ins ? 1 : 0; }
+    return !!c.ins;
+  }
   const vehSave = () => { try { trunkSync(); localStorage.setItem('hh_vehicles', JSON.stringify(VEH.list)); } catch (e) { /* private mode */ } };
   function vehBody(kind) {
     const K = CAR_KINDS[kind] || {};
@@ -40385,7 +40399,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   /** parkAtHome just stored `c` in a driveway: put it on the list (or move its entry to the new driveway). */
   function vehParked(c, pre) {
-    for (const o of cars) if (o.vehDoor) trunkOf(o);             // HH-TRUNK: each keeps its own when entries change hands
+    for (const o of cars) if (o.vehDoor) { trunkOf(o); insOf(o); }   // HH-TRUNK, HH-INSURE: each keeps its own when entries change hands
     const door = c.home;
     let r = pre.door && (pre.door === door || !GARAGE[pre.door]) && VEH.list[pre.door];   // (another car parked there since: that entry is its own)
     if (r && pre.door !== door) { delete VEH.list[pre.door]; }
@@ -40465,9 +40479,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const [door, g] of Object.entries(GARAGE)) if (!VEH.list[door] && g && CAR_KINDS[g.kind]) { VEH.list[door] = { kind: g.kind, st: 'stolen', ided: false, told: false }; dirty = true; }
     for (const door of Object.keys(VEH.list)) {
       const r = VEH.list[door], c = vehCarOf(door);
+      if (c && c.dead && insWreck(c)) continue;                      // HH-INSURE
       if (c && (c.dead || c.gone)) { if (VEH.cur === c) VEH.cur = null; c.vehDoor = null; vehDrop(door); continue; }
       if (c) {
-        delete VEH.lostT[door];
+        delete VEH.lostT[door]; insOf(c);
         if (r.st === 'stolen') c.idStolen = true;
         if (r.ided) c.vehIded = true; else if (c.vehIded) { r.ided = true; dirty = true; }
         if (c.kind !== r.kind) { r.kind = c.kind; dirty = true; }
@@ -40530,7 +40545,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       const c = SC === CITY ? vehCarOf(door) : (Array.isArray(cars) ? cars.find((o) => o.vehDoor === door) : null), g = GARAGE[door];
       const max = c ? c.maxHp : durabilityOf(r.kind, CAR_KINDS[r.kind]), hp = c ? c.health : g && g.hp != null ? g.hp : max;
       const B = vehBody(r.kind);
-      out.push({ door, kind: r.kind, name: B.name, speed: vehSpeed(r.kind), acc: B.acc, hand: B.hand, cond: vehCond(hp, max), st: r.st, ided: !!r.ided });
+      out.push({ door, kind: r.kind, name: B.name, speed: vehSpeed(r.kind), acc: B.acc, hand: B.hand, cond: vehCond(hp, max), st: r.st, ided: !!r.ided, ins: r.st === 'owned' && !!r.ins });
     }
     return out;
   }
@@ -40563,7 +40578,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (hot) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x0, y, 1, rh - 1); }
       STATUS.rects.push({ kind: 'vehrow', i: VEH.top + k, door: v.door, r: [x0, y, xr - x0, rh - 1] });
       // line 1: name, then OWNED / STOLEN on the right
-      const stT = v.st === 'owned' ? 'OWNED' : 'STOLEN', stF = v.st === 'owned' ? 'green' : 'red';
+      const stT = v.ins ? 'INSURED' : v.st === 'owned' ? 'OWNED' : 'STOLEN', stF = v.st === 'owned' ? 'green' : 'red';
       drawText(stF, stT, xr - 3 - textW(stF, stT), y + 2);
       ctx.save(); ctx.beginPath(); ctx.rect(x0 + 3, y, xr - x0 - textW(stF, stT) - 10, rh); ctx.clip();
       drawText('white', v.name, x0 + 3, y + 2);
@@ -45288,6 +45303,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'MARK A PLACE AND A ROUTE ALONG THE STREETS LEADS YOU THERE.',
       'THE PLACES LIST HAS FILTERS AND FAVORITES, AND SAYS WHAT\'S OPEN.',
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
+      'INSURE CARS YOU BOUGHT IN THE NEW INSURANCE APP: IF ONE IS DESTROYED, IT\'S REPLACED FREE, ONCE.',
       'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
       'TAKE BACK WHAT A MUGGER STOLE AND RETURN IT TO ITS OWNER FOR A SMALL REWARD.',
       'HUNGER AND HYGIENE GO DOWN HALF AS FAST, AND FOOD FILLS 25% MORE.',
@@ -46433,7 +46449,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const HALFUI = { size: 0.5 };
   function promptK() { const c = Math.max(1, Math.round(RS * HALFUI.size)); return Math.min(1, c / RS); }
   /** (3.4.3, user) A shop menu that fills the screen: prompts would cover its prices and buttons, so they wait. (Not on a visit: a friend may be asking.) */
-  function pqCovered() { return !MP.role && [STORE, SHOP, TVSHOP, CARBUY, HBUY, BODY, PETUI, HTL, TVU, DL].concat(state.profile ? [{ open: true }] : []).some((m) => m && m.open); }
+  function pqCovered() { return !MP.role && [STORE, SHOP, TVSHOP, CARBUY, HBUY, INSU, BODY, PETUI, HTL, TVU, DL].concat(state.profile ? [{ open: true }] : []).some((m) => m && m.open); }
   /** Draw the prompts section from `bottom` up; returns the new top. Called from drawHUD. */
   function pqDraw(bottom) {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (PQS.last || now)) / 1000));
@@ -48088,6 +48104,200 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return f.apply(this, arguments);
   })(statusDrag);
   window.HH_HOMEBUY = { HBUY, owned: () => HBUY_OWNED, list: hbuyItems, open: hbuyOpen, close: hbuyClose, buy: hbuyBuy, claim: hbuyClaim, rows: hbuyRows };
+  // ==== HH-INSURE (4.0, user): car insurance. The INSURANCE phone app (APP STORE) and HARBORINSURE.COM on the home computer
+  // show every car and motorcycle on the VEHICLES list with a price by its model (INS_RATE of what a dealer asks for one), paid
+  // once from the bank. Stolen ones can't be insured; boats and the helicopter aren't listed. An insured car that's destroyed
+  // (explodeCar) is replaced once, free: the same model with the paint and upgrades it had, all parts new and a full tank, in the
+  // driveway it was kept in or another free one. What was in its trunk is gone. The new car isn't insured.
+  // The cover is c.ins / `ins` on the list entry (insOf). Replacements on their way: INSU.due, saved in hh_insure, so closing the
+  // game doesn't lose one. With no free driveway it waits for one. ====
+  const INS_RATE = 0.1, INS_MIN = 50, INS_WAIT = 4;                 // (INS_WAIT: seconds after the blast)
+  var INSU = { open: false, src: 'phone', at: null, title: '', list: [], sel: 0, msg: null, msgT: 0, rects: [], hold: false, due: [], t: 0 };   // var: the loop can ask before this line
+  try { const L = JSON.parse(localStorage.getItem('hh_insure') || '[]'); if (Array.isArray(L)) INSU.due = L.filter((q) => q && typeof q.kind === 'string'); } catch (e) { INSU.due = []; }
+  const insSave = () => { try { localStorage.setItem('hh_insure', JSON.stringify(INSU.due)); } catch (e) { /* private mode */ } };
+  function insPrice(kind) {
+    let p = 0;
+    for (const L of CARBUY_LOTS) for (const q of L.cars) if (q[0] === kind && (!p || q[2] < p)) p = q[2];
+    if (!p) p = 800 + vehBody(kind).acc * 400;                       // (a model no dealer sells)
+    return Math.max(INS_MIN, Math.round(p * INS_RATE / 5) * 5);
+  }
+  const insItems = () => vehRows().filter((v) => !vehIsBoat(v.door)).map((v) => ({ door: v.door, kind: v.kind, name: v.name, cond: v.cond, st: v.st, ins: v.ins, price: insPrice(v.kind) }));
+  function insMsg(s) { INSU.msg = s; INSU.msgT = 2.6; SFX.play('deny'); }
+  function insOpen(o) {
+    if (INSU.open || HBUY.open || hbuyOtherUp()) return false;
+    Object.assign(INSU, { open: true, src: o.src, at: o.at || null, title: o.src === 'pc' ? 'HARBORINSURE.COM' : 'INSURANCE', list: insItems(), sel: 0, msg: null, msgT: 0, rects: [] });
+    SFX.play('map_open');
+    return true;
+  }
+  function insFromDevice() {
+    if (signalBars() === 0) { phoneMsg('NO SIGNAL'); SFX.play('deny'); return; }
+    const pc = !!PHONE.pc, at = devPlace();
+    closePhone();
+    insOpen({ src: pc ? 'pc' : 'phone', at });
+  }
+  function insBack() { INSU.open = false; SFX.play('map_close'); devReturn(INSU.at); }
+  function insStep(d) {
+    const n = INSU.list.length;
+    if (n < 2) return;
+    INSU.sel = (INSU.sel + d + n) % n; INSU.msg = null; SFX.play('menu_move');
+  }
+  function insBuy() {
+    const it = INSU.list[INSU.sel], r = it && VEH.list[it.door];
+    if (!it) return;
+    if (!r || r.kind !== it.kind) { INSU.list = insItems(); INSU.sel = 0; return insMsg('YOU DON\'T HAVE THAT ONE ANY MORE.'); }
+    if (r.st !== 'owned' || it.ins) { SFX.play('deny'); return; }    // (the page says why)
+    const c = (Array.isArray(cars) ? cars : []).find((q) => q.vehDoor === it.door) || null;
+    if (c && (c.dead || c.burn > 0)) return insMsg('TOO LATE. IT\'S ON FIRE.');
+    if (!bankAdd(-it.price, 'INSURANCE: ' + it.name)) return insMsg('NOT ENOUGH IN THE BANK.');
+    if (c) c.ins = 1;
+    r.ins = 1; it.ins = true; vehSave();
+    INSU.msg = null; SFX.play('cash');
+    return true;
+  }
+  function insUpdate(dt) {
+    try {
+      if (INSU.msgT > 0 && (INSU.msgT -= dt) <= 0) INSU.msg = null;
+      const P = pressed;
+      if (P.has('pause') || P.has('map') || P.has('inv')) { insBack(); return; }
+      if (P.has('left') || P.has('up')) insStep(-1);
+      else if (P.has('right') || P.has('down') || P.has('next')) insStep(1);
+      if (P.has('act') || P.has('fire')) insBuy();
+    } catch (e) { INSU.open = false; }
+  }
+  /** The picked car, facing right, in the paint it wears. */
+  function insDrawCar(it, cx, cy) {
+    const g = GARAGE[it.door], c = (Array.isArray(cars) ? cars : []).find((q) => q.vehDoor === it.door) || { kind: it.kind, K: CAR_KINDS[it.kind], style: g && g.style }, im = csImg(c);
+    if (!im || !im.width) return;
+    const k = Math.max(1, Math.min(3, Math.floor(Math.min(52 / im.width, 112 / im.height))));
+    ctx.save(); ctx.translate(Math.round(cx), Math.round(cy)); ctx.rotate(Math.PI / 2); ctx.scale(k, k);
+    ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
+    ctx.restore();
+  }
+  function insDraw() {
+    const C = INSU, R = (C.rects = []), mx = VW >> 1, mid = (f, s, y) => drawText(f, s, mx - (textW(f, s) >> 1), y);
+    ctx.fillStyle = 'rgba(8,6,20,0.65)'; ctx.fillRect(0, 0, VW, VH);
+    drawPanel(2, 4, VW - 4, VH - 8);
+    drawText('aqua', C.title, TITLE_X(), 9);
+    const rb = drawBackBtn(BACK_RX(), 6, false);
+    if (rb) R.push({ r: rb, f: insBack });
+    const it = C.list[C.sel];
+    if (!it) {
+      let y = 52;
+      for (const s of twrap('white', VISIT ? 'YOU CAN\'T INSURE A CAR WHILE YOU\'RE VISITING.' : 'NO CARS TO INSURE. BUY ONE AT A CAR DEALERSHIP OR IN THE AUTOS APP.', Math.min(VW - 24, 220))) { mid('white', s, y); y += 11; }
+    } else {
+      if (C.list.length > 1) { const n = (C.sel + 1) + '/' + C.list.length; drawText('pager', n, VW - 10 - textW('pager', n), 24); }
+      rrect(mx - 64, 28, 128, 54, 4, '#1a1c38');
+      try { insDrawCar(it, mx, 55); } catch (e) { /* no picture */ }
+      if (C.list.length > 1) {
+        carbuyArrow(mx - 76, 55, -1, false); carbuyArrow(mx + 76, 55, 1, false);
+        R.push({ r: [mx - 92, 36, 26, 38], f: () => insStep(-1) }, { r: [mx + 66, 36, 26, 38], f: () => insStep(1) });
+      }
+      mid('white', it.name, 87);
+      mid('pager', vehWhereText(it.door), 98);
+      if (it.st !== 'owned') mid('red', 'STOLEN. IT CAN\'T BE INSURED.', 112);
+      else if (it.ins) { mid('green', 'INSURED', 109); mid('pager', 'IF IT\'S DESTROYED, YOU GET A NEW ONE. ONCE.', 120); }
+      else { mid('gold', bodyMoney(it.price), 109); mid('pager', 'ONE FREE REPLACEMENT IF IT\'S DESTROYED', 120); }
+    }
+    if (C.msg) mid('red', C.msg, 132);
+    else if (C.due.length && C.due.some((q) => q.told)) mid('gold', 'FREE UP A DRIVEWAY FOR YOUR REPLACEMENT', 132);
+    drawText('white', 'BANK ' + bodyMoney(player.bank), 8, 146);
+    if (it && it.st === 'owned' && !it.ins) { const ra = drawActBtn(VW - 8, 142, ctl('E INSURE', 'INSURE', 'A INSURE')); if (ra) R.push({ r: ra, f: insBuy }); }
+  }
+  render = ((f) => function () {
+    const r = f.apply(this, arguments);
+    if (INSU.open) { try { insDraw(); } catch (e) { INSU.open = false; } }
+    return r;
+  })(render);
+  /** Taps on the menu (and the rest of that tap) go to it while it's up, like the car menu. */
+  function insPointer(e) {
+    if (!INSU.open && !INSU.hold) return;
+    const cv = ctx.canvas, t = e.target;
+    if (!cv || !t || !carbuyOverGame(t, cv)) return;
+    const down = e.type === 'pointerdown' || (e.type === 'mousedown' && !window.PointerEvent), up = e.type === 'click' || e.type === 'pointerup' || e.type === 'touchend';
+    if (!INSU.open && down) { INSU.hold = false; return; }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (!down) { if (up) setTimeout(() => { if (!INSU.open) INSU.hold = false; }, 60); return; }
+    INSU.hold = true;
+    const b = cv.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height;
+    for (const q of INSU.rects) if (inRect(q.r, gx, gy)) { q.f(); return; }
+  }
+  for (const ty of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) window.addEventListener(ty, insPointer, { capture: true, passive: false });
+  // ---- the replacement
+  /** `c` was just destroyed. Insured: off the list, and its replacement is on the way (true). */
+  function insWreck(c) {
+    const door = c.vehDoor, r = door && VEH.list[door];
+    if (VISIT || !r || r.st !== 'owned' || !insOf(c)) return false;
+    const v = vehRows().find((q) => q.door === door), q = { kind: r.kind, door, name: (v ? v.name : vehBody(r.kind).name).replace(' (CUSTOM)', ''), t: 0 };
+    if (c.mods) q.mods = Object.assign({}, c.mods);
+    if (c.style) q.style = csSave(c.style);
+    INSU.due.push(q); insSave();                                     // (first, so nothing after it can lose it)
+    c.ins = 0;
+    if (c.home && GARAGE[c.home]) { delete GARAGE[c.home]; saveGarage(); }
+    c.home = null; vehDrop(door); c.vehDoor = null;
+    if (VEH.cur === c) VEH.cur = null;
+    try { insForget(door, q.kind); } catch (e) { /* the next save does it */ }
+    return true;
+  }
+  /** The wreck out of the last save too: a reload before the next one would bring it back beside its replacement. */
+  function insForget(door, kind) {
+    const was = (C) => !!C && (C.vd === door || C.home === door || (C.own && C.kind === kind && !(C.vd && VEH.list[C.vd])));
+    if (SV.where && was(SV.where.car)) SV.where = Object.assign({}, SV.where, { car: null });
+    const core = svJson('hh_core');
+    if (!core) return;
+    if (core.where && was(core.where.car)) core.where.car = null;
+    if (core.ext && Array.isArray(core.ext.streetcars)) core.ext.streetcars = core.ext.streetcars.filter((o) => !o || o.d !== door);
+    svSet('hh_core', JSON.stringify(core));
+  }
+  explodeCar = ((f) => function (c) {
+    const was = c.dead, r = f.apply(this, arguments);
+    try { if (!was && c.dead) insWreck(c); } catch (e) { console.warn('insurance', e); }
+    return r;
+  })(explodeCar);
+  /** Park the replacement in a free driveway, the wrecked car's own first. False: nowhere to put it yet. */
+  function insDeliver(q) {
+    if (!CAR_KINDS[q.kind]) { INSU.due = INSU.due.filter((k) => k !== q); insSave(); return true; }   // (checked here: the motorcycles join CAR_KINDS after this block)
+    const spots = homeSpots().sort((a, b) => (b.door === q.door) - (a.door === q.door));
+    let soon = false;
+    for (const s of spots) {
+      if (GARAGE[s.door]) continue;
+      const o = cars.find((k) => !k.gone && dist(k.x, k.y, s.x, s.y) < 24);
+      if (o) { if (o.dead) { o.boomT = Math.min(o.boomT == null ? T : o.boomT, T - WRECK_LIFE + 1); soon = true; } continue; }   // a wreck in the way is towed
+      if (!player.car && dist(player.x, player.y, s.x, s.y) < 24) { soon = true; continue; }   // (not on top of you)
+      for (const k of cars) if (k.vehDoor) { trunkOf(k); insOf(k); }
+      const c = spawnCar(q.kind, s.x, s.y, s.a, null);
+      if (q.mods) bodyLoad(c, { mods: q.mods });
+      if (q.style) csLoad(c, q.style);
+      c.home = s.door; c.fuel = 1; c.health = c.maxHp; c.vehBought = true; c.ins = 0;
+      const g = GARAGE[s.door] = { kind: c.kind, x: s.x, y: s.y, a: s.a, fuel: c.fuel, hp: c.health };
+      if (bodyHas(c)) { g.mods = c.mods; g.cond = c.cond; }
+      if (c.style) g.style = csSave(c.style);
+      saveGarage();
+      vehClaim(c, s.door);                                           // (a car of yours out in the city that still had this entry gets its own)
+      VEH.list[s.door] = { kind: c.kind, st: 'owned', ided: false, told: true }; vehSave();
+      INSU.due = INSU.due.filter((k) => k !== q); insSave(); as2Want('insure');
+      insSay('YOUR ' + q.name + ' WAS REPLACED. IT\'S ' + (spots.length > 1 ? 'AT ' + carbuyHomeName(s.door, 0) : 'IN YOUR DRIVEWAY') + '. THIS WAS A ONE TIME REPLACEMENT. INSURE THE NEW ONE TO BE COVERED AGAIN.');
+      return true;
+    }
+    if (!soon && !q.told) { q.told = 1; insSave(); insSay('YOUR INSURANCE HAS A NEW ' + q.name + ' FOR YOU. FREE UP A DRIVEWAY AND IT WILL BE DELIVERED.'); }
+    return false;
+  }
+  PQ_TW.insure = 14;
+  PQ_TAB.insure = (X, Y, h) => { const y = Y + Math.round(h / 2) - 4, f = (x, dy, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(X + 4 + x, y + dy, w, hh); };   // the app's shield
+    f(0, 0, 7, 4, '#5a98f0'); f(1, 4, 5, 1, '#5a98f0'); f(2, 5, 3, 1, '#5a98f0'); f(3, 6, 1, 1, '#5a98f0'); f(3, 1, 1, 3, '#ffffff'); f(2, 2, 3, 1, '#ffffff'); };
+  function insSay(text) { pqPush({ key: 'ins:' + text, text, len: 10, tab: 'insure' }); SFX.play('pager'); }
+  function insTick(dt) {
+    if (!INSU.due.length || VISIT || SC !== CITY || state.mode !== 'play' || state.trans || state.paused || !Array.isArray(cars)) return;
+    for (const q of INSU.due) q.t = (q.t || 0) + dt;
+    if ((INSU.t -= dt) > 0) return;
+    INSU.t = 0.5;
+    const q = INSU.due.find((k) => k.t >= INS_WAIT);
+    if (q && !insDeliver(q)) INSU.due.push(INSU.due.splice(INSU.due.indexOf(q), 1)[0]);   // (the next one gets a try)
+  }
+  updatePolice = ((f) => function (dt) { const r = f.apply(this, arguments); try { insTick(dt || 0); } catch (e) { console.warn('insurance', e); } return r; })(updatePolice);
+  window.HH_INSURE = { INSU, open: insOpen, buy: insBuy, price: insPrice, items: insItems, of: insOf };
+  // ==== end HH-INSURE ====
   // ==== end HH-HOMEBUY ====
   // ==== HH-BODYSHOP ====
   // Body shops: repairs and upgrades for your car, and car parts that break in crashes.
@@ -51762,6 +51972,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (typeof BODY !== 'undefined' && BODY && BODY.open) return W(R(BODY.rects));
     if (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) return W(R(CARBUY.rects));
     if (typeof HBUY !== 'undefined' && HBUY && HBUY.open) return W(R(HBUY.rects));
+    if (typeof INSU !== 'undefined' && INSU && INSU.open) return W(R(INSU.rects));
     if (state.mode !== 'play') return null;
     if (TUT.open) return W(R(TUT.rects));
     if (state.profile) return null;
@@ -53491,7 +53702,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const CUT_IN = 0.45, CUT_OUT = 0.45, HUD_OUT = 0.15, HUD_IN = 0.3;
   const CUT_LINE = 'Alright, another day. Let\'s hustle.';
   const cutTalk = (t) => !!(t && (t.mug || t.opKing || t.opGuard || t.hd || t.fort || t.kc || t.fb || t.gs || t.xcp || t.sqt || t.rg || (t.bk && t.who && t.who.bk)));
-  const cutOther = () => !!((typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) ||
+  const cutOther = () => !!((typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || (typeof INSU !== 'undefined' && INSU && INSU.open) ||
     state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.profile || TV_OVER() || (DECO && DECO.open));
   const cutWant = () => { try { return state.mode === 'play' && !SV.halt && (!!CUT.intro || !!CUT.ext || (cutTalk(state.talk) && !cutOther())); } catch (e) { return false; } };
   const cutBusy = () => state.mode === 'play' && (CUT.on || CUT.k > 0);          // bars on screen: the HUD and its taps are away
@@ -55084,7 +55295,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function fsOtherUp() {
     return !!(PR.open || (typeof ARC !== 'undefined' && ARC && ARC.open) || NEWS.open || state.talk || state.map || state.profile || state.paused || INV.open || PHONE.open || SHOP.open || STORE.open || ATM.open ||
       (typeof DL !== 'undefined' && DL.open) || (typeof CARBUY !== 'undefined' && CARBUY.open) || (typeof BODY !== 'undefined' && BODY.open) ||
-      (typeof HBUY !== 'undefined' && HBUY.open) || (typeof CAS !== 'undefined' && CAS.open) || (typeof TVSHOP !== 'undefined' && TVSHOP.open) ||
+      (typeof HBUY !== 'undefined' && HBUY.open) || (typeof INSU !== 'undefined' && INSU.open) || (typeof CAS !== 'undefined' && CAS.open) || (typeof TVSHOP !== 'undefined' && TVSHOP.open) ||
       (typeof TVX !== 'undefined' && TVX.open) || (typeof TUT !== 'undefined' && TUT.open) || (typeof DECO !== 'undefined' && DECO && DECO.open) || STATUS.open);
   }
   const fsWater = (x, y) => SC === CITY && cellAt(x, y) === 3;
@@ -77056,7 +77267,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   //  5. With friends in the world the city doesn't stop for menus (mpKeepGoing). ====
   const MPV_MINE = ['hh_outfit', 'hh_look', 'hh_wear', 'hh_stats', 'hh_phone', 'hh_bank', 'hh_bank_log', 'hh_stocks', 'hh_karma', 'hh_rep', 'hh_tasks', 'hh_fish', 'hh_cook', 'hh_bowl', 'hh_arcade', 'hh_scuba', 'hh_deal',
     'hh_fortune', 'hh_jail', 'hh_settings', 'hh_favs', 'hh_mpname', 'hh_seen_ver', 'hh_gift28', 'hh_cans', 'hh_photos', 'hh_chirp', 'hh_chirpix'];
-  const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
+  const MPV_NONE = ['hh_people', 'hh_love', 'hh_pan', 'hh_garage', 'hh_vehicles', 'hh_insure', 'hh_garstolen', 'hh_repair', 'hh_boats', 'hh_orders', 'hh_npcjobs', 'hh_sushi', 'hh_mark', 'hh_drawer', 'hh_hotel', 'hh_rumor', 'hh_market'];
   const MPV_EXT = ['ailment', 'wild', 'karts', 'splat', 'boxing', 'fclub', 'cards', 'racing', 'craps', 'carnival', 'detector', 'dirt', 'travel', 'north'];                  // pieces of hh_core (saveAdd) that are yours
   const mpvJ = (s) => { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   const mpvReal = (k) => { try { return REAL_LS.getItem(k); } catch (e) { return null; } };
@@ -77659,7 +77870,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (TVU.open && state.mode !== 'play') TVU.open = false;
     return u.apply(this, arguments);
   })(update);
-  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, PBUI, BXUI, WYU, HBUY, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI, DTUI, SHG, HTL, CNW, TVU].filter((m) => m && m.open);
+  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, PBUI, BXUI, WYU, HBUY, INSU, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI, DTUI, SHG, HTL, CNW, TVU].filter((m) => m && m.open);
   function mpKeepGoing(u, self, args, dt) {
     const L = MP_MENUS(), was = L.map((m) => m.open), pz = state.paused, mp_ = state.map, pf = state.profile;
     if (!L.length && !pz && !mp_ && !pf) return;
