@@ -5899,7 +5899,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((typeof WAITP !== 'undefined' && WAITP && WAITP.open) || (KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || (typeof INSU !== 'undefined' && INSU && INSU.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
+  const overlayUp = () => !!((typeof WAITP !== 'undefined' && WAITP && WAITP.open) || (MORN && MORN.open) || (KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || (typeof INSU !== 'undefined' && INSU && INSU.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -5970,6 +5970,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (STATUS.open) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'status', x: gx, y: gy, top: STATUS.top || 0, moved: false, slop: 6 * VW / r.width, tabs: gy < 19, off0: STATUS.tabOff || 0 }; return; }   // tabs, tasks (drag scrolls)
     if (talkLock > 0 && !state.talk) return;                    // a conversation just closed: this tap was meant for it
     if (WAITP.open) { tapWait(gx, gy); return; }                  // HH-WAIT
+    if (MORN && MORN.open) { mornTap(gx, gy, e); return; }         // HH-MORNING
     if (inRect(STATUS.btn, gx, gy) && statusBtnUp()) { openStatus(); return; }   // HH-STATUSBTN
     if (inRect(WAIT_BTN, gx, gy) && statusBtnUp()) { openWait(); return; }   // HH-WAIT
     if (sysTap(gx, gy)) return;                                   // HH-SYSBTN
@@ -9297,6 +9298,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       updateWait();
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
+    } else if (MORN && MORN.open) {                              // HH-MORNING: the summary is up, the world waits
+      mornUpdate();
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if ((pressed.has('wait') || (INPUT === 'pad' && pressed.has('horn'))) && mornLive()) { mornOpen(); pressed.clear(); return;   // HH-MORNING: while its prompt is up, WAIT's key opens it
     } else if ((pressed.has('wait') || (INPUT === 'pad' && pressed.has('horn') && !player.car)) && statusBtnUp() && !player.act?.cas && !gonDriving() && !heliPiloting()) { openWait(); pressed.clear(); return;
     } else if (pressed.has('status') && canOpenStatus()) { openStatus(); pressed.clear(); return;
     } else if (pressed.has('phone') && !state.talk && state.mode === 'play' && !state.trans) { openPhone(); pressed.clear(); return;
@@ -14137,7 +14143,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function canOpenStatus() {
     return state.mode === 'play' && !state.map && !state.paused && !state.trans && !state.talk && !state.profile &&
-      !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open && !WAITP.open;   // HH-BACK: DL, TVSHOP
+      !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open && !WAITP.open && !(MORN && MORN.open);   // HH-BACK: DL, TVSHOP
   }
   // ==== HH-STATUSBTN (3.7.3, user): a STATUS button at the top left, above the bag box. The stats row still opens it too. ====
   const statusBtnUp = () => canOpenStatus() && !overlayUp() && !(DECO && DECO.open);
@@ -22987,7 +22993,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const add = (...r) => out.push(r), use = (s) => { if (n) add('A', 'E', s || 'USE', 0); if (n > 1) add('DUD', 'R', 'PICK', 1); };
     const lock = (t) => { if (gun) add('R3', 'T', t ? 'NEXT TARGET' : 'LOCK ON', 2); };
     const pause = () => add('MENU', 'ESC', 'PAUSE', 1), bag = () => add('RB', 'I', 'BAG', 2), world = () => { add('DL', 'C', 'PHONE', 3); add('DR', 'M', 'MAP', 3); };
-    const more = () => { bag(); world(); add('SELECT', 'V', 'STATUS', 4); add('L3', 'Z', 'WAIT', 4); pause(); if (city && CAMF.ctrl) add('RS', null, 'CAMERA', 5); };
+    const more = () => { bag(); world(); add('SELECT', 'V', 'STATUS', 4); add('L3', 'Z', mornLive() ? 'SUMMARY' : 'WAIT', 4); pause(); if (city && CAMF.ctrl) add('RS', null, 'CAMERA', 5); };
     if (JAIL.on) { if (!jailLock()) add('LS', 'WASD', 'MOVE', 0); pause(); return out; }
     if (ktDriving()) {
       if (KT.me && KT.me.done) add('A', 'E', 'CONTINUE', 0);
@@ -25726,6 +25732,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (INV.open) drawInventory();                                  // the inventory screen (game paused)
     const DIM = 'rgba(8,6,20,0.6)';                                 // (fixed-size screens: 240 wide in the middle of a wide view)
     if (WAITP.open) drawWait();                                     // HH-WAIT
+    if (MORN && MORN.open) mornDraw();                              // HH-MORNING
     if (STATUS.open) narrow(drawStatus, DIM);                       // the status screen (game paused)
     if (ATM.open) narrow(drawAtm, DIM);                             // the cash machine (game paused)
     if (DL.open) narrow(drawDl, DIM);                               // HH-DEAL: a dealer or buyer menu
@@ -29706,9 +29713,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return [...BIZ_REG.values()].map((e) => ({ id: e.id, name: e.name, type: e.type, where: e.where, daily: bizDaily(e),
       earned: BIZ_SV.earned[e.id] || 0, pay: e.pay, illegal: e.illegal, note: e.note ? e.note() : null }));
   }
-  function bizEarned(id, n) {
+  /** `extra`: not part of the midnight payout (a property's last takings when it closes), so it stays out of the morning summary. */
+  function bizEarned(id, n, extra) {
     n = Math.round(+n || 0); if (!BIZ_SV || !n) return;
-    id = String(id); BIZ_SV.earned[id] = (BIZ_SV.earned[id] || 0) + n; BIZ_SV.total += n; bizSave();
+    id = String(id); if (!extra) mornLog(id, n);                  // HH-MORNING
+    BIZ_SV.earned[id] = (BIZ_SV.earned[id] || 0) + n; BIZ_SV.total += n; bizSave();
   }
   function bizSave() { try { localStorage.setItem('hh_biz', JSON.stringify(BIZ_SV)); } catch (e) { /* private mode */ } }
   BIZ_SV = null;
@@ -30280,6 +30289,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ['droprun', 'SIGN UP FOR DROPRUN', 'GET DROPRUN FROM THE APP STORE AND SIGN UP. IT\'S FREE.', false, () => !!PH.droprun.signed],
     ['deliver', 'DELIVER A PACKAGE', 'IN DROPRUN: FIND A BLOCK, ACCEPT, GET THE PACKAGES AT THE HUB AND DROP THEM OFF.', false, () => PH.droprun.runs >= 1],
     ['ontime', 'FINISH A BLOCK ON TIME', 'DELIVER EVERY PACKAGE IN A BLOCK BEFORE THE TIMER RUNS OUT FOR A TIP.'],
+    ['morning', 'VIEW THE MORNING SUMMARY', () => 'SLEEP IN A BED. WHEN YOU WAKE UP, ' + ctl('PRESS Z', 'TAP VIEW SUMMARY', 'PRESS THE LEFT STICK') + ' TO SEE WHAT YOU EARNED AND WHAT IS ON TODAY.'],   // HH-MORNING
     ['jobstab', 'CHECK YOUR JOBS', 'OPEN THE STATUS SCREEN AND PICK THE JOBS TAB. EVERY JOB YOU HAVE ON SHOWS THERE.'],   // HH-JOBS
     ['gym', 'WORK OUT AT THE GYM', 'USE A MACHINE AT IRON HARBOR GYM OR THE REC CENTER UNTIL YOU FINISH A SET.'],
     ['level', 'REACH LEVEL 2', 'WORKOUTS EARN XP AND STRENGTH. YOUR LEVEL IS ON THE STATS TAB.', false, () => levelOf(STATS.xp).lv >= 2],
@@ -30875,7 +30885,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { t: 'HYGIENE', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['HYGIENE DROPS AS YOU MOVE AND FIGHT, AND FAST IN THE SEA OR A LAKE.',
       'USE WASH UP AT A SINK FOR A QUICK BOOST.',
       'FOR A FULL CLEAN, TURN ON A SHOWER (AT HOME OR AT THE BEACH) AND STAND UNDER IT. WET WIPES FROM SHOPS HELP TOO.'] },
-    { t: 'SLEEP', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS.',
+    { t: 'SLEEP', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS, AND A SUMMARY OF YOUR DAY WAITS WHEN YOU WAKE UP.',
       'UNDER 10, YOUR MAX HEALTH SHRINKS. COFFEE AND ENERGY DRINKS PERK YOU UP.',
       ctl('NOT TIRED? PRESS Z (OR CLICK WAIT) TO LET THE HOURS PASS.', 'NOT TIRED? TAP WAIT AT THE TOP LEFT TO LET THE HOURS PASS.', 'NOT TIRED? PRESS THE LEFT STICK TO LET THE HOURS PASS.')] },
     { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS, BULLETS AND LONG FALLS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
@@ -45296,6 +45306,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'YOU CAN\'T HURT A PARTNER WHO LIVES WITH YOU: PUNCHES, MELEE WEAPONS AND BULLETS DO NOTHING TO THEM.',
       'THE CROWBAR IS A MELEE WEAPON TOO, AND YOU NEED IT IN YOUR HAND TO PRY A DOOR OPEN.',
       'THE NEW WAIT BUTTON LETS THE HOURS PASS ANYWHERE SAFE.',
+      'WAKE UP TO A MORNING SUMMARY: WHAT YOUR BUSINESSES EARNED, TODAY\'S EVENTS AND THE JOBS THAT ARE DUE.',
       'SETTINGS HAS VOLUMES FOR EFFECTS, MUSIC AND ENGINES.',
       'WHEN THE GAME RUNS SLOWLY, THE PIXEL SCALE GOES DOWN BY ITSELF AND TELLS YOU. AUTO SCALE IN SETTINGS TURNS THAT OFF.',
       'ON TOUCH: TAP SOMEONE TO LOCK ON, OR PICK THE LOCK BUTTON IN SETTINGS. MAP AND PAUSE ARE UNDER WAIT, AND ITEM AND BLOCK TRADED PLACES.',
@@ -46449,7 +46460,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const HALFUI = { size: 0.5 };
   function promptK() { const c = Math.max(1, Math.round(RS * HALFUI.size)); return Math.min(1, c / RS); }
   /** (3.4.3, user) A shop menu that fills the screen: prompts would cover its prices and buttons, so they wait. (Not on a visit: a friend may be asking.) */
-  function pqCovered() { return !MP.role && [STORE, SHOP, TVSHOP, CARBUY, HBUY, INSU, BODY, PETUI, HTL, TVU, DL].concat(state.profile ? [{ open: true }] : []).some((m) => m && m.open); }
+  function pqCovered() { return !MP.role && [STORE, SHOP, TVSHOP, CARBUY, HBUY, INSU, BODY, PETUI, HTL, TVU, DL, MORN].concat(state.profile ? [{ open: true }] : []).some((m) => m && m.open); }
   /** Draw the prompts section from `bottom` up; returns the new top. Called from drawHUD. */
   function pqDraw(bottom) {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (PQS.last || now)) / 1000));
@@ -51996,6 +52007,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (PHONE.open || state.map) return null;
     if (state.talk) return W(R(state.talk.rects));
     if (WAITP.open) return W(R(WAITP.rects));                      // HH-WAIT
+    if (MORN && MORN.open) return W(R(MORN.rects));                // HH-MORNING
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
     if (sysBtnUp()) L.push(MAP_BTN, PAUSE_BTN);                    // HH-SYSBTN
@@ -68116,7 +68128,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const prStay = (r, type) => !!prTypeOf(r).bad === !!PRT[type].bad;
   function prShutDown(p, r) {
     const t = prTypeOf(r), wages = r.staff.filter((e) => e.day <= day && e.off !== day).reduce((s, e) => s + e.pay, 0), net = Math.max(0, Math.round(r.today.rev) - wages);   // today's takings first
-    if (net) { if (t.bad) { player.money += net; state.displayMoney = player.money; } else bankAdd(net, r.name); r.total += net; bizEarned('prop_' + p.id, net); }
+    if (net) { if (t.bad) { player.money += net; state.displayMoney = player.money; } else bankAdd(net, r.name); r.total += net; bizEarned('prop_' + p.id, net, true); }
     r.today = { rev: 0, n: 0 }; r.apps = [];
     for (const e of r.staff) { const n = prNamed(e); if (n && n.job && n.job.place === p.id) n.job = null; }
     delete PLACES[p.id]; delete HOURS[p.id]; LOC.delete(p.id);
@@ -77870,7 +77882,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (TVU.open && state.mode !== 'play') TVU.open = false;
     return u.apply(this, arguments);
   })(update);
-  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, PBUI, BXUI, WYU, HBUY, INSU, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI, DTUI, SHG, HTL, CNW, TVU].filter((m) => m && m.open);
+  const MP_MENUS = () => [DL, ATM, NEWS, PETUI, KTUI, PBUI, BXUI, WYU, HBUY, INSU, BODY, CARBUY, PHONE, CAS, STORE, SHOP, TVSHOP, TVX, TUT, DECO, STATUS, INV, SRUI, DTUI, SHG, HTL, CNW, TVU, MORN].filter((m) => m && m.open);
   function mpKeepGoing(u, self, args, dt) {
     const L = MP_MENUS(), was = L.map((m) => m.open), pz = state.paused, mp_ = state.map, pf = state.profile;
     if (!L.length && !pz && !mp_ && !pf) return;
@@ -97105,7 +97117,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   closeStatus = ((f) => function () { if (PERKUI.pick) { PERKUI.pick = false; STATS.pkA = levelOf(STATS.xp).lv; saveStats(); } return f.apply(this, arguments); })(closeStatus);
   // ---- it opens by itself after a level-up (and once for the points of the levels you already had), when nothing else is going on
   function perkCalm() {
-    if (!statusBtnUp() || player.car || player.act || player.downT > 0 || state.wanted > 0 || state.fill || T - (player.hurtAt ?? -99) < 5 || player.punchT > 0 || player.aimT > 0 || HW || BLOCK.on || player.water === 2 || SKB.on || FS.st !== 'idle' || svWhyNot() || !blockOkPlace()) return false;
+    if (!statusBtnUp() || mornWaiting() || player.car || player.act || player.downT > 0 || state.wanted > 0 || state.fill || T - (player.hurtAt ?? -99) < 5 || player.punchT > 0 || player.aimT > 0 || HW || BLOCK.on || player.water === 2 || SKB.on || FS.st !== 'idle' || svWhyNot() || !blockOkPlace()) return false;
     const near = SC === CITY ? peds : (state.inside && state.inside.npcs) || [];
     return !near.some((p) => (p.mugger || lockHostile(p)) && dist(p.x, p.y, player.x, player.y) < 220);
   }
@@ -97134,6 +97146,132 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['LEVEL UP', () => { svResume(); const V = levelOf(STATS.xp); STATS.xp += V.need - V.into; saveStats(); floatText('LEVEL UP!', player.x - 18, player.y - 20, 'gold'); }]); return L; })(dbgRows);
   window.HH_PERKS = { PERKS, UI: PERKUI, points: perkPoints, offer: perkOffer, take: perkTake, img: perkImg, calm: perkCalm };
   // ==== end HH-PERKS ====
+
+  // ==== HH-MORNING (4.0, user): after you sleep, a prompt with a VIEW SUMMARY button (tap or click it; Z, or the left stick on a controller).
+  // It opens a card: what your businesses paid out at the last midnight, today's events (the calendar, a date, a package, builders finishing)
+  // and the jobs with a deadline, soonest first. The payout is noted by bizEarned as it happens (BIZ_SV.log = { d: day, by: { id: n } }), so
+  // it's right whatever hour you slept. The mysteries stay out of it. The perk picker waits while the prompt is up (perkCalm). ====
+  var MORN = { open: false, btn: null, at: 0, rows: [], top: 0, max: 0, rects: [], drag: null };   // var: the loop can ask before this line
+  const MORN_SHOW = 20, MORN_RH = 10;
+  function mornLog(id, n) {
+    if (!BIZ_SV.log || BIZ_SV.log.d !== day || !BIZ_SV.log.by || typeof BIZ_SV.log.by !== 'object') BIZ_SV.log = { d: day, by: {} };
+    BIZ_SV.log.by[id] = (+BIZ_SV.log.by[id] || 0) + n;
+  }
+  const mornIsAM = () => clock >= 4 && clock < 12;
+  const mornBtnText = () => ctl('Z VIEW SUMMARY', 'VIEW SUMMARY', 'L3 VIEW SUMMARY');
+  const mornPrompt = () => PQ.find((p) => p.key === 'morning' && p.t < p.len - PQ_OUT);
+  /** The prompt is up, or about to be. */
+  const mornWaiting = () => !!mornPrompt();
+  /** Its button is on the screen now and can be pressed. */
+  const mornLive = () => !!(MORN && MORN.btn && performance.now() - MORN.at < 250 && mornWaiting() && statusBtnUp());
+  PQ_TW.morning = 16;
+  PQ_TAB.morning = (X, Y, h, p) => {
+    const F = (x, y, w, q, c) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, q); }, s = mornBtnText(), bw = textW('gold', s) + 8, bx = p.tw - 4, by = 9 + UPD_DY, bh = UPD_BH;
+    F(6, 4, 4, 6, '#f8d038'); F(5, 5, 6, 4, '#f8d038'); F(3, 6, 1, 2, '#f0a030'); F(12, 6, 1, 2, '#f0a030'); F(7, 2, 2, 1, '#f0a030'); F(7, 11, 2, 1, '#f0a030');   // the sun
+    F(bx, by, bw, bh, '#3a3466'); F(bx, by, bw, 1, '#f8d038'); F(bx, by + bh - 1, bw, 1, '#f8d038'); F(bx, by, 1, bh, '#f8d038'); F(bx + bw - 1, by, 1, bh, '#f8d038');
+    const pk = promptK(); MORN.btn = [X * pk, Y * pk, (bx + bw + 4) * pk, h * pk]; MORN.at = performance.now();   // (the whole prompt takes the tap, game px)
+  };
+  wakeUp = ((f) => function () {
+    const r = f.apply(this, arguments);
+    pqPush({ key: 'morning', front: true, tab: 'morning', len: MORN_SHOW, rows: () => [['white', mornIsAM() ? 'GOOD MORNING!' : 'YOU\'RE AWAKE!'], ['gold', mornBtnText()]], padH: UPD_BH - 6, padW: 4, rowDy: (j) => (j ? UPD_DY : 0) });
+    return r;
+  })(wakeUp);
+  window.addEventListener('pointerdown', (e) => {                 // before the game's own taps, like the update notice
+    if (e.target !== canvas || !mornLive()) return;
+    const [gx, gy] = gameXY(e);
+    if (!inRect(MORN.btn, gx, gy)) return;
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    audio(); mornOpen();
+  }, true);
+  tapfitTargets = ((f) => function () {                            // HH-TAPFIT: a touch just off the prompt goes to it
+    const L = f.apply(this, arguments);
+    if (L && L.L && L.L.indexOf(PANEL_EQ) >= 0 && mornLive()) L.L.push(MORN.btn);
+    return L;
+  })(tapfitTargets);
+
+  // ---- what it says
+  const mornMoney = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US');
+  const mornWhen = (h) => { const d = Math.floor(h / 24) - day; return (d <= 0 ? 'TODAY ' : d === 1 ? 'TOMORROW ' : gameDate(h).dowShort + ' ') + hourText(h); };
+  /** [{ id, name, n, illegal }] paid at the last midnight, the best first. */
+  function mornEarned() {
+    const G = BIZ_SV.log && BIZ_SV.log.d === day ? BIZ_SV.log.by || {} : {};
+    return Object.entries(G).filter(([, n]) => Number.isFinite(+n) && +n).map(([id, n]) => { const e = BIZ_REG.get(id); return { id, name: e ? e.name : 'A BUSINESS YOU HAD', n: +n, illegal: !!(e && e.illegal) }; }).sort((a, b) => b.n - a.n);
+  }
+  /** [{ name, when, about }] for today: the calendar first, then your own plans by the hour. */
+  function mornEvents() {
+    const now = nowH(), end = (day + 1) * 24, out = hoOn(day).map((h) => ({ name: h.name, about: h.about || '' })), mine = [], D_ = LOVE.date;
+    if (D_ && D_.state === 'set' && D_.at >= now - 1 && D_.at < end && NPC_BY[D_.npc]) { const v = [...LOVE_REST, ...BENCHES].find((q) => q.id === D_.vid); mine.push({ h: D_.at, name: 'DATE WITH ' + firstName(NPC_BY[D_.npc]), about: v ? v.name : '' }); }
+    for (const o of ORD.list) if (o.st === 'way' && o.due < end) mine.push({ h: Math.max(now, o.due), name: 'PACKAGE ARRIVES', about: o.name || '' });
+    for (const p of PR_L) { const r = prOwn(p.id); if (r && r.type && !r.done && r.end >= now && r.end < end) mine.push({ h: r.end, name: 'CONSTRUCTION ENDS', about: r.name }); }
+    return out.concat(mine.sort((a, b) => a.h - b.h).map((q) => ({ name: q.name, about: q.about, when: hourText(q.h) })));
+  }
+  /** The jobs with a deadline, soonest first, and how many have none. */
+  function mornJobs() {
+    const L = hhJobList(), due = L.filter((j) => j.due !== null).map((j) => ({ name: j.name.replace(/^> /, ''), from: j.from, progress: j.progress, h: nowH() + (j.due - T) * 24 / DAY_LEN })).sort((a, b) => a.h - b.h);
+    return { due, other: L.length - due.length };
+  }
+  /** The card's rows: { s, f } text on the left, { r, rf } on the right, head: a section's title. */
+  function mornRows(w) {
+    const out = [], say_ = (f, s, x = 0) => { for (const q of twrap(f, s, w - x)) out.push({ f, s: q, x }); }, part = (fn) => { try { fn(); } catch (e) { console.warn('morning summary', e); } };
+    part(() => {
+      const L = mornEarned(), sum = L.reduce((a, q) => a + q.n, 0);
+      out.push({ head: 1, s: 'BUSINESS EARNINGS', r: L.length ? mornMoney(sum) : '', rf: sum < 0 ? 'red' : 'green' });
+      for (const q of L) out.push({ f: q.illegal ? 'red' : 'white', s: q.name, r: mornMoney(q.n), rf: q.n < 0 ? 'red' : 'green' });
+      if (!L.length) say_('grey', BIZ_REG.size ? 'NOTHING CAME IN AT MIDNIGHT.' : 'YOU DON\'T OWN A BUSINESS YET.');
+    });
+    part(() => {
+      const L = mornEvents(); out.push({ head: 1, s: 'TODAY\'S EVENTS' });
+      for (const q of L) { out.push({ f: 'white', s: q.name, r: q.when || '', rf: 'aqua' }); if (q.about) say_('grey', q.about, 4); }
+      if (!L.length) { const N = hoNext(day + 1, 1)[0]; say_('grey', 'NOTHING PLANNED TODAY.'); if (N) say_('grey', 'NEXT: ' + N[1].name + ', ' + gameDate(N[0] * 24).short + '.'); }
+    });
+    part(() => {
+      const J = mornJobs(); out.push({ head: 1, s: 'JOBS DUE' });
+      for (const j of J.due) { const today = j.h < (day + 1) * 24; out.push({ f: 'white', s: j.name, r: mornWhen(j.h), rf: today ? 'red' : 'gold' }); const t = [j.from, j.progress].filter(Boolean).join(' - '); if (t) say_('grey', t, 4); }
+      if (!J.due.length) say_('grey', 'NO JOBS WITH A DEADLINE.');
+      if (J.other) say_('grey', J.other === 1 ? '1 MORE JOB HAS NO DEADLINE.' : J.other + ' MORE JOBS HAVE NO DEADLINE.');
+    });
+    return out;
+  }
+
+  // ---- the card
+  const mornBox = () => { const W = Math.min(VW - 12, 236), H = VH - 12; return [Math.round((VW - W) / 2), 6, W, H]; };
+  function mornOpen() {
+    const p = PQ.find((q) => q.key === 'morning'); if (p) p.len = Math.min(p.len, Math.max(p.t, PQ_IN) + PQ_OUT);   // the prompt has done its job
+    Object.assign(MORN, { open: true, top: 0, drag: null, rects: [], btn: null, rows: mornRows(mornBox()[2] - 22) });
+    SFX.play('map_open'); taskDone('morning');
+  }
+  function mornClose() { MORN.open = false; MORN.drag = null; SFX.play('map_close'); }
+  const mornTo = (t) => { MORN.top = clamp(t, 0, MORN.max); };
+  function mornUpdate() {
+    if (['pause', 'act', 'fire', 'wait', 'map', 'inv', 'next', 'status'].some((k) => pressed.has(k)) || (INPUT === 'pad' && pressed.has('horn'))) { mornClose(); return; }
+    if (pressed.has('down')) mornTo(MORN.top + 2);
+    if (pressed.has('up')) mornTo(MORN.top - 2);
+  }
+  function mornTap(gx, gy, e) {
+    const q = MORN.rects.find((o) => inRect(o.r, gx, gy)); if (q) { mornClose(); return; }
+    MORN.drag = { y: gy, top: MORN.top, id: e && e.pointerId };
+  }
+  canvas.addEventListener('pointermove', (e) => { const D_ = MORN.drag; if (MORN.open && D_ && D_.id === e.pointerId) mornTo(D_.top + Math.round((D_.y - gameXY(e)[1]) / MORN_RH)); });
+  for (const ty of ['pointerup', 'pointercancel']) window.addEventListener(ty, () => { MORN.drag = null; });
+  window.addEventListener('wheel', (e) => { if (MORN.open) mornTo(MORN.top + Math.sign(e.deltaY)); }, { passive: true });
+  function mornDraw() {
+    const [X, Y, W, H] = mornBox(), F = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, L = MORN.rows, mid = (f, s, y) => drawText(f, s, Math.round(X + (W - textW(f, s)) / 2), y);
+    F(0, 0, VW, VH, 'rgba(8,6,20,0.6)'); F(X + 1, Y + 1, W - 2, H - 2, '#1c1a34'); drawPanel(X, Y, W, H);
+    MORN.rects = [{ k: 'x', r: [X, Y, 20, 18] }]; drawText('white', 'X', X + 6, Y + 5);
+    mid('gold', mornIsAM() ? 'MORNING SUMMARY' : 'DAILY SUMMARY', Y + 5); mid('pager', gameDate().text, Y + 16);
+    const y0 = Y + 27, vis = Math.floor((H - 48) / MORN_RH), x = X + 8, xr = X + W - 12; MORN.max = Math.max(0, L.length - vis); mornTo(MORN.top);
+    F(X + 5, y0 - 2, W - 10, vis * MORN_RH + 3, '#16142a');
+    L.slice(MORN.top, MORN.top + vis).forEach((q, i) => {
+      const y = y0 + i * MORN_RH, rw = q.r ? textW(q.rf, q.r) + 6 : 0;
+      if (q.head) F(X + 5, y - 1, W - 10, MORN_RH, '#2c2850');
+      if (q.r) drawText(q.rf, q.r, xr - rw + 6, y + 1);
+      drawTextFit(q.head ? 'gold' : q.f, q.s, x + (q.x || 0), y + 1, xr - x - rw - (q.x || 0));
+    });
+    if (MORN.max) { const th = vis * MORN_RH, bh = Math.max(6, Math.round(th * vis / L.length)); F(X + W - 9, y0, 2, th, '#24203e'); F(X + W - 9, y0 + Math.round((th - bh) * MORN.top / MORN.max), 2, bh, '#7884b0'); drawText('pager', ctl('UP / DOWN TO SCROLL', 'DRAG TO SCROLL', 'D-PAD TO SCROLL'), X + 8, Y + H - 14); }
+    MORN.rects.push({ k: 'ok', r: drawActBtn(X + W - 8, Y + H - 18, ctl('E CLOSE', 'CLOSE', 'A CLOSE')) });
+  }
+  window.HH_MORNING = { MORN, open: mornOpen, rows: mornRows, earned: mornEarned, events: mornEvents, jobs: mornJobs, live: mornLive };
+  // ==== end HH-MORNING ====
 
   // ==== HH-FOOD25 (4.0, user): everything you eat or drink fills 25% more hunger than its number in the lists above. Runs last, once all the
   // food is in ITEMS. Cooked dishes, home appliances and set meals too; pet food isn't touched. ====
