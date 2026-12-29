@@ -30,5 +30,5 @@ redistribute with the game).
 VOICES
 The mumbling voices of the townspeople are made from recordings in the FLEURS dataset by Google
 (Conneau et al., 2022, https://arxiv.org/abs/2205.12446), licensed under CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Changed: cut, cleaned, muffled until no words
-are left, and played at different pitches.
+(https://creativecommons.org/licenses/by/4.0/). Changed: cleaned, cut into syllables, put in a new
+order so no words are left, and played at different pitches.
