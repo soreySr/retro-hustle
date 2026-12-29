@@ -37699,6 +37699,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (f) Object.assign(f, { room: 'nook', c: 0, r: 0, rot: 0 });
     }
   } catch (e) { console.warn('fridge nook', e); }
+  /** A piece that doesn't fit any more goes to storage (HH-RENT: not a tenant's). */
+  const decoShelve = (door, q) => { if (!rentOn(door)) DS.store.push(q); };
   const decoSave = () => { try { localStorage.setItem('hh_deco', JSON.stringify(DS)); } catch (e) { /* private mode */ } };
   const decoUid = () => DS.seq++;
   function decoStoreAdd(id, n = 1) { for (let i = 0; i < n; i++) DS.store.push({ u: decoUid(), id }); decoSave(); }
@@ -37712,7 +37714,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function decoOwned(id) {
     const ok = (q) => !DECO_STARTERS[q.id] && !DECO_EXTRA[q.id] && !q.id.startsWith('i:') && (id ? q.id === id : true);
     let n = DS.store.filter(ok).length;
-    for (const h of Object.values(DS.homes)) n += h.objs.filter(ok).length + h.tops.filter(ok).length;
+    for (const [k, h] of Object.entries(DS.homes)) if (!rentOn(k)) n += h.objs.filter(ok).length + h.tops.filter(ok).length;
     return n;
   }
   /** Store furniture bought through HH-FURN (furnGive) lands here: take over its storage, now and later. */
@@ -37739,7 +37741,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const it = INTERIORS[door.interior], plan = it && DECO_PLANS[it.id];
     if (!plan) return null;
     decoRestoreTv(it);
-    const base = new Uint8Array(it.mask), W = it.w;
+    const base = new Uint8Array(it.mask0 || (it.mask0 = new Uint8Array(it.mask))), W = it.w;   // (HH-RENT: every home shares this room, so not the mask with another home's furniture in it)
     const fill = (r, v, only) => { for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) if (x >= 0 && y >= 0 && x < W && y < it.h && (!only || base[y * W + x] === only)) base[y * W + x] = v; };
     for (const r of plan.clear) fill(r, 0, 2);
     for (const r of plan.solid) fill(r, 2);
@@ -37775,11 +37777,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         if (fits(o)) continue;                                     // still fits where it is, now running a square further down
         const t = decoBed2Spot(R, o, fits);
         if (t) Object.assign(o, { room: t.room, c: t.c, r: t.r, rot: t.rot });
-        else { h.objs.splice(h.objs.indexOf(o), 1); DS.store.push({ u: o.u, id: o.id, L: o.L }); }
+        else { h.objs.splice(h.objs.indexOf(o), 1); decoShelve(door.id, { u: o.u, id: o.id, L: o.L }); }
       }
     }                          // a broken save: a piece with no room or on top of another goes to storage
     for (const o of h.objs) {
-      if (decoItem(o.id) && !(decoRoom(R, o.room) && (h.objs = ok, decoFree(R, o, null)))) DS.store.push({ u: o.u, id: o.id, L: o.L });
+      if (decoItem(o.id) && !(decoRoom(R, o.room) && (h.objs = ok, decoFree(R, o, null)))) decoShelve(door.id, { u: o.u, id: o.id, L: o.L });
       else ok.push(o);
     }
     h.objs = ok;
@@ -37787,7 +37789,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     for (const q of h.tops) {
       if (!decoItem(q.id)) { tops.push(q); continue; }             // (HH-PCDESK: not registered yet: keep it as it was)
       const s0 = decoItem(q.id) && (q.on === 'c' ? R.plan.counters[q.k] : hosts.has(q.on));
-      if (!s0 || tops.some((x) => x.on === q.on && x.k === q.k)) { if (decoItem(q.id)) DS.store.push({ u: q.u, id: q.id }); } else tops.push(q);
+      if (!s0 || tops.some((x) => x.on === q.on && x.k === q.k)) { if (decoItem(q.id)) decoShelve(door.id, { u: q.u, id: q.id }); } else tops.push(q);
     }
     h.tops = tops;
     decoSave();
@@ -37930,8 +37932,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     return decoUsable(R, objs);
   }
   // ---- applying a layout: the mask, the home's beds / seats / fridge / drawer, the player put somewhere free
+  var DH_ON = null;                                                // HH-RENT: the home whose furniture the shared room has now
   function decoApply(R) {
-    const it = R.it, objs = decoObjs(R);
+    const it = R.it, objs = decoObjs(R); DH_ON = R; delete it.reach;
     decoRestoreTv(it);
     it.mask.set(decoMask(R, objs, false));                       // (the TV stand goes back on with applyTvStand)
     if (typeof TVROOM !== 'undefined' && it === TVROOM) applyTvStand();
@@ -38026,7 +38029,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const decoSlotOf = (R, t) => decoSlots(R).find((s) => s.on === t.on && s.k === t.k) || null;
 
   DECO = { open: false, sel: null, ghost: null, valid: true, pick: null, menu: null, toast: null, ptr: null, press: null, cur: null, btn: null, absorbT: 0 };
-  const decoHere = () => (state.inside && SC !== CITY && homeHere() && DECO_PLANS[state.inside.it.id] ? decoRuntime(state.inside.door) : null);
+  /** The runtime of the home you're in, its furniture in the room's mask (4.0: going from one home to another kept the first one's). */
+  const decoOn = (d) => { const R = decoRuntime(d); if (R && DH_ON !== R) decoApply(R); return R; };
+  const decoHere = () => (state.inside && SC !== CITY && homeHere() && DECO_PLANS[state.inside.it.id] ? decoOn(state.inside.door) : null);
+  const decoRental = () => (state.inside && SC !== CITY && rentOn(state.inside.door.id) && DECO_PLANS[state.inside.it.id] ? decoOn(state.inside.door) : null);   // HH-RENT: drawn, never decorated
   // set up the player's house now (the game starts inside it)
   try { if (HOME_DOOR) decoRuntime(HOME_DOOR); decoAbsorb(); } catch (e) { console.warn('decor mode', e); }
 
@@ -38553,7 +38559,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function decoNearest(list, px, py, fx) { return list && list.length ? list.slice().sort((a, b) => dist(px, py, fx(a)[0], fx(a)[1]) - dist(px, py, fx(b)[0], fx(b)[1]))[0] : null; }
   // ---- drawing: the furniture in the room (under the people), then decor mode's squares, tints and menus
   function decoDrawWorld() {
-    const R = decoHere();
+    const R = decoHere() || decoRental();
     if (!R) return;
     const sel = DECO.open && DECO.sel;
     const one = (o) => {
@@ -42525,7 +42531,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   HHJOB_UI.sel = 0;
   const njRowJob = (row) => (row && String(row.id).startsWith('nj:') ? NJ.list.find((j) => 'nj:' + j.id === row.id) : null);
   function njTabAct(kind) {
-    const L = hhJobList(), row = L[HHJOB_UI.sel], j = njRowJob(row);
+    const L = hhJobList(), row = L[HHJOB_UI.sel], j = njRowJob(row), rj = rnRowJob(row);
+    if (rj) { rnJobAct(rj, kind); return; }                         // HH-RENT
     if (!j) { SFX.play('deny'); return; }
     if (kind === 'track') { NJ.track = NJ.track === j.id ? null : j.id; njSave(); SFX.play('menu_move'); return; }
     if (HHJOB_UI.drop === j.id && T - HHJOB_UI.dropT < 3) { HHJOB_UI.drop = null; njDrop(j); SFX.play('deny'); return; }
@@ -42560,7 +42567,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         STATUS.rects.push({ kind: 'njrow', i, r: [x0, y, xr - x0, rh - 1] });
         const pw = j.pay ? textW('green', j.pay) : 0;
         if (j.pay) drawText('green', j.pay, xr - 3 - pw, y + 2);
-        clipText(J && NJ.track === J.id ? 'green' : 'white', j.name, x0 + 4, y + 2, xr - x0 - pw - 12);
+        clipText((J && NJ.track === J.id) || RENT.track === j.id ? 'green' : 'white', j.name, x0 + 4, y + 2, xr - x0 - pw - 12);
         let tw = 0;
         if (j.due !== null) {
           const s = Math.ceil(j.due - T), late = s <= 0, ts = late ? 'LATE' : 'TIME ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -42579,10 +42586,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       }
     }
     ctx.fillStyle = '#5a6090'; ctx.fillRect(X + 4, fy - 2, W - 8, 1);
-    const J = njRowJob(L[HHJOB_UI.sel]);
-    if (J) {                                                         // the selected job from a person: TRACK and DROP buttons
-      const dropArm = HHJOB_UI.drop === J.id && T - HHJOB_UI.dropT < 3;
-      const b1 = ctl('E ', '', 'A ') + (NJ.track === J.id ? 'UNTRACK' : 'TRACK'), b2 = dropArm ? ctl('Q ', '', 'Y ') + 'SURE? DROP' : ctl('Q ', '', 'Y ') + 'DROP';
+    const J = njRowJob(L[HHJOB_UI.sel]), rJ = rnRowJob(L[HHJOB_UI.sel]) && L[HHJOB_UI.sel];   // (HH-RENT: or a repair in a rental)
+    if (J || rJ) {                                                   // the selected job from a person: TRACK and DROP buttons
+      const dropArm = HHJOB_UI.drop === (J || rJ).id && T - HHJOB_UI.dropT < 3;
+      const b1 = ctl('E ', '', 'A ') + ((J ? NJ.track : RENT.track) === (J || rJ).id ? 'UNTRACK' : 'TRACK'), b2 = dropArm ? ctl('Q ', '', 'Y ') + 'SURE? DROP' : ctl('Q ', '', 'Y ') + 'DROP';
       let bx = X + W - 6;
       for (const [s, kind, font] of [[b2, 'njdrop', dropArm ? 'red' : 'white'], [b1, 'njtrack', 'green']]) {
         const w = textW(font, s) + 8; bx -= w;
@@ -45458,6 +45465,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'INSURE CARS YOU BOUGHT IN THE NEW INSURANCE APP: IF ONE IS DESTROYED, IT\'S REPLACED FREE, ONCE.',
       'THE NEW RIDES APP TAKES YOU ANYWHERE IN TOWN FOR A FARE.',
       'THE NEW WEATHER APP SHOWS THE NEXT FIVE DAYS, HOUR BY HOUR.',
+      'RENT OUT A HOME YOU BOUGHT: PICK IT IN STATUS, HOMES. CHOOSE A TENANT, AGREE ON THE RENT AND KEEP THE PLACE IN REPAIR.',
       'SAVE UP TO SIX OUTFITS IN YOUR WARDROBE AND CHANGE IN ONE GO.',
       'LOCK THINGS IN YOUR BAG SO YOU CAN\'T SELL OR DROP THEM BY MISTAKE.',
       'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
@@ -48026,6 +48034,16 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (DOOR_BY[id] && r && typeof r === 'object' && DOOR_BY[id] !== HOME_DOOR) HBUY_OWNED[id] = { price: +r.price || 0, day: +r.day || 0, type: HBUY_TYPES[r.type] ? r.type : 'house', name: String(r.name || 'HOME') };
     }
   } catch (e) { HBUY_OWNED = {}; }
+  // HH-RENT: the homes you rent out (see the block near the end). Loaded here because hostHomes() asks from the start
+  var RENT = { v: 1, h: null, n: 1, homes: {}, cond: {}, jobs: [], track: null };
+  try {
+    const o = JSON.parse(localStorage.getItem('hh_rent') || 'null');
+    if (o && typeof o === 'object' && o.homes && typeof o.homes === 'object') {
+      Object.assign(RENT, { h: Number.isFinite(o.h) ? o.h : null, n: Math.max(1, o.n | 0), cond: o.cond && typeof o.cond === 'object' ? o.cond : {}, track: typeof o.track === 'string' ? o.track : null });
+      for (const [id, r] of Object.entries(o.homes)) if (HBUY_OWNED[id] && r && r.parts && r.lay && Array.isArray(r.lay.objs) && Array.isArray(r.lay.tops) && Array.isArray(r.pack)) RENT.homes[id] = Object.assign(r, { apps: Array.isArray(r.apps) ? r.apps : [], ten: r.ten || null, next: +r.next || 0 });
+      RENT.jobs = (Array.isArray(o.jobs) ? o.jobs : []).filter((j) => j && RENT.homes[j.d] && RENT.homes[j.d].parts[j.k] <= 0);
+    }
+  } catch (e) { console.warn('rentals', e); }
   const hbuySave = () => { try { localStorage.setItem('hh_homes', JSON.stringify(HBUY_OWNED)); } catch (e) { /* private mode */ } };
   var HBUY = { open: false, src: 'phone', title: '', list: [], sel: 0, confirm: false, msg: null, msgOk: false, msgT: 0, rects: [], hold: false, top: 0, rh: 23, vis: 4 };
   const hbuyMoney = (n) => '$' + Math.round(n).toLocaleString('en-US');
@@ -48090,9 +48108,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function hbuyOwnedDoors() {
     if (!HBUY_OWNED) return [];
     const out = [];
-    for (const id of Object.keys(HBUY_OWNED)) { const d = DOOR_BY[id]; if (d && d !== HOME_DOOR) out.push(d); }
+    for (const id of Object.keys(HBUY_OWNED)) { const d = DOOR_BY[id]; if (d && d !== HOME_DOOR && !rentOn(id)) out.push(d); }   // (HH-RENT: a rental isn't your home)
     return out;
   }
+  /** HH-RENT: is this home rented out? (var RENT: asked before it's loaded) */
+  function rentOn(id) { return !!(RENT && Object.prototype.hasOwnProperty.call(RENT.homes, id)); }
+  /** HH-RENT: somebody lives there, and you haven't been let in. */
+  function rentShut(d) { return rentOn(d.id) && (!!VISIT || !!(RENT.homes[d.id].ten && RENT.homes[d.id].ten.in && !openDoors.has(d.id))); }
   /** Make door `id` one of your homes: the same inside as your first home (so it's unlocked and has a bed, a
    * fridge, ...), and a driveway in the map's home list so GARAGE, the parking box and car deliveries use it. */
   function hbuyClaim(id) {
@@ -48106,7 +48128,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     } catch (e) { /* no driveway then */ }
   }
   for (const id of Object.keys(HBUY_OWNED)) hbuyClaim(id);         // before the world loads: placeGarage keeps their cars
-  try { homeDoorLocked = ((f) => function (d) { if (d && HBUY_OWNED[d.id]) return false; return f.apply(this, arguments); })(homeDoorLocked); } catch (e) { /* the inside swap unlocks it anyway */ }
+  try { homeDoorLocked = ((f) => function (d) { if (d && HBUY_OWNED[d.id]) return rentShut(d); return f.apply(this, arguments); })(homeDoorLocked); } catch (e) { /* the inside swap unlocks it anyway */ }
   try {                                                             // car deliveries: name the houses
     if (typeof carbuyHomeName === 'function') carbuyHomeName = ((f) => function (door, i) {
       if (HBUY_OWNED[door]) return HBUY_OWNED[door].name;
@@ -48280,8 +48302,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // ---- STATUS > HOMES: every home you own
   function hbuyRows() {
     const out = [];
-    for (const d of ownedHomes()) {
-      const r = HBUY_OWNED[d.id], first = d === HOME_DOOR, g = GARAGE[d.id];
+    for (const d of ownedHomes().concat(VISIT ? [] : Object.keys(RENT.homes).map((id) => DOOR_BY[id]).filter(Boolean))) {   // HH-RENT: + rentals
+      const r = HBUY_OWNED[d.id], R = rentOn(d.id) ? RENT.homes[d.id] : null, first = d === HOME_DOOR, g = GARAGE[d.id];
       const spot = homeSpots().some((s) => s.door === d.id);
       let car = spot ? 'DRIVEWAY EMPTY' : 'NO DRIVEWAY';
       if (g) {
@@ -48289,7 +48311,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
         try { const v = window.HH_VEHICLES && window.HH_VEHICLES.rows().find((q) => q.door === d.id); if (v) nm = v.name; } catch (e) { /* plain name */ }
         car = 'DRIVEWAY: ' + nm;
       }
-      out.push({ door: d.id, name: first ? 'FIRST HOME' : r.name, type: first ? 'HOUSE' : HBUY_TYPES[r.type][0], price: first ? 0 : r.price, first, car, x: d.out ? d.out[0] : 0, y: d.out ? d.out[1] : 0, here: !!(state.inside && state.inside.door && state.inside.door.id === d.id) });
+      if (R) car = R.ten ? (R.ten.in ? R.ten.name : R.ten.name + ' IS MOVING IN') : R.apps.length ? R.apps.length + ' APPLIED' : 'NO TENANT';
+      out.push({ rent: !!R, broken: !!R && Object.values(R.parts).some((v) => v <= 0), door: d.id, name: first ? 'FIRST HOME' : r.name, type: first ? 'HOUSE' : HBUY_TYPES[r.type][0], price: first ? 0 : r.price, first, car, x: d.out ? d.out[0] : 0, y: d.out ? d.out[1] : 0, here: !!(state.inside && state.inside.door && state.inside.door.id === d.id) });
     }
     return out;
   }
@@ -48302,7 +48325,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     HBUY.vis = Math.max(2, Math.floor((H - 34) / rh));
     HBUY.top = clamp(HBUY.top, 0, Math.max(0, n - HBUY.vis));
     drawText('pager', 'HOMES ' + n, X + 6, Y + 18);
-    const help = n > HBUY.vis ? ctl('ARROWS SCROLL', 'DRAG TO SCROLL', 'UP/DOWN SCROLL') : VISIT ? '' : 'BUY MORE IN REALTY';
+    const help = VISIT ? '' : ctl('E SHOWS DETAILS', 'TAP A HOME FOR DETAILS', 'A SHOWS DETAILS');
+    HBUY.hsel = clamp(HBUY.hsel || 0, 0, Math.max(0, n - 1));
     drawText('pager', help, X + W - 6 - textW('pager', help), Y + 18);
     const L0 = Y + 29, x0 = X + 5, xr = X + W - 8;
     if (!n) {
@@ -48315,10 +48339,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (!v) break;
       const y = L0 + k * rh;
       ctx.fillStyle = k % 2 ? '#1e1b38' : '#24203e'; ctx.fillRect(x0, y, xr - x0, rh - 1);
-      try { drawHomeIcon(x0 + 7, y + 6); } catch (e) { /* no icon */ }
-      const rt = v.first ? 'FIRST' : 'PAID ' + hbuyMoney(v.price), rf = v.first ? 'aqua' : 'gold';
+      STATUS.rects.push({ kind: 'rnhome', i: HBUY.top + k, id: v.door, r: [x0, y, xr - x0, rh] });   // HH-RENT
+      if (INPUT !== 'touch' && HBUY.top + k === HBUY.hsel) { ctx.strokeStyle = '#f8d038'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y + 0.5, xr - x0 - 1, rh - 2); }
+      try { if (v.rent) ctx.drawImage(IMG.mm_rental, x0 + 4, y + 2); else drawHomeIcon(x0 + 7, y + 6); } catch (e) { /* no icon */ }
+      const rt = v.rent ? 'RENTAL' : v.first ? 'FIRST' : 'PAID ' + hbuyMoney(v.price), rf = v.rent || v.first ? 'aqua' : 'gold';
+      if (v.broken) rnWrench(xr - 18 - textW(rf, rt), y + 1);
       drawText(rf, rt, xr - 3 - textW(rf, rt), y + 2);
-      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 14, y, xr - x0 - textW(rf, rt) - 20, rh); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 14, y, xr - x0 - textW(rf, rt) - (v.broken ? 34 : 20), rh); ctx.clip();
       drawText('white', v.name + (v.here ? '  (HERE)' : ''), x0 + 14, y + 2);
       ctx.restore();
       const dir = hbuyDir(v.x, v.y).replace(' OF YOU', '');
@@ -49893,7 +49920,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const garIn = (G, x, y, pad = 0) => x >= G.x - pad && x < G.x + G.w + pad && y >= G.y - pad && y < G.y + G.h + pad;
   /** Lived in and not yours (and not for sale): the household's car is in the garage. */
   function garLivedIn(G) {
-    if (garOwned(G)) return false;
+    if (garOwned(G) || rentOn(G.id)) return false;
     try { if (typeof hbuyIsEmpty === 'function' && hbuyIsEmpty(G.d)) return false; } catch (e) { /* assume lived in */ }
     return true;
   }
@@ -69424,6 +69451,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const dx = (P.has('right') ? 1 : 0) - (P.has('left') ? 1 : 0), dy = (P.has('down') ? 1 : 0) - (P.has('up') ? 1 : 0);
     let c = L.find((q) => q.id === C.cur);
     if (!c) { c = L.find((q) => q.id !== 'back' && q.id !== 'help' && !/^tab/.test(q.id)) || L[0]; C.cur = c.id; }
+    if (dx && c.id === 'sl' && C.slide) { C.slide.step(dx); return; }   // HH-RENT: the rent slider
     if (dx || dy) {
       const mx = c.r[0] + c.r[2] / 2, my = c.r[1] + c.r[3] / 2; let best = null, bd = 1e9;
       for (const q of L) { if (q === c) continue; const x = q.r[0] + q.r[2] / 2 - mx, y = q.r[1] + q.r[3] / 2 - my, a = dx ? x * dx : y * dy, over = dx ? Math.min(q.r[1] + q.r[3], c.r[1] + c.r[3]) - Math.max(q.r[1], c.r[1]) : Math.min(q.r[0] + q.r[2], c.r[0] + c.r[2]) - Math.max(q.r[0], c.r[0]); if (a < 3) continue; const s = a + (over > 0 ? 0 : 60 + Math.abs(dx ? y : x) * 2); if (s < bd) { bd = s; best = q; } }
@@ -69432,7 +69460,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (P.has('act') || P.has('fire')) c.f();
   }
   function prRender() {
-    PR.items = []; PR.list = null; PRV[PR.scr]();
+    PR.items = []; PR.list = null; PR.slide = null; PRV[PR.scr]();
     if (!PR.open) return;
     if (PR.msgT > 0 && PR.msg) { const [f, s] = PR.msg, w = textW(f, s) + 14, x = Math.round((VW - w) / 2); prFill(PR_K, x - 1, VH / 2 - 11, w + 2, 20); prFill('#2c2a50', x, VH / 2 - 10, w, 18); prFill('#7884b0', x, VH / 2 - 10, w, 1); drawText(f, s, x + 7, VH / 2 - 4); }
     if (PR.help) {
@@ -69451,8 +69479,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const b = canvas.getBoundingClientRect(); if (!b.width || e.clientX === undefined) return;
     const gx = (e.clientX - b.left) * VW / b.width, gy = (e.clientY - b.top) * VH / b.height, LI = PR.list;
     if (e.type === 'wheel') { if (LI && !PR.help) PR.sy = clamp(PR.sy + e.deltaY * 0.4, 0, LI.max); return; }
-    if (e.type === 'pointerdown') { PR.hold = true; setInput(e.pointerType === 'mouse' ? 'kb' : 'touch'); audio(); PR.drag = { gx, gy, sy: PR.sy, far: false }; return; }
+    if (e.type === 'pointerdown') { PR.hold = true; setInput(e.pointerType === 'mouse' ? 'kb' : 'touch'); audio(); PR.drag = { gx, gy, sy: PR.sy, far: false, slide: !PR.help && !!PR.slide && inRect(PR.slide.r, gx, gy) }; if (PR.drag.slide) { PR.cur = 'sl'; PR.slide.set(gx); } return; }
     const D0 = PR.drag;
+    if (D0 && D0.slide) { if (e.type === 'pointermove' && PR.slide) PR.slide.set(gx); else if (e.type === 'pointerup') PR.drag = null; return; }   // HH-RENT
     if (e.type === 'pointermove') { if (D0) { if (Math.abs(gx - D0.gx) + Math.abs(gy - D0.gy) > 5) D0.far = true; if (D0.far && LI && !PR.help) PR.sy = clamp(D0.sy - (gy - D0.gy), 0, LI.max); } else if (e.pointerType === 'mouse' && !PR.help) { const q = prAt(gx, gy, 0); if (q) PR.cur = q.id; } return; }
     if (e.type === 'pointerup' && D0) { PR.drag = null; if (D0.far) return; if (PR.help) { PR.help = null; SFX.play('map_close'); return; } const q = prAt(gx, gy, e.pointerType === 'mouse' ? 0 : 5); if (q) { PR.cur = q.id; q.f(); } }
   }
@@ -85414,7 +85443,7 @@ if (GDN.page) gdnDrawPage();
   const fbHidden = (B, f) => { const m = 26, R = TURN.on ? 175 : 0, w = VW / 2 + m, h = VH / 2 + m; return R ? dist(clamp(f.x, B.x0, B.x1), clamp(f.y, B.y0, B.y1), f.x, f.y) > R : B.x0 > f.x + w || B.x1 < f.x - w || B.y0 > f.y + h || B.y1 < f.y - h; };
   function fbHere() { if (SC !== CITY && state.inside && state.inside.door) { const o = state.inside.door.out; return { x: o[0], y: o[1], d: state.inside.door.id }; } return { x: player.x, y: player.y, d: null }; }
   // Never theirs to burn (3.7.1, user): your homes, and every business of yours: a building you bought (prMine), a shop you bought from its owner (ownOwns), a gang's place you took over or have a share in (OPSV).
-  const fbYours = (id) => !!(prMine && prMine(id)) || ownOwns(id) || !!OPSV.own[id] || hostHomes().some((d) => d.id === id);
+  const fbYours = (id) => !!(prMine && prMine(id)) || ownOwns(id) || !!OPSV.own[id] || rentOn(id) || hostHomes().some((d) => d.id === id);
   const fbVacant = (id) => !!(prShut && prShut(DOOR_BY[id])) || hbuyIsEmpty(DOOR_BY[id]);        // for sale, nobody in it
   function fbOk(d) {
     if (!d || !d.out || FB_NOT.has(d.interior) || FB_AWAY.test(d.id) || fbShutId(d.id) || fbYours(d.id)) return false;
@@ -97613,7 +97642,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   /** [{ id, name, n, illegal }] paid at the last midnight, the best first. */
   function mornEarned() {
     const G = BIZ_SV.log && BIZ_SV.log.d === day ? BIZ_SV.log.by || {} : {};
-    return Object.entries(G).filter(([, n]) => Number.isFinite(+n) && +n).map(([id, n]) => { const e = BIZ_REG.get(id); return { id, name: e ? e.name : 'A BUSINESS YOU HAD', n: +n, illegal: !!(e && e.illegal) }; }).sort((a, b) => b.n - a.n);
+    return Object.entries(G).filter(([, n]) => Number.isFinite(+n) && +n).map(([id, n]) => { const e = BIZ_REG.get(id); return { id, name: e ? e.name : id.startsWith('rent:') ? 'RENT: ' + (HBUY_OWNED[id.slice(5)] || { name: 'A HOME' }).name : 'A BUSINESS YOU HAD', n: +n, illegal: !!(e && e.illegal) }; }).sort((a, b) => b.n - a.n);
   }
   /** [{ name, when, about }] for today: the calendar first, then your own plans by the hour. */
   function mornEvents() {
@@ -97621,6 +97650,7 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
     if (D_ && D_.state === 'set' && D_.at >= now - 1 && D_.at < end && NPC_BY[D_.npc]) { const v = [...LOVE_REST, ...BENCHES].find((q) => q.id === D_.vid); mine.push({ h: D_.at, name: 'DATE WITH ' + firstName(NPC_BY[D_.npc]), about: v ? v.name : '' }); }
     for (const o of ORD.list) if (o.st === 'way' && o.due < end) mine.push({ h: Math.max(now, o.due), name: 'PACKAGE ARRIVES', about: o.name || '' });
     for (const p of PR_L) { const r = prOwn(p.id); if (r && r.type && !r.done && r.end >= now && r.end < end) mine.push({ h: r.end, name: 'CONSTRUCTION ENDS', about: r.name }); }
+    for (const [id, r] of Object.entries(RENT.homes)) if (!VISIT && r.ten && !r.ten.in && r.ten.move < end) mine.push({ h: Math.max(now, r.ten.move), name: 'A TENANT MOVES IN', about: r.ten.name });   // HH-RENT
     return out.concat(mine.sort((a, b) => a.h - b.h).map((q) => ({ name: q.name, about: q.about, when: hourText(q.h) })));
   }
   /** The jobs with a deadline, soonest first, and how many have none. */
@@ -97786,6 +97816,406 @@ F(1979, 5122, 78, 124, '#181028'); for (let y = 5122; y < 5246; y++) for (let x 
   for (const o of [...Object.values(ITEMS), ...Object.values(COOK_DISHES)]) if (o && o.food > 0) o.food = Math.round(o.food * 1.25);
   for (const U of Object.values(APPL_USE)) if (U[1]) U[1] = Math.round(U[1] * 1.25);
   // ==== end HH-FOOD25 ====
+
+  // ==== HH-RENT (4.0, user): rent out a home you bought. STATUS > HOMES: pick a home for its details, RENT IT OUT, and a warning first: it stops
+  // being your home (hbuyOwnedDoors leaves it out, so no bed, fridge, driveway or fast travel there). Your first home can't be rented: your partner,
+  // your pets and the start of the game need it. The home's page then has two tabs, CONDITION (RENT_PARTS, each 0 to 100, broken at 0) and
+  // OCCUPANTS (people who apply, or the tenant). All of it uses the property menus' pages (PRV, HH-PROPERTY).
+  //  - Saved in hh_rent (loaded beside HBUY_OWNED): RENT = { h: last hour worked out, n, homes: { door: rec }, cond: { door: parts }, jobs: [{ d, k }], track }.
+  //    rec = { apps, ten, next (hour somebody may apply), parts, lay (how you had it furnished), pack (its drawers) }.
+  //    ten = { id, name, age, per, look, job, clean, ask, rent, hap, move (hour they move in), in, due (day the next rent is paid), since, warn, quit }.
+  //  - Your furniture goes to storage and comes back to its place (whatever is still in storage) when you stop renting. Drawers stay packed with
+  //    what's in them (rec.pack), because a drawer's things go by home and piece.
+  //  - The tenant's own furniture is DS.homes[door] like yours, but never counts as yours (decoOwned, decoRuntime).
+  //  - Clean people wear a home out slowly, messy ones quickly. Happiness goes up by itself and down while something is broken; at 0 they leave.
+  //  - The rent is paid on the day they move in, then every 7th midnight. Evicting gives back the days they had paid for.
+  //  - On a visit it's the host's: you see a locked house and nothing here runs. ====
+  const RENT_PARTS = {   // name, spare part, where you stand, the thing itself, wet (a puddle) or not (smoke)
+    ksink: ['KITCHEN SINK', 'part_pipes', [188, 117], [198, 117], 1], stove: ['STOVE', 'part_heater', [188, 98], [198, 98], 0],
+    fridge: ['FRIDGE', 'part_compressor', [172, 90], [172, 76], 0], bsink: ['BATHROOM SINK', 'part_pipes', [122, 22], [122, 11], 1],
+    toilet: ['TOILET', 'part_pipes', [143, 22], [143, 10], 1], shower: ['SHOWER', 'part_valve', [116, 57], [114, 42], 1],
+  };
+  const RENT_K = Object.keys(RENT_PARTS), RENT_WEEK = 0.03, RNU = { open: {}, ins: null, t: 0, tt: 0 };
+  const RENT_JOBS = ['NURSE', 'LINE COOK', 'TEACHER', 'BUS DRIVER', 'STUDENT', 'WELDER', 'BARBER', 'WRITER', 'MECHANIC', 'MUSICIAN', 'CARPENTER', 'BAKER', 'CASHIER', 'ACCOUNTANT', 'DOG WALKER', 'NIGHT GUARD'];
+  const rnRec = (id) => (rentOn(id) ? RENT.homes[id] : null), rnName = (id) => (HBUY_OWNED[id] ? HBUY_OWNED[id].name : 'HOME'), rnAddr = (id) => String((DOOR_BY[id] && DOOR_BY[id].name) || 'HOME').toUpperCase();
+  const rnBroken = (r) => RENT_K.filter((k) => r.parts[k] <= 0), rnPart = (k) => REPAIR_PARTS.find((p) => p[0] === RENT_PARTS[k][1])[1];
+  const rnBase = (id) => Math.round((HBUY_OWNED[id].price || 30000) * RENT_WEEK / 25) * 25;
+  const rnIn = (r) => !!(r && r.ten && r.ten.in), rnFirst = (t) => t.name.split(' ')[0];
+  const rnJob = (d, k) => RENT.jobs.find((j) => j.d === d && j.k === k);
+  function rnSave() { try { localStorage.setItem('hh_rent', JSON.stringify(RENT)); } catch (e) { /* private mode */ } }
+
+  // ---- renting it out, and taking it back
+  /** Why it can't be rented out now, or null. */
+  function rnWhyNot(id) {
+    if (!HOME_DOOR || id === HOME_DOOR.id) return 'YOUR FIRST HOME CAN\'T BE RENTED OUT';
+    if (state.inside && state.inside.door.id === id) return 'LEAVE THE HOUSE FIRST';
+    const G = GAR && GAR.by[id];
+    if (GARAGE[id]) return 'MOVE YOUR CAR OUT OF THE DRIVEWAY FIRST';
+    if (GARAGE[id + '#g'] || (G && garCarIn(G))) return 'MOVE YOUR CAR OUT OF THE GARAGE FIRST';
+    return null;
+  }
+  const rnKept = (o) => { const I = decoItem(o.id); return !!o.L || !!(I && I.storage === 'drawer'); };
+  /** Things in the drawers of this home. */
+  const rnDrawerN = (id) => { checkDrawers(); return Object.keys(DRAWERS).filter((k) => k === id || k.startsWith(id + ':')).reduce((n, k) => n + DRAWERS[k].filter((q) => q != null).length, 0); };
+  const rnPets = (id) => PETS.list.filter((p) => p.home === id);
+  const rnBare = () => ({ objs: [{ u: decoUid(), id: 'fridge', room: 'nook', c: 0, r: 0, rot: 0 }], tops: [], rugs: 1, bed2: 1 });   // the fridge comes with the house
+  function rnStart(id) {
+    if (VISIT || rentOn(id) || rnWhyNot(id)) return false;
+    decoRuntime(DOOR_BY[id]); const h = DS.homes[id], lay = { objs: h.objs, tops: h.tops }, pack = h.objs.filter(rnKept);
+    for (const o of h.objs) if (!rnKept(o)) DS.store.push({ u: o.u, id: o.id });
+    for (const o of h.tops) DS.store.push({ u: o.u, id: o.id });
+    const old = RENT.cond[id] || {}, parts = {}; for (const k of RENT_K) parts[k] = Number.isFinite(old[k]) ? old[k] : Math.round(40 + Math.random() * 55);
+    RENT.homes[id] = { apps: [], ten: null, next: Math.floor(nowH()) + 2, parts, lay, pack }; delete RENT.cond[id];
+    DS.homes[id] = rnBare(); decoSave(); DH_ON = null;
+    for (const p of rnPets(id)) { p.home = HOME_DOOR.id; if (p.st === 'home') p.x = p.y = null; } petDirty();
+    for (const o of ORD.list) if (o.door === id) { o.door = HOME_DOOR.id; delete o.at; } ordSave();   // packages go to your first home
+    if (MARK && MARK.id === 'home:' + id) setMark(null);
+    rnSave(); as2Want('rent'); return true;
+  }
+  function rnStop(id) {
+    const r = rnRec(id); if (!r || r.ten) return false;
+    const objs = [], take = (o) => { const i = DS.store.findIndex((q) => q.u === o.u && q.id === o.id); if (i < 0) return false; DS.store.splice(i, 1); return true; };
+    for (const o of r.lay.objs) if (r.pack.some((q) => q.u === o.u) || take(o)) objs.push(o);
+    const tops = r.lay.tops.filter((t) => (t.on === 'c' || objs.some((o) => o.u === t.on)) && take(t));
+    DS.homes[id] = { objs, tops, rugs: 1, bed2: 1 }; decoSave(); DH_ON = null;
+    RENT.cond[id] = r.parts; delete RENT.homes[id]; RENT.jobs = RENT.jobs.filter((j) => j.d !== id); openDoors.delete(id);
+    if (MARK && MARK.id === 'rental:' + id) setMark(null);
+    rnSave(); as2Want('rent'); return true;
+  }
+
+  // ---- people who apply
+  function rnMakeApp(id) {
+    const used = prAllStaff().concat(...Object.values(RENT.homes).map((r) => r.apps.concat(r.ten || [])));
+    let name = ''; for (let i = 0; i < 40 && (!name || used.some((e) => e.name === name)); i++) name = pick(PR_NEW) + ' ' + pick(PR_NEWL);
+    const job = pick(RENT_JOBS), age = job === 'STUDENT' ? 18 + Math.floor(Math.random() * 7) : 22 + Math.floor(Math.random() * 45);
+    return { id: 'rt' + RENT.n++, name, age, per: pick(PR_PERS), look: rollOutfit(Math.random() < 0.5 ? 'woman' : 'civilian'), job, clean: Math.round(8 + Math.random() * 90), ask: Math.round(rnBase(id) * (0.8 + Math.random() * 0.45)) };
+  }
+  /** What their last landlord says: a hint at how clean they are. */
+  const rnWord = (c) => (c >= 75 ? 'SPOTLESS. I MISS THEM.' : c >= 50 ? 'NO COMPLAINTS FROM ME.' : c >= 28 ? 'A BIT MESSY, BUT FRIENDLY.' : 'BRING A MOP. BRING TWO.');
+  const rnChance = (a, rent, id) => clamp(0.5 + (a.ask - rent) / (rnBase(id) * 0.45), 0.03, 0.97);
+  const rnOdds = (c) => (c < 0.35 ? ['red', 'UNLIKELY'] : c < 0.7 ? ['orange', 'MAYBE'] : ['green', 'LIKELY']);
+  function rnOffer(id, a, rent) {
+    const r = rnRec(id), yes = Math.random() < rnChance(a, rent, id);
+    r.apps = yes ? [] : r.apps.filter((q) => q !== a);
+    if (yes) r.ten = Object.assign(a, { rent, hap: 65, move: (day + 1) * 24 + 9, in: 0, due: 0, since: 0, warn: 0, quit: 0 }); else r.next = Math.max(r.next, Math.floor(nowH()) + 3);
+    rnSave(); return yes;
+  }
+
+  // ---- the tenant's furniture
+  const RENT_SETS = {
+    bed: ['bed_twin', 'bed_full', 'bed_queen', 'platform_queen', 'small_bed', 'bed_king'], brug: ['rug_red_small', 'rug_round', 'rug_check', 'rug_round_blue', 'rug_runner'], store: ['dresser', 'wardrobe', 'bookshelf'],
+    sofa: ['sofa_modern', 'loveseat', 'sofa_leather', 'couch', 'sectional'], table: ['coffee_oak', 'coffee_glass', 'end_table'], lrug: ['rug_shag', 'rug_stripe', 'rug_persian', 'rug_braided', 'rug_red_big', 'rug_shag_grey'],
+    side: ['bookshelf', 'tv_console', 'desk', 'recliner', 'accent_chair'], green: ['monstera', 'snake_plant', 'potted_palm', 'fiddle_fig', 'arc_lamp'], eat: ['dining_4', 'sq_table'],
+    count: ['coffee_maker', 'toaster', 'microwave', 'kettle', 'blender', 'rice_cooker', 'slow_cooker', 'stand_mixer'], top: ['table_lamp', 'photo_frame', 'candles', 'vase_tall', 'book_stack', 'succulents', 'fruit_bowl', 'mantel_clock'],
+  };
+  function rnFurnish(id) {
+    const R = decoRuntime(DOOR_BY[id]), h = (DS.homes[id] = rnBare()), C = Math.random;
+    /** Put one of a kind in a room: along the back wall first (wall), or anywhere it fits. */
+    const put = (room, kind, wall) => {
+      const L = RENT_SETS[kind].slice().sort(() => C() - 0.5).slice(0, 3), rm = decoRoom(R, room);
+      for (const what of L) {
+        if (!decoItem(what)) continue;
+        const sq = []; for (let r = 0; r < rm.rows; r++) for (let c = 0; c < rm.cols; c++) sq.push([c, r, C() + (wall ? r * 2 : 0)]);
+        sq.sort((a, b) => a[2] - b[2]);
+        for (const [c, r] of sq) { const o = { u: decoUid(), id: what, room, c, r, rot: 0 }; if (decoFits(R, o, null)) { h.objs.push(o); return o; } }
+      }
+      return null;
+    };
+    put('bed', 'bed', 1); put('bed', 'store', 1); put('bed', 'brug'); put('liv', 'sofa', 1); put('liv', 'lrug'); put('kit', 'eat'); put('liv', 'table');
+    if (C() < 0.8) put('liv', 'side', 1); if (C() < 0.7) put('liv', 'green', 1); if (C() < 0.4) put('bed', 'green', 1);
+    const S = decoSlots(R).sort(() => C() - 0.5); let nc = 2 + Math.floor(C() * 2), nt = 2;
+    for (const s of S) {
+      const cn = s.on === 'c'; if (cn ? nc <= 0 || s.k === 3 || s.k === 4 : nt <= 0) continue;   // (3 and 4: the stove and the sink are there)
+      const what = pick(RENT_SETS[cn ? 'count' : 'top'].filter((q) => decoItem(q) && !h.tops.some((t) => t.id === q))); if (!what || !decoSlotOk(decoItem(what), s)) continue;
+      h.tops.push({ u: decoUid(), id: what, on: s.on, k: s.k }); if (cn) nc--; else nt--;
+    }
+    decoSave(); DH_ON = null;
+  }
+
+  // ---- time: moving in, the rent, wear and tear, how they feel
+  const rnPay = (id, n) => { bankAdd(n, 'RENT: ' + rnName(id)); mornLog('rent:' + id, n); };
+  function rnLeave(id, why) {                                       // the tenant is gone, and their things with them
+    const r = rnRec(id), t = r && r.ten; if (!t) return;
+    const was = t.in; r.ten = null; r.next = Math.floor(nowH()) + 4; openDoors.delete(id); delete RNU.open[id];
+    if (was) { DS.homes[id] = rnBare(); decoSave(); DH_ON = null; }
+    const ins = state.inside; if (ins && ins.door.id === id) for (const o of ins.npcs.slice()) if (o.rnT) prLeave(ins, o);
+    rnSave(); if (why) prSay(why, 6);
+  }
+  /** What they had paid for and won't use. */
+  const rnBack = (t) => (t.in ? Math.min(Math.max(0, player.bank), Math.round(t.rent * clamp(t.due - day - 1, 0, 6) / 7)) : 0);
+  function rnEvict(id) {
+    const r = rnRec(id), t = r && r.ten; if (!t) return 0;
+    const back = rnBack(t); if (back > 0) bankAdd(-back, 'RENT GIVEN BACK'); rnLeave(id); as2Want('rent'); return back;
+  }
+  function rnHour(abs) {
+    const d = Math.floor(abs / 24), h = abs - d * 24;
+    for (const id of Object.keys(RENT.homes)) {
+      const r = rnRec(id), t = r && r.ten; if (!r) continue;
+      if (!t) {
+        r.apps = r.apps.filter((a) => abs - a.h < 96);              // they find somewhere else after four days
+        if (abs >= r.next && h >= 8 && h <= 20 && r.apps.length < 3) {
+          const a = rnMakeApp(id); a.h = abs; r.apps.push(a); r.next = abs + 5 + Math.floor(Math.random() * 14);
+          prSay(a.name + ' WANTS TO RENT ' + rnName(id), 5);
+        }
+        continue;
+      }
+      if (!t.in) {
+        if (abs < t.move || (state.inside && state.inside.door.id === id)) continue;   // (not while you're standing in there)
+        Object.assign(t, { in: 1, since: d, due: d + 7 }); rnFurnish(id); openDoors.delete(id); rnPay(id, t.rent);
+        prSay(t.name + ' MOVED INTO ' + rnName(id) + ' AND PAID ' + prMoney(t.rent), 6); continue;
+      }
+      if (t.quit) { rnLeave(id, t.name + ' MOVED OUT AFTER WHAT YOU DID.'); continue; }
+      if (h === 0 && d >= t.due) { t.due += 7; rnPay(id, t.rent); prSay(t.name + ' PAID ' + prMoney(t.rent) + ' RENT', 5); }
+      const was = rnBroken(r).length;
+      for (const k of RENT_K) if (r.parts[k] > 0) {                 // 1 to 3 points a day: weeks for clean people, a lot less for messy ones
+        r.parts[k] = Math.max(0, r.parts[k] - (3.2 - t.clean / 100 * 2.2) * (0.4 + Math.random() * 1.2) / 24);
+        if (r.parts[k] <= 0) prSay('THE ' + RENT_PARTS[k][0] + ' BROKE AT ' + rnName(id), 6);
+      }
+      const n = Math.max(was, rnBroken(r).length), avg = RENT_K.reduce((s, k) => s + r.parts[k], 0) / RENT_K.length;
+      t.hap = clamp(t.hap + 0.14 + (avg - 55) / 500 - 0.42 * n, 0, 100);
+      if (t.hap > 45) t.warn = 0;
+      if (t.hap <= 25 && !t.warn) { t.warn = 1; prSay(t.name + ' IS THINKING OF MOVING OUT', 6); }
+      if (t.hap <= 0) rnLeave(id, t.name + ' HAD ENOUGH AND MOVED OUT OF ' + rnName(id));
+    }
+  }
+  function rnTick() {
+    if (VISIT || state.mode === 'title') return;
+    const h = Math.floor(nowH());
+    if (!Number.isFinite(RENT.h) || h < RENT.h) { RENT.h = h; return; }
+    if (h === RENT.h) return;
+    RENT.h = Math.max(RENT.h, h - 24 * 30);
+    while (RENT.h < h) { RENT.h++; try { rnHour(RENT.h); } catch (e) { console.error('rentals', e); } }
+    rnSave();
+  }
+  tickHours = ((f) => function () { const r = f.apply(this, arguments); rnTick(); return r; })(tickHours);
+
+  // ---- at the door
+  addActionSource((px, py) => {
+    if (SC !== CITY || VISIT || player.car) return [];
+    const out = [];
+    for (const id of Object.keys(RENT.homes)) {
+      const d = DOOR_BY[id], t = RENT.homes[id].ten; if (!d || !rentShut(d) || Math.abs(d.out[0] - px) > 30 || Math.abs(d.out[1] - py) > 30) continue;
+      const [x, y] = doorFace(d); out.push({ id: 'knock' + id, label: 'KNOCK ON DOOR', x, y, r: DOOR_REACH, pri: 2, mark: 6, run: () => rnKnock(d, t) });
+    }
+    return out;
+  });
+  function rnKnock(d, t) {
+    const v = { x: d.out[0], y: d.out[1] - 12 }, r = rnRec(d.id), n = rnBroken(r).length;
+    SFX.play('knock', { x: v.x, y: v.y });
+    later(1.1, () => {
+      if (!rentShut(d)) return;
+      say(v, n ? (t.hap < 40 ? 'FINALLY! COME IN.' : 'OH, GOOD, THE LANDLORD. COME IN!') : clock < 6 || clock >= 23 ? 'AT THIS HOUR? FINE, COME IN.' : 'HI! COME ON IN.', 2.6);
+      SFX.play('unlock', { x: v.x, y: v.y }); openDoors.set(d.id, ['*']); RNU.open[d.id] = nowH() + 1.5; floatText('DOOR UNLOCKED', d.out[0], d.out[1] + 8, 'green');
+    });
+  }
+
+  // ---- in the room: the tenant about the place, and what needs fixing
+  const rnHere = () => (SC !== CITY && state.inside && !VISIT && rentOn(state.inside.door.id) ? state.inside.door.id : null);
+  const RENT_SAY = { broke: ['THE % IS STILL BROKEN...', 'CAN YOU LOOK AT THE %?', 'IT\'S THE %. IT JUST QUIT ON ME.'], good: ['I LOVE THIS PLACE.', 'BEST LANDLORD I\'VE HAD.', 'I MIGHT NEVER LEAVE.'], ok: ['ALL GOOD HERE.', 'NICE AND QUIET ROUND HERE.', 'THANKS FOR STOPPING BY.'], bad: ['I\'VE LIVED IN BETTER PLACES.', 'I\'M LOOKING AT OTHER HOMES.'] };
+  const rnLine = (r) => { const b = rnBroken(r); return b.length ? pick(RENT_SAY.broke).replace('%', RENT_PARTS[b[0]][0]) : pick(RENT_SAY[r.ten.hap >= 70 ? 'good' : r.ten.hap >= 35 ? 'ok' : 'bad']); };
+  function rnSpot(ins) {
+    for (let i = 0; i < 40; i++) { const x = 12 + Math.random() * (ins.it.w - 24), y = 12 + Math.random() * (ins.it.h - 30); if (canStand(x, y, 5) && roomReach(ins.it, x, y) && dist(x, y, player.x, player.y) > 16 && !petExit(x, y)) return [x, y]; }
+    return null;
+  }
+  function rnFix(id, k) {
+    const r = rnRec(id), P = RENT_PARTS[k]; if (!r || r.parts[k] > 0) return;
+    if (!takeItems(P[1], 1)) { say(player, 'I NEED ' + aOrAn(rnPart(k)) + '.', 2); return; }
+    r.parts[k] = 100; RENT.jobs = RENT.jobs.filter((j) => !(j.d === id && j.k === k)); if (r.ten) r.ten.hap = Math.min(100, r.ten.hap + 10); rnSave();
+    SFX.play('pickup_item'); floatText('FIXED!', player.x - 14, player.y - 22, 'green'); taskDone('fixit'); statUp('int', 1); as2Want('rent');
+    const o = state.inside.npcs.find((q) => q.rnT); if (o && hdUp(o)) say(o, pick(['THANK YOU!', 'YOU\'RE A LIFESAVER.', 'GOOD AS NEW!']), 2.6); else say(player, 'GOOD AS NEW.', 1.6);
+  }
+  function rnRoomTick(dt) {
+    if ((RNU.tt -= dt) <= 0) { RNU.tt = 0.5; rnTrack(); for (const [id, h] of Object.entries(RNU.open)) if (nowH() > h && !(state.inside && state.inside.door.id === id)) { openDoors.delete(id); delete RNU.open[id]; } }
+    const id = rnHere(), ins = state.inside; if (!id || state.mode !== 'play') { RNU.ins = null; return; }
+    const r = rnRec(id), t = r.ten; decoRuntime(ins.door);
+    let o = ins.npcs.find((q) => q.rnT);
+    if (RNU.ins !== ins) {                                           // they've just let you in: a few steps from the door
+      RNU.ins = ins; if (!rnIn(r)) return; RNU.t = 3;
+      if (!o) { const f = findFreeSpot(62, 112, 40) || { x: 62, y: 112 }; o = prBody(ins, { kind: 'civilian', rnT: 1, look: prLook(t) }, f.x, f.y, Math.PI); RNU.say = 0.7; }
+    }
+    if (!o || !t) return;
+    if (!hdUp(o)) { if (!t.quit) { t.quit = 1; rnSave(); } return; }
+    if (o.roomWalk) return;
+    if (RNU.say > 0 && (RNU.say -= dt) <= 0) say(o, rnLine(r), 3);
+    o.turnT = 9; if ((RNU.t -= dt) > 0) return;
+    RNU.t = rnd(5, 12); const p = rnSpot(ins); if (p) prGo(ins, o, p[0], p[1], rnd(-3, 3)); if (Math.random() < 0.2) say(o, rnLine(r), 2.6);
+  }
+  updateSpeech = ((f) => function (dt) { const r = f.apply(this, arguments); try { rnRoomTick(dt); } catch (e) { console.error('rentals', e); } return r; })(updateSpeech);
+  const RENT_NOT = /^(fridge|drawer|sink|ksink|bed|closet|decorate|barber|con_play|pc_use|shower_.*|deco_use.*|fix_.*|tv.*)$/;
+  gatherActions = ((f) => function () {
+    const L = f.apply(this, arguments), id = rnHere(); if (!id || !Array.isArray(L)) return L;
+    const S = state.inside.npcs.filter((o) => o.rnT);                 // it isn't your home: none of its own uses
+    return L.filter((a) => !RENT_NOT.test(a.id) && !(/^(in|order)\d/.test(a.id) && S.some((o) => a.x === o.x && a.y === o.y)));
+  })(gatherActions);
+  addActionSource(() => {
+    const id = rnHere(), out = []; if (!id || player.act) return out;
+    const r = rnRec(id), o = r.ten && state.inside.npcs.find((q) => q.rnT);
+    for (const k of rnBroken(r)) { const P = RENT_PARTS[k]; out.push({ id: 'rnfix' + k, label: 'FIX ' + P[0], x: P[2][0], y: P[2][1], mx: P[3][0], my: P[3][1], r: 18, pri: 6, mark: 8, can: () => (countItem(P[1]) > 0 ? true : 'I NEED ' + aOrAn(rnPart(k)) + '.'), run: () => rnFix(id, k) }); }
+    if (o && hdUp(o) && !(o.roomWalk && o.roomWalk.out)) out.push({ id: 'rntalk', label: 'TALK TO ' + rnFirst(r.ten), icon: 'talk', x: o.x, y: o.y, r: 22, pri: 1, mark: 7, run: () => { if (!o.roomWalk) o.a = o.a0 = angTo(o.x, o.y, player.x, player.y); RNU.t = 4; say(o, rnLine(r), 3); SFX.play('talk', { x: o.x, y: o.y }); } });
+    return out;
+  });
+  decoDrawWorld = ((f) => function () {
+    const q = f.apply(this, arguments), id = rnHere(); if (!id) return q;
+    const r = rnRec(id), F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x - CX), Math.round(y - CY), w, h); };
+    if (rnIn(r) && r.ten.clean < 45) {                               // bits of paper and crumbs on a messy tenant's floor
+      const M = state.inside.it, n = Math.round((45 - r.ten.clean) / 3); let s = hashStr(r.ten.id) >>> 0; const R = () => (s = (s * 1103515245 + 12345) >>> 0) / 4294967296;
+      for (let i = 0; i < n; i++) { const x = 8 + Math.floor(R() * (M.w - 16)), y = 10 + Math.floor(R() * (M.h - 24)), k = R(); if (M.mask[y * M.w + x] || M.mask[(y + 2) * M.w + x + 2]) continue; if (k < 0.5) { F('#8890a0', x, y + 1, 3, 2); F('#e8ecf0', x, y, 2, 2); } else { F('#6a4a2c', x, y, 1, 1); F('#a07848', x + 2, y + 1, 1, 1); } }
+    }
+    for (const k of rnBroken(r)) if (RENT_PARTS[k][4]) {              // a puddle under what leaks
+      const [x, y] = RENT_PARTS[k][2]; F('#5888c0', x - 6, y - 4, 11, 5); F('#5888c0', x - 4, y - 6, 8, 9); F('#88b8e8', x - 4, y - 4, 7, 3); F('#c8e8f8', x - 2 + Math.floor(T * 2) % 3, y - 4, 2, 1);
+    }
+    return q;
+  })(decoDrawWorld);
+  drawDrops = ((f) => function () {
+    const q = f.apply(this, arguments), id = rnHere();
+    if (id) for (const k of rnBroken(rnRec(id))) if (!RENT_PARTS[k][4]) { const [x, y] = RENT_PARTS[k][3]; for (let i = 0; i < 3; i++) { const p = (T * 0.6 + i / 3) % 1; ctx.fillStyle = 'rgba(90,90,104,' + (0.7 * (1 - p)).toFixed(2) + ')'; ctx.fillRect(Math.round(x - 1 + Math.sin(T * 2 + i * 2) * 2 - CX), Math.round(y - 2 - p * 14 - CY), 2 + (p > 0.5 ? 1 : 0), 2 + (p > 0.5 ? 1 : 0)); } }
+    return q;
+  })(drawDrops);
+
+  // ---- repairs on the JOBS tab. Tracking one marks the hardware store, and the home once you have the part
+  HHJOB_KIND.rental = ['RENTAL', 'gold'];
+  const rnHas = (k) => countItem(RENT_PARTS[k][1]) > 0, rnKey = (j) => 'rn:' + j.d + ':' + j.k;
+  hhJobSource('rentals', () => (VISIT ? [] : RENT.jobs.filter((j) => rentOn(j.d)).map((j) => ({ id: rnKey(j), name: (RENT.track === rnKey(j) ? '> ' : '') + 'FIX THE ' + RENT_PARTS[j.k][0], source: 'rental', from: rnName(j.d) + ', ' + rnAddr(j.d),
+    progress: rnHas(j.k) ? 'YOU HAVE THE ' + rnPart(j.k) + (rnIn(RENT.homes[j.d]) ? '. GO AND KNOCK' : '. GO TO THE HOME') : 'NEEDS ' + aOrAn(rnPart(j.k)) + ' FROM HARBOR HARDWARE' }))));
+  function rnRowJob(row) { return row && RENT.jobs.find((j) => rnKey(j) === row.id) || null; }
+  const rnGoal = (j) => { const L = mapPlaces(); return rnHas(j.k) ? L.find((l) => l.id === 'rental:' + j.d) : L.find((l) => l.door === 'hardware' || l.id === 'hardware'); };
+  function rnTrack(set) {
+    const j = RENT.track && RENT.jobs.find((q) => rnKey(q) === RENT.track);
+    if (!j) { if (RENT.track) { RENT.track = null; rnSave(); if (MARK && RNU.mark === MARK.id) setMark(null); RNU.mark = null; } return; }
+    const L = rnGoal(j); if (!L) return;
+    if (!set && RNU.mark && (!MARK || MARK.id !== RNU.mark)) { RENT.track = null; RNU.mark = null; rnSave(); return; }   // you marked something else
+    if (!MARK || MARK.id !== L.id) setMark(L); RNU.mark = L.id;
+  }
+  function rnJobAct(j, kind) {
+    const k = rnKey(j);
+    if (kind === 'track') { if (RENT.track === k) { RENT.track = null; if (MARK && MARK.id === RNU.mark) setMark(null); RNU.mark = null; } else { RENT.track = k; RNU.mark = null; rnTrack(true); } rnSave(); SFX.play('menu_move'); return; }
+    if (HHJOB_UI.drop === k && T - HHJOB_UI.dropT < 3) { HHJOB_UI.drop = null; RENT.jobs = RENT.jobs.filter((q) => q !== j); rnTrack(); rnSave(); SFX.play('deny'); return; }
+    HHJOB_UI.drop = k; HHJOB_UI.dropT = T; SFX.play('menu_move');
+  }
+
+  // ---- the map: a rental has its own icon, a blue roof
+  IMG.mm_rental = hwIcon(['....k....', '...kbk...', '..kbbbk..', '.kbbbbbk.', 'kbbbbbbbk', '.kwwwwwk.', '.kwyywwk.', '.kwyywwk.', '.kkkkkkk.'], { k: '#181428', b: '#48a0e8', w: '#f8f4e8', y: '#e8c048' });
+  mapPlaces = ((f) => function () { const L = f.apply(this, arguments); return VISIT ? L : L.concat(Object.keys(RENT.homes).filter((id) => DOOR_BY[id]).map((id) => ({ id: 'rental:' + id, door: id, name: rnName(id) + ' (RENTAL)', x: DOOR_BY[id].out[0], y: DOOR_BY[id].out[1] - 8, icon: 'mm_rental' }))); })(mapPlaces);
+  if (!MARK) loadMark();
+  if (RENT.track && MARK) RNU.mark = MARK.id;
+
+  // ---- the pages
+  Object.assign(PR_HELP, {
+    rhome: 'YOU CAN RENT OUT ANY HOME YOU BOUGHT. PEOPLE APPLY, YOU AGREE ON A WEEKLY RENT, AND IT GOES INTO YOUR BANK.',
+    rcond: 'THINGS WEAR OUT WHILE SOMEONE LIVES THERE, FASTER WITH A MESSY TENANT. TAP ONE THAT NEEDS REPAIR TO ADD IT TO YOUR JOBS. BUY THE PART, KNOCK ON THE DOOR AND FIX IT INSIDE.',
+    rocc: 'PICK SOMEONE WHO APPLIED TO ACCEPT OR DENY THEM. A TENANT\'S HAPPINESS GROWS OVER TIME AND DROPS WHILE SOMETHING IS BROKEN. AT ZERO THEY MOVE OUT.',
+    rrent: 'THE HIGHER THE RENT, THE LESS LIKELY THEY ARE TO TAKE IT. IF THEY SAY NO, THEY LOOK FOR ANOTHER HOME.',
+  });
+  const rnOpen = (id) => { Object.assign(PR, { open: true, scr: rentOn(id) ? 'rental' : 'rhome', tab: rentOn(id) && !RENT.homes[id].ten && RENT.homes[id].apps.length && !rnBroken(RENT.homes[id]).length ? 'rocc' : 'rcond', rid: id, hist: [], cur: null, sy: 0, help: null, msg: null, hold: true }); SFX.play('map_open'); };
+  const rnRows = (L, x, y, rh = 14, dx = 70) => L.forEach(([a, b, f], i) => { drawText('pager', a, x + 4, y + i * rh); drawText(f || 'white', prFitT(f || 'white', b, VW - 20 - dx), x + dx, y + i * rh); });
+  const rnTo = (scr, tab) => { while (PR.hist.length && PR.hist[PR.hist.length - 1].scr !== scr) PR.hist.pop(); PR.hist.pop(); Object.assign(PR, { scr, tab: tab || PR.tab, cur: null, sy: 0 }); };
+  function rnRedBtn(id, label, x, y, f) { const w = textW('red', label) + 14, on = prBtn(id, [x - 1, y - 3, w + 3, 19], f); prCard(x, y, w, 13, on, '#4a2028'); drawText('red', label, x + 7, y + 3); return w; }
+  const rnMapBtn = (x, y, id) => { const on = prBtn('map', [x - 2, y - 2, 22, 20], () => { const L = mapPlaces().find((l) => l.door === id && /^(home|rental):/.test(l.id)); if (!L) return; setMark(MARK && MARK.id === L.id ? null : L); prMsg(MARK ? 'MARKED ON YOUR MAP' : 'MARK CLEARED'); }); prMapBtn(x, y, on); };
+  /** A small wrench: something needs fixing. */
+  function rnWrench(x, y) { const F = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); }; F('#181428', -1, -1, 11, 11); F('#c83838', 0, 0, 9, 9); F('#ffffff', 1, 6, 2, 2); F('#ffffff', 2, 5, 2, 2); F('#ffffff', 3, 4, 2, 2); F('#ffffff', 4, 3, 2, 2); F('#ffffff', 4, 1, 1, 3); F('#ffffff', 6, 4, 2, 1); F('#ffffff', 5, 4, 1, 1); }
+  Object.assign(PRV, {
+    rhome() {
+      const id = PR.rid, v = hbuyRows().find((q) => q.door === id); if (!v) { prClose(); return; }
+      const [x, y, w, h] = prFrame(v.name, 'rhome'), first = v.first, inn = DS.homes[id] ? DS.homes[id].objs.length + DS.homes[id].tops.length : null;
+      const g = GAR && GAR.by[id]; rnRows([['ADDRESS', rnAddr(id)], ['TYPE', v.type + (first ? '' : ', ' + HBUY_SIZE[HBUY_TYPES[HBUY_OWNED[id].type][1]])], ['PAID', first ? 'YOUR FIRST HOME' : hbuyMoney(v.price)], ['PARKING', v.car + (g ? ', GARAGE' : '')], ['INSIDE', inn === null ? 'NOT FURNISHED YET' : inn + ' PIECES'], ['RENT', first ? 'CAN\'T BE RENTED OUT' : 'ABOUT ' + hbuyMoney(rnBase(id)) + ' A WEEK', first ? 'pager' : 'green']], x, y + 6, 15);
+      const bw = first ? 0 : prAct('rent', 'RENT IT OUT', x + w, y + h - 15, () => { const no = rnWhyNot(id); if (no) { prMsg(no, true); SFX.play('deny'); return; } prShowScr('rwarn', {}); });
+      rnMapBtn(x + w - bw - 24, y + h - 16, id);
+    },
+    rwarn() {
+      const id = PR.rid, [x, y, w, h] = prFrame('RENT OUT ' + rnName(id) + '?'), n = rnDrawerN(id), pets = rnPets(id).length; let Y = y + 5;
+      const L = [['gold', 'YOU WON\'T BE ABLE TO USE IT AS YOUR HOME WHILE YOU RENT IT OUT.'], ['white', 'NO SLEEPING, PARKING OR FAST TRAVEL THERE.'], ['white', 'YOUR FURNITURE GOES INTO STORAGE.']];
+      if (n) L.push(['orange', 'WHAT\'S IN ITS DRAWERS (' + n + ') IS PACKED AWAY UNTIL YOU STOP RENTING. TAKE OUT WHAT YOU NEED FIRST.']);
+      if (pets) L.push(['white', (pets > 1 ? 'YOUR PETS MOVE' : 'YOUR PET MOVES') + ' TO YOUR FIRST HOME.']);
+      for (const [f, s] of L) { for (const q of twrap(f, s, w - 12)) { drawText(f, q, x + 6, Y); Y += 10; } Y += 4; }
+      prAct('yes', 'YES, RENT IT OUT', x + w, y + h - 15, () => { const no = rnWhyNot(id); if (no || !rnStart(id)) { prMsg(no || 'NOT RIGHT NOW', true); SFX.play('deny'); return; } Object.assign(PR, { scr: 'rental', tab: 'rocc', hist: [], cur: null, sy: 0 }); SFX.play('mission_complete'); prMsg('NOW A RENTAL. PEOPLE WILL APPLY SOON'); });
+      rnRedBtn('no', 'NO', x + 1, y + h - 15, prBack);
+    },
+    rental() {
+      const id = PR.rid, r = rnRec(id); if (!r) { prClose(); return; }
+      if (!/^r(cond|occ)$/.test(PR.tab)) PR.tab = 'rcond';
+      const [x, y, w, h] = prFrame(rnName(id), PR.tab), nb = rnBroken(r).length, t = r.ten, Y0 = y + 16, H = h - 16;
+      prTabs([['rcond', 'CONDITION' + (nb ? ' (' + nb + ')' : '')], ['rocc', 'OCCUPANTS' + (t ? '' : r.apps.length ? ' (' + r.apps.length + ')' : '')]], y);
+      if (PR.tab === 'rcond') {
+        prList(x, Y0, w, H, 19, RENT_K.length, (i, X, Y, W) => {
+          const k = RENT_K[i], v = r.parts[k], bad = v <= 0, job = rnJob(id, k), s = bad ? (job ? 'IN YOUR JOBS' : 'NEEDS REPAIR') : v < 20 ? 'WORN' : v < 60 ? 'FAIR' : 'GOOD', f = bad ? (job ? 'gold' : 'red') : v < 20 ? 'orange' : v < 60 ? 'white' : 'green';
+          if (bad) rnWrench(X + 4, Y + 4); drawText(bad ? 'red' : 'white', RENT_PARTS[k][0], X + (bad ? 18 : 5), Y + 5); prBar(X + 104, Y + 6, Math.max(20, W - 196), v / 100, prCol(v), 5); prRight(f, s, X + W - 4, Y + 5);
+        }, (i) => {
+          const k = RENT_K[i]; if (r.parts[k] > 0) { prMsg('THE ' + RENT_PARTS[k][0] + ' WORKS FINE'); SFX.play('menu_move'); return; }
+          if (rnJob(id, k)) { prMsg('IT\'S ALREADY IN YOUR JOBS'); SFX.play('menu_move'); return; }
+          RENT.jobs.push({ d: id, k }); rnSave(); SFX.play('phone_install'); prMsg('ADDED TO JOBS: ' + aOrAn(rnPart(k)) + ' IS NEEDED');
+        });
+        return;
+      }
+      if (t) {
+        prList(x, Y0, w, H - 20, 30, 1, (i, X, Y, W) => {
+          drawText('white', t.name, X + 5, Y + 5); drawText(t.in ? 'pager' : 'orange', t.in ? t.job + ', ' + prMoney(t.rent) + ' A WEEK' : 'MOVES IN TOMORROW'.replace('TOMORROW', t.move >= (day + 1) * 24 ? 'TOMORROW' : 'TODAY'), X + 5, Y + 17);
+          if (t.in) { prRight('pager', 'HAPPINESS', X + W - 5, Y + 5); prBar(X + W - 66, Y + 18, 60, t.hap / 100, prCol(t.hap), 5); }
+        }, () => prShowScr('rten', {}));
+      } else {
+        if (!r.apps.length) { prMid('white', 'NOBODY LIVES HERE', x + w / 2, Y0 + 24); prMid('pager', 'PEOPLE WHO APPLY SHOW UP HERE.', x + w / 2, Y0 + 40); }
+        prList(x, Y0, w, H - 20, 24, r.apps.length, (i, X, Y, W) => { const a = r.apps[i]; drawText('gold', a.name, X + 5, Y + 3); drawText('pager', 'AGE ' + a.age + ', ' + a.job, X + 5, Y + 13); prRight('green', 'APPLIED', X + W - 4, Y + 8); }, (i) => prShowScr('rapp', { a: r.apps[i] }));
+        rnRedBtn('stop', 'STOP RENTING', x + 1, y + h - 14, () => prShowScr('rstop', {}));
+      }
+      rnMapBtn(x + w - 20, y + h - 16, id);
+    },
+    rapp() {
+      const id = PR.rid, r = rnRec(id), a = PR.a; if (!r || !r.apps.includes(a)) { prBack(); return; }
+      const [x, y, w, h] = prFrame('APPLICATION', 'rocc'); prFace(a, x + 3, y + 4);
+      drawText('white', a.name, x + 44, y + 6); drawText('pager', 'AGE ' + a.age, x + 44, y + 18); drawText('pager', a.job, x + 44, y + 29);
+      drawText('pager', 'THEIR LAST LANDLORD SAYS:', x + 4, y + 50); drawText('white', '\'' + rnWord(a.clean) + '\'', x + 4, y + 63); drawText('pager', 'THEY PAY EVERY WEEK, THE FIRST ON MOVING IN.', x + 4, y + 82);
+      prAct('yes', 'ACCEPT', x + w, y + h - 15, () => prShowScr('rrent', { rent: rnBase(id) }));
+      rnRedBtn('no', 'DENY', x + 1, y + h - 15, () => { r.apps = r.apps.filter((q) => q !== a); r.next = Math.max(r.next, Math.floor(nowH()) + 3); rnSave(); prBack(); prMsg(a.name + ' WAS TURNED DOWN'); });
+    },
+    rrent() {
+      const id = PR.rid, r = rnRec(id), a = PR.a; if (!r || !r.apps.includes(a)) { prBack(); return; }
+      const [x, y, w, h] = prFrame('WEEKLY RENT', 'rrent'), B = rnBase(id), lo = Math.round(B * 0.5 / 25) * 25, hi = Math.round(B * 1.8 / 25) * 25, set = (n) => { n = clamp(Math.round(n / 25) * 25, lo, hi); if (n !== PR.rent) { PR.rent = n; SFX.play('menu_move'); } };
+      const c = rnChance(a, PR.rent, id), [f, s] = rnOdds(c), sx = x + 34, sw = w - 68, sy = y + 52, k = (PR.rent - lo) / (hi - lo), on = prBtn('sl', [sx - 4, sy - 8, sw + 8, 24], () => {});
+      prMid('pager', 'OFFER ' + a.name + ' THE HOME FOR', x + w / 2, y + 8); prMid('gold', prMoney(PR.rent) + ' A WEEK', x + w / 2, y + 26);
+      PR.slide = { r: [sx - 6, sy - 9, sw + 12, 26], set: (gx) => set(lo + (hi - lo) * clamp((gx - sx) / sw, 0, 1)), step: (d) => set(PR.rent + d * 25) };
+      prFill(PR_K, sx - 1, sy, sw + 2, 8); prFill('#3a3658', sx, sy + 1, sw, 6); prFill('#48a0e8', sx, sy + 1, Math.round(sw * k), 6);
+      const kx = Math.round(sx + sw * k); prFill(PR_K, kx - 5, sy - 5, 10, 18); prFill(on ? '#f8d038' : '#e8ecf0', kx - 4, sy - 4, 8, 16); prFill('#8890a8', kx - 1, sy, 2, 8);
+      for (const [q, X, d, col, fn] of [['sm', x + 2, -1, '#4a2028', 'red'], ['sp', x + w - 23, 1, '#16301e', 'green']]) { const o = prBtn(q, [X - 2, sy - 9, 25, 26], () => set(PR.rent + d * 25)); prCard(X, sy - 6, 21, 20, o, col); drawText(fn, d < 0 ? '-' : '+', X + 8, sy + 1); }
+      drawText('pager', prMoney(lo), sx, sy + 17); prRight('pager', prMoney(hi), sx + sw, sy + 17);
+      prMid('pager', 'WILL THEY TAKE IT?', x + w / 2, y + 82); prMid(f, s, x + w / 2, y + 95);
+      prAct('offer', 'OFFER', x + w, y + h - 15, () => { const n = PR.rent, yes = rnOffer(id, a, n); rnTo('rental', 'rocc'); SFX.play(yes ? 'mission_complete' : 'deny'); prMsg(yes ? a.name + ' SAID YES! MOVING IN TOMORROW' : a.name + ' SAID NO TO ' + prMoney(n), !yes); });
+    },
+    rten() {
+      const id = PR.rid, r = rnRec(id), t = r && r.ten; if (!t) { prBack(); return; }
+      const [x, y, w, h] = prFrame(t.name, 'rocc'), n = t.due - day; prFace(t, x + 3, y + 3);
+      drawText('white', t.job + ', AGE ' + t.age, x + 44, y + 4); drawText('green', prMoney(t.rent) + ' A WEEK', x + 44, y + 16); drawText('pager', !t.in ? 'NOT MOVED IN YET' : 'NEXT RENT ' + (n <= 1 ? 'AT MIDNIGHT' : 'IN ' + n + ' DAYS'), x + 44, y + 28);
+      const hw = t.hap >= 70 ? 'HAPPY' : t.hap >= 45 ? 'CONTENT' : t.hap >= 25 ? 'UNHAPPY' : 'LEAVING SOON', cw = t.clean >= 75 ? 'SPOTLESS' : t.clean >= 50 ? 'TIDY' : t.clean >= 28 ? 'MESSY' : 'VERY MESSY';
+      [['HAPPINESS', t.hap, hw, prCol(t.hap)], ['CLEANLINESS', t.clean, cw, '#58a8d8']].forEach(([a, v, s, c], i) => { const Y = y + 48 + i * 24; drawText('white', a, x + 4, Y); prRight('pager', s, x + w - 4, Y); prBar(x + 5, Y + 11, w - 10, v / 100, c, 6); });
+      const b = rnBroken(r).length; if (b) drawText('red', b + (b > 1 ? ' REPAIRS NEEDED' : ' REPAIR NEEDED'), x + 4, y + h - 11);
+      const lab = t.in ? 'EVICT' : 'CANCEL', bw = textW('red', lab) + 14; rnRedBtn('evict', lab, x + w - bw - 1, y + h - 15, () => prShowScr('revict', {}));
+    },
+    revict() {
+      const id = PR.rid, r = rnRec(id), t = r && r.ten; if (!t) { prBack(); return; }
+      const [x, y, w, h] = prFrame((t.in ? 'EVICT ' : 'CANCEL WITH ') + t.name + '?'), back = rnBack(t); let Y = y + 6;
+      for (const s of t.in ? ['THEY LEAVE RIGHT AWAY AND TAKE THEIR FURNITURE WITH THEM.', back ? 'YOU GIVE BACK ' + prMoney(back) + ' FOR THE DAYS THEY PAID FOR.' : '', 'PEOPLE CAN APPLY AGAIN AFTER THAT.'] : ['THEY WON\'T MOVE IN, AND PEOPLE CAN APPLY AGAIN.']) { for (const q of twrap('white', s, w - 12)) { drawText('white', q, x + 6, Y); Y += 10; } if (s) Y += 4; }
+      prAct('keep', 'KEEP THEM', x + w, y + h - 15, prBack);
+      rnRedBtn('go', t.in ? 'EVICT' : 'CANCEL IT', x + 1, y + h - 15, () => { rnEvict(id); rnTo('rental', 'rocc'); SFX.play('building_door'); prMsg(t.name + (t.in ? ' MOVED OUT' : ' WAS TOLD')); });
+    },
+    rstop() {
+      const id = PR.rid, r = rnRec(id); if (!r || r.ten) { prBack(); return; }
+      const [x, y, w, h] = prFrame('STOP RENTING IT OUT?'); let Y = y + 6;
+      for (const s of [rnName(id) + ' IS YOUR HOME AGAIN.', 'YOUR FURNITURE GOES BACK WHERE IT WAS, EXCEPT PIECES YOU SOLD OR PUT IN ANOTHER HOME.', r.apps.length ? 'THE PEOPLE WHO APPLIED LOOK ELSEWHERE.' : '']) { for (const q of twrap('white', s, w - 12)) { drawText('white', q, x + 6, Y); Y += 10; } if (s) Y += 4; }
+      prAct('yes', 'MAKE IT MY HOME', x + w, y + h - 15, () => { if (state.inside && state.inside.door.id === id) { prMsg('LEAVE THE HOUSE FIRST', true); SFX.play('deny'); return; } if (!rnStop(id)) return; Object.assign(PR, { scr: 'rhome', hist: [], cur: null, sy: 0 }); SFX.play('mission_complete'); prMsg('IT\'S YOUR HOME AGAIN'); });
+      rnRedBtn('no', 'KEEP RENTING', x + 1, y + h - 15, prBack);
+    },
+  });
+
+  // ---- STATUS > HOMES: a home opens its page (a tap, or up / down and USE)
+  tapStatus = ((f) => function (gx, gy) { const q = !STATUS.msg && STATUS.rects.find((o) => o.kind === 'rnhome' && inRect(o.r, gx, gy)); if (q) { HBUY.hsel = q.i; rnOpen(q.id); return; } return f.apply(this, arguments); })(tapStatus);
+  updateStatus = ((f) => function () {
+    if (STATUS.tab !== 'homes' || STATUS.msg) return f.apply(this, arguments);
+    const L = hbuyRows(), d = (pressed.has('down') ? 1 : 0) - (pressed.has('up') ? 1 : 0);
+    if (L.length && pressed.has('act')) { rnOpen(L[clamp(HBUY.hsel || 0, 0, L.length - 1)].door); return; }
+    if (L.length && d) { HBUY.hsel = clamp((HBUY.hsel || 0) + d, 0, L.length - 1); HBUY.top = clamp(HBUY.top, HBUY.hsel - HBUY.vis + 1, HBUY.hsel); SFX.play('menu_move'); return; }
+    return f.apply(this, arguments);
+  })(updateStatus);
+  dbgRows = ((f) => function () { const L = f.apply(this, arguments); L.splice(L.length - 1, 0, ['BREAK A RENTAL', () => { const id = Object.keys(RENT.homes)[0], r = id && RENT.homes[id], k = r && RENT_K.find((q) => r.parts[q] > 0); if (k) { r.parts[k] = 0; rnSave(); } svSay(k ? RENT_PARTS[k][0] + ' BROKE' : 'NO RENTAL', k ? 'green' : 'red'); }]); return L; })(dbgRows);
+  window.HH_RENT = { RENT, RNU, PARTS: RENT_PARTS, start: rnStart, stop: rnStop, hour: rnHour, tick: rnTick, app: rnMakeApp, offer: rnOffer, evict: rnEvict, furnish: rnFurnish, fix: rnFix, whyNot: rnWhyNot, open: rnOpen, chance: rnChance, base: rnBase, save: rnSave };
+  // ==== end HH-RENT ====
 
 window.HH_SMOOTH = { BGW, CVPOOL, CHUNKQ, composeOutfit, nearestRoad, nodePath, detourPath, WALKNAV, swimBody, swimKit, terrFill, terrH, carPoints, LAZY, V3D, FNC };   // (for tests)
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
