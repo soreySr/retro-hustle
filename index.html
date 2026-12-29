@@ -5768,7 +5768,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left',
     ArrowRight: 'right', KeyD: 'right', KeyE: 'act', Enter: 'act', KeyF: 'act', Space: 'fire',
     KeyH: 'horn', KeyM: 'map', KeyN: 'mute', KeyR: 'next',
-    Digit1: 'a1', Digit2: 'a2', Digit3: 'a3', Digit4: 'a4', Digit5: 'a5', Digit6: 'a6', Digit7: 'a7', Digit8: 'a8', Digit9: 'a9', KeyP: 'pause', Escape: 'pause', KeyQ: 'swap', Tab: 'swap', KeyI: 'inv', KeyC: 'phone', KeyV: 'status', KeyB: 'deco', KeyG: 'block',
+    Digit1: 'a1', Digit2: 'a2', Digit3: 'a3', Digit4: 'a4', Digit5: 'a5', Digit6: 'a6', Digit7: 'a7', Digit8: 'a8', Digit9: 'a9', KeyP: 'pause', Escape: 'pause', KeyQ: 'swap', Tab: 'swap', KeyI: 'inv', KeyC: 'phone', KeyV: 'status', KeyZ: 'wait', KeyB: 'deco', KeyG: 'block',
   };
   window.addEventListener('keydown', (e) => {
     let k = KEYMAP[e.code];
@@ -5854,7 +5854,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const PAD_BTN = { 0: 'act', 2: 'fire', 3: 'swap', 4: 'next', 5: 'inv', 8: 'status', 9: 'pause', 10: 'horn', 11: 'lock' };   // (D-pad and triggers: see pollPad)
   const GP = { held: new Set(), rep: {}, b: null, on: false, dp: {}, rt: 0, lt: 0, rx: 0 };
   let TV_OVER = () => false;                                     // the TV counter / console view (set in "TVs + game consoles")
-  const overlayUp = () => !!((KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
+  const overlayUp = () => !!((typeof WAITP !== 'undefined' && WAITP && WAITP.open) || (KTUI && KTUI.open) || (PBUI && PBUI.open) || (BXUI && BXUI.open) || (WYU && WYU.open) || (typeof SHG !== 'undefined' && SHG && SHG.open) || (typeof HTL !== 'undefined' && HTL && HTL.open) || (typeof TVU !== 'undefined' && TVU && TVU.open) || (typeof CNW !== 'undefined' && CNW && CNW.open) || (typeof SRUI !== 'undefined' && SRUI && SRUI.open) || (typeof DTUI !== 'undefined' && DTUI && DTUI.open) || (PETUI && PETUI.open) || (typeof PR !== 'undefined' && PR && PR.open) || (typeof ARC !== 'undefined' && ARC && ARC.open) || (typeof NEWS !== 'undefined' && NEWS && NEWS.open) || (typeof BODY !== 'undefined' && BODY && BODY.open) || (typeof CARBUY !== 'undefined' && CARBUY && CARBUY.open) || (typeof HBUY !== 'undefined' && HBUY && HBUY.open) || state.map || INV.open || DL.open || STORE.open || SHOP.open || ATM.open || CAS.open || PHONE.open || STATUS.open || TUT.open || state.talk || state.profile || state.paused || TV_OVER() || (DECO && DECO.open) || CC.open);   // HH-DECO: decor mode (HH-LOOKS: the character creator)
   function pollPad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
@@ -5924,7 +5924,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (decoPointer('down', gx, gy, e)) return;                   // HH-DECO: the house button, decor mode, a long press on furniture
     if (STATUS.open) { canvas.setPointerCapture(e.pointerId); DRAG = { kind: 'status', x: gx, y: gy, top: STATUS.top || 0, moved: false, slop: 6 * VW / r.width, tabs: gy < 19, off0: STATUS.tabOff || 0 }; return; }   // tabs, tasks (drag scrolls)
     if (talkLock > 0 && !state.talk) return;                    // a conversation just closed: this tap was meant for it
+    if (WAITP.open) { tapWait(gx, gy); return; }                  // HH-WAIT
     if (inRect(STATUS.btn, gx, gy) && statusBtnUp()) { openStatus(); return; }   // HH-STATUSBTN
+    if (inRect(WAIT_BTN, gx, gy) && statusBtnUp()) { openWait(); return; }   // HH-WAIT
     if (inRect(STATUS.bar, gx, gy) && canOpenStatus()) { openStatus(); return; }   // tap the stats row: the status screen
     if (INV.open) { canvas.setPointerCapture(e.pointerId); invPointer('down', gx, gy); return; }
     if (ATM.open) { narrowTap(tapAtm, gx, gy); return; }
@@ -9143,6 +9145,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       updateStatus();                                            // tabs: STATS, TASKS, GUIDE
       for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
       pressed.clear(); return;
+    } else if (WAITP.open) {                                     // HH-WAIT: the panel is up, the world waits
+      updateWait();
+      for (const h of Object.values(LOOPS)) h.set({ gain: 0 });
+      pressed.clear(); return;
+    } else if ((pressed.has('wait') || (INPUT === 'pad' && pressed.has('horn') && !player.car)) && statusBtnUp() && !player.act?.cas && !gonDriving() && !heliPiloting()) { openWait(); pressed.clear(); return;
     } else if (pressed.has('status') && canOpenStatus()) { openStatus(); pressed.clear(); return;
     } else if (pressed.has('phone') && !state.talk && state.mode === 'play' && !state.trans) { openPhone(); pressed.clear(); return;
     } else if (INV.open) {                                       // the inventory holds the world still
@@ -9154,8 +9161,9 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (pressed.has('pause') && !state.talk && !state.paused) { state.paused = true; svMenuOpen(); pressed.delete('pause'); }   // (in a conversation Esc says goodbye)
     if (state.paused) { for (const h of Object.values(LOOPS)) h.set({ gain: 0 }); svMenuUpdate(); pressed.clear(); return; }   // HH-SAVE: RESUME / QUICK SAVE / MANAGE SAVE
     if (state.mode !== 'title') {
+      waitWatch();                                               // HH-WAIT
       tickSleepFade(dt);                                         // HH-SLEEPFADE
-      const c0 = clock, dh = player.act && player.act.kind === 'sleep' ? sleepHours(dt) : dt * 24 / DAY_LEN * clockSpeed;
+      const c0 = clock, dh = player.act && player.act.kind === 'sleep' ? sleepHours(dt) : player.act && player.act.kind === 'wait' ? waitHours(dt) : dt * 24 / DAY_LEN * clockSpeed;
       clock = (clock + dh) % 24; if (clock < c0) day++;
       tickNeeds(dh);
     }
@@ -12669,7 +12677,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       if (player.aimT > 0.25) return POSE.aim_kick;   // recoil right after a shot
       return player.moving ? POSE.armed_walk0 + stride : POSE.aim;
     }
-    if (player.act && player.act.kind === 'sit') return POSE.sit;
+    if (player.act && (player.act.kind === 'sit' || (player.act.kind === 'wait' && player.act.was))) return POSE.sit;
     if (player.act && player.act.kind === 'wash') return ((T * 5) | 0) % 2 ? POSE.wash1 : POSE.wash0;
     if (player.aimT > 0) return POSE.aim;
     { const f = fistFrame(); if (f >= 0) return f; }                // HH-FISTS
@@ -13333,7 +13341,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function drawFuelGauge() {
     const c = player.car || (state.fill && state.fill.c) || (gonDriving() && GON.drv.c);
     if (!c || NO_FUEL.has(c.kind)) return;
-    const x = 36, y = 29, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
+    const x = 36, y = 43, ic = IMG.icon_fuel;                       // right of the bag box (HH-STATUSBTN: it moved down)
     drawPanel(x, y, 46, 13);
     ctx.drawImage(ic, x + 3, y + 2);
     const bx = x + 14, bw = 28, f = clamp(c.fuel, 0, 1);
@@ -13616,8 +13624,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
 
   // ---- the inventory screen
   const INV = { open: false, drag: null, tip: null, snap: null, last: null, store: null, menu: null, cur: null, carry: null };   // store: 'fridge' (a second grid)
-  const PANEL_EQ = [4, 18, 30, 24], PANEL_PACK = [4, 45, 30, 24];       // (3.7.3, user: 14 px lower, under the STATUS button)
-  const PANEL_FACE = [4, 72, 30, 24], PANEL_BODY = [4, 99, 30, 24];    // HH-GEAR: masks + hats, body armor
+  const PANEL_EQ = [4, 32, 30, 24], PANEL_PACK = [4, 59, 30, 24];       // (under the STATUS and WAIT buttons, HH-WAIT)
+  const PANEL_FACE = [4, 86, 30, 24], PANEL_BODY = [4, 113, 30, 24];    // HH-GEAR: masks + hats, body armor
   // ===================================================================
   // status screen: tap the stats row (or V). Needs, mood, level / XP and the three attributes
   // (strength, intelligence, charisma: what they do is in HH-STATS below, saved in localStorage hh_stats)
@@ -13941,7 +13949,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   }
   function canOpenStatus() {
     return state.mode === 'play' && !state.map && !state.paused && !state.trans && !state.talk && !state.profile &&
-      !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open;   // HH-BACK: DL, TVSHOP
+      !INV.open && !ATM.open && !SHOP.open && !STORE.open && !CAS.open && !PHONE.open && !TUT.open && !DL.open && !TVSHOP.open && !WAITP.open;   // HH-BACK: DL, TVSHOP
   }
   // ==== HH-STATUSBTN (3.7.3, user): a STATUS button at the top left, above the bag box. The stats row still opens it too. ====
   const statusBtnUp = () => canOpenStatus() && !overlayUp() && !(DECO && DECO.open);
@@ -13949,6 +13957,96 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     drawPanel(4, 4, 30, 12);
     drawTextFit('gold', 'STATUS', 6, 7, 26, 0.5);
   }
+  // ==== HH-WAIT (4.0, user): a WAIT button under STATUS lets the hours pass. It opens a small panel (the world waits): pick how long, or a
+  // time of day; then the screen fades to black, the hours go by as they do in bed (the whole town runs), and it fades back in where you
+  // were. Waiting makes you tired like any other hour. player.act.kind 'wait'; getting hurt, spotted or spoken to ends it early. ====
+  const WAITP = { open: false, h: 1, rects: [], pick: -1 }, WAIT_BTN = [4, 17, 30, 14], WAIT_MAX = 24;
+  const WAIT_AT = [['MORNING', 8], ['NOON', 12], ['EVENING', 18], ['MIDNIGHT', 0]];
+  /** Text centred on cx, shrunk by k (so labels side by side are all one size). */
+  function textMidK(f, s, cx, y, k) { ctx.save(); ctx.translate(cx - textW(f, s) * k / 2, y + 3.5 * (1 - k)); ctx.scale(k, k); drawText(f, s, 0, 0); ctx.restore(); }
+  function drawWaitButton() { drawPanel(4, 18, 30, 12); textMidK('gold', 'WAIT', 19, 21, clamp(24 / textW('gold', 'STATUS'), 0.5, 1)); }
+  /** Why you can't wait here and now, or null. */
+  function waitWhy() {
+    if (MP.role) return 'NOT WITH FRIENDS AROUND.';
+    if (state.wanted > 0) return 'NOT WITH THE COPS AFTER ME.';
+    if (JAIL.on) return 'I CAN\'T RUSH MY TIME IN HERE.';
+    if (player.car || CAB.c || gonDriving() || flyUp()) return 'I SHOULD GET OUT FIRST.';
+    if (DV.on || (SC === CITY && player.water)) return 'NOT IN THE WATER.';
+    if (bxFighting() || pbPlaying() || ktDriving() || bwActive() || cgLive() || SR.st || DTR.st || (BB.g && !BB.g.fin && (BB.g.mine || BB.g.practice))) return 'I SHOULD FINISH THIS FIRST.';
+    if (LOVE.date && LOVE.date.state === 'here') return 'I\'M ON A DATE!';
+    if (svWhyNot() || cutBusy()) return 'NOT HERE.';
+    if (player.downT > 0 || player.jump || state.fill || (player.act && (player.act.kind !== 'sit' || player.act.cas))) return 'NOT RIGHT NOW.';
+    if (SC === CITY && peds.some((p) => (p.state === 'chase' || p.state === 'fight' || p.state === 'gun') && dist(p.x, p.y, player.x, player.y) < 200)) return 'NOT IN THE MIDDLE OF A FIGHT.';
+    return null;
+  }
+  function openWait() {
+    const why = waitWhy();
+    if (why) { say(player, why, 2); SFX.play('deny'); return; }
+    Object.assign(WAITP, { open: true, h: 1, pick: -1, rects: [] }); SFX.play('map_open');
+  }
+  function closeWait() { WAITP.open = false; SFX.play('map_close'); }
+  function waitStep(d) { WAITP.pick = -1; WAITP.h = clamp(d > 0 ? Math.floor(WAITP.h + 1.001) : Math.ceil(WAITP.h - 1.001), 1, WAIT_MAX); SFX.play('menu_move'); }
+  function waitPick(i) { WAITP.pick = i; let h = (WAIT_AT[i][1] - clock + 24) % 24; if (h < 0.02) h += 24; WAITP.h = h; SFX.play('menu_move'); }
+  function waitGo() {
+    WAITP.open = false;
+    const why = waitWhy(); if (why) { say(player, why, 2); SFX.play('deny'); return; }
+    const was = player.act;
+    if (GUNS[player.weapon]) cycleWeapon();
+    player.moving = false;
+    player.act = { kind: 'wait', t: 0, done: 0, h: WAITP.h, hp: player.health, was, stand: was && was.stand };
+    SFX.play('phone_tap');
+  }
+  /** Game hours to add this frame (while it's fully black). */
+  function waitHours(dt) {
+    const A = player.act; if (A.wake || SLEEPF.k < 1) return 0;
+    const h = Math.min(A.h - A.done, dt * Math.max(SLEEP_HOURS / SLEEP_TIME, A.h / 2.5));
+    A.done += h; if (A.done >= A.h - 1e-6) A.wake = true;
+    return h;
+  }
+  /** Every frame: something happened to you, so the wait is over (the black fades off by itself). */
+  function waitWatch() {
+    const A = player && player.act; if (!A || A.kind !== 'wait') return;
+    if (state.mode !== 'play' || state.talk || state.trans || state.wanted > 0 || player.downT > 0 || player.health < Math.min(A.hp, maxHealth()) - 3) endHomeAct();
+    else A.hp = player.health;
+  }
+  function waitText(h) { const m = Math.round(h * 60), a = (m / 60) | 0, b = m % 60; return (a ? a + (a === 1 ? ' HOUR' : ' HOURS') : '') + (a && b ? ' ' : '') + (b ? b + ' MIN' : ''); }
+  function waitUntil(h) { const m = Math.round((clock + h) * 60), q = ((m / 60) | 0) % 24; return ((q + 11) % 12 + 1) + ':' + String(m % 60).padStart(2, '0') + (q < 12 ? ' AM' : ' PM') + (m >= 1440 ? ' TOMORROW' : ''); }
+  function updateWait() {
+    if (['pause', 'map', 'inv', 'next', 'wait'].some((k) => pressed.has(k))) { closeWait(); return; }
+    if (pressed.has('left')) waitStep(-1);
+    if (pressed.has('right')) waitStep(1);
+    if (pressed.has('down')) waitPick((WAITP.pick + 1) % WAIT_AT.length);
+    if (pressed.has('up')) waitPick((WAITP.pick + WAIT_AT.length * 2 - 1 + (WAITP.pick < 0 ? 1 : 0)) % WAIT_AT.length);
+    if (pressed.has('act') || pressed.has('fire')) waitGo();
+  }
+  function tapWait(gx, gy) {
+    const q = WAITP.rects.find((o) => inRect(o.r, gx, gy)); if (!q) return;
+    if (q.k === 'x') closeWait(); else if (q.k === 'go') waitGo(); else if (q.k === 'step') waitStep(q.d); else waitPick(q.i);
+  }
+  function drawWait() {
+    const W = 172, H = 118, X = Math.round((VW - W) / 2), Y = Math.round((VH - H) / 2) - 4, L = WAITP.rects = [], mid = (f, s, y) => drawText(f, s, Math.round(X + (W - textW(f, s)) / 2), y);
+    ctx.fillStyle = 'rgba(8,6,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = '#1c1a34'; ctx.fillRect(X + 1, Y + 1, W - 2, H - 2); drawPanel(X, Y, W, H);
+    drawText('white', 'X', X + 6, Y + 5); L.push({ k: 'x', r: [X, Y, 20, 18] });
+    mid('gold', 'WAIT', Y + 5);
+    for (const [d, bx] of [[-1, X + 10], [1, X + W - 28]]) {
+      const on = d < 0 ? WAITP.h > 1 : WAITP.h < WAIT_MAX; ctx.fillStyle = '#3a3466'; ctx.fillRect(bx, Y + 21, 18, 18); ctx.fillStyle = on ? '#f8d038' : '#5a5680';
+      ctx.fillRect(bx, Y + 21, 18, 1); ctx.fillRect(bx, Y + 38, 18, 1); ctx.fillRect(bx, Y + 21, 1, 18); ctx.fillRect(bx + 17, Y + 21, 1, 18);
+      ctx.fillRect(bx + 5, Y + 29, 8, 2); if (d > 0) ctx.fillRect(bx + 8, Y + 26, 2, 8);
+      L.push({ k: 'step', d, r: [bx - 5, Y + 18, 28, 24] });
+    }
+    mid('white', waitText(WAITP.h), Y + 27); mid('pager', 'UNTIL ' + waitUntil(WAITP.h), Y + 44);
+    const ck = Math.min(1, ...WAIT_AT.map(([s]) => 33 / textW('gold', s)));
+    WAIT_AT.forEach(([s], i) => {
+      const w = 37, x = X + 9 + i * 39, y = Y + 57, on = WAITP.pick === i; ctx.fillStyle = on ? '#3a3466' : '#24203e'; ctx.fillRect(x, y, w, 14);
+      if (on) { ctx.fillStyle = '#f8d038'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + 13, w, 1); ctx.fillRect(x, y, 1, 14); ctx.fillRect(x + w - 1, y, 1, 14); }
+      textMidK(on ? 'gold' : 'white', s, x + w / 2, y + 4, ck); L.push({ k: 'at', i, r: [x - 1, y - 2, w + 2, 18] });
+    });
+    const z = Math.max(0, Math.ceil(player.sleep - WAITP.h * SLEEP_DRAIN)); mid(z < 20 ? 'red' : 'pager', 'SLEEP ' + Math.ceil(player.sleep) + ' GOES TO ' + z, Y + 78);
+    const lab = ctl('E WAIT', 'WAIT', 'A WAIT'), bw = textW('green', lab) + 12;
+    L.push({ k: 'go', r: drawActBtn(X + Math.round((W + bw) / 2), Y + H - 21, lab) });
+  }
+  // ==== end HH-WAIT ====
   function openStatus() { STATUS.open = true; STATUS.t = 0; SFX.play('map_open'); }
   function closeStatus() { STATUS.open = false; STATUS.msg = null; SFX.play('map_close'); }
   function drawStatus() {
@@ -15345,7 +15443,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Is the phone icon up? In a conversation it makes room for the talk box (user); the wide touch view keeps it higher up, clear of the box. */
   const phoneBtnUp = () => WIDE || !state.talk;
   function drawPhoneButton() {
-    PHONE_BTN[1] = WIDE ? 46 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the bag box, clear of the stick
+    PHONE_BTN[1] = WIDE ? 60 : 126 - Math.max(0, HINTS.h - 6);                             // wide touch view: under the bag box, clear of the stick
     PHONE_BTN[0] = WIDE ? notchLeft() : 4;                      // HH-NOTCH: clear of a notch on the left edge
     const P = PHONES[PH.tier] || null;
     if (!P || state.mode !== 'play' || player.car && false) return;
@@ -18499,14 +18597,14 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   // k = how black it is. The hours (SLEEP_TIME real seconds) pass only while it's fully black. A hit, or a friend getting up, fades it back too.
   const SLEEPF = { k: 0, OUT: 0.9, HOLD: 0.35, IN: 1, UP: 0.4 };       // seconds: to black, still black after the night, back in, lying there before you get up
   function tickSleepFade(dt) {
-    const A = player && player.act, abed = !!A && A.kind === 'sleep';
+    const A = player && player.act, abed = !!A && (A.kind === 'sleep' || A.kind === 'wait');   // (HH-WAIT)
     if (abed && A.wake) A.up = (A.up || 0) + dt;
     const dark = abed && (A.wake ? A.up < SLEEPF.HOLD : !bedWaiting());
     SLEEPF.k = clamp(SLEEPF.k + (dark ? dt / SLEEPF.OUT : -dt / SLEEPF.IN), 0, 1);
   }
   const sleepDark = () => SLEEPF.k >= 1 && player.act.t > (mpTogether() ? SLEEPF.OUT + 0.4 : 0);   // (with friends: a moment more, so it's black on every screen first)
   /** The black over everything, HUD too. With a menu open over the game it goes under the menu instead (drawSleepFade). */
-  function drawSleepBlack() { if (SLEEPF.k > 0) { ctx.fillStyle = 'rgba(0,0,0,' + SLEEPF.k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); } }
+  function drawSleepBlack() { if (SLEEPF.k > 0) { ctx.fillStyle = 'rgba(0,0,0,' + SLEEPF.k.toFixed(3) + ')'; ctx.fillRect(-1, -1, VW + 2, VH + 2); if (player.act && player.act.kind === 'wait' && SLEEPF.k >= 1) { const s = clockText(); drawText('white', s, Math.round((VW - textW('white', s)) / 2), (VH >> 1) - 4); } } }   // (HH-WAIT: the clock running)
   function beginSleep() {
     if (player.inv.equip && ITEMS[player.inv.equip].weapon) cycleWeapon();
     player.act = { kind: 'sleep', t: 0, done: 0, s0: player.sleep, from: [player.x, player.y] };
@@ -18566,6 +18664,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       return true;
     }
     if (A.kind === 'workout') return gymTick(dt);                // HH-GYM
+    if (A.kind === 'wait') { if (A.wake && A.up > SLEEPF.HOLD + SLEEPF.IN) { player.act = A.was || null; } return true; }   // HH-WAIT: back to where you were, sitting or standing
     if (A.kind === 'sleep') { if (A.wake && A.up > SLEEPF.HOLD + SLEEPF.IN + SLEEPF.UP) wakeUp(); return true; }
     return false;
   }
@@ -22603,7 +22702,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const add = (...r) => out.push(r), use = (s) => { if (n) add('A', 'E', s || 'USE', 0); if (n > 1) add('DUD', 'R', 'PICK', 1); };
     const lock = (t) => { if (gun) add('R3', 'T', t ? 'NEXT TARGET' : 'LOCK ON', 2); };
     const pause = () => add('MENU', 'ESC', 'PAUSE', 1), bag = () => add('RB', 'I', 'BAG', 2), world = () => { add('DL', 'C', 'PHONE', 3); add('DR', 'M', 'MAP', 3); };
-    const more = () => { bag(); world(); add('SELECT', 'V', 'STATUS', 4); pause(); if (city && CAMF.ctrl) add('RS', null, 'CAMERA', 5); };
+    const more = () => { bag(); world(); add('SELECT', 'V', 'STATUS', 4); add('L3', 'Z', 'WAIT', 4); pause(); if (city && CAMF.ctrl) add('RS', null, 'CAMERA', 5); };
     if (JAIL.on) { if (!jailLock()) add('LS', 'WASD', 'MOVE', 0); pause(); return out; }
     if (ktDriving()) {
       if (KT.me && KT.me.done) add('A', 'E', 'CONTINUE', 0);
@@ -25248,7 +25347,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     // weapon panel (HH-DECOHUD: hidden in decor mode, like the phone)
     const decoUp = !!(DECO && DECO.open);
     const by = PANEL_EQ[1];                                         // the bag box's top
-    if (!decoUp) drawStatusButton();                               // HH-STATUSBTN
+    if (!decoUp) { drawStatusButton(); drawWaitButton(); }                               // HH-STATUSBTN
     if (decoUp) { /* decor mode: no bag box */ } else if ((ctx.drawImage(IMG.panel, 4, by), player.car || gonDriving())) {
       const kmh = Math.abs(Math.round((player.car ? player.car.speed : GON.drv.v) * 1.1));
       drawText('white', String(kmh), 19 - textW('white', String(kmh)) / 2, by + 2);
@@ -25339,6 +25438,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     try { if (typeof idDrawIcons === 'function') idDrawIcons(); } catch (e) { /* HH-IDLAYER: never break the HUD */ }
     if (INV.open) drawInventory();                                  // the inventory screen (game paused)
     const DIM = 'rgba(8,6,20,0.6)';                                 // (fixed-size screens: 240 wide in the middle of a wide view)
+    if (WAITP.open) drawWait();                                     // HH-WAIT
     if (STATUS.open) narrow(drawStatus, DIM);                       // the status screen (game paused)
     if (ATM.open) narrow(drawAtm, DIM);                             // the cash machine (game paused)
     if (DL.open) narrow(drawDl, DIM);                               // HH-DEAL: a dealer or buyer menu
@@ -30489,11 +30589,11 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'FOR A FULL CLEAN, TURN ON A SHOWER (AT HOME OR AT THE BEACH) AND STAND UNDER IT. WET WIPES FROM SHOPS HELP TOO.'] },
     { t: 'SLEEP', hi: () => hudMap('L', [35, 2, HUDS.barW, 13]), b: () => ['SLEEP DROPS EVERY HOUR. WHEN IT\'S UNDER 75, GO HOME AND USE SLEEP AT YOUR BED. A NIGHT PASSES IN SECONDS.',
       'UNDER 10, YOUR MAX HEALTH SHRINKS. COFFEE AND ENERGY DRINKS PERK YOU UP.',
-      'YOU CAN\'T SLEEP WITH THE COPS AFTER YOU.'] },
+      ctl('NOT TIRED? PRESS Z (OR CLICK WAIT) TO LET THE HOURS PASS.', 'NOT TIRED? TAP WAIT AT THE TOP LEFT TO LET THE HOURS PASS.', 'NOT TIRED? PRESS THE LEFT STICK TO LET THE HOURS PASS.')] },
     { t: 'HEALTH', hi: () => hudMap('L', [35, 2, 26, 13]), b: () => ['FIGHTS, CARS, BULLETS AND LONG FALLS HURT. A GOOD SLEEP HEALS YOU, UNLESS YOU\'RE INJURED.',
       'HEARTS ON THE STREET, BANDAGES AND FIRST AID KITS HEAL YOU. A FIRST AID KIT (PHARMACY) FIXES AN INJURY.',
       'AT 0 YOU\'RE WASTED: YOU COME BACK, BUT LOSE SOME CASH.'] },
-    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE STATUS BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
+    { t: 'YOUR BAG', hi: () => PANEL_EQ, b: () => [ctl('PRESS I TO OPEN YOUR BAG.', 'TAP THE BOX UNDER THE WAIT BUTTON TO OPEN YOUR BAG.', 'PRESS RB TO OPEN YOUR BAG.'),
       ctl('THE BOX UNDER THE STATUS BUTTON', 'THAT BOX', 'THE BOX UNDER THE STATUS BUTTON') + ' IS WHAT YOU HOLD. DRAG ITEMS, OR PICK ONE TO EAT, USE, EQUIP OR DROP IT.',
       'UP TO 10 OF A THING SHARE A SLOT. BACKPACKS ADD ROOM, AND A DRAWER AT HOME HOLDS 10 MORE.',
       ctl('Q SWITCHES WHAT YOU HOLD.', 'ITEM SWITCHES WHAT YOU HOLD.', 'Y SWITCHES WHAT YOU HOLD.')] },
@@ -46465,7 +46565,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   (() => {
     const ok = () => CAMF.ctrl && SC === CITY && state.mode === 'play' && !overlayUp() && !state.trans && !(DECO && DECO.open);   // HH-CAMCTRL: off: no swipe turning
     const inR = (q, x, y) => !!q && x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3];
-    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
+    const onHud = (x, y) => inR(PHONE_BTN, x, y) || inR(PANEL_EQ, x, y) || inR(STATUS.btn, x, y) || inR(WAIT_BTN, x, y) || inR(STATUS.bar, x, y) || (DECO && inR(DECO.btn, x, y)) ||
       (menu.box && menuIn(menu.box, x, y)) || (menu.rects || []).some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     canvas.addEventListener('pointerdown', (e) => {
@@ -51265,9 +51365,10 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (CAS.open) return CAS.game && CAS.game.kind === 'keno' && !CAS.rules ? null : N(R(CAS.btns).concat(CAS.game && CAS.game.kind === 'craps' && !CAS.rules ? HH_CRAPS.targets() : []));
     if (PHONE.open || state.map) return null;
     if (state.talk) return W(R(state.talk.rects));
+    if (WAITP.open) return W(R(WAITP.rects));                      // HH-WAIT
     if (overlayUp()) return null;
     const L = [];                                                   // the HUD
-    if (statusBtnUp()) L.push(STATUS.btn);                         // HH-STATUSBTN
+    if (statusBtnUp()) L.push(STATUS.btn, WAIT_BTN);                         // HH-STATUSBTN
     if (STATUS.bar && canOpenStatus()) L.push(STATUS.bar);
     if (phone() && !DV.on && phoneBtnUp()) L.push(PHONE_BTN);
     L.push(PANEL_EQ);
@@ -51744,7 +51845,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   function flyHud() {
     FLY.rects = null;
     if (!flyHudOn()) return;
-    const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 58;
+    const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 72;
     const up = [x0, y0, 22, 13], dn = [x0, y0 + 27, 22, 13], s = 'Z ' + Math.round(FLY.z), f = FLY.z > 0 ? 'gold' : 'white';
     const cw = Math.max(22, textW(f, s) + 7);
     FLY.rects = { up, dn };
@@ -57526,7 +57627,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const r = f.apply(this, arguments);
     try {
       if (heliPiloting() && state.mode === 'play' && !state.paused && !state.map && !state.trans && !state.talk && !overlayUp() && !PHONE.open && !INV.open && !STATUS.open) {
-        const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 58;
+        const x0 = WIDE ? PHONE_BTN[0] + PHONE_BTN[2] + 4 : 4, y0 = WIDE ? PHONE_BTN[1] : 72;
         const s = HELI.phase === 'spool' ? 'STARTING' : 'ALT ' + Math.round(FLY.z), fnt = HELI.phase === 'spool' ? 'white' : FLY.z > 0 ? 'gold' : 'white';
         const cw = textW(fnt, s) + 7;
         drawPanel(x0, y0, cw, 12); drawText(fnt, s, x0 + 4, y0 + 3);
@@ -61247,7 +61348,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       drawText(f, s, X + bw + 5, y + 4); drawText('white', tm, x + w - 4 - textW('white', tm), y + 4);
     });
     if (!DV.on) return;
-    const x0 = PHONE_BTN[0], y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1] + 14, VH - 38)) : 58, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
+    const x0 = PHONE_BTN[0], y0 = WIDE ? (INPUT === 'touch' ? PHONE_BTN[1] : Math.min(PHONE_BTN[1] + 14, VH - 38)) : 72, s = 'DEPTH -' + Math.round(-DV.z), s2 = 'FLOOR -' + Math.round(DV.bp), low2 = -DV.z > K.suit.dsuit - 6, f = low2 ? 'red' : 'gold';
     const cw = Math.max(textW(f, 'DEPTH -000'), textW('white', s2)) + 8;
     let y = y0;
     if (INPUT !== 'touch') { const up = [x0, y0 - 14, 24, 13], dn = [x0, y0 + 1 + Math.ceil(21 * promptK()), 24, 13]; FLY.rects = { up, dn }; flyArrow(up, -1, dvInput() > 0); flyArrow(dn, 1, dvInput() < 0); }
@@ -79245,7 +79346,7 @@ if (GDN.page) gdnDrawPage();
   decoPointer = ((f) => function (kind, gx, gy, e) {
     if (gdnOn()) return gdnPointer(kind, gx, gy, e);
     if (kind === 'down' && !DECO.open && SC === CITY && state.mode === 'play' && !player.car && !state.talk && !state.trans && !overlayUp() && dist(player.x, player.y, GDN.X + 72, GDN.Y + 56) < 170) {   // a ripe plant near you: a tap picks it
-      const hud = [DECO.btn, STATUS.btn, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
+      const hud = [DECO.btn, STATUS.btn, WAIT_BTN, STATUS.bar, PANEL_EQ, PHONE_BTN].some((r) => r && inRect(r, gx, gy)) || (menu.box && menuIn(menu.box, gx, gy)) || (menu.rects || []).some((q) => menuIn(q, gx, gy));
       if (!hud) { const [wx, wy] = gdnWorld(gx, gy), i = gdnAt(wx, wy), q = i >= 0 && gdnXY(i); if (q && gdnRipe(GDN.cells[i]) && dist(player.x, player.y, q[0] + 8, q[1] + 8) < 44) { gdnPick(i); return true; } }
     }
     return f.apply(this, arguments);
