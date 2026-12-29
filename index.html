@@ -14816,7 +14816,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     tunes: { name: 'TUNES', col: '#a05cd8', desc: 'MUSIC. COMING SOON.', soon: true },
     chirp: { name: 'CHIRP', col: '#40a8f0', desc: 'SEE WHAT YOUR FRIENDS ARE UP TO.' },
     rides: { name: 'RIDES', col: '#303038', desc: 'A RIDE TO ANY PLACE IN TOWN, FOR A FARE.' },   // HH-RIDES
-    weather: { name: 'WEATHER', col: '#f0b830', desc: 'FORECASTS. COMING SOON.', soon: true },
+    weather: { name: 'WEATHER', col: '#f0b830', desc: 'THE NEXT FIVE DAYS, HOUR BY HOUR.' },   // HH-FORECAST
     // HH-JOBAPPS (3.4, user): these were lines inside the old JOBS app, which is gone; each is its own app now
     driver: { name: 'DRIVER', col: '#3a6ad0', desc: 'RIDESHARE DRIVER. COMING SOON.', soon: true },
     courier: { name: 'COURIER', col: '#d84a6a', desc: 'FOOD COURIER. COMING SOON.', soon: true },
@@ -14862,7 +14862,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (A === 'photos') return phoLines();                                // HH-CAMERA
     if (A === 'chirp') return chLines();                                  // HH-CHIRP
     if (A === 'swapdock') return mkRowsN();                               // HH-MARKET
-    if (A === 'calendar') return [];                                      // HH-HOLIDAYS
+    if (A === 'calendar' || A === 'weather') return [];                   // HH-HOLIDAYS, HH-FORECAST
     if (!A) return ['photos', 'calendar', 'skyway', ...PH.apps].map((id) => [APPS[id].name, id === 'chirp' ? chBadge() : id === 'swapdock' ? mkBadge() : null, () => openApp(id), id]);
     if (A === 'contacts') {
       if (PHONE.view) return [['CALL', null, () => startCall(PHONE.view)], ['BACK', null, () => { PHONE.view = null; }]];
@@ -14886,6 +14886,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (id === 'stocks') stkReset();
     if (id === 'photos') phoReset();
     if (id === 'calendar') calReset();
+    if (id === 'weather') wfReset();                                    // HH-FORECAST
     if (id === 'chirp') chReset();
     if (id === 'swapdock') mkReset();
     PHONE.loadT = phone().load;                                         // slower phones take a moment to open apps
@@ -14905,6 +14906,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (PHONE.app === 'stocks' && stkBack()) return;
     if (PHONE.app === 'photos' && phoBack()) return;
     if (PHONE.app === 'chirp' && chBack()) return;
+    if (PHONE.app === 'weather' && wfBack()) return;                      // HH-FORECAST
     if (mkOn() && mkBack()) return;
     if (PHONE.app) { PHONE.app = null; PHONE.sel = 0; PHONE.scroll = 0; PHONE.loadT = 0; SFX.play('phone_tap'); return; }
     closePhone();
@@ -15381,6 +15383,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (PHONE.app === 'stocks') stkKeys();
     if (PHONE.app === 'photos') { phoKeys(); return; }
     if (PHONE.app === 'calendar') { calKeys(); return; }                 // HH-HOLIDAYS
+    if (PHONE.app === 'weather') { wfKeys(); return; }                   // HH-FORECAST
     if (PHONE.app === 'chirp') { chKeys(); return; }
     if (mkOn()) { mkKeys(dt); return; }                                   // HH-MARKET
     const rows = phoneRows(), L = phoneLayout();
@@ -15429,6 +15432,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     if (PHONE.app === 'stocks' && stkTap(gx, gy)) return;
     if (PHONE.app === 'photos') { phoTap(gx, gy); return; }
     if (PHONE.app === 'calendar') { calTap(gx, gy); return; }             // HH-HOLIDAYS
+    if (PHONE.app === 'weather') { wfTap(gx, gy); return; }               // HH-FORECAST
     if (PHONE.app === 'chirp') { chTap(gx, gy); return; }
     if (mkOn()) { mkTap(gx, gy); return; }                                // HH-MARKET
     if (PHONE.view) {
@@ -15469,7 +15473,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (id === 'tunes') { f(0, -3, 1, 5); f(-2, 1, 3, 2); f(1, -3, 2, 1); }
     else if (id === 'chirp') { f(-2, -1, 4, 3); f(1, -2, 2, 1); f(-3, 0, 1, 1); }
     else if (id === 'rides') { f(-3, -1, 7, 3); f(-2, -2, 5, 1); ctx.fillStyle = col; f(-2, 1, 1, 1); f(2, 1, 1, 1); }
-    else if (id === 'weather') { f(-1, -3, 3, 3); f(-3, 0, 6, 2); }
+    else if (id === 'weather') { f(1, -4, 2, 1); f(0, -3, 4, 2); f(2, -1, 2, 1); f(-2, -1, 3, 1); f(-4, 0, 7, 2); f(-3, 2, 1, 1); f(-1, 3, 1, 1); f(1, 2, 1, 1); }
   }
   function drawSignal(x, y, bars, col, dim) {
     for (let k = 0; k < 4; k++) { ctx.fillStyle = k < bars ? col : dim; ctx.fillRect(x + k * 2, y + 4 - k, 1, k + 1); }
@@ -15531,6 +15535,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (PHONE.app === 'stocks') drawStocks(S, P);
     else if (PHONE.app === 'photos') drawPhotos();                       // HH-CAMERA
     else if (PHONE.app === 'calendar') { try { drawCalendar(S, P); } catch (e) { hoOops(e); } }   // HH-HOLIDAYS
+    else if (PHONE.app === 'weather') drawForecast(S, P);                // HH-FORECAST
     else if (PHONE.app === 'chirp') drawChirp();                         // HH-CHIRP
     else if (mkOn()) drawMarket();                                       // HH-MARKET
     else drawRows(S, P);
@@ -17119,7 +17124,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     { id: 'pc3', pc: true, name: 'QUANTA 27', inch: 27, price: 3000, speed: 3, load: 0.1, slots: 99, body: [236, 158], screen: [228, 144], top: 3, stand: 6, body1: '#18181e', body2: '#0c0c10', ui: 'top', blurb: 'EDGE TO EDGE. PAGES OPEN AT ONCE.' },
   ];
   const PC_SITES = { photos: 'MYPHOTOS.COM', calendar: 'HHCALENDAR.COM', skyway: 'SKYWAYAIR.COM', contacts: 'CONTACTS.HH', droprun: 'DROPRUN.COM', bank: 'HARBORBANK.COM', maps: 'HHMAPS.COM', stocks: 'HHEXCHANGE.COM', tunes: 'TUNEWAVE.NET', chirp: 'CHIRP.NET', rides: 'HHRIDES.COM', weather: 'HHWEATHER.COM',
-    insure: 'HARBORINSURE.COM', driver: 'RIDESHAREDRIVER.COM', courier: 'FOODCOURIER.COM', dogwalk: 'DOGWALKER.COM', clerk: 'STORECLERK.COM' };
+    weather: 'HARBORSKIES.COM', insure: 'HARBORINSURE.COM', driver: 'RIDESHAREDRIVER.COM', courier: 'FOODCOURIER.COM', dogwalk: 'DOGWALKER.COM', clerk: 'STORECLERK.COM' };
   const PC_DESC = { photos: 'EVERY PHOTO YOU TOOK WITH YOUR CAMERA.', contacts: 'CALL ANYONE WHOSE NUMBER YOU HAVE.' };
   /** An app's website name; an app added later gets NAME.COM. */
   let pcSite = (id) => PC_SITES[id] || (APPS[id] ? APPS[id].name.replace(/[^A-Z0-9]/g, '') + '.COM' : String(id).toUpperCase());
@@ -26956,8 +26961,13 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     const g = gameDate(), m = (g.month + 10) % 12, t = clamp(((m % 3) * 30 + g.date - 1 + clock / 24) / SZ_DAYS, 0, 1);
     A.h = h; A.d = day; A.i = Math.floor(m / 3); A.e = t * t * (3 - 2 * t); return A;
   }
-  function szMix(k) {
-    const S = szList(), q = szNow(), b = S[q.i]; let a = S[(q.i + 3) % 4][k];
+  /** The season at another hour (absolute, like nowH): HH-FORECAST looks ahead with it. */
+  function szThen(h) {
+    const g = gameDate(h), m = (g.month + 10) % 12, t = clamp(((m % 3) * 30 + g.date - 1 + (h % 24) / 24) / SZ_DAYS, 0, 1);
+    return { i: Math.floor(m / 3), e: t * t * (3 - 2 * t) };
+  }
+  function szMix(k, q = szNow()) {
+    const S = szList(), b = S[q.i]; let a = S[(q.i + 3) % 4][k];
     if (k === 'au' && q.i === 0) a = 0;                              // (spring's new leaves are green)
     if (k === 'cold' && q.i === 3) return clamp(q.e * 2.5, 0, 1);    // (snow within the first days of December)
     return a + (b[k] - a) * q.e;
@@ -26965,7 +26975,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   /** Hour h as the light sees it: long summer days, short winter ones. Noon and midnight stay put. */
   function szHour(h) { try { return h < 12 ? Math.max(0, h - szMix('dawn')) : clamp(h - szMix('dusk'), 12, 24); } catch (e) { return h; } }   // (too early in the boot: a normal day)
   /** The weather's numbers for this time of year. */
-  function szClimate(C) { const m = szMix; return Object.assign({}, C, { clear: [m('clear0'), m('clear1')], fall: [m('fall0'), m('fall1')], fallChance: m('chance') }); }
+  function szClimate(C, q = szNow()) { const m = (k) => szMix(k, q); return Object.assign({}, C, { clear: [m('clear0'), m('clear1')], fall: [m('fall0'), m('fall1')], fallChance: m('chance') }); }
   /** Snow settles once it has snowed for an hour, and melts: slowly in the cold, quickly in spring or in the rain. */
   function szStep(w, dh) {
     if (w.sn && w.rain > 0.02) {
@@ -26996,7 +27006,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   var WX = null, wxDirty = false, wxSaveT = 15, wxLastH = null, wxNpcT = 0, wxSplT = 0, wxAcc = 0, wxSpl = [];
   var wxRT = 0, wxRTat = null;   // HH-RAINPAUSE: the rain's own clock, which stops while the game is paused
   const wxCity = () => (CITY.wx && WX_CLIMATE[CITY.wx] ? CITY.wx : 'harbor');
-  function wxNew() { return { phase: 'clear', left: rnd(2, 6), cloud: 0, cloudTo: 0, rain: 0, rainTo: 0, ep: 0, shiftT: 0, will: false, sn: false, dep: 0, tot: 0, str: 0, last: 0 }; }   // (HH-SEASONS: sn: it's snow; dep, tot, str, last: szStep)
+  function wxNew() { return { phase: 'clear', left: rnd(2, 6), cloud: 0, cloudTo: 0, rain: 0, rainTo: 0, ep: 0, shiftT: 0, will: false, sn: false, dep: 0, tot: 0, str: 0, last: 0, pl: [], lv: [], at: null }; }   // (HH-FORECAST: pl, lv, at)   (HH-SEASONS: sn: it's snow; dep, tot, str, last: szStep)
   function wxLoad() {
     WX = { c: {} };
     let raw = null;
@@ -27010,6 +27020,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       w.rain = num(s.rain, 0, 1, 0); w.rainTo = num(s.rainTo, 0, 1, 0); w.ep = num(s.ep, 0, 1e9, 0) | 0;
       w.shiftT = num(s.shiftT, 0, 48, 0); w.will = !!s.will;
       w.sn = !!s.sn; w.dep = num(s.dep, 0, 1, 0); w.tot = num(s.tot, 0, 250, 0); w.str = num(s.str, 0, 99, 0); w.last = num(s.last, 0, 1e9, 0);   // HH-SEASONS
+      w.pl = wxPlanIn(s.pl); w.lv = wxLvIn(s.lv); w.at = num(s.at, 0, 1e9, null);                                                        // HH-FORECAST
       WX.c[id] = w;
     }
   }
@@ -27025,36 +27036,71 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   const wxFall = () => (WX ? wxGet().rain : 0);                     // HH-SEASONS: rain or snow; wxRain: only rain, wxSnow: only snow
   const wxRain = () => (WX && !wxGet().sn ? wxGet().rain : 0), wxSnow = () => (WX && wxGet().sn ? wxGet().rain : 0);
   const wxCold = () => Math.random() < szMix('cold');
-  /** Next phase: clear -> overcast (rain on the way, or not) -> rain -> clearing overcast -> clear. */
+  // ==== HH-FORECAST (4.0, user), part 1: the weather is drawn up ahead, so the WEATHER app (part 2) can tell it and be right. w.pl: the phases
+  // after this one, at least WX_AHEAD hours of them: { p: phase, l: hours, c: cloud, w: rain follows, s: it's snow, v: a shower's levels }.
+  // v and w.lv (what's left of this shower): [level index, hours]. w.at: the hour it's at, so loading a save carries on where it was.
+  // Saved with the weather, and a visitor gets the host's. Setting the weather by hand (wxForce) or a big jump in time draws up a new plan.
+  const WX_AHEAD = 132, wxR2 = (v) => Math.round(v * 100) / 100;
+  const wxLvIn = (L) => (Array.isArray(L) ? L.slice(0, 60).filter((q) => Array.isArray(q) && [0, 1, 2, 3, 4].includes(q[0]) && q[1] > 0 && q[1] < 48).map((q) => [q[0], q[1]]) : []);
+  const wxPlanIn = (L) => (Array.isArray(L) ? L.slice(0, 200).filter((e) => e && WX_PHASES.has(e.p) && e.l > 0 && e.l < 72 && e.c >= 0 && e.c <= 1).map((e) => ({ p: e.p, l: e.l, c: e.c, w: !!e.w, s: !!e.s, v: wxLvIn(e.v) })) : []);
+  const wxLvNear = (C, v) => { let k = 0; C.levels.forEach((q, i) => { if (Math.abs(q - v) < Math.abs(C.levels[k] - v)) k = i; }); return k; };
+  /** Mid-shower: the rain drifts a level or two up or down (cloudbursts are rare). Adds to v until it covers `need` hours. */
+  function wxDrift(C, cur, v, need) {
+    while (need > 0) {
+      const cand = C.levels.map((q, i) => i).filter((i) => i !== cur && Math.abs(i - cur) <= 2);
+      let tot = 0; for (const i of cand) tot += C.weights[i];
+      let r = Math.random() * tot, k = cand[0];
+      for (const i of cand) { r -= C.weights[i]; if (r <= 0) { k = i; break; } }
+      const d = wxR2(rnd(0.4, 1.3)); v.push([k, d]); cur = k; need -= d;
+    }
+    return v;
+  }
+  /** Clear -> overcast (rain on the way, or not) -> rain -> clearing overcast -> clear. The phase after p, h: the hour it starts. */
+  function wxAfter(C0, p, will, h) {
+    const q = szThen(h), C = szClimate(C0, q), e = { p: 'clear', l: 0, c: 0, w: false, s: false, v: [] };
+    if (p === 'clear') { e.p = 'overcast'; e.w = Math.random() < C.fallChance; e.l = rnd(C.overcast[0], C.overcast[1]); e.c = e.w ? 1 : rnd(0.45, 0.9); }
+    else if (p === 'overcast' && will) {
+      e.p = 'fall'; e.c = 1; e.s = Math.random() < szMix('cold', q); e.l = rnd(C.fall[0], C.fall[1]);
+      e.v = [[0, wxR2(rnd(0.3, 0.8))]];                          // it always starts as a sprinkle
+      wxDrift(C, 0, e.v, e.l - e.v[0][1]);
+    } else if (p === 'fall') { e.p = 'overcast'; e.l = rnd(C.after[0], C.after[1]); e.c = 0.8; }
+    else e.l = rnd(C.clear[0], C.clear[1]);
+    e.l = Math.max(0.05, wxR2(e.l)); e.c = wxR2(e.c); return e;
+  }
+  /** Keep the plan long enough. */
+  function wxPlan(C, w) {
+    if (w.phase === 'fall') {
+      let have = w.shiftT; for (const q of w.lv) have += q[1];
+      if (have < w.left) wxDrift(C, w.lv.length ? w.lv[w.lv.length - 1][0] : wxLvNear(C, w.rainTo), w.lv, w.left - have);
+    }
+    let t = w.left; for (const e of w.pl) t += e.l;
+    for (let g = 0; g < 200 && t < WX_AHEAD; g++) { const z = w.pl[w.pl.length - 1], e = wxAfter(C, z ? z.p : w.phase, z ? z.w : w.will, nowH() + t); w.pl.push(e); t += e.l; }
+  }
+  // ==== end HH-FORECAST, part 1 ====
+  /** On to the plan's next phase. w.left is what the last one ran over by (0 or less), so the plan's hours hold. */
   function wxNext(C, w) {
-    if (w.phase === 'clear') {
-      w.phase = 'overcast'; w.will = Math.random() < C.fallChance; w.left = rnd(C.overcast[0], C.overcast[1]); w.cloudTo = w.will ? 1 : rnd(0.45, 0.9);
-    } else if (w.phase === 'overcast' && w.will) {
-      w.phase = 'fall'; w.will = false; w.ep++; if (!(w.rain > 0.02)) w.sn = wxCold(); w.left = rnd(C.fall[0], C.fall[1]); w.cloudTo = 1;
-      w.rainTo = C.levels[0]; w.shiftT = rnd(0.3, 0.8);          // it always starts as a sprinkle
-    } else if (w.phase === 'fall') {
-      w.phase = 'overcast'; w.left = rnd(C.after[0], C.after[1]); w.cloudTo = 0.8; w.rainTo = 0;
-    } else { w.phase = 'clear'; w.will = false; w.left = rnd(C.clear[0], C.clear[1]); w.cloudTo = 0; w.rainTo = 0; }
+    if (!w.pl.length) wxPlan(C, w);
+    const e = w.pl.shift(), over = Math.min(0, w.left);
+    w.phase = e.p; w.left = e.l + over; w.will = e.w; w.cloudTo = e.c; w.rainTo = 0; w.lv = [];
+    if (e.p === 'fall') {
+      w.ep++; if (!(w.rain > 0.02)) w.sn = e.s;
+      w.lv = e.v.map((q) => [q[0], q[1]]); w.shiftT = over; wxShift(C, w);
+    }
     wxDirty = true;
   }
-  /** Mid-shower: the rain drifts a level or two up or down (cloudbursts are rare). */
+  /** The shower's next level. */
   function wxShift(C, w) {
-    let cur = 0;
-    C.levels.forEach((v, i) => { if (Math.abs(v - w.rainTo) < Math.abs(C.levels[cur] - w.rainTo)) cur = i; });
-    const cand = C.levels.map((v, i) => i).filter((i) => i !== cur && Math.abs(i - cur) <= 2);
-    let tot = 0; for (const i of cand) tot += C.weights[i];
-    let r = Math.random() * tot, k = cand[0];
-    for (const i of cand) { r -= C.weights[i]; if (r <= 0) { k = i; break; } }
-    w.rainTo = C.levels[k]; w.shiftT = rnd(0.4, 1.3);
+    if (!w.lv.length) wxDrift(C, wxLvNear(C, w.rainTo), w.lv, 0.1);
+    const q = w.lv.shift(); w.rainTo = C.levels[q[0]]; w.shiftT += q[1];
   }
   function wxStep(C, w, dh, dt) {                                    // HH-SEASONS: by the time of year; a long sleep a quarter of an hour at a time
     C = szClimate(C); const n = dh > 0.5 ? Math.ceil(dh / 0.25) : 1;
     for (let i = 0; i < n; i++) { wxStep1(C, w, dh / n, dt, n > 1); szStep(w, dh / n); }
   }
   function wxStep1(C, w, dh, dt, skip) {
-    w.left -= dh;
+    w.left -= dh; if (w.phase === 'fall') w.shiftT -= dh;
     for (let g = 0; g < 60 && w.left <= 0; g++) wxNext(C, w);
-    if (w.phase === 'fall') { w.shiftT -= dh; if (w.shiftT <= 0) wxShift(C, w); }
+    if (w.phase === 'fall') for (let g = 0; g < 60 && w.shiftT <= 0; g++) wxShift(C, w);
     const rainWant = w.phase === 'fall' && w.cloud >= 0.8 ? w.rainTo : 0;
     if (skip) { w.cloud = w.cloudTo; w.rain = w.phase === 'fall' ? w.rainTo : 0; return; }   // slept through it
     const toward = (v, to, up, down) => (v < to ? Math.min(to, v + up * dt) : Math.max(to, v - down * dt));
@@ -27130,13 +27176,25 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       } else if (r < 0.03) p.wxUmbT = null;
     }
   }
+  /** HH-FORECAST: hours since this weather was last stepped, by the clock it was saved with. Not on the title screen (the save's clock isn't in yet) or on a visit. */
+  function wxSince(w, A, dh) {
+    if (VISIT) return dh;
+    if (state.mode === 'title') return 0;
+    const d = w.at === null ? 0 : A - w.at; w.at = A;
+    if (d > 240 || d < -24) { w.pl = []; return 0; }              // another time altogether: a new plan
+    if (d < -0.02) {                                              // the clock went back: what comes next still comes when it was going to
+      if (w.phase === 'fall') { w.pl.unshift({ p: 'fall', l: Math.max(0.05, w.left), c: 1, w: false, s: w.sn, v: [[wxLvNear(WX_CLIMATE.harbor, w.rainTo), Math.max(0.05, w.shiftT)], ...w.lv] }); Object.assign(w, { phase: 'overcast', will: true, left: -d, cloudTo: 1, rainTo: 0, lv: [] }); }
+      else w.left -= d;
+    }
+    return Math.max(0, d);
+  }
   function tickWeather(dt) {
     if (!WX) wxLoad();
     const A = nowH();
     let dh = wxLastH == null ? 0 : A - wxLastH;
     wxLastH = A;
     if (!(dh > 0) || dh > 240) dh = 0;
-    for (const id in WX_CLIMATE) wxStep(WX_CLIMATE[id], wxGet(id), dh, Math.min(dt, 0.25));
+    for (const id in WX_CLIMATE) { const w = wxGet(id); wxStep(WX_CLIMATE[id], w, wxSince(w, A, dh), Math.min(dt, 0.25)); wxPlan(WX_CLIMATE[id], w); }
     if ((wxSaveT -= dt) <= 0 || wxDirty) wxSave();
     wxPeople(dt);
   }
@@ -27274,7 +27332,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   beachWanted = (function (f) { return function (n) { if (wxRain() > 0.25 && !(n.job && n.job.place === 'beach')) return false; return f.apply(this, arguments); }; })(beachWanted);
   /** Debug panel (Weather): set the weather now. Rain still ramps in from a sprinkle to the chosen level. */
   function wxForce(kind) {
-    const w = wxGet(), C = WX_CLIMATE[wxCity()];
+    const w = wxGet(), C = WX_CLIMATE[wxCity()]; w.pl = []; w.lv = [];   // (HH-FORECAST: a new plan from here)
     if (kind === 'clear') { w.phase = 'clear'; w.left = rnd(C.clear[0], C.clear[1]); w.cloudTo = 0; w.rainTo = 0; w.will = false; }
     else if (kind === 'overcast') { w.phase = 'overcast'; w.left = rnd(C.overcast[0], C.overcast[1]); w.cloudTo = 0.9; w.rainTo = 0; w.will = false; }
     else {
@@ -30982,8 +31040,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'EARN MONEY WITH DROPRUN DELIVERIES OR STOCKS, OR TRY YOUR LUCK AT THE CASINO.'] },
     { t: 'YOUR PHONE', hi: () => (phone() ? PHONE_BTN : null), b: () => ['YOU START WITH A BASIC PHONE, THE FLIPTONE C2. BYTEZONE IN UPTOWN MALL SELLS BETTER ONES.',
       ctl('PRESS C TO USE IT.', 'TAP PHONE TO USE IT.', 'PRESS LEFT ON THE D-PAD TO USE IT.'),
-      'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, MAPS. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
-      'INSURANCE REPLACES A WRECKED CAR. RIDES TAKES YOU ANYWHERE IN TOWN FOR A FARE.'] },
+      'GET APPS FROM ITS APP STORE: BANK, DROPRUN, STOCKS, WEATHER. CALL PEOPLE WHOSE NUMBER YOU HAVE.',
+      'INSURANCE REPLACES A WRECKED CAR. RIDES TAKES YOU ANYWHERE.'] },
     { t: 'MAP AND STATUS', hi: () => (INPUT === 'touch' && WIDE && MAP_BTN[0] === 4 ? [4, 4, 30, 41] : [4, 4, 30, 12]), b: () => [ctl('M OPENS THE PLACES LIST. Q SHOWS THE MAP. E MARKS A PLACE.', 'TAP MAP, THEN TAP A PLACE TO MARK IT. PLACES SHOWS OR HIDES THE LIST.', 'RIGHT ON THE D-PAD OPENS THE PLACES LIST. Y SHOWS THE MAP. A MARKS A PLACE.'),
       'DOTS ON THE ROAD AND AN ARROW THEN LEAD YOU THERE. THE LIST HAS FILTERS AND FAVORITES.',
       ctl('V OPENS STATUS (OR CLICK STATUS):', 'TAP STATUS AT THE TOP LEFT:', 'SELECT OPENS STATUS:') + ' YOUR MOOD, LEVEL, THE DATE AND TASKS. THIS GUIDE IS IN THE PAUSE MENU.'] },
@@ -45399,6 +45457,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
       'CARS YOU KEEP HAVE A TRUNK FOR YOUR THINGS.',
       'INSURE CARS YOU BOUGHT IN THE NEW INSURANCE APP: IF ONE IS DESTROYED, IT\'S REPLACED FREE, ONCE.',
       'THE NEW RIDES APP TAKES YOU ANYWHERE IN TOWN FOR A FARE.',
+      'THE NEW WEATHER APP SHOWS THE NEXT FIVE DAYS, HOUR BY HOUR.',
       'SAVE UP TO SIX OUTFITS IN YOUR WARDROBE AND CHANGE IN ONE GO.',
       'LOCK THINGS IN YOUR BAG SO YOU CAN\'T SELL OR DROP THEM BY MISTAKE.',
       'MELEE WEAPONS ONLY SHOW WHILE YOU SWING THEM.',
@@ -48477,6 +48536,162 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   updatePolice = ((f) => function (dt) { const r = f.apply(this, arguments); try { insTick(dt || 0); } catch (e) { console.warn('insurance', e); } return r; })(updatePolice);
   window.HH_INSURE = { INSU, open: insOpen, buy: insBuy, price: insPrice, items: insItems, of: insOf };
   // ==== end HH-INSURE ====
+
+  // ==== HH-FORECAST (4.0, user), part 2: the WEATHER app (APP STORE) and HARBORSKIES.COM on the home computer. It reads the plan the weather
+  // follows (part 1, by the WEATHER code), so it's always right. First the weather now and five days; pick a day (tap it, or E) for its hours,
+  // three at a time, when it rains, and what the day is good for. Left and right change the day. A computer shows both at once.
+  // The degrees (Fahrenheit) are only for show: the season, the day's own luck, a little less under rain, never above freezing in snow.
+  // Harbor Heights and the Concrete District share this weather. window.HH_FORECAST for tests. ====
+  const WF = { sel: 0, view: false, hits: [], key: '', d: null }, WF_N = 5, WF_HI = [65, 86, 62, 38], WF_LO = [47, 67, 45, 24];
+  const WF_COL = { y: '#f8d038', m: '#f0ecd0', w: '#f4f6fc', s: '#b4c0d8', d: '#9aa6c0', e: '#74809c', b: '#68b8f8', f: '#ffffff' };
+  const WF_IC = {                                                      // 9 x 7
+    sun: ['.y..y..y.', '...yyy...', '..yyyyy..', 'y.yyyyy.y', '..yyyyy..', '...yyy...', '.y..y..y.'],
+    moon: ['...mm....', '..mm.....', '.mmm.....', '.mmm.....', '.mmmm..m.', '..mmmmm..', '...mmm...'],
+    part: ['......y.y', '..ww.yyy.', '.wwwwyyyy', 'wwwwwwyy.', 'wwwwwwww.', '.ssssss..', '.........'],
+    npart: ['......mm.', '..ww.mm..', '.wwwwmmm.', 'wwwwwwmmm', 'wwwwwwww.', '.ssssss..', '.........'],
+    cloud: ['.........', '...www...', '.wwwwww..', 'wwwwwwww.', 'wwwwwwwww', '.sssssss.', '.........'],
+    light: ['...www...', '.wwwwwww.', 'wwwwwwwww', '.sssssss.', '.........', '..b...b..', '....b....'],
+    rain: ['...www...', '.wwwwwww.', 'wwwwwwwww', '.sssssss.', '.b..b..b.', 'b..b..b..', '..b..b..b'],
+    storm: ['...ddd...', '.ddddddd.', 'ddddddddd', '.eeeeeee.', 'b.b.b.b.b', '.b.b.b.b.', 'b.b.b.b.b'],
+    snow: ['...www...', '.wwwwwww.', 'wwwwwwwww', '.sssssss.', '.f..f..f.', '...f..f..', '.f..f..f.'] };
+  function wfIcon(id, x, y, lcd) {
+    WF_IC[id].forEach((row, j) => { for (let i = 0; i < 9; i++) if (row[i] !== '.') { ctx.fillStyle = lcd ? (row[i] === 's' || row[i] === 'e' ? '#7a9a68' : '#1e3418') : WF_COL[row[i]]; ctx.fillRect(x + i, y + j, 1, 1); } });
+  }
+  /** The big one, 22 x 18: round shapes in the game's own pixels. */
+  function wfBig(id, x, y) {
+    const F = (c, X, Y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x + X, y + Y, w, h); };
+    const disc = (c, cx, cy, r) => { for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt((r + 0.4) ** 2 - j * j)); F(c, cx - w, cy + j, w * 2 + 1); } };
+    const night = id === 'moon' || id === 'npart', wet = ['light', 'rain', 'storm', 'snow'].includes(id), part = id === 'part' || id === 'npart';
+    if (id === 'sun' || id === 'moon' || part) {
+      const cx = part ? 15 : 10, cy = part ? 6 : 8;
+      if (night) { disc('#d8d4b8', cx, cy, 5); disc('#f0ecd0', cx - 1, cy, 4); F('#c8c4a4', cx - 3, cy - 1, 2, 2); F('#c8c4a4', cx + 1, cy + 2, 2, 1); F('#c8c4a4', cx, cy - 3); }
+      else {
+        disc('#f0a828', cx, cy, 5); disc('#f8d038', cx, cy, 4); F('#fff0a0', cx - 2, cy - 3, 3); F('#fff0a0', cx - 3, cy - 2, 2, 2);
+        for (const [u, v] of [[0, -7], [0, 7], [-7, 0], [7, 0]]) F('#f8d038', cx + u - (v ? 0 : u < 0 ? 1 : 0), cy + v - (v < 0 ? 1 : 0), v ? 1 : 2, v ? 2 : 1);
+        for (const [u, v] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { F('#f8d038', cx + u, cy + v); F('#f8d038', cx + u + Math.sign(u), cy + v + Math.sign(v)); }
+      }
+      if (!part) return;
+    }
+    const dk = id === 'storm', a = dk ? '#8894b0' : '#f4f6fc', b = dk ? '#66728e' : '#b4c0d8', oy = wet ? 0 : 4;
+    F(b, 2, oy + 9, 17, 2); disc(b, 5, oy + 7, 3); disc(b, 15, oy + 7, 3); disc(a, 9, oy + 4, 4); disc(a, 4, oy + 6, 3); disc(a, 14, oy + 6, 3); F(a, 4, oy + 6, 11, 3);
+    if (id === 'snow') for (const [u, v] of [[4, 13], [10, 12], [16, 13], [7, 15], [13, 15], [4, 17], [10, 17], [16, 17]]) F('#ffffff', u, v);
+    else if (wet) for (const [u, v, k] of [[5, 12, 0], [11, 12, 0], [16, 13, 1], [8, 14, 1], [13, 15, 1], [3, 15, 1], [18, 12, 2], [2, 12, 2], [9, 12, 2], [6, 16, 2], [16, 16, 2], [11, 16, 2]]) if (k <= (dk ? 2 : id === 'rain' ? 1 : 0)) { F('#68b8f8', u, v, 1, 2); F('#68b8f8', u - 1, v + 1, 1, 1); }
+  }
+  // ---- what's coming
+  /** The weather from now on: [{ a, b (absolute hours), p, c, s, v: [[level, from, to]] }]. */
+  function wfSegs() {
+    const w = wxGet(), C = WX_CLIMATE[wxCity()], L = []; wxPlan(C, w); let t = nowH();
+    const add = (p, l, c, s, v) => { const o = { a: t, b: t + l, p, c, s, v: [] }; let u = t; for (const [k, d] of v) { if (u >= o.b) break; o.v.push([k, u, Math.min(o.b, u + d)]); u += d; } L.push(o); t = o.b; };
+    add(w.phase, Math.max(0, w.left), w.cloudTo, w.sn, w.phase === 'fall' ? [[wxLvNear(C, w.rainTo), Math.max(0, w.shiftT)], ...w.lv] : []);
+    for (const e of w.pl) add(e.p, e.l, e.c, e.s, e.v);
+    return L;
+  }
+  /** What the hours a to b hold: { k: 'clear', 'part', 'cloud' or 'fall', s: snow, lv: the heaviest level (0-4) }. */
+  function wfSpan(L, a, b) {
+    const o = { k: 'clear', s: false, lv: -1 }; let c = 0, n = 0;
+    for (const e of L) {
+      const h = Math.min(b, e.b) - Math.max(a, e.a); if (h <= 0) continue;
+      c += e.c * h; n += h;
+      if (e.p === 'fall' && h > Math.min(0.2, (b - a) / 2)) { o.k = 'fall'; o.s = e.s; for (const [k, u, v] of e.v) if (Math.min(b, v) - Math.max(a, u) > 0.02) o.lv = Math.max(o.lv, k); o.lv = Math.max(0, o.lv); }
+    }
+    if (o.k !== 'fall' && n) o.k = c / n > 0.62 ? 'cloud' : c / n > 0.2 ? 'part' : 'clear';
+    return o;
+  }
+  const wfPic = (o, h) => (o.k === 'fall' ? (o.s ? 'snow' : o.lv > 2 ? 'storm' : o.lv > 1 ? 'rain' : 'light') : o.k === 'cloud' ? 'cloud' : (skyAt(((h % 24) + 24) % 24).a > 0.3 ? { clear: 'moon', part: 'npart' } : { clear: 'sun', part: 'part' })[o.k]);
+  const wfWord = (o) => (o.k === 'fall' ? (o.s ? ['LIGHT SNOW', 'LIGHT SNOW', 'SNOW', 'HEAVY SNOW', 'HEAVY SNOW'] : WX_LEVELS)[o.lv] : { clear: 'CLEAR', part: 'SOME CLOUDS', cloud: 'CLOUDY' }[o.k]);
+  /** Degrees at hour h: lowest at 3 AM, highest at 3 PM, smooth in between. */
+  function wfTemp(h, o) {
+    const at = (k) => { const m = k * 12 + 3, q = szThen(Math.max(0, m)), T_ = k & 1 ? WF_HI : WF_LO, d = Math.floor(m / 24); return T_[(q.i + 3) % 4] + (T_[q.i] - T_[(q.i + 3) % 4]) * q.e + (szRnd(d, 77, 5) - 0.5) * 12 + (szRnd(d, 78, k & 1) - 0.5) * 4; };
+    const k = Math.floor((h - 3) / 12), f = (h - 3) / 12 - k, g = (1 - Math.cos(f * Math.PI)) / 2, t = at(k) * (1 - g) + at(k + 1) * g;
+    return Math.round(o.k !== 'fall' ? t : o.s ? Math.min(31, t - 3) : Math.max(36, t - 4));
+  }
+  const wfHour = (h) => { const n = ((Math.round(h) % 24) + 24) % 24; return (n % 12 || 12) + (n < 12 ? ' AM' : ' PM'); };
+  /** Everything the app shows, worked out again every tenth of an hour. */
+  function wfData() {
+    const A = nowH(), w = wxGet(), key = Math.floor(A * 10) + ':' + w.phase + w.pl.length + ':' + w.lv.length + ':' + w.rainTo;
+    if (WF.key === key && WF.d) return WF.d;
+    const L = wfSegs(), now = wfSpan(L, A, A + 0.05), D_ = [];
+    for (let i = 0; i < WF_N; i++) {
+      const d0 = (day + i) * 24, from = Math.max(A, d0), H = Array.from({ length: 24 }, (_, h) => wfSpan(L, Math.max(A, d0 + h), d0 + h + 1)), T_ = H.map((o, h) => wfTemp(d0 + h, o));
+      const wet = [];                                                  // when it falls: [from, to, snow]
+      for (const e of L) if (e.p === 'fall' && Math.min(e.b, d0 + 24) - Math.max(e.a, from) > 0.2) { const a = Math.max(e.a, from), b = Math.min(e.b, d0 + 24), z = wet[wet.length - 1]; if (z && a - z[1] < 0.8 && z[2] === e.s) z[1] = b; else wet.push([a, b, e.s]); }
+      // the day at a glance: 8 AM to 10 PM, or what's left of it
+      const a = Math.max(from, d0 + 8), b = Math.max(a + 0.5, d0 + 22), V = H.filter((o, h) => d0 + h + 1 > a && d0 + h < b), fall = V.filter((o) => o.k === 'fall'), n = (k) => V.filter((o) => o.k === k).length;
+      const sum = fall.length ? { k: 'fall', s: fall.filter((o) => o.s).length * 2 > fall.length, lv: fall.map((o) => o.lv).sort()[fall.length >> 1] } : { k: n('cloud') * 2 > V.length ? 'cloud' : (n('cloud') + n('part')) * 4 > V.length ? 'part' : 'clear' };
+      // what it's good for: people stay off the beach from LIGHT RAIN up, and in the cold months
+      const hrs = (x, y) => H.filter((o, h) => h >= x && h < y && d0 + h + 1 > A), dayH = hrs(10, 17), eve = hrs(18, 22), bad = dayH.filter((o) => o.k === 'fall' && (o.s || o.lv > 0)).length, tips = [], cold = szMix('cold', szThen(d0 + 13));
+      if (dayH.length > 1) tips.push(dayH.some((o) => o.k === 'fall' && o.s) ? 'WRAP UP WARM.' : bad * 2 >= dayH.length ? 'A DAY FOR INDOORS.' : bad ? 'DRY FOR PART OF THE DAY.' : cold < 0.3 && Math.max(...T_) >= 60 ? 'GOOD BEACH DAY.' : 'GOOD FOR A WALK.');
+      if (eve.length) tips.push(eve.some((o) => o.k === 'fall') ? (eve.some((o) => o.k === 'fall' && o.s) ? 'SNOWY EVENING.' : 'WET EVENING.') : 'DRY EVENING.');
+      D_.push({ d: day + i, name: i ? gameDate(d0).dowShort : 'TODAY', long: i ? gameDate(d0).short : 'TODAY', H, T: T_, hi: Math.max(...T_), lo: Math.min(...T_), sum, wet, tips });
+    }
+    const f = L.find((e) => e.p === 'fall' && e.b - e.a > 0.05), W = (e) => (e.s ? 'SNOW' : 'RAIN'); let next;
+    if (f && f === L[0]) next = 'UNTIL ABOUT ' + wfHour(f.b);
+    else if (!f || f.a >= (day + WF_N) * 24) next = 'DRY FOR FIVE DAYS';
+    else { const k = Math.floor(f.a / 24) - day; next = W(f) + (k === 0 ? ' AT ' + wfHour(f.a) : k === 1 ? ' TOMORROW' : ' ON ' + gameDate(f.a).dowShort); }
+    WF.key = key; return (WF.d = { now, t: wfTemp(A, now), pic: wfPic(now, A), word: wfWord(now), next, days: D_ });
+  }
+  // ---- the screen
+  const wfSide = () => !!phone().pc;
+  function wfReset() { Object.assign(WF, { sel: 0, view: false, hits: [], key: '' }); }
+  function wfPick(i) { if (i < 0 || i >= WF_N) return; if (i !== WF.sel) SFX.play('menu_move'); WF.sel = i; }
+  function wfOpen(i) { WF.sel = i; if (!wfSide()) WF.view = true; SFX.play('phone_tap'); }
+  function wfBack() { if (!WF.view) return false; WF.view = false; SFX.play('phone_tap'); return true; }
+  function wfKeys() {
+    if (signalBars() === 0) return;
+    if (pressed.has('left') || pressed.has('up')) wfPick(WF.sel - 1); else if (pressed.has('right') || pressed.has('down') || pressed.has('next')) wfPick(WF.sel + 1);
+    else if (pressed.has('act') || pressed.has('fire')) { if (WF.view) wfBack(); else if (!wfSide()) wfOpen(WF.sel); }
+  }
+  function wfTap(gx, gy) { const h = WF.hits.find((q) => inRect(q[0], gx, gy)); if (h) h[1](); }
+  /** A number of degrees with its ring, right-aligned to xr. The LCD phone's font has one colour. */
+  function wfDeg(t, xr, y, col, lcd) {
+    const s = String(t); stkT(s, xr - 3 - stkTW(s), y, col); ctx.fillStyle = lcd ? '#1e3418' : col; ctx.fillRect(xr - 2, y, 2, 1); ctx.fillRect(xr - 2, y + 1, 2, 1);
+  }
+  function drawForecast(S, P) {
+    const lcd = P.ui === 'lcd', top = S[1] + (P.ui === 'top' ? 22 : lcd ? 16 : 20), end = S[1] + S[3] - (P.ui === 'top' && !P.pc ? 7 : 2); WF.hits = [];
+    if (signalBars() === 0) { const m = 'NO SIGNAL'; drawText('pager', m, S[0] + Math.round((S[2] - textW('pager', m)) / 2), S[1] + (S[3] >> 1)); return; }
+    const Q = wfData(), dark = skyAt(clock).a > 0.3, sky = dark ? '#18204a' : Q.now.k === 'fall' ? (Q.now.s ? '#5a7098' : '#3a4c70') : Q.now.k === 'cloud' ? '#546c94' : '#2c78c8';
+    if (!lcd) { ctx.fillStyle = sky; ctx.fillRect(S[0], top - 1, S[2], S[1] + S[3] - top + 1); }
+    if (P.pc) { const lw = Math.round(S[2] * 0.46); wfHome(Q, S[0], top, lw, end, false); ctx.fillStyle = 'rgba(8,12,36,0.35)'; ctx.fillRect(S[0] + lw, top - 1, S[2] - lw, S[1] + S[3] - top + 1); wfDay(Q, S[0] + lw, top, S[2] - lw, end, false); }
+    else if (WF.view) { if (!lcd) { ctx.fillStyle = 'rgba(8,12,36,0.35)'; ctx.fillRect(S[0], top - 1, S[2], S[1] + S[3] - top + 1); } wfDay(Q, S[0], top, S[2], end, lcd); }
+    else wfHome(Q, S[0], top, S[2], end, lcd);
+  }
+  function wfHome(Q, x, y, w, end, lcd) {
+    const rh = lcd ? 9 : clamp(Math.floor((end - y - 33) / WF_N), 9, 14), y1 = end - rh * WF_N;
+    if (lcd) { wfIcon(Q.pic, x + 2, y, true); drawTextFit('pager', Q.word, x + 14, y + 1, w - 30); wfDeg(Q.t, x + w - 2, y + 1, '#1e3418', true); drawTextFit('pager', Q.next, x + 2, y + 9, w - 4); }
+    else {
+      const oy = Math.max(0, (y1 - y - 33) >> 1); wfBig(Q.pic, x + 5, y + oy + 1);
+      const s = String(Q.t), tx = x + 32; drawText('gold', s, tx, y + oy + 5); ctx.fillStyle = '#f8d038'; const dx = tx + textW('gold', s) + 1; ctx.fillRect(dx, y + oy + 5, 3, 1); ctx.fillRect(dx, y + oy + 7, 3, 1); ctx.fillRect(dx, y + oy + 6, 1, 1); ctx.fillRect(dx + 2, y + oy + 6, 1, 1);
+      stkT(Q.word, x + 4, y + oy + 20, '#ffffff'); stkT(Q.next, x + 4, y + oy + 27, '#c8dcf4');
+    }
+    Q.days.forEach((d, i) => {
+      const Y = y1 + i * rh, on = i === WF.sel, m = Y + ((rh - 5) >> 1), ink = lcd ? '#1e3418' : '#ffffff';
+      ctx.fillStyle = lcd ? '#1e3418' : on ? 'rgba(248,208,56,0.28)' : i & 1 ? 'rgba(8,12,36,0.28)' : 'rgba(8,12,36,0.38)'; if (!lcd) ctx.fillRect(x, Y, w, i < WF_N - 1 ? rh : rh + 9); else if (on) { ctx.fillRect(x, Y, w, 1); ctx.fillRect(x, Y + rh - 1, w, 1); }
+      stkT(d.name, x + 3, m, ink); wfIcon(wfPic(d.sum, 12), x + (lcd ? 23 : Math.round(w * 0.42)), Y + ((rh - 7) >> 1), lcd);
+      wfDeg(d.hi, x + w - (lcd ? 14 : 15), m, ink, lcd); wfDeg(d.lo, x + w - (lcd ? 1 : 2), m, lcd ? ink : '#a8bcd8', lcd);
+      WF.hits.push([[x, Y, w, rh], () => wfOpen(i)]);
+    });
+  }
+  function wfDay(Q, x, y, w, end, lcd) {
+    const d = Q.days[WF.sel], ink = lcd ? '#1e3418' : '#ffffff', tf = lcd ? 'pager' : 'gold';
+    if (lcd || textW(tf, d.long) < w - 22) drawText(tf, d.long, x + Math.round((w - textW(tf, d.long)) / 2), y + 1); else stkT(d.long, x + Math.round((w - stkTW(d.long)) / 2), y + 2, '#f8d038');
+    if (WF.sel > 0) { devArrow(x + 3, y + 4, ink); WF.hits.push([[x, y - 2, 18, 14], () => wfPick(WF.sel - 1)]); }
+    if (WF.sel < WF_N - 1) { ctx.save(); ctx.translate(x + w - 3, y + 4); ctx.scale(-1, 1); devArrow(0, 0, ink); ctx.restore(); WF.hits.push([[x + w - 18, y - 2, 18, 14], () => wfPick(WF.sel + 1)]); }
+    const hs = lcd ? [6, 9, 12, 15, 18, 21] : [0, 3, 6, 9, 12, 15, 18, 21], y0 = y + (lcd ? 9 : 12), lines = [];
+    const sp = (q) => (q[1] - q[0] > 23 ? 'ALL DAY' : wfHour(q[0]).replace(/ (AM|PM)$/, (m) => (wfHour(q[0]).slice(-2) === wfHour(q[1]).slice(-2) && q[1] - q[0] < 12 ? '' : m)) + '-' + wfHour(q[1]));
+    for (const q of d.wet) lines.push([(q[2] ? 'SNOW ' : 'RAIN ') + sp(q), lcd ? ink : '#90d0ff']);
+    for (const t of d.tips) lines.push([t, lcd ? ink : '#ffe890']);
+    const txt = lines.flatMap(([s, c]) => fitWrap('lcd', s, w - 6).map((q) => [q, c])), fit = Math.min(txt.length, lcd ? 3 : 5), lh = lcd ? 6 : 7, rh = clamp(Math.floor((end - y0 - fit * lh - 2) / hs.length), 6, 11);
+    hs.forEach((h, i) => {
+      const Y = y0 + i * rh, past = (d.d * 24 + h + 3) <= nowH(), o = d.H[h], V = [0, 1, 2].map((k) => d.H[h + k]), f = V.filter((q) => q.k === 'fall').sort((a, b) => b.lv - a.lv)[0] || V[1], m = Y + ((rh - 5) >> 1), c = lcd ? ink : past ? 'rgba(255,255,255,0.4)' : '#ffffff';
+      if (!lcd && !(i & 1)) { ctx.fillStyle = 'rgba(8,12,36,0.25)'; ctx.fillRect(x, Y, w, rh); }
+      stkT(wfHour(h), x + (lcd ? 2 : 3), m, c); if (past) { stkT('-', x + Math.round(w * 0.5) + 3, m, c); return; }
+      if (rh > 6) wfIcon(wfPic(f, h + 0.5), x + Math.round(w * 0.5), Y + ((rh - 7) >> 1), lcd); else stkT(f.k === 'fall' ? (f.s ? 'SNOW' : 'RAIN') : f.k === 'clear' ? 'CLEAR' : 'CLOUD', x + (lcd ? 22 : 24), m, c);
+      wfDeg(d.T[h + 1], x + w - (lcd ? 1 : 3), m, c, lcd);
+    });
+    txt.slice(0, fit).forEach(([s, c], i) => stkT(s, x + 3, y0 + hs.length * rh + (lcd ? 2 : 3) + i * lh, c));
+  }
+  window.HH_FORECAST = { WF, data: wfData, segs: wfSegs, span: wfSpan, temp: wfTemp, step: (dh) => wxStep(WX_CLIMATE.harbor, wxGet(), dh, 0.03), plan: () => wxPlan(WX_CLIMATE.harbor, wxGet()) };
+  // ==== end HH-FORECAST ====
   // ==== end HH-HOMEBUY ====
   // ==== HH-BODYSHOP ====
   // Body shops: repairs and upgrades for your car, and car parts that break in crashes.
@@ -76993,7 +77208,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
   beachWanted = ((f) => function (n) { if ((wxSnow() > 0.02 || szW().dep > 0.1 || szMix('cold') > 0.5 + 0.5 * szRnd(hashStr(n.id), day, 4)) && !(n.job && n.job.place === 'beach')) return false; return f.apply(this, arguments); })(beachWanted);
   SZ.fresh = true;
   // ---- the debug menu
-  const szSkip = (n) => { if (VISIT) return svSay('NOT ON A VISIT.', 'red'); day += n; saveDate(); const g = gameDate(), w = szW(); if (szMix('cold') === 0) { w.dep = w.tot = 0; } svSay(SZ_S[szNow().i].id.toUpperCase() + ', ' + g.monthShort + ' ' + g.date, 'green'); };
+  const szSkip = (n) => { if (VISIT) return svSay('NOT ON A VISIT.', 'red'); day += n; saveDate(); const g = gameDate(), w = szW(); w.pl = []; w.at = null; if (szMix('cold') === 0) { w.dep = w.tot = 0; } svSay(SZ_S[szNow().i].id.toUpperCase() + ', ' + g.monthShort + ' ' + g.date, 'green'); };
   dbgRows = ((f) => function () {
     const L = f.apply(this, arguments);
     L.splice(L.length - 1, 0, ['NEXT SEASON', () => { let n = 1; while (n < 100) { const g = gameDate((day + n) * 24); if (g.date === 1 && g.month % 3 === 2) break; n++; } szSkip(n); }], ['3 DAYS ON', () => szSkip(3)],
@@ -77196,7 +77411,7 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (m.t === 'w') {
       MP.clk = mpNum(m.c, 0, 23.9999, clock);
       const s = m.x, w = wxGet();
-      if (s && WX_PHASES.has(s.phase)) { for (const k of ['cloud', 'cloudTo', 'rain', 'rainTo']) w[k] = mpNum(s[k], 0, 1); w.phase = s.phase; w.left = mpNum(s.left, 0, 48); w.shiftT = mpNum(s.shiftT, 0, 48); w.ep = mpNum(s.ep, 0, 1e9) | 0; w.will = !!s.will; w.sn = !!s.sn; w.dep = mpNum(s.dep, 0, 1); w.tot = mpNum(s.tot, 0, 250); w.str = mpNum(s.str, 0, 99); w.last = mpNum(s.last, 0, 1e9); }
+      if (s && WX_PHASES.has(s.phase)) { for (const k of ['cloud', 'cloudTo', 'rain', 'rainTo']) w[k] = mpNum(s[k], 0, 1); w.phase = s.phase; w.left = mpNum(s.left, 0, 48); w.shiftT = mpNum(s.shiftT, 0, 48); w.ep = mpNum(s.ep, 0, 1e9) | 0; w.will = !!s.will; w.sn = !!s.sn; w.dep = mpNum(s.dep, 0, 1); w.tot = mpNum(s.tot, 0, 250); w.str = mpNum(s.str, 0, 99); w.last = mpNum(s.last, 0, 1e9); if (s.pl) { w.pl = wxPlanIn(s.pl); w.lv = wxLvIn(s.lv); } }
     } else if (m.t === 'bye') mpEnd('YOUR FRIEND CLOSED THEIR WORLD.');
     else if (m.t === 'kick') mpEnd('THE HOST SENT YOU HOME.');
   }
@@ -77206,6 +77421,8 @@ for(const n of N){PP.npcs.push(n);if(PP.carRects)PP.carRects[n.id]=(PP.carRects.
     else if (MP.role === 'guest' && MP.st === 'joining') mpNoJoin(mpFailText('slow'));
   }
   let mpClock = () => { const w = wxGet(); return { t: 'w', c: clock, x: { phase: w.phase, left: w.left, cloud: w.cloud, cloudTo: w.cloudTo, rain: w.rain, rainTo: w.rainTo, ep: w.ep, shiftT: w.shiftT, will: w.will, sn: w.sn, dep: w.dep, tot: w.tot, str: w.str, last: w.last } }; };
+
+  mpClock = ((f) => () => { const m = f(), w = wxGet(), k = w.pl.length + ':' + w.lv.length + ':' + (w.pl[0] ? w.pl[0].l : 0); if (k !== MP.wxK || !(--MP.wxN > 0)) { MP.wxK = k; MP.wxN = 10; m.x.pl = w.pl; m.x.lv = w.lv; } return m; })(mpClock);   // HH-FORECAST: the plan, when it moves on and every ten seconds
 
   // ---- you, as your friends get you
   function mpMyLook() {
